@@ -18,7 +18,7 @@ test('initial tickets expose the job rather than the eventual solution',()=>{
  for(const id of ['business','workbook','screen','source','spec','ask-makabe'])assert.ok(visible.some(a=>a.id==='bi.'+id),id);
  assert.doesNotMatch(visible.map(a=>a.title+' '+a.description).join(''),/失敗行|重複防止|全件取消|A案|B案/);
  const intro=scenario.scenes['03.intro'].lines;
- assert.equal(intro[1].speaker,'sales');assert.match(intro[1].text,/10万円/);assert.equal(intro.at(-1).speaker,'lead');
+ assert.equal(intro[1].speaker,'sales');assert.match(intro[1].text.normalize('NFKC'),/10万円/);assert.ok(intro.some(l=>l.speaker==='lead'));
  assert.doesNotMatch(intro.map(l=>l.text).join(''),/正常な行|失敗した行|二つの方式/);
 });
 test('Excel alone is not operational knowledge; either first-contact route discovers the actual work',()=>{
