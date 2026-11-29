@@ -1,5 +1,5 @@
 // Navigate the canvas without changing block coordinates.
-export function installCanvasGestures(viewport, canvas, { canDragNode = () => false, onBlankTap = () => {} } = {}) {
+export function installCanvasGestures(viewport, canvas, { canDragNode = () => false, onBlankTap = () => {}, getPanPadding = () => ({ x: 0, y: 0 }) } = {}) {
   const pointers = new Map();
   let base = 1, zoom = 1, x = 0, y = 0, mode = '', start, blockTarget, blockPointer, suppressUntil = 0, cancellingBlock = false;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -9,8 +9,16 @@ export function installCanvasGestures(viewport, canvas, { canDragNode = () => fa
     return { x: rect.left + viewport.clientLeft, y: rect.top + viewport.clientTop + canvas.offsetTop };
   };
   const draw = () => {
-    x = clamp(x, Math.min(0, viewport.clientWidth - canvas.offsetWidth * scale()), 0);
-    y = clamp(y, Math.min(0, viewport.clientHeight - canvas.offsetTop - canvas.offsetHeight * scale()), 0);
+    const padding = getPanPadding();
+    const bounds = (view, content, offset, extra) => {
+      const min = Math.min(0, view - offset - content);
+      // Keep a strip of the canvas visible while allowing room around floating panels.
+      return { min: Math.min(min, Math.max(min - extra, 64 - offset - content)), max: Math.max(0, Math.min(extra, view - offset - 64)) };
+    };
+    const horizontal = bounds(viewport.clientWidth, canvas.offsetWidth * scale(), 0, padding.x);
+    const vertical = bounds(viewport.clientHeight, canvas.offsetHeight * scale(), canvas.offsetTop, padding.y);
+    x = clamp(x, horizontal.min, horizontal.max);
+    y = clamp(y, vertical.min, vertical.max);
     canvas.style.transform = `translate(${x}px,${y}px) scale(${scale()})`;
     viewport.dataset.canvasZoom = String(zoom);
   };
@@ -119,6 +127,7 @@ export function installCanvasGestures(viewport, canvas, { canDragNode = () => fa
     if (performance.now() < suppressUntil) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, true);
   return {
+    refresh: draw,
     fit(value) {
       const ratio = value / base;
       if (zoom > 1) { x *= ratio; y *= ratio; }

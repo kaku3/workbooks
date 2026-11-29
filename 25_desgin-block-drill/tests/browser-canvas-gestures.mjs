@@ -1,4 +1,4 @@
-﻿// 外部パッケージ不要。Windows上のEdgeをheadlessで使用します。
+// 外部パッケージ不要。Windows上のEdgeをheadlessで使用します。
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, mkdtemp } from 'node:fs/promises';
@@ -80,6 +80,34 @@ try {
   const target=await evaluate('(()=>{for(const node of document.querySelectorAll(".node")){const r=node.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;if(document.elementFromPoint(x,y)?.closest(".node")===node)return {x,y,id:8};}throw new Error("No unobscured block");})()');
   await touch('touchStart',[target]);await touch('touchEnd',[]);await delay(50);
   assert.equal(await evaluate('document.querySelector("#blockDrawer").classList.contains("open")'),true,'tapping a fixed block still opens its editor');
+  for(const panel of ['block','test']){
+    await visit('order-system');
+    await evaluate(`document.querySelector('${panel==='block'?'[data-node=stock] button':'#cases>.case'}').click();${panel==='test'?"document.querySelector('#drawerSizes [data-size=fit]').click();":''}const v=document.querySelector('.canvas-viewport');window.scrollTo(0,scrollY+v.getBoundingClientRect().top-180)`);
+    await delay(100);
+    const original=await positions();
+    const geometry=await evaluate(`(()=>{const view=document.querySelector('.canvas-viewport').getBoundingClientRect(),panel=document.querySelector('${panel==='block'?'#blockDrawer':'#testDrawer'}').getBoundingClientRect(),lowest=[...document.querySelectorAll('#nodes .node')].sort((a,b)=>b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];for(let y=view.top+20;y<Math.min(view.bottom,panel.top)-15;y+=20)for(let x=view.left+20;x<view.right-15;x+=20){const hit=document.elementFromPoint(x,y);if(hit?.closest('.canvas-viewport')&&!hit.closest('.node,.token,button'))return {x,y,id:12,node:lowest.dataset.node,covered:lowest.getBoundingClientRect().bottom>panel.top};}throw new Error('No visible canvas area above panel');})()`);
+    assert.ok(geometry.covered,`${panel} panel initially covers the lower blocks`);
+    await touch('touchStart',[{x:geometry.x,y:geometry.y,id:12}]);
+    for(let step=1;step<=6;step++)await touch('touchMove',[{x:geometry.x,y:geometry.y-180*step/6,id:12}]);
+    await touch('touchEnd',[]);
+    await delay(150);
+    assert.ok(await evaluate(`(()=>{const node=document.querySelector('[data-node="${geometry.node}"]').getBoundingClientRect(),panel=document.querySelector('${panel==='block'?'#blockDrawer':'#testDrawer'}').getBoundingClientRect(),view=document.querySelector('.canvas-viewport').getBoundingClientRect();return new DOMMatrix(getComputedStyle(document.querySelector('#canvas')).transform).f<-100&&node.top>=view.top&&node.bottom<panel.top-12;})()`),`fitted canvas pans lower blocks above the ${panel} panel`);
+    assert.deepEqual(await positions(),original,'expanded panning never changes block coordinates');
+  }
+  await visit('order-system');
+  const beforeOpen=await positions();
+  const point=await evaluate('(()=>{const r=document.querySelector(".canvas-viewport").getBoundingClientRect();for(let y=r.top+90;y<Math.min(r.bottom,innerHeight)-30;y+=20)for(let x=r.left+20;x<r.right-20;x+=20){const hit=document.elementFromPoint(x,y);if(hit?.closest(".canvas-viewport")&&!hit.closest(".node,.token,button"))return {x,y,id:15};}throw new Error("No blank canvas area");})()');
+  await touch('touchStart',[point]);
+  for(let step=1;step<=6;step++)await touch('touchMove',[{...point,y:point.y-180*step/6}]);
+  await touch('touchEnd',[]);
+  await delay(150);
+  const prepared=await evaluate('getComputedStyle(document.querySelector("#canvas")).transform');
+  assert.ok(await evaluate('new DOMMatrix(getComputedStyle(document.querySelector("#canvas")).transform).f')<-100,'canvas can be moved up before opening any panel');
+  await evaluate('document.querySelector("[data-node=stock] button").click()');
+  assert.equal(await evaluate('getComputedStyle(document.querySelector("#canvas")).transform'),prepared,'opening the editor preserves the prepared canvas position');
+  await evaluate('document.querySelector("#closeBlockDrawer").click()');
+  assert.equal(await evaluate('getComputedStyle(document.querySelector("#canvas")).transform'),prepared,'closing the editor preserves the prepared canvas position');
+  assert.deepEqual(await positions(),beforeOpen,'preparing the view never moves the actual blocks');
   assert.deepEqual(errors,[]);
   console.log('PASS: real touch pinch, anchored zoom, block-drag cancellation, one-finger pan, unchanged graph, fixed-block tap');
 }finally{if(socket)socket.close();browser.kill();server.close();}

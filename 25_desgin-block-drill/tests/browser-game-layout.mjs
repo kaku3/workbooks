@@ -49,6 +49,7 @@ try {
   const screenshot=async name=>{const shot=await call('Page.captureScreenshot',{format:'png'});await (await import('node:fs/promises')).writeFile(path.join(tmpdir(),name+'.png'),Buffer.from(shot.data,'base64'));};
   for(const [width,height] of [[320,568],[390,844],[667,375],[1024,600],[1440,900]]){
     await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<=800});await visit();
+    assert.ok(await evaluate('document.querySelectorAll("#cases>.case[data-result=pending]").length>0&&document.querySelectorAll("#cases>.case[data-result=pending] .case-result").length===0'),'untested cases have no placeholder result marker');
     assert.ok(await evaluate('(()=>{const toolbar=document.querySelector(".toolbar"),hidden=toolbar.hidden;toolbar.hidden=false;const buttons=[...document.querySelectorAll(".speed-buttons button")].map(b=>b.getBoundingClientRect()),controls=document.querySelector(".controls").getBoundingClientRect(),row=getComputedStyle(document.querySelector(".controls")).flexDirection;toolbar.hidden=hidden;return buttons.every(r=>Math.abs(r.width-buttons[0].width)<1)&&row==="row"&&controls.right<=innerWidth&&getComputedStyle(document.querySelector(".test-drawer .drawer-body")).scrollbarWidth==="none";})()'),`equal speed buttons, horizontal controls, and hidden test scrollbars at ${width}px`);
     assert.deepEqual(await evaluate('["readStory","showAssignment","restore"].map(id=>document.getElementById(id).textContent)'),['導入','概要','リセット'],'PC and mobile use the same action labels');
     assert.equal(await evaluate('document.querySelector("#nextStage")'),null,'there is no next-stage button');
@@ -110,6 +111,10 @@ try {
       assert.ok(await evaluate('(()=>{const d=document.querySelector("#blockDrawer"),r=d.getBoundingClientRect();return Boolean(document.elementFromPoint(r.left+r.width/2,r.top+20)?.closest("#blockDrawer"));})()'),'block editor is visible rather than clipped by the canvas');
       if(width===390)await screenshot('design-block-editor-mobile');
     }
+    const pageBeforeRoute=await evaluate('scrollY');
+    await evaluate('const editor=document.querySelector("#editor");editor.scrollTop=editor.scrollHeight;editor.querySelector("[data-route=failure] .route-current button").click()');
+    assert.ok(await evaluate('(()=>{const editor=document.querySelector("#editor").getBoundingClientRect(),option=document.querySelector("[data-route=failure] .route-options button").getBoundingClientRect();return option.top>=editor.top&&option.bottom<=editor.bottom;})()'),`opening a route editor reveals the choices at ${width}px`);
+    assert.equal(await evaluate('scrollY'),pageBeforeRoute,'revealing route choices scrolls only the editor');
     await evaluate('document.querySelector("#closeBlockDrawer").click()');
     await evaluate('document.querySelector(".canvas-navigation [aria-label=キャンバスを拡大]").click()');
     assert.ok(await evaluate('Number(document.querySelector(".canvas-viewport").dataset.canvasZoom)>1'),'zoom button works');
@@ -128,7 +133,12 @@ try {
   await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
   for(const dy of [20,40,80])await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...point,y:point.y-dy}]});
   await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  assert.ok(await evaluate('scrollY')>beforeTouch+20,'vertical swipe on the fitted canvas scrolls the page');
+  assert.ok(await evaluate('new DOMMatrix(getComputedStyle(document.querySelector("#canvas")).transform).f')<-60,'fitted mobile canvas pans even without an open panel');
+  assert.ok(Math.abs(await evaluate('scrollY')-beforeTouch)<2,'canvas consumes the swipe while panning room remains');
+  await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+  for(const dy of [200,400,600])await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...point,y:point.y-dy}]});
+  await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  assert.ok(await evaluate('scrollY')>beforeTouch+20,'swiping past the canvas limit scrolls the page');
   await evaluate(`window.scrollTo(0,${beforeTouch})`);
   await call('Input.dispatchMouseEvent',{type:'mouseWheel',x:point.x,y:point.y,deltaX:0,deltaY:150});await delay(100);
   assert.ok(await evaluate('scrollY')>beforeTouch+20,'ordinary mouse wheel scrolls the page');

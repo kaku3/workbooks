@@ -19,7 +19,15 @@ const gameOverlays = document.createElement('div');
 gameOverlays.className = 'game-overlays';
 ($('#plicyGameRoot') || document.body).append(gameOverlays);
 gameOverlays.append($('#testDrawer'), $('#blockDrawer'));
-const canvasView = installCanvasGestures($('.canvas-viewport'), $('#canvas'), { canDragNode: () => drill.allowMove, onBlankTap: () => { clearCanvasSelection(); renderNodes(); drawEdges(); } });
+const canvasView = installCanvasGestures($('.canvas-viewport'), $('#canvas'), {
+  canDragNode: () => drill.allowMove,
+  onBlankTap: () => { clearCanvasSelection(); renderNodes(); drawEdges(); },
+  getPanPadding: () => {
+    if (!matchMedia('(max-width:800px)').matches) return { x: 0, y: 0 };
+    const view = $('.canvas-viewport').getBoundingClientRect();
+    return { x: view.width / 2, y: view.height + 24 };
+  }
+});
 const el = (tag, text, className) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (className) e.className = className; return e; };
 const KEY = `design-block-drill.v2.${drill.id}`;
 let graph = clone(initialGraph), selected = initialGraph.nodes[0].id, test = tests[0] || null, run, timer, selectedToken = 0;
@@ -106,6 +114,7 @@ function positionTestDrawer() {
   $('#testDrawer').style.setProperty('--test-drawer-top', `${top}px`);
   $('#testDrawer').style.setProperty('--test-drawer-height', `${Math.min(available, Math.max(36, panelHeight))}px`);
   $('#blockDrawer').style.setProperty('--editor-viewport-height', `${Math.min(420, available)}px`);
+  canvasView.refresh();
 }
 function minimizeTestDrawer(minimized) { setTestDrawerSize(minimized ? 'min' : 'fit'); }
 function setTestDrawerSize(size) {
@@ -169,7 +178,7 @@ function renderCases() {
     b.dataset.result = results[t.id] === undefined ? 'pending' : results[t.id] ? 'pass' : 'fail';
     b.hidden = caseFilter !== 'all' && b.dataset.result !== caseFilter;
     const caption = el('small', t.id);
-    caption.append(el('span', results[t.id] === undefined ? '—' : results[t.id] ? 'Pass' : 'Fail', `case-result ${results[t.id] === undefined ? 'muted' : results[t.id] ? 'pass' : 'fail'}`));
+    if (results[t.id] !== undefined) caption.append(el('span', results[t.id] ? 'Pass' : 'Fail', `case-result ${results[t.id] ? 'pass' : 'fail'}`));
     b.append(caption, el('strong', t.title));
 
     const info = el('span', undefined, 'case-info');
@@ -522,7 +531,13 @@ function renderRoutes(n, editor) {
 
       options.append(option);
     }
-    toggle.onclick = () => { const open = options.hidden; form.querySelectorAll('.route-options').forEach(list => { list.hidden = true; }); form.querySelectorAll('.route-current button').forEach(b => { b.setAttribute('aria-expanded', 'false'); b.textContent = '編集'; }); options.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); toggle.textContent = open ? '取消' : '編集'; previewRoute(null); };
+    toggle.onclick = () => {
+      const open = options.hidden;
+      form.querySelectorAll('.route-options').forEach(list => { list.hidden = true; });
+      form.querySelectorAll('.route-current button').forEach(b => { b.setAttribute('aria-expanded', 'false'); b.textContent = '編集'; });
+      options.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); toggle.textContent = open ? '取消' : '編集'; previewRoute(null);
+      if (open) editor.scrollTo({ top: editor.scrollTop + field.getBoundingClientRect().top - editor.getBoundingClientRect().top - 8, behavior: 'instant' });
+    };
     options.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); options.hidden = true; toggle.setAttribute('aria-expanded', 'false'); toggle.textContent = '編集'; toggle.focus(); previewRoute(null); } };
     row.append(value, toggle); field.append(caption, row, options); form.append(field);
   }
