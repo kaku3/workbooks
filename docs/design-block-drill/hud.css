@@ -156,20 +156,20 @@ html:has(#assignmentDialog[open]),body:has(#assignmentDialog[open]){max-width:10
 .block-routes .route-field[data-route="failure"] .route-label{color:#f2b6a4}
 
 /* Full-width action and routing surfaces, with flat watermark artwork. */
-#editor .registered-heading{width:100%;box-sizing:border-box;margin:14px 0 0;padding:8px 10px;background:#b2c5ef12;border-radius:5px 5px 0 0}
+#editor .registered-heading{width:100%;box-sizing:border-box;margin:14px 0 0;padding:8px 10px;background:#286e7d99;color:#d6f6ff;border-radius:5px 5px 0 0}
 #editor .op-row{width:100%;box-sizing:border-box;padding:8px 10px;background:#b2c5ef0c}
 #editor .open-add-operation{width:100%;box-sizing:border-box;margin-top:6px;background:#b2c5ef16}
 #editor .operation-mode-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #editor .operation-mode-heading .operation-mode{margin:0}
 #editor .operation-mode-heading .cancel-edit{width:auto;margin:0;padding:3px 9px;font-size:11px}
-#editor .block-routes{width:100%;box-sizing:border-box;padding:32px 10px 10px;margin-top:16px;background:#b2c5ef10;border:1px solid #b2c5ef20;border-radius:5px}
+#editor .block-routes{width:100%;box-sizing:border-box;padding:32px 10px 10px;margin-top:16px;background:linear-gradient(#77549b88 0 32px,transparent 32px),#b2c5ef10;border:1px solid #b2c5ef20;border-radius:5px}
 #editor .block-routes::before{content:'';width:20px;height:20px;left:10px;top:8px;background:currentColor;color:#c9b0ea;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3v7M12 10H5v10M12 10h7v10M2 17l3 3 3-3M16 17l3 3 3-3' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
 #editor .block-routes .route-field{padding:8px;margin:0 0 6px;background:#b2c5ef0b;border-radius:3px}
 #editor .block-routes .route-field::before,#editor .block-routes .route-field::after{display:none}
 .editor-keyboard{color:#c7c5e1;opacity:.11;background:transparent;border:4px solid currentColor;box-shadow:none;border-radius:9px;transform:rotate(-12deg);width:350px;right:-80px;bottom:-25px;padding:12px}
 .editor-keyboard .keyboard-row i{background:currentColor;border:0;border-radius:2px;box-shadow:none}
 
-#editor .block-routes .routes-heading{position:absolute;top:8px;left:38px;margin:0;font-size:12px;line-height:20px;font-weight:700;color:#d5edf7}
+#editor .block-routes .routes-heading{position:absolute;top:8px;left:38px;margin:0;font-size:12px;line-height:20px;font-weight:700;color:#f2dbff}
 .editor-keyboard{width:410px;right:-170px}
 .story-message #storyText{white-space:pre-line}
 .story-window .story-dialog-top{justify-content:flex-end}
@@ -434,6 +434,8 @@ body:not(.fixed-blocks) #canvas{touch-action:none}
   .game-overlays>.test-drawer{top:auto;bottom:12px}
   .game-overlays>.test-drawer.minimized{left:12px;right:auto;width:max-content;height:auto}
   .game-overlays>.block-drawer.inspector{width:calc(100% - 24px)}
+  .game-overlays>.block-drawer.inspector{background:#201f35bf;backdrop-filter:blur(3px)}
+  .block-drawer.inspector>section.panel{background:transparent;backdrop-filter:none}
 }
 /* Keep the test strip compact, with a scrollbar that never covers the cards. */
 .workspace>.tests.panel{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:4px 8px;height:auto;max-height:none;padding:6px 10px}

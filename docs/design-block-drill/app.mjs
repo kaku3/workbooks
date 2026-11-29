@@ -23,9 +23,9 @@ const canvasView = installCanvasGestures($('.canvas-viewport'), $('#canvas'), {
   canDragNode: () => drill.allowMove,
   onBlankTap: () => { clearCanvasSelection(); renderNodes(); drawEdges(); },
   getPanPadding: () => {
-    if (!matchMedia('(max-width:800px)').matches) return { x: 0, y: 0 };
     const view = $('.canvas-viewport').getBoundingClientRect();
-    return { x: view.width / 2, y: view.height + 24 };
+    const panelRoom = matchMedia('(max-width:800px)').matches ? 0 : 560 + 24;
+    return { x: Math.max(view.width / 2, panelRoom), y: view.height + 24 };
   }
 });
 const el = (tag, text, className) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (className) e.className = className; return e; };
@@ -78,6 +78,7 @@ function openBlock(mode = 'block') {
   $('#blockDrawer').inert = false;
   $('#blockDrawer').setAttribute('aria-hidden', 'false');
   fitCanvas();
+  $(mode === 'block' ? '#editor' : '.state-panel').scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }
 // 旧レイアウトの保存データも、接続・カードを保ったまま画面内へ収める。
 if (graph.nodes.some(n => n.y > 500)) graph.nodes.forEach(n => { const layout = catalog.find(x => x.id === n.id); n.x = layout.x; n.y = layout.y; });
@@ -490,7 +491,7 @@ function renderEditor(adding = false) {
     remove.className = 'delete-operation'; remove.replaceChildren();
     const icon = document.createElementNS(NS_FOR_ICON(), 'svg'); icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('width', '13'); icon.setAttribute('height', '13'); icon.setAttribute('aria-hidden', 'true');
     const path = document.createElementNS(NS_FOR_ICON(), 'path'); path.setAttribute('d', 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7'); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '1.7'); icon.append(path); remove.append(icon);
-    row.append(remove, up, down);
+    row.append(up, down, remove);
     up.className = 'move-up'; down.className = 'move-down';
   });
   if (!adding) {

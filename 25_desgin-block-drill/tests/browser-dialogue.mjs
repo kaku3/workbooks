@@ -35,14 +35,16 @@ try {
   socket.onmessage = ({ data }) => { const msg = JSON.parse(data); if (msg.id) { const p = pending.get(msg.id); pending.delete(msg.id); msg.error ? p.reject(new Error(JSON.stringify(msg.error))) : p.resolve(msg.result); } else if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text); };
   const call = (method, params = {}) => new Promise((resolve, reject) => { const seq = ++id; pending.set(seq, { resolve, reject }); socket.send(JSON.stringify({ id: seq, method, params })); });
   const evaluate = async expression => { const result = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails)); return result.result.value; };
-  await call('Runtime.enable');
+  await call('Runtime.enable');await call('Page.enable');
   await call('Emulation.setDeviceMetricsOverride', { width: 1500, height: 1000, deviceScaleFactor: 1, mobile: false });
   const url = `http://127.0.0.1:${server.address().port}/`;
   const waitFor = async expression => { for(let i=0;i<100;i++){ if(await evaluate(expression)) return; await delay(100); } throw new Error(`Timeout: ${expression}`); };
+  await call('Page.addScriptToEvaluateOnNewDocument',{source:"window.portraitAnimations=[];const originalAnimate=Element.prototype.animate;Element.prototype.animate=function(frames,options){if(this.classList.contains('story-portrait'))portraitAnimations.push(frames);return originalAnimate.call(this,frames,options);}"});
   await call('Page.navigate',{url});
   await waitFor('Boolean(document.querySelector("#newStory"))&&!document.documentElement.classList.contains("booting")');
   await evaluate('document.querySelector("#newStory").click()');
   await waitFor('document.querySelector("#storyDialog")?.open');
+  assert.ok(await evaluate('portraitAnimations.length>0&&portraitAnimations.every(frames=>frames[0].opacity===0&&frames.at(-1).opacity===1&&frames.every(frame=>frame.transform===undefined))'),'first conversation portraits fade in without scaling or movement');
   assert.deepEqual(await evaluate('[...document.querySelectorAll("#storyCast img")].map(p=>p.dataset.speaker)'),['player','lead','sales','client'],'participants take their fixed seats before speaking');
   assert.equal(await evaluate('document.querySelector("#storyCast").dataset.cameraSide'),'supplier');
   assert.deepEqual(await evaluate('[...document.querySelectorAll("#storyCast img")].filter(p=>p.getBoundingClientRect().width>0).map(p=>p.dataset.speaker)'),['player','lead','sales'],'the camera sees only the speaker side');

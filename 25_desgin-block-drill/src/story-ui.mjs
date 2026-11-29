@@ -214,7 +214,7 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
         ], { duration: 180, easing: 'cubic-bezier(.55,0,1,.45)', fill: 'forwards' }).finished
           .then(() => { outgoing.remove(); if (cameraTrail === outgoing) cameraTrail = null; }).catch(() => {});
       }
-      const previousCast=new Map([...cast.querySelectorAll('.story-portrait:not(.across-table)')].map(portrait=>[portrait.dataset.speaker,portrait.getBoundingClientRect()]));
+      const previousCast=lastCameraRow===null?new Map():new Map([...cast.querySelectorAll('.story-portrait:not(.across-table)')].map(portrait=>[portrait.dataset.speaker,portrait.getBoundingClientRect()]));
       cast.querySelectorAll('.story-portrait').forEach(portrait=>portrait.getAnimations().forEach(animation=>animation.cancel()));
       writer?.destroy(); const line = lines[index], button = document.querySelector('#storyAdvance');
       document.querySelector('#storySpeaker').textContent = names[line.speaker] || line.speaker;
