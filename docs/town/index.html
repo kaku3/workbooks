@@ -8,6 +8,7 @@ header{max-width:65vw}header b{font-weight:850}header p{font-size:12px;max-width
 </style>
 <script data-goatcounter="https://kaku3.goatcounter.com/count"
         async src="https://gc.zgo.at/count.js"></script>
+<link rel="icon" type="image/x-icon" href="../favicon.ico">
 </head>
 <body>
 <header><b>WORKBOOKS TOWN</b><p>仕事の「ちょっとうまくいかない」を、5分から。</p><div class="quick"><a href="../index.html">通常版</a><button id="all">教材一覧</button></div></header>
@@ -103,6 +104,18 @@ function makeProduct(i,j) {
   product.append(title);
   return product;
 }
+// Closed triangular prism: both roof slopes meet along a single ridge.
+function bookshopRoofGeometry(width){
+  const profile=new T.Shape();
+  profile.moveTo(-3,0);
+  profile.lineTo(0,1.7);
+  profile.lineTo(3,0);
+  profile.closePath();
+  const geometry=new T.ExtrudeGeometry(profile,{depth:width+.9,bevelEnabled:false,steps:1});
+  geometry.rotateY(Math.PI/2);
+  geometry.translate(-(width+.9)/2,0,0);
+  return geometry;
+}
 let targets=[],groups=[];shops.forEach((s,i)=>{let x=i*12,g=new T.Group();g.position.x=x;scene.add(g);groups.push(g);let w=[9.5,6.8,8.2,9.6,7.8,7][i],h=[6.5,3.7,5.2,5.5,4.5,4.3][i];let shell=new T.Group();g.add(shell);
 const ink=0x23334d, trim=0xf3eee2, glass=0x83a9b5, accent=[0xe3b45c,0xe38e75,0x77b6b2,0xc7b8e2,0xf0a951,0x9dbb86][i];
 const B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,shell);
@@ -114,7 +127,7 @@ if(i===1){B(w,3.3,5,0,1.8,-.5,ink);B(w+.4,.22,5.4,0,3.5,-.5,accent);window(-1.5,
 if(i===2){B(w,3.9,5,0,2.05,-.5,ink);B(w+.3,.2,5.3,0,4.1,-.5,accent);for(let x of [-2.8,0,2.8])window(x,2.3,2.1,2.4);let dome=mesh(new T.SphereGeometry(1.55,24,12,0,Math.PI*2,0,Math.PI/2),accent,1.7,4.2,-.6,shell);let dish=mesh(new T.CylinderGeometry(1.1,.35,.35,24),trim,-2,4.9,-.7,shell);dish.rotation.z=.65;B(.15,1.1,.15,-2,4.5,-.7,ink)}
 if(i===3){B(w,4.8,5,0,2.5,-.5,ink);B(w+.5,.35,5.6,0,5,-.5,trim);B(7,3.8,.15,0,2.1,2.06,glass);for(let x of [-3.6,-1.2,1.2,3.6])B(.4,3.7,.45,x,2,2.85,trim);B(w+.6,.35,2,0,4,2.7,accent);for(let k=0;k<4;k++)B(w+.6,.13,1.6-k*.3,0,.15+k*.13,3.5-k*.15,trim)}
 if(i===4){B(w,4.1,5,0,2.2,-.5,ink);B(w+.3,.25,5.3,0,4.35,-.5,accent);B(w-.5,2.7,.13,0,1.65,2.08,glass);for(let x of [-2.6,0,2.6]){B(1.25,2.2,.7,x,1.35,2.3,accent);B(.95,.85,.1,x,1.9,2.7,ink);B(.72,.52,.12,x,1.9,2.76,0x90d6c8);B(1.2,.14,.5,x,1.25,2.75,trim);B(.12,.2,.12,x-.25,1.4,2.9,ink)}for(let x of [-3.7,3.7])B(.15,3.6,.2,x,2.1,2.8,trim)}
-if(i===5){B(w,4,5,0,2.15,-.5,ink);let roof=mesh(new T.CylinderGeometry(0,1,1,4),accent,0,4.8,-.5,shell);roof.rotation.y=Math.PI/4;roof.scale.set(w*.76,1.6,4.1);for(let x of [-2,2]){window(x,2,2.7,2.8);for(let k=0;k<3;k++){B(2.5,.08,.14,x,.9+k*.8,2.3,trim);for(let j=0;j<8;j++)B(.23,.55,.15,x-1.05+j*.3,1.2+k*.8,2.36,[accent,trim,0xe38e75,0x83a9b5][j%4])}}B(1.2,2.6,.15,0,1.5,2.2,glass)}
+if(i===5){B(w,4,5,0,2.15,-.5,ink);const roof=mesh(bookshopRoofGeometry(w),accent,0,4.2,-.5,shell);roof.name='bookshop-roof';B(w+.9,.16,6,0,4.18,-.5,trim);for(let x of [-2,2]){window(x,2,2.7,2.8);for(let k=0;k<3;k++){B(2.5,.08,.14,x,.9+k*.8,2.3,trim);for(let j=0;j<8;j++)B(.23,.55,.15,x-1.05+j*.3,1.2+k*.8,2.36,[accent,trim,0xe38e75,0x83a9b5][j%4])}}B(1.2,2.6,.15,0,1.5,2.2,glass)}
 shell.traverse(o=>{if(o.isMesh){o.userData.shop=i;targets.push(o)}});let sec=document.createElement('section');sec.innerHTML=`<div class="plate"><div class="plate-head"><div><p>${String(i+1).padStart(2,"0")} / ${s.en} — ${s.name}</p><h2>${copies[i]}</h2></div></div><div class="products"></div></div>`;s.items.forEach((_,j)=>sec.querySelector('.products').append(makeProduct(i,j)));main.append(sec);let b=document.createElement('button');b.textContent=s.en;b.onclick=()=>goTo(i);nav.append(b)});
 for(let x of [-6,6,18,30,42,54,66]){box(.28,2.3,.28,x,1.15,1.5,0x846b50);mesh(new T.IcosahedronGeometry(1.35,1),0x829766,x,2.9,1.5);box(1.6,.12,.55,x,.6,4,0x927454);for(let a of [-.6,.6])box(.13,.6,.4,x+a,.3,4,0x6c6b5b)}for(let x=-10;x<80;x+=5){let h=2+Math.sin(x)*.6;box(4,h,3,x,h/2,-15,0xc9cbd0)}
 // Street details: utility poles, flower boxes, vending machine and distant hills.
@@ -135,7 +148,46 @@ for(const o of [...scene.children]){if(o===sun||o.isLight||o.isLine)continue;if(
 scene.updateMatrixWorld(true);let batches=new Map();for(let o of [...scene.children]){if(!o.isMesh||!o.material.isMeshStandardMaterial)continue;let key=o.geometry.type+JSON.stringify(o.geometry.parameters)+'/'+o.material.color.getHex();if(!batches.has(key))batches.set(key,[]);batches.get(key).push(o)}for(let list of batches.values()){if(list.length<2)continue;let m=new T.InstancedMesh(list[0].geometry,list[0].material,list.length);list.forEach((o,i)=>{m.setMatrixAt(i,o.matrixWorld);scene.remove(o)});m.castShadow=true;m.receiveShadow=true;scene.add(m)}
 // Moving miniature street life, independent of the scroll camera.
 const actors=[];
-function actor(kind,i){let g=new T.Group();scene.add(g);let c=[0xe38e75,0x77b6b2,0xe3b45c,0x23334d][i%4];let B=(w,h,d,x,y,z,col)=>box(w,h,d,x,y,z,col,g);if(kind==='car'){B(2.1,.45,1.05,0,.45,0,c);B(1.15,.43,.95,-.15,.85,0,0xf3eee2);B(.12,.29,.85,.43,.85,0,0x83a9b5);for(let x of [-.68,.68])for(let z of [-.49,.49]){let w=mesh(new T.CylinderGeometry(.22,.22,.16,12),0x23334d,x,.25,z,g);w.rotation.x=Math.PI/2}}else{B(.31,.48,.23,0,.64,0,c);mesh(new T.SphereGeometry(.16,10,8),0xd8b49a,0,1.02,0,g);g.userData.legs=[B(.12,.38,.13,-.09,.25,0,0x23334d),B(.12,.38,.13,.09,.25,0,0x23334d)];}actors.push({g,kind,i,x:i%2?-10+(i*17)%80:70-(i*17)%80})}
+function actor(kind,i){
+  const g=new T.Group();
+  scene.add(g);
+  const c=[0xe38e75,0x77b6b2,0xe3b45c,0x23334d][i%4];
+  const B=(w,h,d,x,y,z,col)=>box(w,h,d,x,y,z,col,g);
+  if(kind==='car'){
+    const truck=i===1||i===4;
+    g.userData.vehicleType=truck?'kei-truck':'car';
+    if(truck){
+      const body=0xf3eee2;
+      B(2.1,.22,1.05,0,.4,0,body);
+      B(.85,.82,.98,.6,.91,0,body);
+      B(.93,.09,1.04,.6,1.36,0,body);
+      B(.025,.4,.8,1.035,1.06,0,0x83a9b5);
+      for(const z of [-.5,.5])B(.56,.36,.025,.64,1.08,z,0x83a9b5);
+      // Open cargo bed with side rails, a tailgate and a small wooden crate.
+      B(1.2,.08,.94,-.4,.56,0,0xb8b8ad);
+      for(const z of [-.49,.49])B(1.25,.28,.07,-.4,.73,z,body);
+      B(.07,.28,1.05,-1.01,.73,0,body);
+      B(.42,.32,.55,-.42,.76,0,0xb59165);
+      for(const z of [-.36,.36]){
+        B(.03,.15,.2,1.065,.56,z,0xffedac);
+        B(.03,.12,.15,-1.065,.44,z,0xd85b52);
+      }
+    }else{
+      B(2.1,.45,1.05,0,.45,0,c);
+      B(1.15,.43,.95,-.15,.85,0,0xf3eee2);
+      B(.12,.29,.85,.43,.85,0,0x83a9b5);
+    }
+    for(const x of [-.68,.68])for(const z of [-.49,.49]){
+      const wheel=mesh(new T.CylinderGeometry(.22,.22,.16,12),0x23334d,x,.25,z,g);
+      wheel.rotation.x=Math.PI/2;
+    }
+  }else{
+    B(.31,.48,.23,0,.64,0,c);
+    mesh(new T.SphereGeometry(.16,10,8),0xd8b49a,0,1.02,0,g);
+    g.userData.legs=[B(.12,.38,.13,-.09,.25,0,0x23334d),B(.12,.38,.13,.09,.25,0,0x23334d)];
+  }
+  actors.push({g,kind,i,x:i%2?-10+(i*17)%80:70-(i*17)%80});
+}
 for(let i=0;i<5;i++)actor('car',i);for(let i=0;i<12;i++)actor('person',i);
 // Stop the car's nose before the crossing; cars already past the line clear it.
 function nextCarPosition(x,dir,distance,light,leaderGap=Infinity){
