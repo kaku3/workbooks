@@ -59,7 +59,8 @@ shops.forEach(shop => {
 const R=49, bend=x=>{let a=(x-30)/R;return new T.Vector3(R*Math.sin(a)+30,0,R*(1-Math.cos(a)))};
 const scene=new T.Scene();scene.background=new T.Color(0xe8e5dd);scene.fog=new T.Fog(0xe8e5dd,55,115);const camera=new T.OrthographicCamera(-12,12,8,-8,.1,180);const r=new T.WebGLRenderer({antialias:true});r.setSize(innerWidth,document.documentElement.clientHeight);r.setPixelRatio(Math.min(devicePixelRatio,innerWidth<650?1.15:1.5));document.body.prepend(r.domElement);scene.add(new T.HemisphereLight(0xffffff,0x63718b,2.1));const sun=new T.DirectionalLight(0xfff2dd,2.7);sun.position.set(-12,20,10);scene.add(sun);r.shadowMap.enabled=false;sun.castShadow=true;sun.shadow.camera.left=-40;sun.shadow.camera.right=40;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.mapSize.set(1024,1024);r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;
 const mats=new Map();function mesh(geo,c,x,y,z,g=scene){if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.9}));let m=new T.Mesh(geo,mats.get(c));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m}function box(w,h,d,x,y,z,c,g){return mesh(new T.BoxGeometry(w,h,d),c,x,y,z,g)}function sign(text,x,y,z,w,h,g){let c=document.createElement('canvas');c.width=768;c.height=192;let a=c.getContext('2d');a.fillStyle='#f4e7c8';a.fillRect(0,0,768,192);a.strokeStyle='#75694e';a.lineWidth=12;a.strokeRect(8,8,752,176);a.fillStyle='#504b3b';a.font='bold 76px sans-serif';a.textAlign='center';a.textBaseline='middle';a.fillText(text,384,96,710);let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));m.position.set(x,y,z);g.add(m);return m}
-box(120,.4,180,30,-.27,0,0xdedbd2); for(let x=-48;x<109;x+=1){box(1.08,.05,5,x,0,7,0xa6abb3);box(1.08,.13,2.1,x,.07,3.5,0xf1eee6);if(x%3===0)box(1.2,.02,.08,x,.04,7,0xe5d9ba);}
+const roadStart=-48,roadEnd=109,roadLength=roadEnd-roadStart;
+box(120,.4,180,30,-.27,0,0xdedbd2); for(let x=roadStart;x<roadEnd;x+=1){box(1.08,.05,5,x,0,7,0xa6abb3);box(1.08,.13,2.1,x,.07,3.5,0xf1eee6);if(x%3===0)box(1.2,.02,.08,x,.04,7,0xe5d9ba);}
 const copies=['ちょっとした時間に、頭の体操。','たまには、じっくり考えてみる。','AI時代の働き方を考える。','日常を、ちょっとよくする教養。','仕事の経験を、ゲームで。',content.readings[0].title];
 function thumb(i,j){const c=['#d9ae62','#d78e76','#78aaa8','#aaa1c8','#e2a85b','#9db78a'][i], ink='#23334d';let shapes='';if(i===0||i===1){for(let k=0;k<3;k++){let x=28+k*50,y=j===0?20+k*8:24+(k%2)*12;shapes+=`<rect x="${x}" y="${y}" width="38" height="25" rx="2" fill="${k===1?c:'#f8f6f0'}" stroke="${ink}"/><path d="M${x+7} ${y+8}h24m-24 6h17" stroke="${ink}" stroke-width="2"/>`;if(k<2)shapes+=`<path d="M${x+39} ${y+12}h10" stroke="${ink}" stroke-width="2"/>`}}else if(i===2||i===4){shapes=`<rect x="45" y="10" width="110" height="53" rx="4" fill="${ink}"/><rect x="52" y="17" width="96" height="38" fill="${c}"/><path d="M66 28h40m-40 8h60m-60 8h28" stroke="${ink}" stroke-width="3"/><path d="M88 64h24l8 7H80z" fill="${ink}"/>`}else{shapes=`<path d="M100 22Q68 7 39 19v42q32-10 61 3 29-13 61-3V19q-29-12-61 3z" fill="#f8f6f0" stroke="${ink}" stroke-width="2"/><path d="M100 22v42M50 30h36m-36 9h36m-36 9h25m28-18h36m-36 9h36m-36 9h25" stroke="${ink}" stroke-width="2"/>`};return `<svg viewBox="0 0 200 76" aria-hidden="true"><rect width="200" height="76" fill="${c}"/><circle cx="174" cy="12" r="35" fill="#fff" opacity=".15"/>${shapes}</svg>`}
 const volumes = content.readings;
@@ -126,13 +127,39 @@ if(i===4){B(w,4.1,5,0,2.2,-.5,ink);B(w+.3,.25,5.3,0,4.35,-.5,accent);B(w-.5,2.7,
 if(i===5){B(w,4,5,0,2.15,-.5,ink);const roof=mesh(bookshopRoofGeometry(w),accent,0,4.2,-.5,shell);roof.name='bookshop-roof';B(w+.9,.16,6,0,4.18,-.5,trim);for(let x of [-2,2]){window(x,2,2.7,2.8);for(let k=0;k<3;k++){B(2.5,.08,.14,x,.9+k*.8,2.3,trim);for(let j=0;j<8;j++)B(.23,.55,.15,x-1.05+j*.3,1.2+k*.8,2.36,[accent,trim,0xe38e75,0x83a9b5][j%4])}}B(1.2,2.6,.15,0,1.5,2.2,glass)}
 shell.traverse(o=>{if(o.isMesh){o.userData.shop=i;targets.push(o)}});let sec=document.createElement('section');sec.innerHTML=`<div class="plate"><div class="plate-head"><div><p>${String(i+1).padStart(2,"0")} / ${s.en} — ${s.name}</p><h2>${copies[i]}</h2></div></div><div class="products"></div></div>`;s.items.forEach((_,j)=>sec.querySelector('.products').append(makeProduct(i,j)));main.append(sec);let b=document.createElement('button');b.textContent=s.en;b.onclick=()=>goTo(i);nav.append(b)});
 for(let x of [-6,6,18,30,42,54,66]){box(.28,2.3,.28,x,1.15,1.5,0x846b50);mesh(new T.IcosahedronGeometry(1.35,1),0x829766,x,2.9,1.5);box(1.6,.12,.55,x,.6,4,0x927454);for(let a of [-.6,.6])box(.13,.6,.4,x+a,.3,4,0x6c6b5b)}for(let x=-10;x<80;x+=5){let h=2+Math.sin(x)*.6;box(4,h,3,x,h/2,-15,0xc9cbd0)}
+// A small station-side park, kept clear of the sidewalk and railway.
+const park=new T.Group();
+park.name='station-park';
+park.position.set(-14,0,-.4);
+scene.add(park);
+box(16,.16,7.2,0,.04,-.6,0x9fb67d,park);
+box(16,.04,1.1,0,.15,1.8,0xe8dcc3,park);
+box(1.15,.04,7.2,1.6,.15,-.6,0xe8dcc3,park);
+for(const x of [-7.9,7.9])box(.18,.28,7.2,x,.14,-.6,0xc8c8b6,park);
+box(16,.28,.18,0,.14,-4.1,0xc8c8b6,park);
+for(const [x,z] of [[-6,-2.4],[-5,.2],[5,-2.4],[5.7,.2]]){
+  box(.24,1.9,.24,x,1,z,0x846b50,park);
+  const canopy=mesh(new T.IcosahedronGeometry(1.3,1),0x789966,x,2.65,z,park);
+  canopy.scale.set(1,1.15,1);
+}
+for(const x of [-3.8,4]){
+  box(2,.13,.65,x,.62,.65,0xa77e59,park);
+  box(2,.55,.12,x,.97,.3,0xa77e59,park);
+  for(const dx of [-.75,.75])box(.14,.55,.5,x+dx,.32,.65,0x586577,park);
+}
+mesh(new T.CylinderGeometry(1.2,1.2,.28,24),0xd8d5c5,-2,.25,-1.5,park);
+mesh(new T.CylinderGeometry(1.03,1.03,.06,24),0x83b8c1,-2,.41,-1.5,park);
+mesh(new T.CylinderGeometry(.15,.23,.5,12),0xd8d5c5,-2,.65,-1.5,park);
+mesh(new T.SphereGeometry(.27,12,8),0xa5d5da,-2,.96,-1.5,park);
+for(const x of [-6.2,-4.7])box(.09,1.3,.09,x,.65,2.6,0x586577,park);
+sign('駅前公園',-5.45,1.25,2.65,2.5,.65,park);
 // Street details: utility poles, flower boxes, vending machine and distant hills.
 for(let x of [-9,9,27,45,63]){box(.16,5.8,.16,x,2.9,5.1,0x827b69);box(1.1,.12,.12,x,5.5,5.1,0x827b69);if(x<63){let pts=[new T.Vector3(x,5.5,5.1),new T.Vector3(x+9,4.95,5.1),new T.Vector3(x+18,5.5,5.1)];scene.add(new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:0x77766a})))}}
 for(let x of [-3,3,15,21,33,39,51,57,69]){box(1.15,.38,.55,x,.24,2.85,0xa77e59);for(let j=0;j<5;j++){mesh(new T.IcosahedronGeometry(.19,0),0x77945e,x-.44+j*.22,.52,2.85);mesh(new T.IcosahedronGeometry(.10,0),j%2?0xe5c46f:0xc8877c,x-.44+j*.22,.68,2.85)}}
 box(.95,1.85,.65,6,.95,2.5,0xb95e4b);box(.78,.8,.04,6,1.25,2.84,0xe8dfc7);for(let j=0;j<5;j++)box(.1,.24,.05,5.7+j*.15,1.35,2.88,[0x8ea69c,0xc6a15e,0xa66c5a][j%3]);box(.5,.17,.05,6,.42,2.85,0x514d43);
 for(let x=-18;x<75;x+=9){let hill=mesh(new T.IcosahedronGeometry(1,1),0xc1c9c7,x,1,-20);hill.scale.set(8,4+Math.cos(x)*1.5,6)}
 // Railway behind the buildings, following the same curved town geometry.
-for(let x=-48;x<109;x+=.7){box(.76,.07,2.2,x,.015,-7.5,0xb5b3ad);box(.16,.08,1.75,x,.09,-7.5,0x756f65);for(let z of [-8.15,-6.85])box(.78,.09,.075,x,.16,z,0x4d5964)}
+for(let x=roadStart;x<roadEnd;x+=.7){box(.76,.07,2.2,x,.015,-7.5,0xb5b3ad);box(.16,.08,1.75,x,.09,-7.5,0x756f65);for(let z of [-8.15,-6.85])box(.78,.09,.075,x,.16,z,0x4d5964)}
 // Zebra crossings, above the road surface, between buildings.
 const crossings=[6,30,54];
 for(let x of crossings){for(let j=0;j<7;j++)box(1.85,.018,.34,x,.041,4.8+j*.72,0xf8f5e9);for(let z of [4.35,9.65])box(2.1,.08,.42,x,.07,z,0xd7bd79)}
@@ -143,7 +170,7 @@ for(const o of [...scene.children]){if(o===sun||o.isLight||o.isLine)continue;if(
 // Batch static meshes; retain interactive shop objects and interior visibility.
 scene.updateMatrixWorld(true);let batches=new Map();for(let o of [...scene.children]){if(!o.isMesh||!o.material.isMeshStandardMaterial)continue;let key=o.geometry.type+JSON.stringify(o.geometry.parameters)+'/'+o.material.color.getHex();if(!batches.has(key))batches.set(key,[]);batches.get(key).push(o)}for(let list of batches.values()){if(list.length<2)continue;let m=new T.InstancedMesh(list[0].geometry,list[0].material,list.length);list.forEach((o,i)=>{m.setMatrixAt(i,o.matrixWorld);scene.remove(o)});m.castShadow=true;m.receiveShadow=true;scene.add(m)}
 // Moving miniature street life, independent of the scroll camera.
-const actors=[];
+const actors=[],vehicleCount=5,pedestrianCount=12;
 function actor(kind,i){
   const g=new T.Group();
   scene.add(g);
@@ -182,9 +209,10 @@ function actor(kind,i){
     mesh(new T.SphereGeometry(.16,10,8),0xd8b49a,0,1.02,0,g);
     g.userData.legs=[B(.12,.38,.13,-.09,.25,0,0x23334d),B(.12,.38,.13,.09,.25,0,0x23334d)];
   }
-  actors.push({g,kind,i,x:i%2?-10+(i*17)%80:70-(i*17)%80});
+  const offset=(i+.5)/(kind==='car'?vehicleCount:pedestrianCount)*roadLength;
+  actors.push({g,kind,i,x:i%2?roadStart+offset:roadEnd-offset});
 }
-for(let i=0;i<5;i++)actor('car',i);for(let i=0;i<12;i++)actor('person',i);
+for(let i=0;i<vehicleCount;i++)actor('car',i);for(let i=0;i<pedestrianCount;i++)actor('person',i);
 // Stop the car's nose before the crossing; cars already past the line clear it.
 function nextCarPosition(x,dir,distance,light,leaderGap=Infinity){
   let travel=Math.min(distance,Math.max(0,leaderGap-3));
@@ -210,16 +238,18 @@ function moveActors(now){
       let leaderGap=Infinity;
       for(const other of cars){
         if(other===actor||other.i%2!==i%2)continue;
-        const gap=((other.x-actor.x)*dir+80)%80;
+        const gap=((other.x-actor.x)*dir+roadLength)%roadLength;
         leaderGap=Math.min(leaderGap,gap);
       }
       actor.x=nextCarPosition(actor.x,dir,dt*2.8,signalLight(now),leaderGap);
-      if(actor.x>70)actor.x-=80;
-      if(actor.x<-10)actor.x+=80;
+      if(actor.x>roadEnd)actor.x-=roadLength;
+      if(actor.x<roadStart)actor.x+=roadLength;
       x=actor.x;
     }else{
-      x=-10+((i*7+t*.65)%80);
-      if(dir<0)x=60-x;
+      actor.x+=dir*dt*.65;
+      if(actor.x>roadEnd)actor.x-=roadLength;
+      if(actor.x<roadStart)actor.x+=roadLength;
+      x=actor.x;
     }
     const z=car?(dir>0?6:8.2):(i%3===0?4.15:3.05);
     const a=(x-30)/R,p=bend(x);
