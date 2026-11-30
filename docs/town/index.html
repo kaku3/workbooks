@@ -22,18 +22,14 @@ html,body{overflow:hidden!important;width:100%;height:100%}main{display:none!imp
 </style>
 <style>
 .product>.real-thumb,.product>svg,.product>.booktile{background:#fff;border:1px solid #aab5c2;border-radius:4px;padding:5px;box-shadow:0 3px 8px #23334d20}
-.ribbon{align-items:stretch}
-.ribbon-panel.plate{height:min(360px,43svh);display:flex;flex-direction:column;background-color:rgb(248 246 240 / 76%);background-image:linear-gradient(rgb(35 51 77 / 9%) 1px,transparent 1px),linear-gradient(90deg,rgb(35 51 77 / 9%) 1px,transparent 1px);background-size:6px 6px;backdrop-filter:blur(2px);border:1px solid #b7c0cb;box-shadow:0 5px 18px #23334d24}
+.ribbon{--board-width:min(860px,86vw);--board-padding:18px;--tile-gap:14px;--tile-width:calc((var(--board-width) - 2 * var(--board-padding) - 2px - 2 * var(--tile-gap)) / 3);position:relative;margin-left:0;align-items:stretch}
+.ribbon-panel.plate{height:auto;display:flex;flex-direction:column;background-color:rgb(248 246 240 / 76%);background-image:linear-gradient(rgb(35 51 77 / 9%) 1px,transparent 1px),linear-gradient(90deg,rgb(35 51 77 / 9%) 1px,transparent 1px);background-size:6px 6px;backdrop-filter:blur(2px);border:1px solid #b7c0cb;box-shadow:0 5px 18px #23334d24;max-height:43svh}
+.ribbon-panel.has-two-items{flex-basis:calc(2 * var(--tile-width) + var(--tile-gap) + 2 * var(--board-padding) + 2px);width:calc(2 * var(--tile-width) + var(--tile-gap) + 2 * var(--board-padding) + 2px)}
 .ribbon-panel .plate-head{min-height:66px;margin-bottom:12px}
-.ribbon-panel .products{flex:1;min-height:0;margin-top:0;grid-template-rows:minmax(0,1fr)}
-.ribbon-panel .product>.real-thumb,.ribbon-panel .product>svg,.ribbon-panel .product>.booktile{height:100%;min-height:0;aspect-ratio:auto}
-.ribbon-panel .product{display:grid;grid-template-rows:minmax(0,1fr) auto;align-items:stretch;min-height:0;gap:7px}
-@media(max-width:650px){.ribbon-panel.plate{height:min(330px,43svh)}.ribbon-panel .plate-head{min-height:50px;margin-bottom:8px}.product>.real-thumb,.product>svg,.product>.booktile{padding:3px}.ribbon-panel .product{gap:5px}}
-.ribbon-panel.has-three-items .products{flex:0 0 auto;grid-template-rows:auto;align-items:start}
-.ribbon-panel.has-three-items .product{grid-template-rows:auto auto}
-.ribbon-panel.has-three-items .product>.real-thumb,.ribbon-panel.has-three-items .product>svg{height:auto;aspect-ratio:1.91/1;object-fit:contain}
-.ribbon-panel.has-three-items .product>.booktile{height:auto;aspect-ratio:2.4/1}
-.ribbon-panel.has-two-items .product>.real-thumb{width:auto;max-width:100%;height:100%;object-fit:contain;justify-self:center}
+.ribbon-panel .products{flex:0 0 auto;min-height:0;margin-top:0;grid-template-rows:auto;gap:var(--tile-gap);align-items:start}
+.ribbon-panel .product{display:grid;grid-template-rows:auto auto;align-items:stretch;min-height:0;gap:7px}
+.ribbon-panel .product>.real-thumb,.ribbon-panel .product>svg,.ribbon-panel .product>.booktile{width:100%;height:auto;min-height:0;aspect-ratio:1.91/1;object-fit:contain}
+@media(max-width:650px){.ribbon{--board-padding:10px;--tile-gap:7px}.ribbon-panel .plate-head{min-height:50px;margin-bottom:8px}.product>.real-thumb,.product>svg,.product>.booktile{padding:3px}.ribbon-panel .product{gap:5px}}
 .product>strong{text-align:center;width:100%}
 .booktile>span{min-width:0;overflow-wrap:anywhere}
 </style>
@@ -233,7 +229,21 @@ function moveActors(now){
   }
 }
 const train=[];for(let i=0;i<3;i++){let g=new T.Group();scene.add(g);let B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,g);B(4.4,1.55,1.5,0,1.02,0,0xf3eee2);B(4.45,.28,1.53,0,1.9,0,0x587b89);B(4.4,.24,1.53,0,.65,0,0x77a5a2);for(let x of [-1.5,-.5,.5,1.5])for(let z of [-.76,.76])B(.72,.65,.035,x,1.35,z,0x23334d);for(let x of [-1.4,1.4])B(.6,.28,1.25,x,.26,0,0x23334d);if(i===0){B(.04,.65,1.1,2.22,1.35,0,0x23334d);for(let z of [-.48,.48])B(.05,.14,.17,2.24,.85,z,0xe3b45c)}train.push(g)}function moveTrain(now){let x=-40+(now/1000*4.2)%145;train.forEach((g,i)=>{let q=x-i*4.65,a=(q-30)/R,p=bend(q),z=-7.5;g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);g.rotation.y=-a;g.visible=q>-22&&q<81})}
-const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';document.body.append(fixedPlate);const ribbon=document.createElement('div');ribbon.className='ribbon';fixedPlate.append(ribbon);const panels=shops.map((s,i)=>{let panel=document.createElement('div');panel.className='plate ribbon-panel'+(s.items.length===3?' has-three-items':s.items.length===2?' has-two-items':'');panel.innerHTML=`<div class="plate-head"><div><p>${String(i+1).padStart(2,"0")} / ${s.en} — ${s.name}</p><h2>${copies[i]}</h2></div></div><div class="products"></div>`;s.items.forEach((_,j)=>panel.querySelector('.products').append(makeProduct(i,j)));ribbon.append(panel);return panel});let ribbonStep=0,lastRibbon=-1;function measureRibbon(){ribbonStep=panels[0].getBoundingClientRect().width+24;lastRibbon=-1;}function moveRibbon(p){if(p===lastRibbon)return;lastRibbon=p;ribbon.style.transform=`translate3d(${-p/12*ribbonStep}px,0,0)`;}measureRibbon();
+const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';document.body.append(fixedPlate);const ribbon=document.createElement('div');ribbon.className='ribbon';fixedPlate.append(ribbon);const panels=shops.map((s,i)=>{let panel=document.createElement('div');panel.className='plate ribbon-panel'+(s.items.length===3?' has-three-items':s.items.length===2?' has-two-items':'');panel.innerHTML=`<div class="plate-head"><div><p>${String(i+1).padStart(2,"0")} / ${s.en} — ${s.name}</p><h2>${copies[i]}</h2></div></div><div class="products"></div>`;s.items.forEach((_,j)=>panel.querySelector('.products').append(makeProduct(i,j)));ribbon.append(panel);return panel});let ribbonCenters=[],ribbonViewportWidth=0,lastRibbon=-1;
+function measureRibbon(){
+  ribbonCenters=panels.map(panel=>panel.offsetLeft+panel.getBoundingClientRect().width/2);
+  ribbonViewportWidth=document.documentElement.clientWidth;
+  lastRibbon=-1;
+}
+function moveRibbon(p){
+  if(p===lastRibbon)return;
+  lastRibbon=p;
+  const position=Math.max(0,Math.min(p/12,panels.length-1));
+  const index=Math.floor(position),next=Math.min(index+1,panels.length-1);
+  const center=ribbonCenters[index]+(ribbonCenters[next]-ribbonCenters[index])*(position-index);
+  ribbon.style.transform=`translate3d(${ribbonViewportWidth/2-center}px,0,0)`;
+}
+measureRibbon();
 const catalog=document.querySelector('#catalog');shops.forEach((s,i)=>{let h=document.createElement('h3');h.textContent=s.name;catalogItems.append(h);let grid=document.createElement('div');grid.className='products';s.items.forEach((_,j)=>grid.append(makeProduct(i,j)));catalogItems.append(grid)});document.querySelector('#all').onclick=()=>catalog.showModal();catalogClose.onclick=()=>catalog.close();let active=-1,pos=0,zoom=0;const reader=document.querySelector('#book'), volume=document.querySelector('#volume'), folio=document.querySelector('#folio'), prevPage=document.querySelector('#prevPage'), nextPage=document.querySelector('#flip');
 let selected=0,page=0;
 function renderVolume() {
