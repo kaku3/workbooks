@@ -99,3 +99,53 @@ header,header p,.quick a,.quick button{transition:color .8s ease,background-colo
 #guide-speech small:not([hidden]){display:block;margin-top:8px;padding-top:7px;border-top:1px solid #d9dece;font-size:10px;color:#61705e;line-height:1.6}
 #guide-speech{position:fixed;z-index:4;pointer-events:none;background:#fffdf5f5;color:#23334d;border:1px solid #a7b4a5;border-radius:10px;box-shadow:0 3px 12px #17253620;padding:12px 15px;left:50%;top:50%;font-size:13px;line-height:1.7}#guide-speech p{margin:0}#guide-speech::after{content:'';position:absolute;bottom:-7px;left:calc(50% - 6px);width:12px;height:12px;background:#fffdf5;transform:rotate(45deg);border-bottom:1px solid #a7b4a5;border-right:1px solid #a7b4a5}#guide-talk{position:fixed;z-index:3;transform:translateX(-50%);padding:5px 9px;font-size:10px;background:#f8f6f0e8;color:#23334d;border:1px solid #a7b4a5;border-radius:12px}#guide-talk:focus-visible{outline:3px solid #b57a28;outline-offset:3px}#guide-speech[hidden],#guide-talk[hidden]{display:none}
 
+/* A small conversation marker lives above the guide, within a 44px touch target. */
+#guide-talk{width:44px;height:44px;padding:0;border:0;border-radius:4px;background:transparent;color:#344b4b;filter:drop-shadow(0 2px 2px #23334d25)}
+#guide-talk svg{display:block;width:44px;height:44px;overflow:visible}#guide-talk path{fill:#fffdf2;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}#guide-talk circle{fill:currentColor;stroke:none}
+#guide-talk .talk-dot{animation:talk-dot 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}#guide-talk .talk-dot:nth-of-type(2){animation-delay:.18s}#guide-talk .talk-dot:nth-of-type(3){animation-delay:.36s}
+#guide-talk:hover path,#guide-talk:focus-visible path{fill:#ecebdc}#guide-talk[aria-expanded="true"] .talk-dot{animation:none}
+@keyframes talk-dot{0%,65%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){#guide-talk .talk-dot{animation:none;opacity:1}}
+
+/* Printed station signage: a metal frame, numbered facilities and plain rows. */
+#catalog{width:min(800px,94vw);max-width:94vw;height:min(780px,88dvh);max-height:88dvh;padding:0;overflow:hidden;border:6px solid #6b7977;border-radius:0;background:#f5f3e8;color:#304744;box-shadow:0 4px 0 #465854,0 14px 35px #17253635}
+#catalog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}#catalog::backdrop{background:#17253699;backdrop-filter:blur(3px)}
+.catalog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px 18px;border-bottom:2px solid #6b7977;background:#eeeede}
+.catalog-head p{margin:0 0 6px;font-size:9px;letter-spacing:.14em;color:#62766c}.catalog-head h2{margin:0;font-size:clamp(20px,3vw,27px);font-weight:700;letter-spacing:.08em;line-height:1.3}
+#catalogItems{min-height:0;padding:0 24px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.catalog-stop{display:grid;grid-template-columns:152px minmax(0,1fr);gap:18px;padding:20px 0;border-bottom:1px solid #c6cbbd}.catalog-stop:last-child{border-bottom:0}
+#catalog .catalog-stop h3{display:flex;align-items:flex-start;gap:10px;margin:0;padding-top:3px;font-size:14px;line-height:1.5;font-weight:600}.catalog-number{flex:0 0 30px;padding:4px 0;text-align:center;background:#62766c;color:#fffdf2;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}.catalog-stop h3 small{display:block;margin-top:5px;font-size:8px;letter-spacing:.12em;font-weight:400;color:#718077}
+#catalog .products{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}#catalog .product{gap:7px;min-width:0;text-align:center}#catalog .product>strong{font-size:12px;line-height:1.45;overflow-wrap:anywhere}#catalog .product>.real-thumb,#catalog .product>svg,#catalog .product>.booktile{aspect-ratio:1.91/1;border:1px solid #b7c0b3;border-radius:0;box-shadow:none;padding:2px;object-fit:contain}#catalog .progress-badge{font-size:8px;padding:2px 4px;box-shadow:none;border:0}
+:is(#catalog,#park-board,#records,#book) button.round-close{position:relative;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #6b7977;border-radius:50%;background:#f8f6ed;color:#304744;float:none}
+.round-close span::before,.round-close span::after{content:'';position:absolute;left:12px;top:20px;width:18px;height:1.5px;background:currentColor;transform:rotate(45deg)}.round-close span::after{transform:rotate(-45deg)}
+:is(#catalog,#park-board,#records,#book) button.round-close:hover{background:#e6e9dc}:is(#catalog,#park-board,#records,#book) button.round-close:focus-visible{outline:3px solid #b57a28;outline-offset:3px}
+@media(max-width:650px){.catalog-head{padding:16px;gap:10px}.catalog-head h2{font-size:20px;letter-spacing:.04em}.catalog-head p{font-size:8px;letter-spacing:.08em}#catalogItems{padding:0 16px;scrollbar-gutter:auto}.catalog-stop{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 0}#catalog .catalog-stop h3{align-items:center;font-size:13px;padding:0}.catalog-stop h3>span:last-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px}.catalog-stop h3 small{margin:0}#catalog .products{gap:9px}#catalog .product>strong{font-size:10px}#catalog .progress-badge{top:3px;right:3px;font-size:7px}}
+
+/* Park notices are paper sheets pinned to a cork board inside a wooden frame. */
+#park-board{width:min(880px,94vw);max-width:94vw;height:min(820px,90dvh);max-height:90dvh;padding:0;overflow:hidden;border:9px solid #78654c;border-radius:2px;background:#b7a17c;color:#3f463c;box-shadow:0 4px 0 #5f513e,0 15px 38px #17253640}
+#park-board[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.park-board-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 20px;background:repeating-linear-gradient(0deg,#ffffff04 0 2px,#00000005 2px 4px),#8c785b;border-bottom:3px solid #756149}
+.park-board-head h2{position:relative;margin:0;padding:7px 27px;background:#eee5cb;box-shadow:0 1px 2px #352d252f;font:bold 24px/1.4 serif;letter-spacing:.16em;color:#425044}
+.park-board-head h2::before,.park-board-head h2::after{content:'';position:absolute;top:calc(50% - 2px);left:9px;width:4px;height:4px;border-radius:50%;background:#9b9786;box-shadow:0 1px 1px #5c574d55}.park-board-head h2::after{left:auto;right:9px}
+.park-notices{min-height:0;padding:25px 22px 20px;overflow:auto;overscroll-behavior:contain;background-image:radial-gradient(#59482b17 .7px,transparent .9px),radial-gradient(#f4e4c63b .8px,transparent 1px);background-size:7px 9px,11px 7px;background-position:0 0,3px 4px}
+.notice-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start;gap:22px}
+.notice-paper{position:relative;min-width:0;padding:24px 20px 18px;background:#fffdf3;border:1px solid #e6ddc7;box-shadow:1px 3px 3px #4e402535}
+.notice-paper::before{content:'';position:absolute;z-index:1;top:-8px;left:calc(50% - 28px);width:56px;height:17px;background:#e8d9adc7;box-shadow:0 1px 0 #9d8c5b28;transform:rotate(-3deg);pointer-events:none}
+#park-board .calendar-overview{display:grid;grid-template-columns:minmax(0,1fr);gap:23px}
+.notice-current{background:#f6f5e5}.notice-upcoming::before{left:calc(50% - 4px);width:8px;height:8px;top:7px;border-radius:50%;background:#a5684f;box-shadow:0 1px 2px #4a362b66;transform:none}
+#park-board .notice-paper>h3{margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid #b5bda9;font:bold 18px/1.5 serif;letter-spacing:.08em}
+#park-board #calendar-date{margin:0;color:#777969;font-size:10px;line-height:1.6}
+#park-board .calendar-toolbar{gap:5px;margin:9px 0 0}#park-board .calendar-toolbar h3{margin:0;font:600 22px/1.4 serif;letter-spacing:.04em}
+#park-board .calendar-toolbar button{min-width:30px;min-height:40px;padding:4px;background:transparent;border:0;border-radius:0;font-size:23px;color:#59664f}#park-board #calendar-today{min-width:38px;font-size:10px;text-decoration:underline;text-underline-offset:4px}
+#park-board .calendar-legend{display:flex;flex-wrap:wrap;gap:4px 13px;margin:8px 0;font-size:9px!important;color:#70755c}
+#park-board .calendar-month-body{display:block}#calendar-grid{gap:0;border-top:1px solid #a9b39e}.calendar-weekday{font-size:10px;padding:8px 0}
+#park-board .calendar-day{min-height:44px;padding:4px 1px 12px;border:0;border-bottom:1px solid #dddcc9;border-radius:0;background:transparent;font-size:12px;color:#47513e}
+#park-board .calendar-day[aria-pressed="true"]{background:#eee4cc66;border:0;border-radius:50%;box-shadow:inset 0 0 0 1px #a76951;color:#874b37}
+#park-board #calendar-selection{margin-top:19px;padding-top:15px;border-top:1px dashed #b8b7a3}#park-board #calendar-selection>h3{margin:0 0 10px;font:600 14px/1.6 serif}
+#park-board .calendar-entry{padding:0;margin:13px 0 0;border:0;border-radius:0;background:transparent;box-shadow:none}#park-board .calendar-entry+.calendar-entry{padding-top:14px;border-top:1px dashed #c4c3ad}
+#park-board .calendar-kind{display:block;font-size:9px;letter-spacing:.05em;color:#6f775f}#park-board .calendar-entry h4{font:bold 17px/1.6 serif;margin:4px 0;color:#3f503f}#park-board .calendar-entry p{font-size:12px;line-height:1.9;margin:6px 0}#park-board .calendar-entry .calendar-when{font-size:10px;color:#7c7057}
+#park-board .calendar-empty{margin:8px 0 0;font-size:12px;color:#757560}.notice-news{margin-top:24px;background:#f3edce}#park-board .notice-news>h3{font-size:16px}
+.notice-directory{margin-top:19px;text-align:right}#park-board #park-catalog-open{min-height:44px;margin:0;padding:8px 16px;border:0;border-radius:0;background:#eee7cd;color:#43553e;font-size:12px;text-decoration:underline;text-underline-offset:5px;box-shadow:1px 2px 2px #4e402530}
+#park-board #calendar-status:not([hidden]){margin:0 0 18px;padding:12px;background:#f8edcc;border:1px solid #e8d7ae;color:#685c3e}#park-board #calendar-retry{margin-bottom:18px;background:#f8edcc;border-color:#c6b58d}
+@media(max-width:650px){#park-board{border-width:7px}.park-board-head{padding:10px 12px}.park-board-head h2{font-size:20px;padding:6px 22px;letter-spacing:.1em}.park-notices{padding:22px 13px 16px}.notice-layout{grid-template-columns:minmax(0,1fr);gap:24px}.notice-paper{padding:23px 15px 17px}#park-board .calendar-toolbar h3{font-size:22px}#park-board .calendar-overview{gap:24px}.notice-news{margin-top:24px}}
+

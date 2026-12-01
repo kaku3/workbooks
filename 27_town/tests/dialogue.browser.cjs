@@ -31,6 +31,9 @@ const server=http.createServer((request,response)=>{
       assert((await state()).speech.text.length>0);
       assert.equal(await page.evaluate(()=>localStorage.getItem('workbooks-town:visit-v1')),null);
       assert.equal(await page.$eval('#guide-speech',node=>getComputedStyle(node).pointerEvents),'none');
+      assert.equal(await page.$eval('#guide-talk',node=>node.getAttribute('aria-expanded')),'true');
+      assert.equal(await page.$$eval('#guide-talk .talk-dot',nodes=>nodes.length),3);
+      assert(await page.$eval('#guide-talk',node=>!!node.getAttribute('aria-label')));
       await page.screenshot({path:path.join(os.tmpdir(),`town-greeting-${viewport.width}.png`)});
       await page.click('[data-destination="WORKSHOP"]');
       await page.waitForFunction(()=>!window.workbooksTownDebug.state().speech.visible);await settle();
@@ -42,6 +45,7 @@ const server=http.createServer((request,response)=>{
       await page.click('#all');await page.waitForFunction(()=>!window.workbooksTownDebug.state().speech.visible);
       await page.keyboard.press('Escape');
       await page.click('#guide-talk');await page.waitForFunction(()=>!window.workbooksTownDebug.state().speech.visible,{timeout:9000});
+      assert.equal(await page.$eval('#guide-talk',node=>node.getAttribute('aria-expanded')),'false');
       const point=await page.evaluate(()=>window.workbooksTownDebug.projectGuide());await page.mouse.click(point.x,point.y);
       assert.equal((await state()).speech.visible,true);
       console.log('PASS:',viewport.width,'greeting, movement dismissal, repeat click, dialog, timeout, viewport bounds');

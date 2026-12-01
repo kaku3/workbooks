@@ -20,6 +20,19 @@ const server=http.createServer((request,response)=>{
       await page.setViewport({width,height:900});await page.goto(base,{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>window.workbooksTownDebug?.metrics.readyMs>0);
       await page.addStyleTag({content:'#town-time-controls,#town-metrics{visibility:hidden!important}'});
+      assert.equal((await state()).population.buses,1);
+      const bus=(await state()).traffic.vehicles.find(vehicle=>vehicle.type==='bus');assert.equal(bus.halfLength,2.35);
+      await page.waitForFunction(x=>Math.abs(window.workbooksTownDebug.state().traffic.vehicles.find(vehicle=>vehicle.type==='bus').x-x)>.05,{},bus.x);
+      await page.screenshot({path:path.join(os.tmpdir(),`town-bus-${width}.png`)});
+      await page.click('[data-destination="CAFE"]');await page.waitForFunction(()=>Math.abs(window.workbooksTownDebug.state().position-24)<.01);
+      assert.equal((await state()).streetLife.terrace.people,2);
+      await page.waitForFunction(()=>window.workbooksTownDebug.state().streetLife.terrace.lifts.some(lift=>lift>.1));
+      await page.screenshot({path:path.join(os.tmpdir(),`town-coffee-cat-${width}.png`)});
+      const cat=(await state()).streetLife.cat;
+      await page.waitForFunction(z=>Math.abs(window.workbooksTownDebug.state().streetLife.cat.z-z)>.01,{},cat.z);
+      assert((await state()).streetLife.cat.z>=-4.4&&(await state()).streetLife.cat.z<=2.351);
+      await preview('2027-01-04T19:00');assert.equal((await state()).streetLife.terrace.people,0);
+      await preview('2027-01-04T11:59');assert.equal((await state()).streetLife.terrace.people,2);
       await page.click('[data-destination="PARK"]');await page.waitForFunction(()=>Math.abs(window.workbooksTownDebug.state().position-48)<.01);
       assert((await state()).parks.every(park=>park.lunch===0&&park.seated===2));
       await preview('2027-01-04T12:00');assert((await state()).parks.every(park=>park.lunch===2&&park.seated===2));
@@ -38,6 +51,7 @@ const server=http.createServer((request,response)=>{
       await page.screenshot({path:path.join(os.tmpdir(),`town-right-crossing-${width}.png`)});
       assert.equal((await state()).lighting.lights,2);
       console.log('PASS:',width,'lunch, quiet hours, seasonal wardrobe, reused materials and unchanged lights');
+      console.log('PASS:',width,'moving bus, coffee drinkers, alley cat patrol and terrace schedule');
     }
     const reduced=await browser.newPage();reduced.on('pageerror',error=>errors.push(String(error)));
     await reduced.evaluateOnNewDocument(()=>{const original=matchMedia.bind(window);window.matchMedia=query=>{const value=original(query);if(query.includes('prefers-reduced-motion: reduce'))Object.defineProperty(value,'matches',{value:true});return value;};});
@@ -45,6 +59,10 @@ const server=http.createServer((request,response)=>{
     await reduced.evaluate(()=>window.workbooksTownDebug.setTime('2027-07-05T12:00'));
     await reduced.waitForFunction(()=>window.workbooksTownDebug.state().parks.every(park=>park.lunch===2));
     assert.equal(await reduced.evaluate(()=>window.workbooksTownDebug.state().guide.wardrobe),'summer');
+    const frozen=await reduced.evaluate(()=>window.workbooksTownDebug.state().streetLife);
+    await reduced.evaluate(()=>window.workbooksTownDebug.setTime('2027-07-05T12:01'));
+    await reduced.waitForFunction(()=>window.workbooksTownDebug.state().time.date===new Date('2027-07-05T12:01').toISOString());
+    assert.deepEqual(await reduced.evaluate(()=>window.workbooksTownDebug.state().streetLife),frozen);
     const device=await browser.newPage();device.on('pageerror',error=>errors.push(String(error)));
     await device.evaluateOnNewDocument(()=>{
       const OriginalDate=Date;window.lifeTestDate='2027-07-05T11:59:00';

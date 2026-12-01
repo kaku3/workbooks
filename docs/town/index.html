@@ -12,25 +12,38 @@
 <div id="walkHint">← SWIPE / SCROLL →</div>
 <div id="park-tools" hidden><button id="park-board-open" type="button">公園だより</button></div>
 <dialog id="park-board" aria-labelledby="park-board-title">
-  <div class="records-head"><h2 id="park-board-title">公園だより</h2><button id="park-board-close" type="button">閉じる ×</button></div>
-  <p id="calendar-date"></p><p id="calendar-status" role="status"></p><button id="calendar-retry" type="button" hidden>もう一度読み込む</button>
-  <div class="calendar-overview"><div><h3>いまの広場</h3><div id="calendar-active"></div></div><div><h3>次の催し</h3><div id="calendar-upcoming"></div></div></div>
-  <div class="calendar-toolbar"><button id="calendar-prev" type="button" aria-label="前の月">‹</button><h3 id="calendar-month" aria-live="polite"></h3><button id="calendar-next" type="button" aria-label="次の月">›</button><button id="calendar-today" type="button">今日</button></div>
-  <p class="calendar-legend"><span>● 街の催し</span><span>◆ 教材のお知らせ</span></p>
-  <div class="calendar-month-body"><div id="calendar-grid" aria-label="日付を選ぶカレンダー"></div><div id="calendar-selection" aria-live="polite"></div></div>
-  <h3>教材のお知らせ</h3><div id="calendar-updates"></div>
-  <button id="park-catalog-open" type="button">教材一覧を見る</button>
+  <div class="park-board-head"><h2 id="park-board-title">公園だより</h2><button id="park-board-close" class="round-close" type="button" aria-label="閉じる" title="閉じる"><span aria-hidden="true"></span></button></div>
+  <div class="park-notices">
+    <p id="calendar-status" role="status" hidden></p><button id="calendar-retry" type="button" hidden>もう一度読み込む</button>
+    <div class="notice-layout">
+      <div class="notice-paper notice-calendar">
+        <p id="calendar-date"></p>
+        <div class="calendar-toolbar"><button id="calendar-prev" type="button" aria-label="前の月">‹</button><h3 id="calendar-month" aria-live="polite"></h3><button id="calendar-next" type="button" aria-label="次の月">›</button><button id="calendar-today" type="button">今日</button></div>
+        <p class="calendar-legend"><span>● 街の催し</span><span>◆ 教材のお知らせ</span></p>
+        <div class="calendar-month-body"><div id="calendar-grid" aria-label="日付を選ぶカレンダー"></div><div id="calendar-selection" aria-live="polite"></div></div>
+      </div>
+      <div class="calendar-overview">
+        <div class="notice-paper notice-current"><h3>いまの広場</h3><div id="calendar-active"></div></div>
+        <div class="notice-paper notice-upcoming"><h3>次の催し</h3><div id="calendar-upcoming"></div></div>
+      </div>
+    </div>
+    <div class="notice-paper notice-news"><h3>教材のお知らせ</h3><div id="calendar-updates"></div></div>
+    <div class="notice-directory"><button id="park-catalog-open" type="button">教材一覧を見る</button></div>
+  </div>
 </dialog>
 <noscript><p class="fallback">街の散策にはJavaScriptが必要です。<a href="../index.html">通常版を開く</a></p></noscript>
-<dialog id="catalog"><button id="catalogClose">閉じる ×</button><h2>商店街の案内板</h2><div id="catalogItems"></div></dialog>
+<dialog id="catalog" aria-labelledby="catalog-title">
+  <div class="catalog-head"><div><p>WORKBOOKS TOWN / 商店街案内</p><h2 id="catalog-title">商店街の案内板</h2></div><button id="catalogClose" class="round-close" type="button" aria-label="閉じる" title="閉じる"><span aria-hidden="true"></span></button></div>
+  <div id="catalogItems"></div>
+</dialog>
 <dialog id="records" aria-labelledby="records-title">
-  <div class="records-head"><h2 id="records-title">学習記録</h2><div><button id="records-refresh" type="button">更新</button><button id="records-close" type="button">閉じる ×</button></div></div>
+  <div class="records-head"><h2 id="records-title">学習記録</h2><div><button id="records-refresh" type="button">更新</button><button id="records-close" class="round-close" type="button" aria-label="閉じる" title="閉じる"><span aria-hidden="true"></span></button></div></div>
   <p id="records-summary"></p>
   <div id="records-resume" hidden></div>
   <div id="records-list"></div>
   <p class="record-note">記録はこのブラウザ内に保存されています。別の端末とは自動同期しません。保存されていない日時やプレイ結果は未記録として表示しています。</p>
 </dialog>
-<dialog id="book" aria-label="うんちく書房"><div class="readerbar"><span>WORKBOOKS PRESS / うんちく書房</span><button id="shut">閉じる ×</button></div><div id="volume"></div><div class="readerbar"><button id="prevPage">← 前へ</button><span id="folio" aria-live="polite"></span><button id="flip">次へ →</button></div></dialog>
+<dialog id="book" aria-label="うんちく書房"><div class="readerbar"><span>WORKBOOKS PRESS / うんちく書房</span><button id="shut" class="round-close" type="button" aria-label="閉じる" title="閉じる"><span aria-hidden="true"></span></button></div><div id="volume"></div><div class="readerbar"><button id="prevPage">← 前へ</button><span id="folio" aria-live="polite"></span><button id="flip">次へ →</button></div></dialog>
 
 
 <script src="../assets/content-data.js"></script>

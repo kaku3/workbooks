@@ -55,7 +55,18 @@ function moveRibbon(p){
   ribbon.style.transform=`translate3d(${ribbonViewportWidth/2-center}px,0,0)`;
 }
 measureRibbon();
-const catalog=document.querySelector('#catalog');shops.forEach((s,i)=>{if(!s.items.length)return;let h=document.createElement('h3');h.textContent=s.name;catalogItems.append(h);let grid=document.createElement('div');grid.className='products';s.items.forEach((_,j)=>grid.append(makeProduct(i,j)));catalogItems.append(grid)});document.querySelector('#all').onclick=()=>catalog.showModal();catalogClose.onclick=()=>catalog.close();return {fixedPlate,measureRibbon,moveRibbon,openParkBoard,
+const catalog=document.querySelector('#catalog');
+shops.forEach((shop,index)=>{
+  if(!shop.items.length)return;
+  const stop=document.createElement('div');stop.className='catalog-stop';stop.setAttribute('role','group');
+  const heading=document.createElement('h3');heading.id=`catalog-stop-${index}`;stop.setAttribute('aria-labelledby',heading.id);
+  const number=document.createElement('span');number.className='catalog-number';number.textContent=String(index+1).padStart(2,'0');
+  const label=document.createElement('span');label.textContent=shop.name;
+  const english=document.createElement('small');english.textContent=shop.en;label.append(english);heading.append(number,label);
+  const grid=document.createElement('div');grid.className='products';shop.items.forEach((_,item)=>grid.append(makeProduct(index,item)));
+  stop.append(heading,grid);catalogItems.append(stop);
+});
+document.querySelector('#all').onclick=()=>catalog.showModal();catalogClose.onclick=()=>catalog.close();return {fixedPlate,measureRibbon,moveRibbon,openParkBoard,
  update(position,moving){
   moveRibbon(position);
   if(moving!==lastMoving){fixedPlate.classList.toggle('is-travelling',moving);lastMoving=moving;}

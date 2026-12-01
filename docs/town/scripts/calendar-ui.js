@@ -105,5 +105,5 @@ export function createCalendarPortal(time,content,contentURL){
     if(followToday){displayed=monthRange(snapshot.date).start;selected=dayKey(snapshot.date);}
     render();
   });
-  return {service,prepareOpen(){displayed=monthRange(service.read().date).start;selected=dayKey(service.read().date);followToday=true;render();dialog.scrollTop=0;}};
+  return {service,prepareOpen(){displayed=monthRange(service.read().date).start;selected=dayKey(service.read().date);followToday=true;render();dialog.scrollTop=0;dialog.querySelector('.park-notices').scrollTop=0;}};
 }

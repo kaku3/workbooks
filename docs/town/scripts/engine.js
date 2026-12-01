@@ -8,6 +8,7 @@ import {createDiagnostics} from './diagnostics.js';
 import {createLighting} from './lighting.js';
 import {createEventDecorations} from './event-decorations.js';
 import {createGuideSpeech} from './guide-speech.js';
+import {createStreetLife} from './street-life.js';
 
 export function startTown(shops, ui, time, calendar) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,6 +28,7 @@ export function startTown(shops, ui, time, calendar) {
   const resources = createResources(T, scene);
   const town = createTown(T, scene, sun, shops, resources);
   const traffic = createTraffic(T, scene, resources, town);
+  const streetLife=createStreetLife(T,scene,resources,town,shops);
   const lighting = createLighting(T, scene, hemisphere, sun, resources, town, shops, time.read().lighting);
   const guide = createGuide(T, scene, resources, town, camera, reduced);
   const diagnostics = createDiagnostics(renderer);
@@ -116,6 +118,7 @@ export function startTown(shops, ui, time, calendar) {
     speech.update({travelling:moving,events:decorations.snapshot().active.map(id=>id.split(':')[0]),
       point:{x:(guidePoint.x+1)*width/2,y:(1-guidePoint.y)*height/2,z:guidePoint.z},width,height});
     for (const park of town.parks) park.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
+    streetLife.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
     renderer.render(scene, camera);
     diagnostics.frame(now);
     dirty = false;
@@ -136,6 +139,7 @@ export function startTown(shops, ui, time, calendar) {
         resources:{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
         time:{date:time.read().date.toISOString(),source:time.read().source},lighting:lighting.snapshot(),
         clocks:town.clocks.map(clock=>clock.snapshot()),population:traffic.population(),parks:town.parks.map(park=>park.life()),
+        traffic:traffic.snapshot(),streetLife:streetLife.snapshot(),
         calendar:{status:calendar.read().status,active:calendar.read().active.map(item=>item.id),upcoming:calendar.read().upcoming.map(item=>item.id),decorations:decorations.snapshot()}}),
       projectShop: index => {
         const point = town.groups[index].localToWorld(new T.Vector3(0, 2, 2.5)).project(camera);

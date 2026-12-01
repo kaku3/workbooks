@@ -1,3 +1,5 @@
+import {advanceVehicle} from './vehicle-motion.js';
+import {walkingLane} from './life.js';
 function signalLight(now){const phase=(now/1000)%15;return phase<7?0:phase<9?1:2;}
 export function actorVisibility(current,desired,initialized,inView){return !initialized||!inView?desired:current;}
 
@@ -15,7 +17,29 @@ function actor(kind,i){
   scene.add(g);
   const c=[0xe38e75,0x77b6b2,0xe3b45c,0x23334d][i%4];
   const B=(w,h,d,x,y,z,col)=>box(w,h,d,x,y,z,col,g);
-  if(kind==='car'){
+  if(kind==='bus'){
+    g.name='town-bus';g.userData.vehicleType='bus';
+    B(4.7,1.45,1.3,0,1.02,0,0xf3eee2);
+    B(4.72,.28,1.32,0,.65,0,0x587b89);
+    B(4.5,.12,1.26,0,1.8,0,0x587b89);
+    for(const side of [-1,1]){
+      for(let n=0;n<5;n++)B(.53,.55,.025,-1.7+n*.7,1.34,side*.66,0x83a9b5);
+      B(.56,1.12,.03,1.85,1.03,side*.666,0x23334d);
+      B(.42,.5,.04,1.85,1.3,side*.687,0x83a9b5);
+      for(const x of [-1.5,1.45]){
+        const wheel=mesh(new T.CylinderGeometry(.29,.29,.16,12),0x23334d,x,.31,side*.63,g);wheel.rotation.x=Math.PI/2;
+      }
+      B(.03,.18,.2,2.36,.66,side*.43,0xffedac);
+    }
+    B(.03,.65,1.08,2.36,1.26,0,0x83a9b5);
+    B(.035,.2,.65,2.38,1.68,0,0xe3b45c);
+    // Repeated windows and wheels share one draw call per geometry/material.
+    const batches=new Map();for(const item of g.children){const key=item.geometry.uuid+'/'+item.material.uuid;if(!batches.has(key))batches.set(key,[]);batches.get(key).push(item);}
+    for(const items of batches.values())if(items.length>1){
+      const instance=new T.InstancedMesh(items[0].geometry,items[0].material,items.length);
+      items.forEach((item,index)=>{item.updateMatrix();instance.setMatrixAt(index,item.matrix);g.remove(item);});g.add(instance);
+    }
+  }else if(kind==='car'){
     const truck=i===1||i===4;
     g.userData.vehicleType=truck?'kei-truck':'car';
     if(truck){
@@ -49,38 +73,27 @@ function actor(kind,i){
     g.userData.legs=[B(.12,.38,.13,-.09,.25,0,0x23334d),B(.12,.38,.13,.09,.25,0,0x23334d)];
   }
   const offset=(i+.5)/(kind==='car'?vehicleCount:pedestrianCount)*roadLength;
-  actors.push({g,kind,i,x:i%2?roadStart+offset:roadEnd-offset});
+  actors.push({g,kind,i,halfLength:kind==='bus'?2.35:1.05,x:kind==='bus'?-8:i%2?roadStart+offset:roadEnd-offset});
 }
 for(let i=0;i<vehicleCount;i++)actor('car',i);for(let i=0;i<pedestrianCount;i++)actor('person',i);
-// Stop the car's nose before the crossing; cars already past the line clear it.
-function nextCarPosition(x,dir,distance,light,leaderGap=Infinity){
-  let travel=Math.min(distance,Math.max(0,leaderGap-3));
-  if(light!==0){
-    for(const crossing of crossings){
-      const stop=crossing-dir*2.5;
-      const gap=(stop-x)*dir;
-      if(gap>=-0.0001)travel=Math.min(travel,Math.max(0,gap));
-    }
-  }
-  return x+dir*travel;
-}
+actor('bus',5);
 let lastActorTime=null;
 function moveActors(now,population={cars:1,people:1},onScreen=()=>false){
   const t=now/1000;
   const dt=lastActorTime===null?0:Math.max(0,Math.min((now-lastActorTime)/1000,.1));
   lastActorTime=now;
-  const cars=actors.filter(actor=>actor.kind==='car'&&actor.g.visible);
+  const cars=actors.filter(actor=>actor.kind!=='person'&&actor.g.visible);
   for(const actor of actors){
-    const {g,kind,i}=actor,car=kind==='car',dir=i%2?1:-1;
+    const {g,kind,i}=actor,car=kind!=='person',dir=i%2?1:-1;
     let x;
     if(car){
-      let leaderGap=Infinity;
+      let leaderGap=Infinity,leaderHalfLength=1.05;
       for(const other of cars){
         if(other===actor||other.i%2!==i%2)continue;
         const gap=((other.x-actor.x)*dir+roadLength)%roadLength;
-        leaderGap=Math.min(leaderGap,gap);
+        if(gap<leaderGap){leaderGap=gap;leaderHalfLength=other.halfLength;}
       }
-      actor.x=nextCarPosition(actor.x,dir,dt*2.8,signalLight(now),leaderGap);
+      actor.x=advanceVehicle(actor.x,dir,dt*2.8,signalLight(now),crossings,actor.halfLength,leaderGap,leaderHalfLength);
       if(actor.x>roadEnd)actor.x-=roadLength;
       if(actor.x<roadStart)actor.x+=roadLength;
       x=actor.x;
@@ -90,10 +103,11 @@ function moveActors(now,population={cars:1,people:1},onScreen=()=>false){
       if(actor.x<roadStart)actor.x+=roadLength;
       x=actor.x;
     }
-    const z=car?(dir>0?6:8.2):(i%3===0?4.15:3.05);
+    // Pass on the building side of the cafe terrace instead of through its chairs.
+    const z=car?(dir>0?6:8.2):walkingLane(x,i%3===0?4.15:3.05);
     const a=(x-30)/R,p=bend(x);
     g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);
-    const desired=car?i<Math.max(1,Math.ceil(vehicleCount*population.cars)):i<Math.max(1,Math.ceil(pedestrianCount*population.people));
+    const desired=kind==='bus'||(car?i<Math.max(1,Math.ceil(vehicleCount*population.cars)):i<Math.max(1,Math.ceil(pedestrianCount*population.people)));
     // Density changes take effect offscreen, so people and cars do not pop into view.
     g.visible=actorVisibility(g.visible,desired,!!actor.densityInitialized,onScreen(g.position));
     actor.densityInitialized=true;
@@ -103,6 +117,7 @@ function moveActors(now,population={cars:1,people:1},onScreen=()=>false){
 }
 const train=[];for(let i=0;i<3;i++){let g=new T.Group();scene.add(g);let B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,g);B(4.4,1.55,1.5,0,1.02,0,0xf3eee2);B(4.45,.28,1.53,0,1.9,0,0x587b89);B(4.4,.24,1.53,0,.65,0,0x77a5a2);for(let x of [-1.5,-.5,.5,1.5])for(let z of [-.76,.76])B(.72,.65,.035,x,1.35,z,0x23334d);for(let x of [-1.4,1.4])B(.6,.28,1.25,x,.26,0,0x23334d);if(i===0){B(.04,.65,1.1,2.22,1.35,0,0x23334d);for(let z of [-.48,.48])B(.05,.14,.17,2.24,.85,z,0xe3b45c)}train.push(g)}function moveTrain(now){let x=roadStart-15+(now/1000*4.2)%(roadLength+30);train.forEach((g,i)=>{let q=x-i*4.65,a=(q-30)/R,p=bend(q),z=-7.5;g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);g.rotation.y=-a;g.visible=true})}
 
-return {moveActors,moveTrain,actors,population:()=>({cars:actors.filter(actor=>actor.kind==='car'&&actor.g.visible).length,
+return {moveActors,moveTrain,actors,snapshot:()=>({signal:signalLight(lastActorTime??0),vehicles:actors.filter(actor=>actor.kind!=='person').map(actor=>({type:actor.kind,x:actor.x,direction:actor.i%2?1:-1,halfLength:actor.halfLength,visible:actor.g.visible}))}),
+  population:()=>({cars:actors.filter(actor=>actor.kind==='car'&&actor.g.visible).length,buses:actors.filter(actor=>actor.kind==='bus'&&actor.g.visible).length,
   people:actors.filter(actor=>actor.kind==='person'&&actor.g.visible).length})};
 }

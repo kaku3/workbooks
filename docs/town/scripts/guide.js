@@ -1,4 +1,4 @@
-import {wardrobeAt} from './life.js';
+import {wardrobeAt,walkingLane} from './life.js';
 
 export function createGuide(T, scene, resources, town, camera, reduced) {
   const {box, mesh} = resources;
@@ -56,7 +56,8 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
   instructions.renderOrder = 5;
   instructions.name = 'station-instructions';
   const anchor = town.bend(1.6), angle = (1.6 - 30) / town.R;
-  instructions.position.set(anchor.x - Math.sin(angle) * 3.65, 2.65, anchor.z + Math.cos(angle) * 3.65);
+  // Leave room for the conversation marker above the guide's head.
+  instructions.position.set(anchor.x - Math.sin(angle) * 3.65, 4.25, anchor.z + Math.cos(angle) * 3.65);
   scene.add(instructions);
   const targets = [];
   root.traverse(object => { if (object.isMesh) targets.push(object); });
@@ -88,7 +89,7 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
       x = reduced.matches ? target : x + travel;
       const walking = !reduced.matches && Math.abs(distance) > .03;
       lastSpeed = walking ? speed : 0;
-      const angle = (x - 30) / town.R, point = town.bend(x), lane = 3.65;
+      const angle = (x - 30) / town.R, point = town.bend(x), lane = walkingLane(x,3.65);
       root.position.set(point.x - Math.sin(angle) * lane, .15, point.z + Math.cos(angle) * lane);
       root.rotation.y = walking ? -angle + (distance > 0 ? Math.PI / 2 : -Math.PI / 2) :
         Math.atan2(camera.position.x - root.position.x, camera.position.z - root.position.z);
