@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "id": "winter-lights",
+      "title": "冬の灯り",
+      "description": "広場に小さなツリーを飾ります。夜は暖かな灯りを楽しめます。",
+      "kind": "seasonal",
+      "schedule": { "type": "annual", "start": "12-01", "end": "12-25" },
+      "model": "winter-tree"
+    },
+    {
+      "id": "new-year",
+      "title": "まちのお正月",
+      "description": "広場に門松を並べて、新しい年を迎えます。",
+      "kind": "seasonal",
+      "schedule": { "type": "annual", "start": "01-01", "end": "01-07" },
+      "model": "new-year"
+    },
+    {
+      "id": "spring-blossoms",
+      "title": "広場のお花見",
+      "description": "広場に桜の木と小さな花見の席を用意します。春の寄り道をどうぞ。",
+      "kind": "seasonal",
+      "schedule": { "type": "annual", "start": "04-01", "end": "04-20" },
+      "model": "blossoms"
+    },
+    {
+      "id": "autumn-colors",
+      "title": "広場の秋だより",
+      "description": "赤や黄色の木と落ち葉が広場を彩ります。ゆっくり秋の散歩を楽しめます。",
+      "kind": "seasonal",
+      "schedule": { "type": "annual", "start": "11-01", "end": "11-30" },
+      "model": "autumn"
+    },
+    {
+      "id": "sunday-market",
+      "title": "日曜の小さな市",
+      "description": "日曜日の午前中、広場に小さなお店が並びます。",
+      "kind": "community",
+      "schedule": { "type": "weekly", "weekday": 0, "start": "09:00", "end": "12:00" },
+      "model": "market"
+    }
+  ],
+  "updates": []
+}

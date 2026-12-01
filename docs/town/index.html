@@ -1,346 +1,39 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WORKBOOKS TOWN</title><style>*{box-sizing:border-box}body{margin:0;background:#dcd9bf;color:#403d32;font-family:system-ui,sans-serif}canvas{position:fixed;inset:0;display:block}header{position:fixed;top:20px;left:24px;z-index:2;pointer-events:none}header b{letter-spacing:.18em}header p{font-size:12px}main{position:relative;pointer-events:none}section{height:100vh;display:flex;align-items:flex-end;justify-content:center;padding:0 16px 6vh}.plate{pointer-events:auto;background:#fff9e8ed;border:1px solid #b7ab8e;border-radius:5px;padding:14px 22px;text-align:center;box-shadow:0 5px 20px #55462a15;max-width:95vw}.plate h2{margin:3px;font-size:22px}.plate p{margin:5px;font-size:13px}button,a{font:inherit;color:inherit}button{cursor:pointer;background:#596c59;color:#fff9e8;border:0;padding:9px 18px;border-radius:4px}nav{position:fixed;right:15px;top:20px;z-index:3;display:flex;gap:4px}nav button{padding:7px;font-size:11px}#inside{position:fixed;inset:0;z-index:5;display:none;pointer-events:none}#inside.open{display:block}#back{position:absolute;top:20px;left:20px;pointer-events:auto}#shelf{position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);width:min(700px,94vw);background:#fff9e8ed;padding:14px;border-radius:6px;pointer-events:auto}#shelf h2{margin:0 0 8px}#items{display:flex;flex-wrap:wrap;gap:8px}#items a,#items button{background:#e3d6b9;color:#403d32;padding:9px;text-decoration:none;border-radius:3px;font-size:13px}dialog{background:#fff4d8;border:1px solid #a38d6b;padding:25px;width:min(520px,90vw)}dialog::backdrop{background:#302a2499}@media(max-width:600px){header{top:12px;left:12px}nav{top:75px;right:8px}.plate h2{font-size:19px}.plate{padding:10px 14px}}
-header{pointer-events:auto}header p{margin:5px 0}.quick{display:flex;gap:8px;margin-top:8px}.quick a,.quick button{font-size:12px;background:#fff9e8e8;color:#403d32;padding:6px 10px;border:1px solid #b7ab8e;border-radius:4px;text-decoration:none}.plate{width:min(760px,96vw);text-align:left;padding:15px 20px}.plate-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.plate-head button{white-space:nowrap;font-size:12px}.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px}.product{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-decoration:none;background:#f0e7cf;color:#403d32;border:1px solid #d4c5a6;border-radius:4px;padding:10px;text-align:left;font-size:13px;min-height:65px}.product:hover{background:#e5d6af}.product small{font-size:11px;color:#596c59}.product strong{font-size:14px}.plate p{margin:4px 0}.plate h2{margin:0}nav button.active{background:#a36b49}#catalog{max-height:85vh;overflow:auto}#catalog h3{margin-bottom:4px}#catalog .products{margin-bottom:16px}#catalogClose{float:right}#walkHint{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;white-space:nowrap;pointer-events:none}body.in-shop main,body.in-shop #walkHint,body.in-shop header,body.in-shop nav{visibility:hidden}@media(max-width:600px){section{padding:0 8px 4vh}.plate{padding:10px}.products{grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:5px}.product{padding:7px;min-height:54px}.product strong{font-size:12px}.plate-head button{padding:7px}.plate p{font-size:11px}nav{top:100px;left:12px;right:auto}header p{margin:2px 0}}
-section{height:var(--step,100svh)}html{overflow-anchor:none;scroll-behavior:auto}body{overflow-anchor:none}.plate{background:#fff9e8f5;border-radius:10px;box-shadow:0 8px 28px #55462a22}.product{transition:background .15s,transform .15s}.product:hover{transform:translateY(-2px)}header b{font-size:18px}#walkHint{background:#fff9e8cc;padding:3px 12px;border-radius:20px} @media(max-width:600px){header b{font-size:15px}.plate{border-radius:8px}nav{top:92px}} section .plate{visibility:hidden}#fixedPlate{position:fixed;bottom:4vh;left:50%;transform:translateX(-50%);z-index:2;max-height:38svh;overflow:auto}body.in-shop #fixedPlate{display:none}@media(max-width:600px){nav{flex-wrap:wrap;max-width:95vw}#fixedPlate{bottom:4vh}} body{background:#e8e5dd;color:#24334d}header b{font-size:clamp(18px,3vw,28px);letter-spacing:.13em}header p{color:#45536b}.plate,#shelf,dialog{background:#f8f6f0;border:1px solid #c6c9ce;color:#24334d;box-shadow:0 10px 35px #23334d18}.product{background:#eeece6;border-color:#d4d6d8;color:#24334d}.product:hover{background:#e1e7e8}.product small{color:#536778}button,nav button{background:#23334d;color:#fff}nav button.active{background:#b45d42}.quick a,.quick button{background:#f8f6f0;color:#23334d;border-color:#c6c9ce}#walkHint{background:#f8f6f0;color:#23334d}#fixedPlate{bottom:24px}canvas{width:100vw!important;height:100svh!important}section{height:var(--step,100svh)}main{min-height:100svh} @media(max-width:600px){#fixedPlate{bottom:25px}nav{top:94px}}.real-thumb{display:block;width:100%;aspect-ratio:2.4/1;object-fit:cover;object-position:center;background:#e7e3d9}</style><style>
-header{max-width:65vw}header b{font-weight:850}header p{font-size:12px;max-width:290px}#fixedPlate{width:min(900px,94vw);background:#f8f6f0ed;border:0;border-radius:0;box-shadow:none;padding:12px 18px 10px;max-height:44svh;bottom:27px}.plate-head{align-items:flex-end}.plate-head h2{font-size:clamp(19px,3vw,32px);letter-spacing:-.045em;line-height:1.25}.plate-head p{font-size:10px;letter-spacing:.15em;text-transform:uppercase;margin:0 0 5px}.plate-head button{background:transparent;color:#23334d;border-bottom:1px solid #23334d;border-radius:0;padding:6px 0}.products{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:14px}.product{background:transparent;border:0;border-radius:0;padding:0;min-width:0;box-shadow:none;gap:3px}.product:hover{background:transparent}.product svg{display:block;width:100%;height:auto;aspect-ratio:2.8/1;background:#e7e3d9}.product strong{font-size:13px;line-height:1.3}.product small{font-size:11px;line-height:1.3}.product:hover svg{filter:brightness(1.05)}#walkHint{background:transparent;letter-spacing:.12em}#catalog .products{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}.plate-head{animation:appear .22s ease-out}@keyframes appear{from{opacity:.5}to{opacity:1}}@media(max-width:650px){#fixedPlate{padding:9px 10px;bottom:22px;max-height:43svh}.products{gap:7px}.product strong{font-size:11px}.product small{font-size:9px}.plate-head h2{font-size:19px}.plate-head button{font-size:10px}.product svg{aspect-ratio:2.3/1}header{max-width:94vw}nav{top:98px}header p{font-size:11px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style><style>
-#book{width:min(880px,96vw);max-height:94dvh;padding:14px;background:#23334d;color:#f8f6f0;border:0;border-radius:9px;overflow:auto}#book::backdrop{background:#172536c9;backdrop-filter:blur(5px)}.readerbar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;padding:8px 0}.readerbar button{background:#f1e9d7;color:#23334d;padding:8px 12px}.readerbar button:disabled{opacity:.35}.spread{display:grid;grid-template-columns:1fr 1fr;min-height:340px;perspective:1300px}.leaf{background:#faf3e3;color:#29364a;padding:clamp(18px,4vw,42px);box-shadow:inset 0 0 30px #9e80551a;line-height:1.95}.leaf:first-child{border-right:1px solid #c9b99c;box-shadow:inset -12px 0 20px -16px #54432b}.leaf h2{font-family:serif;font-size:clamp(22px,4vw,36px);line-height:1.4}.leaf p{font-size:15px}.leaf small{letter-spacing:.15em}.leaf.turn{animation:leafturn .4s ease;transform-origin:left center}@keyframes leafturn{from{transform:rotateY(-55deg);opacity:.45}to{transform:rotateY(0);opacity:1}}.cover{min-height:340px;padding:35px;color:#fff4dc;display:flex;flex-direction:column;justify-content:space-between;border:8px double #ffffff55}.cover h2{font: bold clamp(30px,6vw,56px) serif;margin:20px 0}.cover small{letter-spacing:.2em}.booktile{width:100%;aspect-ratio:2.4/1;display:flex;align-items:center;justify-content:center;gap:12px;background:#e5e0d4;padding:8px}.mini-cover{height:100%;aspect-ratio: .72;box-shadow:4px 4px 0 #b6ad9c;display:grid;place-content:center;text-align:center;color:#fff4dc;font: bold 10px serif;padding:5px;border-left:4px solid #0003}.booktile span:last-child{font-size:11px;color:#536778}.readerlink{display:inline-block;color:#29364a;border-bottom:1px solid;padding:4px 0}@media(max-width:600px){.spread{grid-template-columns:1fr;min-height:0}.leaf{padding:16px}.leaf h2{margin:5px 0}.leaf p{font-size:14px;margin:8px 0}.leaf:first-child{border-right:0;border-bottom:1px solid #c9b99c}.cover{min-height:270px}.readerbar{font-size:10px}}
-.reading-copy{min-height:340px}.reading-copy h2 small{display:block;font:12px system-ui,sans-serif;margin-bottom:12px}.reading-copy .quote{margin-top:24px;padding-top:16px;border-top:1px solid #c9b99c}.reading-copy .mini-list{display:flex;flex-wrap:wrap;gap:16px}.reading-copy .use{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:24px}.reading-copy .number{font-size:12px;letter-spacing:.15em}.reading-copy .button{display:inline-block;margin-top:16px}.reading-copy h3{font: bold 24px serif}@media(max-width:600px){.reading-copy .use{grid-template-columns:1fr;gap:8px}}
-</style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WORKBOOKS TOWN</title>
 <script data-goatcounter="https://kaku3.goatcounter.com/count"
         async src="https://gc.zgo.at/count.js"></script>
 <link rel="icon" type="image/x-icon" href="../favicon.ico">
+<link rel="stylesheet" href="town.css">
 </head>
 <body>
-<header><b>WORKBOOKS TOWN</b><p>仕事の「ちょっとうまくいかない」を、5分から。</p><div class="quick"><a href="../index.html">通常版</a><button id="all">教材一覧</button></div></header>
-<nav id="nav"></nav><main id="main"></main><div id="walkHint">SCROLL ↓　商店街をぶらぶら</div>
+<header><div class="town-title"><b>WORKBOOKS TOWN</b><span class="town-clock"><time id="town-time" aria-label="現在時刻">--:--</time><span id="town-period"></span></span></div><p>仕事の「ちょっとうまくいかない」を、5分から。</p><div class="quick"><a href="../index.html">通常版</a><button id="all" type="button">教材一覧</button><button id="records-open" type="button">学習記録</button><button id="quality" type="button" aria-pressed="false">省電力</button></div></header>
+<nav id="nav" aria-label="街の施設へ移動"></nav>
+<p id="town-status" role="status">街を準備しています。教材一覧もご利用いただけます。</p>
+<p class="sr-only">左右にスワイプ・ドラッグ、ホイール、矢印キーで散策できます。気になる教材を選んで遊んでください。</p>
+<div id="walkHint">← SWIPE / SCROLL →</div>
+<div id="park-tools" hidden><button id="park-board-open" type="button">公園だより</button></div>
+<dialog id="park-board" aria-labelledby="park-board-title">
+  <div class="records-head"><h2 id="park-board-title">公園だより</h2><button id="park-board-close" type="button">閉じる ×</button></div>
+  <p id="calendar-date"></p><p id="calendar-status" role="status"></p><button id="calendar-retry" type="button" hidden>もう一度読み込む</button>
+  <div class="calendar-overview"><div><h3>いまの広場</h3><div id="calendar-active"></div></div><div><h3>次の催し</h3><div id="calendar-upcoming"></div></div></div>
+  <div class="calendar-toolbar"><button id="calendar-prev" type="button" aria-label="前の月">‹</button><h3 id="calendar-month" aria-live="polite"></h3><button id="calendar-next" type="button" aria-label="次の月">›</button><button id="calendar-today" type="button">今日</button></div>
+  <p class="calendar-legend"><span>● 街の催し</span><span>◆ 教材のお知らせ</span></p>
+  <div class="calendar-month-body"><div id="calendar-grid" aria-label="日付を選ぶカレンダー"></div><div id="calendar-selection" aria-live="polite"></div></div>
+  <h3>教材のお知らせ</h3><div id="calendar-updates"></div>
+  <button id="park-catalog-open" type="button">教材一覧を見る</button>
+</dialog>
+<noscript><p class="fallback">街の散策にはJavaScriptが必要です。<a href="../index.html">通常版を開く</a></p></noscript>
 <dialog id="catalog"><button id="catalogClose">閉じる ×</button><h2>商店街の案内板</h2><div id="catalogItems"></div></dialog>
+<dialog id="records" aria-labelledby="records-title">
+  <div class="records-head"><h2 id="records-title">学習記録</h2><div><button id="records-refresh" type="button">更新</button><button id="records-close" type="button">閉じる ×</button></div></div>
+  <p id="records-summary"></p>
+  <div id="records-resume" hidden></div>
+  <div id="records-list"></div>
+  <p class="record-note">記録はこのブラウザ内に保存されています。別の端末とは自動同期しません。保存されていない日時やプレイ結果は未記録として表示しています。</p>
+</dialog>
 <dialog id="book" aria-label="うんちく書房"><div class="readerbar"><span>WORKBOOKS PRESS / うんちく書房</span><button id="shut">閉じる ×</button></div><div id="volume"></div><div class="readerbar"><button id="prevPage">← 前へ</button><span id="folio" aria-live="polite"></span><button id="flip">次へ →</button></div></dialog>
-<style>
-html,body{overflow-y:hidden;overflow-x:auto;height:100%;overscroll-behavior-x:none}main{display:flex;width:max-content;height:100svh;min-height:0;flex-wrap:nowrap}main section{display:block!important;visibility:hidden;flex:0 0 100vw;width:100vw;height:100svh}canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#walkHint{white-space:nowrap}
-html,body{overflow:hidden!important;width:100%;height:100%}main{display:none!important}canvas{touch-action:none!important;z-index:0}header,nav,#fixedPlate{z-index:3}#walkHint{pointer-events:none}
-#fixedPlate{left:0;right:0;transform:none;width:100%;max-width:none;padding:0;overflow:hidden;background:transparent;pointer-events:none;max-height:46svh;bottom:26px;touch-action:pan-y}.ribbon{display:flex;gap:24px;width:max-content;margin-left:calc((100vw - min(860px,86vw))/2);will-change:transform;align-items:flex-end}.ribbon-panel.plate{flex:0 0 min(860px,86vw);width:min(860px,86vw);max-width:none;background:#f8f6f0ed;border:0;border-radius:0;box-shadow:none;padding:12px 18px;pointer-events:auto;max-height:45svh;overflow:auto;touch-action:pan-y}.ribbon-panel .plate-head{animation:none}.ribbon-panel .product{user-select:none;-webkit-user-drag:none}.ribbon-panel img{pointer-events:none;user-select:none;-webkit-user-drag:none}@media(max-width:650px){.ribbon-panel.plate{padding:9px 10px;max-height:43svh}.ribbon{gap:24px}}
-</style>
-<style>
-.product>.real-thumb,.product>svg,.product>.booktile{background:#fff;border:1px solid #aab5c2;border-radius:4px;padding:5px;box-shadow:0 3px 8px #23334d20}
-.ribbon{--board-width:min(860px,86vw);--board-padding:18px;--tile-gap:14px;--tile-width:calc((var(--board-width) - 2 * var(--board-padding) - 2px - 2 * var(--tile-gap)) / 3);position:relative;margin-left:0;align-items:stretch}
-.ribbon-panel.plate{height:auto;display:flex;flex-direction:column;background-color:rgb(248 246 240 / 76%);background-image:linear-gradient(rgb(35 51 77 / 9%) 1px,transparent 1px),linear-gradient(90deg,rgb(35 51 77 / 9%) 1px,transparent 1px);background-size:6px 6px;backdrop-filter:blur(2px);border:1px solid #b7c0cb;box-shadow:0 5px 18px #23334d24;max-height:43svh}
-.ribbon-panel.has-two-items{flex-basis:calc(2 * var(--tile-width) + var(--tile-gap) + 2 * var(--board-padding) + 2px);width:calc(2 * var(--tile-width) + var(--tile-gap) + 2 * var(--board-padding) + 2px)}
-.ribbon-panel .plate-head{min-height:66px;margin-bottom:12px}
-.ribbon-panel .products{flex:0 0 auto;min-height:0;margin-top:0;grid-template-rows:auto;gap:var(--tile-gap);align-items:start}
-.ribbon-panel .product{display:grid;grid-template-rows:auto auto;align-items:stretch;min-height:0;gap:7px}
-.ribbon-panel .product>.real-thumb,.ribbon-panel .product>svg,.ribbon-panel .product>.booktile{width:100%;height:auto;min-height:0;aspect-ratio:1.91/1;object-fit:contain}
-@media(max-width:650px){.ribbon{--board-padding:10px;--tile-gap:7px}.ribbon-panel .plate-head{min-height:50px;margin-bottom:8px}.product>.real-thumb,.product>svg,.product>.booktile{padding:3px}.ribbon-panel .product{gap:5px}}
-.product>strong{text-align:center;width:100%}
-.booktile>span{min-width:0;overflow-wrap:anywhere}
-</style>
+
+
 <script src="../assets/content-data.js"></script>
-<script type="module">
-import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-// Shared paths are relative to docs/index.html, one level above this page.
-const content = window.workbooksContent;
-const contentBase = new URL('../', location.href);
-const contentURL = path => new URL(path, contentBase).href;
-const shops=[
-{name:'駅ビル',en:'STATION',desc:'カジュアル｜仕事の合間に、ひとつ。',color:0xc9bca3,roof:0x587b89,category:'casual'},
-{name:'喫茶 じっくり',en:'CAFE',desc:'じっくり｜腰を据えて考える時間。',color:0xd9b383,roof:0x795346,category:'deep'},
-{name:'町の研究所',en:'LAB',desc:'AI・思考｜コードを読み、考える。',color:0xa8bcb8,roof:0x536e75,category:'thinking'},
-{name:'市民会館',en:'HALL',desc:'基礎・社会人力｜仕事の土台を育てる。',color:0xd0b9a4,roof:0x837e69,category:'basics'},
-{name:'ゲームセンター',en:'ARCADE',desc:'Pick Up｜仕事を疑似体験。',color:0xcda08e,roof:0x755d83,kind:'pickups'},
-{name:'うんちく書房',en:'BOOKS',desc:'気になる本を、パラパラと。',color:0xd8c8a5,roof:0x78664c,kind:'books'}];
-shops.forEach(shop => {
-  if (shop.kind === 'pickups') {
-    shop.items = content.pickups.map(item => ({...item, image:item.poster, imageAlt:item.title, description:item.description.join(' ')}));
-  } else if (shop.kind === 'books') {
-    shop.items = content.readings.map((book, bookIndex) => ({title:book.title, description:book.subtitle, kind:'book', bookIndex}));
-  } else {
-    shop.items = content.categories.find(category => category.id === shop.category)?.items || [];
-  }
-});
-const R=49, bend=x=>{let a=(x-30)/R;return new T.Vector3(R*Math.sin(a)+30,0,R*(1-Math.cos(a)))};
-const scene=new T.Scene();scene.background=new T.Color(0xe8e5dd);scene.fog=new T.Fog(0xe8e5dd,55,115);const camera=new T.OrthographicCamera(-12,12,8,-8,.1,180);const r=new T.WebGLRenderer({antialias:true});r.setSize(innerWidth,document.documentElement.clientHeight);r.setPixelRatio(Math.min(devicePixelRatio,innerWidth<650?1.15:1.5));document.body.prepend(r.domElement);scene.add(new T.HemisphereLight(0xffffff,0x63718b,2.1));const sun=new T.DirectionalLight(0xfff2dd,2.7);sun.position.set(-12,20,10);scene.add(sun);r.shadowMap.enabled=false;sun.castShadow=true;sun.shadow.camera.left=-40;sun.shadow.camera.right=40;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.mapSize.set(1024,1024);r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;
-const mats=new Map();function mesh(geo,c,x,y,z,g=scene){if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.9}));let m=new T.Mesh(geo,mats.get(c));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m}function box(w,h,d,x,y,z,c,g){return mesh(new T.BoxGeometry(w,h,d),c,x,y,z,g)}function sign(text,x,y,z,w,h,g){let c=document.createElement('canvas');c.width=768;c.height=192;let a=c.getContext('2d');a.fillStyle='#f4e7c8';a.fillRect(0,0,768,192);a.strokeStyle='#75694e';a.lineWidth=12;a.strokeRect(8,8,752,176);a.fillStyle='#504b3b';a.font='bold 76px sans-serif';a.textAlign='center';a.textBaseline='middle';a.fillText(text,384,96,710);let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));m.position.set(x,y,z);g.add(m);return m}
-const roadStart=-48,roadEnd=109,roadLength=roadEnd-roadStart;
-box(120,.4,180,30,-.27,0,0xdedbd2); for(let x=roadStart;x<roadEnd;x+=1){box(1.08,.05,5,x,0,7,0xa6abb3);box(1.08,.13,2.1,x,.07,3.5,0xf1eee6);if(x%3===0)box(1.2,.02,.08,x,.04,7,0xe5d9ba);}
-const copies=['ちょっとした時間に、頭の体操。','たまには、じっくり考えてみる。','AI時代の働き方を考える。','日常を、ちょっとよくする教養。','仕事の経験を、ゲームで。',content.readings[0].title];
-function thumb(i,j){const c=['#d9ae62','#d78e76','#78aaa8','#aaa1c8','#e2a85b','#9db78a'][i], ink='#23334d';let shapes='';if(i===0||i===1){for(let k=0;k<3;k++){let x=28+k*50,y=j===0?20+k*8:24+(k%2)*12;shapes+=`<rect x="${x}" y="${y}" width="38" height="25" rx="2" fill="${k===1?c:'#f8f6f0'}" stroke="${ink}"/><path d="M${x+7} ${y+8}h24m-24 6h17" stroke="${ink}" stroke-width="2"/>`;if(k<2)shapes+=`<path d="M${x+39} ${y+12}h10" stroke="${ink}" stroke-width="2"/>`}}else if(i===2||i===4){shapes=`<rect x="45" y="10" width="110" height="53" rx="4" fill="${ink}"/><rect x="52" y="17" width="96" height="38" fill="${c}"/><path d="M66 28h40m-40 8h60m-60 8h28" stroke="${ink}" stroke-width="3"/><path d="M88 64h24l8 7H80z" fill="${ink}"/>`}else{shapes=`<path d="M100 22Q68 7 39 19v42q32-10 61 3 29-13 61-3V19q-29-12-61 3z" fill="#f8f6f0" stroke="${ink}" stroke-width="2"/><path d="M100 22v42M50 30h36m-36 9h36m-36 9h25m28-18h36m-36 9h36m-36 9h25" stroke="${ink}" stroke-width="2"/>`};return `<svg viewBox="0 0 200 76" aria-hidden="true"><rect width="200" height="76" fill="${c}"/><circle cx="174" cy="12" r="35" fill="#fff" opacity=".15"/>${shapes}</svg>`}
-const volumes = content.readings;
-const bookColors = ['#29455b', '#a85d45', '#536e58'];
-function bookThumb(j) {
-  const tile = document.createElement('div');
-  tile.className = 'booktile';
-  const cover = document.createElement('div');
-  cover.className = 'mini-cover';
-  cover.style.background = bookColors[j % bookColors.length];
-  cover.textContent = volumes[j].title;
-  const label = document.createElement('span');
-  label.textContent = 'WORKBOOKS PRESS / ' + String(j + 1).padStart(2, '0');
-  tile.append(cover, label);
-  return tile;
-}
-function makeProduct(i,j) {
-  const item = shops[i].items[j];
-  const isBook = item.kind === 'book';
-  const product = document.createElement(isBook ? 'button' : 'a');
-  product.className = 'product';
-  if (isBook) {
-    product.type = 'button';
-    product.append(bookThumb(item.bookIndex));
-    product.onclick = () => openItem(i,j);
-  } else {
-    const image = document.createElement('img');
-    image.className = 'real-thumb';
-    image.loading = 'lazy';
-    image.alt = item.imageAlt || '';
-    image.src = contentURL(item.image);
-    image.onerror = function () { this.outerHTML = thumb(i,j); };
-    product.append(image);
-    product.href = contentURL(item.href);
-  }
-  const title = document.createElement('strong');
-  title.textContent = item.title;
-  product.append(title);
-  return product;
-}
-// Closed triangular prism: both roof slopes meet along a single ridge.
-function bookshopRoofGeometry(width){
-  const profile=new T.Shape();
-  profile.moveTo(-3,0);
-  profile.lineTo(0,1.7);
-  profile.lineTo(3,0);
-  profile.closePath();
-  const geometry=new T.ExtrudeGeometry(profile,{depth:width+.9,bevelEnabled:false,steps:1});
-  geometry.rotateY(Math.PI/2);
-  geometry.translate(-(width+.9)/2,0,0);
-  return geometry;
-}
-let targets=[],groups=[];shops.forEach((s,i)=>{let x=i*12,g=new T.Group();g.position.x=x;scene.add(g);groups.push(g);let w=[9.5,6.8,8.2,9.6,7.8,7][i],h=[6.5,3.7,5.2,5.5,4.5,4.3][i];let shell=new T.Group();g.add(shell);
-const ink=0x23334d, trim=0xf3eee2, glass=0x83a9b5, accent=[0xe3b45c,0xe38e75,0x77b6b2,0xc7b8e2,0xf0a951,0x9dbb86][i];
-const B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,shell);
-const cyl=(r,h,x,y,z,c)=>mesh(new T.CylinderGeometry(r,r,h,24),c,x,y,z,shell);
-const window=(x,y,w,h,z=2.06)=>{B(w+.16,h+.16,.12,x,y,z,trim);B(w,h,.14,x,y,z+.08,glass);B(.07,h,.18,x,y,z+.15,ink)};
-B(w+.8,.18,6.1,0,.09,-.3,trim);
-if(i===0){B(w,4.6,5,0,2.4,-.5,ink);B(3,6.7,3.4,0,3.4,.1,ink);B(3.5,.25,3.8,0,6.85,.1,accent);for(let x of [-3,3])window(x,3.4,2,1.4);B(2.1,2.5,.15,0,1.4,1.88,glass);let clock=cyl(.82,.12,0,5.55,1.9,trim);clock.rotation.x=Math.PI/2;B(.08,.62,.06,0,5.65,2.01,ink);B(.48,.08,.06,.2,5.55,2.01,ink);B(w+.7,.2,2,0,2.9,2.8,accent);for(let x of [-4,4])B(.16,2.8,.16,x,1.4,3.5,ink);}
-if(i===1){B(w,3.3,5,0,1.8,-.5,ink);B(w+.4,.22,5.4,0,3.5,-.5,accent);window(-1.5,1.8,3,2);B(1.4,2.5,.12,2,1.4,2.08,glass);for(let k=0;k<10;k++){let m=B(.7,.12,1.45,-3.15+k*.7,2.85,2.65,k%2?trim:accent);m.rotation.x=.22}for(let x of [-2,2]){cyl(.65,.12,x,.95,4,trim);cyl(.09,.85,x,.48,4,ink);let u=mesh(new T.ConeGeometry(1.15,.45,24),accent,x,2.45,4,shell);cyl(.045,1.5,x,1.7,4,ink);for(let a of [-.9,.9]){B(.45,.1,.45,x+a,.48,4,trim);B(.1,.5,.1,x+a,.25,4,ink);B(.45,.55,.09,x+a,.75,4.2,ink)}}}
-if(i===2){B(w,3.9,5,0,2.05,-.5,ink);B(w+.3,.2,5.3,0,4.1,-.5,accent);for(let x of [-2.8,0,2.8])window(x,2.3,2.1,2.4);let dome=mesh(new T.SphereGeometry(1.55,24,12,0,Math.PI*2,0,Math.PI/2),accent,1.7,4.2,-.6,shell);let dish=mesh(new T.CylinderGeometry(1.1,.35,.35,24),trim,-2,4.9,-.7,shell);dish.rotation.z=.65;B(.15,1.1,.15,-2,4.5,-.7,ink)}
-if(i===3){B(w,4.8,5,0,2.5,-.5,ink);B(w+.5,.35,5.6,0,5,-.5,trim);B(7,3.8,.15,0,2.1,2.06,glass);for(let x of [-3.6,-1.2,1.2,3.6])B(.4,3.7,.45,x,2,2.85,trim);B(w+.6,.35,2,0,4,2.7,accent);for(let k=0;k<4;k++)B(w+.6,.13,1.6-k*.3,0,.15+k*.13,3.5-k*.15,trim)}
-if(i===4){B(w,4.1,5,0,2.2,-.5,ink);B(w+.3,.25,5.3,0,4.35,-.5,accent);B(w-.5,2.7,.13,0,1.65,2.08,glass);for(let x of [-2.6,0,2.6]){B(1.25,2.2,.7,x,1.35,2.3,accent);B(.95,.85,.1,x,1.9,2.7,ink);B(.72,.52,.12,x,1.9,2.76,0x90d6c8);B(1.2,.14,.5,x,1.25,2.75,trim);B(.12,.2,.12,x-.25,1.4,2.9,ink)}for(let x of [-3.7,3.7])B(.15,3.6,.2,x,2.1,2.8,trim)}
-if(i===5){B(w,4,5,0,2.15,-.5,ink);const roof=mesh(bookshopRoofGeometry(w),accent,0,4.2,-.5,shell);roof.name='bookshop-roof';B(w+.9,.16,6,0,4.18,-.5,trim);for(let x of [-2,2]){window(x,2,2.7,2.8);for(let k=0;k<3;k++){B(2.5,.08,.14,x,.9+k*.8,2.3,trim);for(let j=0;j<8;j++)B(.23,.55,.15,x-1.05+j*.3,1.2+k*.8,2.36,[accent,trim,0xe38e75,0x83a9b5][j%4])}}B(1.2,2.6,.15,0,1.5,2.2,glass)}
-shell.traverse(o=>{if(o.isMesh){o.userData.shop=i;targets.push(o)}});let sec=document.createElement('section');sec.innerHTML=`<div class="plate"><div class="plate-head"><div><p>${String(i+1).padStart(2,"0")} / ${s.en} — ${s.name}</p><h2>${copies[i]}</h2></div></div><div class="products"></div></div>`;s.items.forEach((_,j)=>sec.querySelector('.products').append(makeProduct(i,j)));main.append(sec);let b=document.createElement('button');b.textContent=s.en;b.onclick=()=>goTo(i);nav.append(b)});
-for(let x of [-6,6,18,30,42,54,66]){box(.28,2.3,.28,x,1.15,1.5,0x846b50);mesh(new T.IcosahedronGeometry(1.35,1),0x829766,x,2.9,1.5);box(1.6,.12,.55,x,.6,4,0x927454);for(let a of [-.6,.6])box(.13,.6,.4,x+a,.3,4,0x6c6b5b)}for(let x=-10;x<80;x+=5){let h=2+Math.sin(x)*.6;box(4,h,3,x,h/2,-15,0xc9cbd0)}
-// A small station-side park, kept clear of the sidewalk and railway.
-const park=new T.Group();
-park.name='station-park';
-park.position.set(-14,0,-.4);
-scene.add(park);
-box(16,.16,7.2,0,.04,-.6,0x9fb67d,park);
-box(16,.04,1.1,0,.15,1.8,0xe8dcc3,park);
-box(1.15,.04,7.2,1.6,.15,-.6,0xe8dcc3,park);
-for(const x of [-7.9,7.9])box(.18,.28,7.2,x,.14,-.6,0xc8c8b6,park);
-box(16,.28,.18,0,.14,-4.1,0xc8c8b6,park);
-for(const [x,z] of [[-6,-2.4],[-5,.2],[5,-2.4],[5.7,.2]]){
-  box(.24,1.9,.24,x,1,z,0x846b50,park);
-  const canopy=mesh(new T.IcosahedronGeometry(1.3,1),0x789966,x,2.65,z,park);
-  canopy.scale.set(1,1.15,1);
-}
-for(const x of [-3.8,4]){
-  box(2,.13,.65,x,.62,.65,0xa77e59,park);
-  box(2,.55,.12,x,.97,.3,0xa77e59,park);
-  for(const dx of [-.75,.75])box(.14,.55,.5,x+dx,.32,.65,0x586577,park);
-}
-mesh(new T.CylinderGeometry(1.2,1.2,.28,24),0xd8d5c5,-2,.25,-1.5,park);
-mesh(new T.CylinderGeometry(1.03,1.03,.06,24),0x83b8c1,-2,.41,-1.5,park);
-mesh(new T.CylinderGeometry(.15,.23,.5,12),0xd8d5c5,-2,.65,-1.5,park);
-mesh(new T.SphereGeometry(.27,12,8),0xa5d5da,-2,.96,-1.5,park);
-for(const x of [-6.2,-4.7])box(.09,1.3,.09,x,.65,2.6,0x586577,park);
-sign('駅前公園',-5.45,1.25,2.65,2.5,.65,park);
-// Street details: utility poles, flower boxes, vending machine and distant hills.
-for(let x of [-9,9,27,45,63]){box(.16,5.8,.16,x,2.9,5.1,0x827b69);box(1.1,.12,.12,x,5.5,5.1,0x827b69);if(x<63){let pts=[new T.Vector3(x,5.5,5.1),new T.Vector3(x+9,4.95,5.1),new T.Vector3(x+18,5.5,5.1)];scene.add(new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:0x77766a})))}}
-for(let x of [-3,3,15,21,33,39,51,57,69]){box(1.15,.38,.55,x,.24,2.85,0xa77e59);for(let j=0;j<5;j++){mesh(new T.IcosahedronGeometry(.19,0),0x77945e,x-.44+j*.22,.52,2.85);mesh(new T.IcosahedronGeometry(.10,0),j%2?0xe5c46f:0xc8877c,x-.44+j*.22,.68,2.85)}}
-box(.95,1.85,.65,6,.95,2.5,0xb95e4b);box(.78,.8,.04,6,1.25,2.84,0xe8dfc7);for(let j=0;j<5;j++)box(.1,.24,.05,5.7+j*.15,1.35,2.88,[0x8ea69c,0xc6a15e,0xa66c5a][j%3]);box(.5,.17,.05,6,.42,2.85,0x514d43);
-for(let x=-18;x<75;x+=9){let hill=mesh(new T.IcosahedronGeometry(1,1),0xc1c9c7,x,1,-20);hill.scale.set(8,4+Math.cos(x)*1.5,6)}
-// Railway behind the buildings, following the same curved town geometry.
-for(let x=roadStart;x<roadEnd;x+=.7){box(.76,.07,2.2,x,.015,-7.5,0xb5b3ad);box(.16,.08,1.75,x,.09,-7.5,0x756f65);for(let z of [-8.15,-6.85])box(.78,.09,.075,x,.16,z,0x4d5964)}
-// Zebra crossings, above the road surface, between buildings.
-const crossings=[6,30,54];
-for(let x of crossings){for(let j=0;j<7;j++)box(1.85,.018,.34,x,.041,4.8+j*.72,0xf8f5e9);for(let z of [4.35,9.65])box(2.1,.08,.42,x,.07,z,0xd7bd79)}
-function signalLight(now){const phase=(now/1000)%15;return phase<7?0:phase<9?1:2;}
-const signals=[];for(let x of crossings)for(let side of [-1,1]){let g=new T.Group();g.position.set(x+side*1.3,0,side<0?4.25:9.8);g.rotation.y=side<0?Math.PI/2:-Math.PI/2;scene.add(g);box(.12,2.65,.12,0,1.32,0,0x586577,g);box(1.02,.43,.28,0,2.65,0,0x23334d,g);let lamps=[];for(let j=0;j<3;j++){let mat=new T.MeshStandardMaterial({color:[0x43a99a,0xe3b45c,0xd85b52][j],emissive:[0x43a99a,0xe3b45c,0xd85b52][j],emissiveIntensity:0});let m=new T.Mesh(new T.SphereGeometry(.125,10,8),mat);m.scale.z=.45;m.position.set((j-1)*.31,2.65,.15);g.add(m);lamps.push(mat)}signals.push(lamps)}function updateSignals(now){let lit=signalLight(now);signals.forEach(l=>l.forEach((m,j)=>{m.emissiveIntensity=j===lit?1.8:0;m.color.setHex(j===lit?[0x43a99a,0xe3b45c,0xd85b52][j]:0x39444d)}))}
-// Bend the street as a whole, with building fronts aligned to the local tangent.
-for(const o of [...scene.children]){if(o===sun||o.isLight||o.isLine)continue;if(o.isMesh&&o.geometry.parameters.width===120)continue;const x=o.position.x,z=o.position.z,a=(x-30)/R,p=bend(x);o.position.x=p.x-Math.sin(a)*z;o.position.z=p.z+Math.cos(a)*z;o.rotation.y-=a;}for(const o of scene.children.filter(o=>o.isLine)){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){let x=a.getX(i),z=a.getZ(i),p=bend(x),t=(x-30)/R;a.setXYZ(i,p.x-Math.sin(t)*z,a.getY(i),p.z+Math.cos(t)*z)}a.needsUpdate=true;}
-// Batch static meshes; retain interactive shop objects and interior visibility.
-scene.updateMatrixWorld(true);let batches=new Map();for(let o of [...scene.children]){if(!o.isMesh||!o.material.isMeshStandardMaterial)continue;let key=o.geometry.type+JSON.stringify(o.geometry.parameters)+'/'+o.material.color.getHex();if(!batches.has(key))batches.set(key,[]);batches.get(key).push(o)}for(let list of batches.values()){if(list.length<2)continue;let m=new T.InstancedMesh(list[0].geometry,list[0].material,list.length);list.forEach((o,i)=>{m.setMatrixAt(i,o.matrixWorld);scene.remove(o)});m.castShadow=true;m.receiveShadow=true;scene.add(m)}
-// Moving miniature street life, independent of the scroll camera.
-const actors=[],vehicleCount=5,pedestrianCount=12;
-function actor(kind,i){
-  const g=new T.Group();
-  scene.add(g);
-  const c=[0xe38e75,0x77b6b2,0xe3b45c,0x23334d][i%4];
-  const B=(w,h,d,x,y,z,col)=>box(w,h,d,x,y,z,col,g);
-  if(kind==='car'){
-    const truck=i===1||i===4;
-    g.userData.vehicleType=truck?'kei-truck':'car';
-    if(truck){
-      const body=0xf3eee2;
-      B(2.1,.22,1.05,0,.4,0,body);
-      B(.85,.82,.98,.6,.91,0,body);
-      B(.93,.09,1.04,.6,1.36,0,body);
-      B(.025,.4,.8,1.035,1.06,0,0x83a9b5);
-      for(const z of [-.5,.5])B(.56,.36,.025,.64,1.08,z,0x83a9b5);
-      // Open cargo bed with side rails, a tailgate and a small wooden crate.
-      B(1.2,.08,.94,-.4,.56,0,0xb8b8ad);
-      for(const z of [-.49,.49])B(1.25,.28,.07,-.4,.73,z,body);
-      B(.07,.28,1.05,-1.01,.73,0,body);
-      B(.42,.32,.55,-.42,.76,0,0xb59165);
-      for(const z of [-.36,.36]){
-        B(.03,.15,.2,1.065,.56,z,0xffedac);
-        B(.03,.12,.15,-1.065,.44,z,0xd85b52);
-      }
-    }else{
-      B(2.1,.45,1.05,0,.45,0,c);
-      B(1.15,.43,.95,-.15,.85,0,0xf3eee2);
-      B(.12,.29,.85,.43,.85,0,0x83a9b5);
-    }
-    for(const x of [-.68,.68])for(const z of [-.49,.49]){
-      const wheel=mesh(new T.CylinderGeometry(.22,.22,.16,12),0x23334d,x,.25,z,g);
-      wheel.rotation.x=Math.PI/2;
-    }
-  }else{
-    B(.31,.48,.23,0,.64,0,c);
-    mesh(new T.SphereGeometry(.16,10,8),0xd8b49a,0,1.02,0,g);
-    g.userData.legs=[B(.12,.38,.13,-.09,.25,0,0x23334d),B(.12,.38,.13,.09,.25,0,0x23334d)];
-  }
-  const offset=(i+.5)/(kind==='car'?vehicleCount:pedestrianCount)*roadLength;
-  actors.push({g,kind,i,x:i%2?roadStart+offset:roadEnd-offset});
-}
-for(let i=0;i<vehicleCount;i++)actor('car',i);for(let i=0;i<pedestrianCount;i++)actor('person',i);
-// Stop the car's nose before the crossing; cars already past the line clear it.
-function nextCarPosition(x,dir,distance,light,leaderGap=Infinity){
-  let travel=Math.min(distance,Math.max(0,leaderGap-3));
-  if(light!==0){
-    for(const crossing of crossings){
-      const stop=crossing-dir*2.5;
-      const gap=(stop-x)*dir;
-      if(gap>=-0.0001)travel=Math.min(travel,Math.max(0,gap));
-    }
-  }
-  return x+dir*travel;
-}
-let lastActorTime=null;
-function moveActors(now){
-  const t=now/1000;
-  const dt=lastActorTime===null?0:Math.max(0,Math.min((now-lastActorTime)/1000,.1));
-  lastActorTime=now;
-  const cars=actors.filter(actor=>actor.kind==='car');
-  for(const actor of actors){
-    const {g,kind,i}=actor,car=kind==='car',dir=i%2?1:-1;
-    let x;
-    if(car){
-      let leaderGap=Infinity;
-      for(const other of cars){
-        if(other===actor||other.i%2!==i%2)continue;
-        const gap=((other.x-actor.x)*dir+roadLength)%roadLength;
-        leaderGap=Math.min(leaderGap,gap);
-      }
-      actor.x=nextCarPosition(actor.x,dir,dt*2.8,signalLight(now),leaderGap);
-      if(actor.x>roadEnd)actor.x-=roadLength;
-      if(actor.x<roadStart)actor.x+=roadLength;
-      x=actor.x;
-    }else{
-      actor.x+=dir*dt*.65;
-      if(actor.x>roadEnd)actor.x-=roadLength;
-      if(actor.x<roadStart)actor.x+=roadLength;
-      x=actor.x;
-    }
-    const z=car?(dir>0?6:8.2):(i%3===0?4.15:3.05);
-    const a=(x-30)/R,p=bend(x);
-    g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);
-    g.rotation.y=-a+(car?(dir>0?0:Math.PI):(dir>0?Math.PI/2:-Math.PI/2));
-    if(!car)g.userData.legs.forEach((l,j)=>l.rotation.x=Math.sin(t*8+j*Math.PI+i)*.45);
-  }
-}
-const train=[];for(let i=0;i<3;i++){let g=new T.Group();scene.add(g);let B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,g);B(4.4,1.55,1.5,0,1.02,0,0xf3eee2);B(4.45,.28,1.53,0,1.9,0,0x587b89);B(4.4,.24,1.53,0,.65,0,0x77a5a2);for(let x of [-1.5,-.5,.5,1.5])for(let z of [-.76,.76])B(.72,.65,.035,x,1.35,z,0x23334d);for(let x of [-1.4,1.4])B(.6,.28,1.25,x,.26,0,0x23334d);if(i===0){B(.04,.65,1.1,2.22,1.35,0,0x23334d);for(let z of [-.48,.48])B(.05,.14,.17,2.24,.85,z,0xe3b45c)}train.push(g)}function moveTrain(now){let x=-40+(now/1000*4.2)%145;train.forEach((g,i)=>{let q=x-i*4.65,a=(q-30)/R,p=bend(q),z=-7.5;g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);g.rotation.y=-a;g.visible=q>-22&&q<81})}
-const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';document.body.append(fixedPlate);const ribbon=document.createElement('div');ribbon.className='ribbon';fixedPlate.append(ribbon);const panels=shops.map((s,i)=>{let panel=document.createElement('div');panel.className='plate ribbon-panel'+(s.items.length===3?' has-three-items':s.items.length===2?' has-two-items':'');panel.innerHTML=`<div class="plate-head"><div><p>${String(i+1).padStart(2,"0")} / ${s.en} — ${s.name}</p><h2>${copies[i]}</h2></div></div><div class="products"></div>`;s.items.forEach((_,j)=>panel.querySelector('.products').append(makeProduct(i,j)));ribbon.append(panel);return panel});let ribbonCenters=[],ribbonViewportWidth=0,lastRibbon=-1;
-function measureRibbon(){
-  ribbonCenters=panels.map(panel=>panel.offsetLeft+panel.getBoundingClientRect().width/2);
-  ribbonViewportWidth=document.documentElement.clientWidth;
-  lastRibbon=-1;
-}
-function moveRibbon(p){
-  if(p===lastRibbon)return;
-  lastRibbon=p;
-  const position=Math.max(0,Math.min(p/12,panels.length-1));
-  const index=Math.floor(position),next=Math.min(index+1,panels.length-1);
-  const center=ribbonCenters[index]+(ribbonCenters[next]-ribbonCenters[index])*(position-index);
-  ribbon.style.transform=`translate3d(${ribbonViewportWidth/2-center}px,0,0)`;
-}
-measureRibbon();
-const catalog=document.querySelector('#catalog');shops.forEach((s,i)=>{let h=document.createElement('h3');h.textContent=s.name;catalogItems.append(h);let grid=document.createElement('div');grid.className='products';s.items.forEach((_,j)=>grid.append(makeProduct(i,j)));catalogItems.append(grid)});document.querySelector('#all').onclick=()=>catalog.showModal();catalogClose.onclick=()=>catalog.close();let active=-1,pos=0,zoom=0;const reader=document.querySelector('#book'), volume=document.querySelector('#volume'), folio=document.querySelector('#folio'), prevPage=document.querySelector('#prevPage'), nextPage=document.querySelector('#flip');
-let selected=0,page=0;
-function renderVolume() {
-  const book = volumes[selected];
-  volume.replaceChildren();
-  if (page === 0) {
-    const cover = document.createElement('div');
-    cover.className = 'cover';
-    cover.style.background = bookColors[selected % bookColors.length];
-    const imprint = document.createElement('small');
-    imprint.textContent = 'WORKBOOKS PRESS / ' + String(selected + 1).padStart(2, '0');
-    const title = document.createElement('h2');
-    title.textContent = book.title;
-    const subtitle = document.createElement('p');
-    subtitle.textContent = book.subtitle;
-    cover.append(imprint, title, subtitle);
-    volume.append(cover);
-  } else {
-    const leaf = document.createElement('div');
-    leaf.className = 'leaf turn reading-copy';
-    // Authored HTML shared verbatim with the standard index page.
-    leaf.innerHTML = book.pages[page - 1].html;
-    leaf.querySelectorAll('[href]').forEach(link => {
-      const href = link.getAttribute('href');
-      link.href = href.startsWith('#') ? new URL('../index.html' + href, location.href).href : contentURL(href);
-    });
-    volume.append(leaf);
-  }
-  reader.scrollTop = 0;
-  folio.textContent = page === 0 ? '表紙' : `${page} / ${book.pages.length}`;
-  prevPage.disabled = page === 0;
-  nextPage.disabled = page === book.pages.length;
-  nextPage.textContent = page === 0 ? '本を開く →' : '次へ →';
-}
-function openItem(i,j) {
-  const item = shops[i].items[j];
-  if (item.kind === 'book') {
-    if (catalog.open) catalog.close();
-    selected = item.bookIndex;
-    page = 0;
-    renderVolume();
-    reader.showModal();
-  } else location.href = contentURL(item.href);
-}
-function turnPage(d) {
-  page = Math.max(0,Math.min(volumes[selected].pages.length,page+d));
-  renderVolume();
-}
-prevPage.onclick=()=>turnPage(-1);
-nextPage.onclick=()=>turnPage(1);
-document.querySelector('#shut').onclick=()=>reader.close();
-reader.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();turnPage(e.key==='ArrowRight'?1:-1)}});
-let touchX=0;
-volume.addEventListener('touchstart',e=>touchX=e.changedTouches[0].clientX,{passive:true});
-volume.addEventListener('touchend',e=>{let dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>55)turnPage(dx<0?1:-1)},{passive:true});
-let drag=null,suppressClick=false;const canvas=r.domElement;let dirty=true,last=0,lastNav=-1,goal=0,vw=innerWidth,vh=document.documentElement.clientHeight;let autoMove=false;
-function setGoal(v){goal=Math.max(0,Math.min((shops.length-1)*12,v));dirty=true;}
-function goTo(i){setGoal(i*12);autoMove=true;}
-function blocked(e){return !!e.target.closest('button,a,dialog,#fixedPlate,header,nav');}
-function down(e){if(e.button!==0||blocked(e))return;autoMove=false;setGoal(pos);drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:pos,moved:false};suppressClick=false;try{canvas.setPointerCapture(e.pointerId)}catch{}}
-function move(e){if(!drag||drag.id!==e.pointerId)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)>7&&Math.abs(dx)>Math.abs(dy))drag.moved=true;if(drag.moved){e.preventDefault();setGoal(drag.start-dx*12/Math.max(220,vw*.65));}}
-function finish(e){if(!drag||drag.id!==e.pointerId)return;suppressClick=drag.moved||e.type==='pointercancel';drag=null;}
-canvas.addEventListener('pointerdown',down);fixedPlate.addEventListener('pointerdown',e=>{if(e.button!==0)return;autoMove=false;setGoal(pos);drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:pos,moved:false};suppressClick=false;});fixedPlate.addEventListener('click',e=>{if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}},true);window.addEventListener('pointermove',move,{passive:false});window.addEventListener('pointerup',finish);window.addEventListener('pointercancel',finish);
-let ray=new T.Raycaster();canvas.onclick=e=>{if(suppressClick){suppressClick=false;return}let rect=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),camera);let hit=ray.intersectObjects(targets).find(h=>{let o=h.object;while(o){if(!o.visible)return false;o=o.parent}return true});if(hit)goTo(hit.object.userData.shop)};
-document.querySelector('#walkHint').textContent='← SWIPE / SCROLL →';window.addEventListener('wheel',e=>{if(document.querySelector('dialog[open]')||e.ctrlKey)return;let plate=e.target.closest('#fixedPlate');if(plate&&plate.scrollHeight>plate.clientHeight&&Math.abs(e.deltaY)>Math.abs(e.deltaX))return;e.preventDefault();autoMove=false;let delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;setGoal(goal+delta*(e.deltaMode===1?16:e.deltaMode===2?vw:1)*12/Math.max(220,vw*.65));},{passive:false});window.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();goTo(Math.round(goal/12)+(e.key==='ArrowRight'?1:-1))}});
-function resize(){vw=innerWidth;vh=document.documentElement.clientHeight;r.setPixelRatio(Math.min(devicePixelRatio,vw<650?1.15:1.5));r.setSize(vw,vh);measureRibbon();dirty=true;}addEventListener('resize',resize);
-function loop(now){requestAnimationFrame(loop);let dt=Math.min(.05,(now-last)/1000||.016);last=now;let dest=active<0?goal:active*12,z=active<0?0:1;let moving=Math.abs(dest-pos)>.002||Math.abs(z-zoom)>.0005;if(!dirty&&!moving&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;let k=1-Math.exp(-dt*7);pos=autoMove?pos+(dest-pos)*k:dest;if(Math.abs(dest-pos)<.015){pos=dest;autoMove=false;}zoom+=(z-zoom)*k;if(Math.abs(z-zoom)<.0005)zoom=z;let mobile=vw<650;let a=(pos-30)/R,p=bend(pos),d=(mobile?24:19)*(1-zoom)+7*zoom,side=8*(1-zoom);camera.position.set(p.x-Math.sin(a)*d+Math.cos(a)*side,(mobile?9:8)*(1-zoom)+3*zoom,p.z+Math.cos(a)*d+Math.sin(a)*side);camera.lookAt(p.x,2.7-3.7*(1-zoom),p.z);let half=(mobile?11:8.5)*(1-zoom)+3.6*zoom; let aspect=vw/vh; camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.zoom=1;camera.updateProjectionMatrix();let n=Math.round(pos/12);if(n!==lastNav){document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===n));lastNav=n}moveRibbon(pos);updateSignals(matchMedia("(prefers-reduced-motion: reduce)").matches?0:now);moveTrain(matchMedia("(prefers-reduced-motion: reduce)").matches?8500:now);moveActors(matchMedia("(prefers-reduced-motion: reduce)").matches?0:now);r.render(scene,camera);dirty=false}requestAnimationFrame(loop);
-</script>
+<script type="module" src="scripts/main.js"></script>
 </body>
 </html>

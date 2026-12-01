@@ -1,0 +1,26 @@
+{
+  "source": "git HEAD before the current phase",
+  "environment": "Headless Microsoft Edge / SwiftShader; viewport emulation, not a physical smartphone",
+  "measurements": [
+    {
+      "width": 1440,
+      "height": 900,
+      "readyMs": 3783.399999976158,
+      "fps": 6.576783952453795,
+      "calls": 148,
+      "triangles": 22916,
+      "geometries": 148,
+      "textures": 0
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "readyMs": 447.5,
+      "fps": 16.33453119927266,
+      "calls": 86,
+      "triangles": 21388,
+      "geometries": 86,
+      "textures": 0
+    }
+  ]
+}

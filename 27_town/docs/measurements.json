@@ -1,0 +1,27 @@
+{
+  "environment": "Headless Microsoft Edge / SwiftShader; mobile viewport emulation, not a physical smartphone",
+  "measurements": [
+    {
+      "width": 1440,
+      "height": 900,
+      "readyMs": 1383,
+      "fps": 2.5075225676781248,
+      "calls": 149,
+      "triangles": 26986,
+      "geometries": 128,
+      "textures": 4,
+      "period": "night"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "readyMs": 998.0999999642372,
+      "fps": 3.983270264934758,
+      "calls": 100,
+      "triangles": 24578,
+      "geometries": 84,
+      "textures": 3,
+      "period": "night"
+    }
+  ]
+}
