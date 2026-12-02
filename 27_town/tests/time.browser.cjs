@@ -1,9 +1,10 @@
+const {resolveFile,isServable}=require('./support/paths.cjs');
 const fs=require('fs'),http=require('http'),path=require('path'),assert=require('node:assert/strict'),puppeteer=require('puppeteer');
 const root=path.resolve(__dirname,'../../docs');
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css','.png':'image/png','.ico':'image/x-icon','.mp4':'video/mp4'};
 const server=http.createServer((request,response)=>{
-  const url=new URL(request.url,'http://localhost'),file=path.resolve(root,decodeURIComponent(url.pathname).replace(/^\/workbooks\//,''));
-  if(!file.startsWith(root+path.sep)){response.writeHead(403).end();return;}
+  const url=new URL(request.url,'http://localhost'),file=resolveFile(root,decodeURIComponent(url.pathname).replace(/^\/workbooks\//,''));
+  if(!isServable(file)){response.writeHead(403).end();return;}
   try{const target=fs.statSync(file).isDirectory()?path.join(file,'index.html'):file;
     response.setHeader('Content-Type',mime[path.extname(target)]||'application/octet-stream');fs.createReadStream(target).pipe(response);
   }catch{response.writeHead(404).end();}
@@ -42,6 +43,8 @@ const server=http.createServer((request,response)=>{
     }
     assert(samples[4].population.cars<samples[1].population.cars);
     assert(samples[4].population.people<samples[1].population.people);
+    assert(samples[3].guide.signGlow > samples[1].guide.signGlow + 1);
+    assert(samples[4].guide.signGlow > samples[1].guide.signGlow + 1);
 
     // A runtime preview change interpolates rather than snapping the atmosphere.
     const transition=await page.evaluate(()=>{const before=window.workbooksTownDebug.state().lighting.night;
@@ -55,6 +58,8 @@ const server=http.createServer((request,response)=>{
 
     for(const viewport of [{width:1440,height:900},{width:390,height:844,isMobile:true,hasTouch:true}]){
       await page.setViewport(viewport);await open('20:30');
+      assert((await state()).guide.instructionCorners.every(corner=>Math.abs(corner[0])<1&&Math.abs(corner[1])<1));
+      await page.screenshot({path:path.join(require('os').tmpdir(),`workbooks-sign-night-${viewport.width}.png`)});
       assert.equal(await page.$$eval('[data-shop="PARK"] .product',products=>products.length),0);
       await page.click('[data-destination="PARK"]');await settle(48);
       assert.equal(await page.$eval('#fixedPlate',board=>getComputedStyle(board).visibility),'hidden');

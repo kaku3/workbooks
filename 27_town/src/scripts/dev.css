@@ -1,0 +1,8 @@
+#town-metrics{position:fixed;left:12px;top:180px;z-index:4;white-space:pre;font:11px/1.6 monospace;color:#f8f6f0;background:#23334de0;padding:8px 10px;border-radius:4px;pointer-events:none}
+@media(max-width:650px){#town-metrics{top:170px;font-size:10px}}
+#town-time-controls{position:fixed;z-index:4;left:12px;top:265px;width:230px;display:grid;gap:7px;padding:10px;background:#23334de8;color:#f8f6f0;border-radius:5px;font:11px system-ui,sans-serif}
+#town-time-controls label{font-size:11px}
+#town-time-controls input{width:100%;min-width:0;font:12px system-ui,sans-serif;padding:5px}
+#town-time-controls button{font-size:11px;padding:6px;background:#f8f6f0;color:#23334d}
+#town-time-controls span{opacity:.8}
+@media(max-width:650px){#town-time-controls{top:255px;width:205px}}

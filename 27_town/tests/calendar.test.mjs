@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validateCalendar,parseDay,dayKey,calendarSnapshot,monthDays,occurrences} from '../../docs/town/scripts/calendar.js';
-const data=validateCalendar(JSON.parse(readFileSync(new URL('../../docs/town/data/events.json',import.meta.url),'utf8')));
+import {validateCalendar,parseDay,dayKey,calendarSnapshot,monthDays,occurrences} from '../src/scripts/calendar.js';
+const data=validateCalendar(JSON.parse(readFileSync(new URL('../src/data/events.json',import.meta.url),'utf8')));
 const at=value=>new Date(value);
 const active=value=>calendarSnapshot(data,at(value)).active.map(item=>item.id).sort();
 const event=schedule=>({id:'test',title:'Test',description:'Test event',kind:'special',schedule});

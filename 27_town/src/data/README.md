@@ -1,5 +1,7 @@
 # 公園だよりのデータ
 
+このフォルダのJSONを編集し、`node 27_town/build.mjs` で公開用ファイルに反映します。日時プレビューは作業用サーバーで使用します（`27_town/docs/prompt.md` 参照）。
+
 `events.json` を編集すると、カレンダー・開催中／次回の予定・広場の飾りに反映されます。日時は閲覧端末の現地時刻です。データの取得はページを開いたときに行い、自動で外部サービスへ接続しません。
 
 `events` の各項目には、重複しない半角英数字・ハイフンの `id`、`title`、`description`、`kind`、`schedule` を指定します。`kind` は `seasonal`（季節）、`community`（まち）、`special`（特別）です。

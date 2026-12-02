@@ -30,19 +30,9 @@ export function lightingAt(date) {
   return state;
 }
 
-export function parsePreviewDate(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})?$/.test(value)) return null;
-  const day = value.slice(0,10), calendar = new Date(day+'T00:00:00Z');
-  if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0,10) !== day) return null;
-  if (Number(value.slice(11,13))>23 || Number(value.slice(14,16))>59 || (value[16]===':' && Number(value.slice(17,19))>59)) return null;
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date : null;
-}
 
 export function initialTime(search, deviceDate = new Date()) {
-  const params = new URLSearchParams(search);
-  const preview = params.get('debug') === '1' ? parsePreviewDate(params.get('at')) : null;
-  return {date: preview || deviceDate, source: preview ? 'debug' : 'device'};
+  return {date:deviceDate,source:'device'};
 }
 
 function inputValue(date) {
@@ -71,22 +61,7 @@ export function createTownTime() {
     for (const listener of listeners) listener({date:new Date(current),lighting:sample,source:preview?'debug':'device'});
   }
   function setPreview(value) {
-    if (new URLSearchParams(location.search).get('debug') !== '1') return false;
-    const next = value ? parsePreviewDate(value) : null;
-    if (value && !next) { if (notice) notice.textContent = '有効な日時を指定してください。'; return false; }
-    preview = next;
-    if (input) input.value = preview ? inputValue(preview) : '';
-    if (notice) notice.textContent = preview ? '指定日時をプレビュー中' : '端末の現在時刻';
-    update(true); return true;
-  }
-  if (new URLSearchParams(location.search).get('debug') === '1') {
-    const controls = document.createElement('div'); controls.id = 'town-time-controls'; controls.dataset.noPan = 'true';
-    const title = document.createElement('label'); title.textContent = '日時プレビュー'; title.htmlFor = 'town-preview-time';
-    input = document.createElement('input'); input.type = 'datetime-local'; input.id = 'town-preview-time';
-    input.value = preview ? inputValue(preview) : ''; input.addEventListener('change',()=>setPreview(input.value));
-    const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '端末の時刻に戻す'; reset.onclick = ()=>setPreview('');
-    notice = document.createElement('span'); notice.textContent = preview ? '指定日時をプレビュー中' : '端末の現在時刻';
-    controls.append(title,input,reset,notice); document.body.append(controls);
+    return false;
   }
   update(true);
   const interval = setInterval(()=>{if(!document.hidden)update();},1000);

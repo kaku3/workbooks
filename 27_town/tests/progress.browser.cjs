@@ -1,3 +1,4 @@
+const {resolveFile,isServable}=require('./support/paths.cjs');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -9,8 +10,8 @@ const types = {'.html':'text/html; charset=utf-8','.js':'application/javascript;
 const server = http.createServer((request,response) => {
   const url = new URL(request.url,'http://localhost');
   if (url.pathname === '/workbooks/seed.html') { response.setHeader('Content-Type','text/html'); response.end('<!doctype html><title>Fixture origin</title>'); return; }
-  const file = path.resolve(root,decodeURIComponent(url.pathname).replace(/^\/workbooks\//,''));
-  if (!file.startsWith(root+path.sep)) { response.writeHead(403).end(); return; }
+  const file = resolveFile(root,decodeURIComponent(url.pathname).replace(/^\/workbooks\//,''));
+  if (!isServable(file)) { response.writeHead(403).end(); return; }
   try {
     if (fs.statSync(file).isDirectory() && !url.pathname.endsWith('/')) {
       response.writeHead(301,{Location:url.pathname+'/'+url.search}).end(); return;

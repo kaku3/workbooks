@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lightingAt,parsePreviewDate,initialTime} from '../../docs/town/scripts/time.js';
-import {clockAngles} from '../../docs/town/scripts/clocks.js';
-import {actorVisibility} from '../../docs/town/scripts/traffic.js';
+import {lightingAt,parsePreviewDate,initialTime} from '../src/scripts/time.js';
+import {clockAngles} from '../src/scripts/clocks.js';
+import {actorVisibility} from '../src/scripts/traffic.js';
 
 const at=(hour,minute=0,second=0)=>new Date(2026,11,1,hour,minute,second);
 const channels=hex=>[16,8,0].map(shift=>(hex>>shift)&255);

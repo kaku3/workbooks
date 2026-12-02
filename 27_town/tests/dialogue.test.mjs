@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validateDialogue,matchingLines,chooseLine,recordVisit,VISIT_KEY} from '../../docs/town/scripts/dialogue.js';
-const raw=JSON.parse(readFileSync(new URL('../../docs/town/data/dialogue.json',import.meta.url),'utf8'));
+import {validateDialogue,matchingLines,chooseLine,recordVisit,VISIT_KEY} from '../src/scripts/dialogue.js';
+const raw=JSON.parse(readFileSync(new URL('../src/data/dialogue.json',import.meta.url),'utf8'));
 const lines=validateDialogue(raw);
 const context={date:new Date('2026-12-06T10:00:00'),period:'day',visit:'first',events:['winter-lights'],news:false};
 test('published dialogue contains valid unique entries',()=>{assert.equal(lines.length,raw.lines.length);assert.equal(new Set(lines.map(line=>line.id)).size,lines.length);});

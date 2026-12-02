@@ -3,6 +3,8 @@ export function createDiagnostics(renderer) {
   let output;
   const metrics = {readyMs: 0, fps: 0, calls: 0, triangles: 0, geometries: 0, textures: 0};
   if (enabled) {
+    const styles=document.createElement('link'); styles.rel='stylesheet';
+    styles.href=new URL('./dev.css',import.meta.url).href; document.head.append(styles);
     output = document.createElement('output');
     output.id = 'town-metrics';
     output.setAttribute('aria-label', '描画計測');

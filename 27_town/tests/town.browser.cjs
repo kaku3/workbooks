@@ -1,3 +1,4 @@
+const {resolveFile,isServable}=require('./support/paths.cjs');
 // Run with Node.js and Puppeteer available in the environment.
 // Optional: TOWN_BROWSER points to a Chromium/Edge executable.
 const fs = require('fs');
@@ -15,12 +16,12 @@ const mime = {'.html': 'text/html; charset=utf-8', '.js': 'application/javascrip
   '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.mp4': 'video/mp4'};
 const server = http.createServer((request, response) => {
   const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-  const file = path.resolve(root, pathname.replace(/^\/workbooks\//, ''));
-  if (!file.startsWith(root + path.sep)) { response.writeHead(403).end(); return; }
+  const file = resolveFile(root, pathname.replace(/^\/workbooks\//, ''));
+  if (!isServable(file)) { response.writeHead(403).end(); return; }
   try {
     const target = fs.statSync(file).isDirectory() ? path.join(file, 'index.html') : file;
     response.setHeader('Content-Type', mime[path.extname(target)] || 'application/octet-stream');
-    if (baseline && target === path.join(root, 'town', 'index.html')) { response.end(legacy); return; }
+    if (baseline && target === resolveFile(root, 'town/index.html')) { response.end(legacy); return; }
     fs.createReadStream(target).pipe(response);
   } catch { response.writeHead(404).end(); }
 });

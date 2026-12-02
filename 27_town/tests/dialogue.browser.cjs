@@ -1,10 +1,11 @@
+const {resolveFile,isServable}=require('./support/paths.cjs');
 const fs=require('fs'),http=require('http'),path=require('path'),os=require('os'),assert=require('node:assert/strict'),puppeteer=require('puppeteer');
 const root=path.resolve(__dirname,'../../docs');
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.png':'image/png','.ico':'image/x-icon'};
 let failDialogue=false;
 const server=http.createServer((request,response)=>{
-  const url=new URL(request.url,'http://localhost'),file=path.resolve(root,decodeURIComponent(url.pathname).replace(/^\/workbooks\//,''));
-  if(!file.startsWith(root+path.sep)){response.writeHead(403).end();return;}
+  const url=new URL(request.url,'http://localhost'),file=resolveFile(root,decodeURIComponent(url.pathname).replace(/^\/workbooks\//,''));
+  if(!isServable(file)){response.writeHead(403).end();return;}
   if(failDialogue&&file.endsWith('dialogue.json')){response.writeHead(503).end();return;}
   try{const target=fs.statSync(file).isDirectory()?path.join(file,'index.html'):file;
     response.setHeader('Content-Type',mime[path.extname(target)]||'application/octet-stream');fs.createReadStream(target).pipe(response);

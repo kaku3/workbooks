@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parkLifeAt,wardrobeAt} from '../../docs/town/scripts/life.js';
+import {parkLifeAt,wardrobeAt} from '../src/scripts/life.js';
 const at=value=>new Date('2027-01-04T'+value);
 test('lunch is only present from noon until fourteen',()=>{
   assert.equal(parkLifeAt(at('11:59')).lunch,false);

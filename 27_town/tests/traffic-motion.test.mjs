@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advanceVehicle} from '../../docs/town/scripts/vehicle-motion.js';
-import {coffeeLift,alleyCatPose,terraceOpen,walkingLane} from '../../docs/town/scripts/life.js';
+import {advanceVehicle} from '../src/scripts/vehicle-motion.js';
+import {coffeeLift,alleyCatPose,terraceOpen,walkingLane} from '../src/scripts/life.js';
 test('car and longer bus both stop their noses before red and yellow crossings',()=>{
   for(const halfLength of [1.05,2.35])for(const direction of [-1,1])for(const signal of [1,2]){
     const x=advanceVehicle(-direction*10,direction,20,signal,[0],halfLength);

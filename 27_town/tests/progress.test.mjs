@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {collectProgress, storedDate} from '../../docs/town/scripts/progress-adapters.js';
-import {recentOpens, rememberOpen, resumeSuggestion, RECENT_KEY} from '../../docs/town/scripts/progress-history.js';
+import {collectProgress, storedDate} from '../src/scripts/progress-adapters.js';
+import {recentOpens, rememberOpen, resumeSuggestion, RECENT_KEY} from '../src/scripts/progress-history.js';
 import {stages} from '../../docs/design-block-drill/story.mjs';
 import {cases} from '../../docs/report-drill/data/content.mjs';
 

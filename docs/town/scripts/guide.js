@@ -40,25 +40,62 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
     localStorage.setItem('workbooks-town:instructions-seen', '1');
   } catch { /* Instructions still work when browser storage is unavailable. */ }
   const canvas = document.createElement('canvas');
-  canvas.width = 1024; canvas.height = 288;
+  canvas.width = 1024; canvas.height = 384;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#f8f6f0'; ctx.fillRect(0, 0, 1024, 288);
-  ctx.strokeStyle = '#9aa9ab'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, 1016, 280);
-  ctx.fillStyle = '#23334d'; ctx.textAlign = 'center';
-  ctx.font = 'bold 40px sans-serif'; ctx.fillText('ようこそ、WORKBOOKS TOWNへ', 512, 70);
-  ctx.font = '35px sans-serif';
-  ctx.fillText('左右にスワイプ・ドラッグして散策', 512, 151);
-  ctx.fillText('気になる教材を選んで遊ぶ', 512, 216);
+  ctx.fillStyle = '#f8f6f0'; ctx.fillRect(0, 0, 1024, 384);
+  ctx.strokeStyle = '#b7b2a4'; ctx.lineWidth = 3; ctx.strokeRect(18, 18, 988, 348);
+  ctx.fillStyle = '#344540'; ctx.textAlign = 'center';
+  ctx.font = 'bold 50px sans-serif'; ctx.fillText('ようこそ、WORKBOOKS TOWNへ', 512, 100);
+  ctx.font = 'bold 52px sans-serif';
+  ctx.fillText('左右にスワイプ・ドラッグして散策', 512, 208);
+  ctx.font = '48px sans-serif';
+  ctx.fillText('気になる教材を選んで遊ぶ', 512, 300);
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
-  const material = new T.MeshBasicMaterial({map: texture, transparent: true, depthWrite: false, depthTest: false});
-  const instructions = new T.Mesh(new T.PlaneGeometry(6.6, 1.86), material);
-  instructions.renderOrder = 5;
+  // Bake the two downlights into an emissive map, preserving the dark lettering.
+  const lightCanvas = document.createElement('canvas');
+  lightCanvas.width = 1024; lightCanvas.height = 384;
+  const lightCtx = lightCanvas.getContext('2d');
+  lightCtx.fillStyle = '#303030'; lightCtx.fillRect(0, 0, 1024, 384);
+  for (const x of [205, 819]) {
+    const wash = lightCtx.createRadialGradient(x, 0, 30, x, 0, 510);
+    wash.addColorStop(0, '#ffffff'); wash.addColorStop(1, 'rgba(255,255,255,0)');
+    lightCtx.fillStyle = wash; lightCtx.fillRect(0, 0, 1024, 384);
+  }
+  lightCtx.globalCompositeOperation = 'multiply'; lightCtx.drawImage(canvas, 0, 0);
+  const lightTexture = new T.CanvasTexture(lightCanvas); lightTexture.colorSpace = T.SRGBColorSpace;
+  const material = new T.MeshStandardMaterial({map: texture, roughness: .95,
+    emissive: 0xffe6b3, emissiveMap: lightTexture, emissiveIntensity: firstVisit ? .18 : .1});
+  const instructions = new T.Mesh(new T.PlaneGeometry(7.8, 2.93), material);
   instructions.name = 'station-instructions';
-  const anchor = town.bend(1.6), angle = (1.6 - 30) / town.R;
-  // Leave room for the conversation marker above the guide's head.
-  instructions.position.set(anchor.x - Math.sin(angle) * 3.65, 4.25, anchor.z + Math.cos(angle) * 3.65);
-  scene.add(instructions);
+  // A grounded sign on the near side of the road, aligned with the street.
+  const sign = new T.Group();
+  sign.name = 'station-welcome-sign';
+  const anchor = town.bend(6), angle = (6 - 30) / town.R;
+  sign.position.set(anchor.x - Math.sin(angle) * 16, 0, anchor.z + Math.cos(angle) * 16);
+  sign.rotation.y = -angle;
+  box(8, 3.13, .16, 0, 2, 0, 0x8c9388, sign);
+  for (const x of [-3, 3]) {
+    box(.14, .8, .14, x, .32, 0, 0x8c9388, sign);
+    box(.44, .08, .65, x, -.035, 0, 0x8c9388, sign);
+  }
+  instructions.position.set(0, 2, .085);
+  sign.add(instructions);
+  for (const x of [-2.4, 2.4]) {
+    box(.1, .35, .1, x, 3.66, 0, 0x68756d, sign);
+    box(.1, .1, .75, x, 3.8, .35, 0x68756d, sign);
+    box(.85, .16, .4, x, 3.76, .7, 0x68756d, sign);
+    box(.68, .035, .3, x, 3.665, .7, resources.lampMaterial, sign);
+  }
+  const spillCanvas = document.createElement('canvas'); spillCanvas.width = 64; spillCanvas.height = 64;
+  const spillCtx = spillCanvas.getContext('2d'), spill = spillCtx.createRadialGradient(32,32,2,32,32,32);
+  spill.addColorStop(0, 'rgba(255,223,157,.55)'); spill.addColorStop(1, 'rgba(255,223,157,0)');
+  spillCtx.fillStyle = spill; spillCtx.fillRect(0,0,64,64);
+  const spillTexture = new T.CanvasTexture(spillCanvas); spillTexture.colorSpace = T.SRGBColorSpace;
+  const spillMaterial = new T.MeshBasicMaterial({map:spillTexture,transparent:true,depthWrite:false,opacity:0});
+  const groundGlow = new T.Mesh(new T.PlaneGeometry(10,4),spillMaterial);
+  groundGlow.rotation.x = -Math.PI/2; groundGlow.position.set(0,-.063,1.5); sign.add(groundGlow);
+  scene.add(sign);
   const targets = [];
   root.traverse(object => { if (object.isMesh) targets.push(object); });
   let x = 1.6, lastMoving = true, idleSince = 0, waveUntil = 0, step = 0;
@@ -66,6 +103,10 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
 
   return {
     targets,
+    setLighting(night) {
+      material.emissiveIntensity = (firstVisit ? .18 : .1) + night * 1.15;
+      spillMaterial.opacity = night * .45;
+    },
     setDate(date){
       const next=wardrobeAt(date);if(next.id===wardrobe)return;
       wardrobe=next.id;coat.color.setHex(next.coat);collar.color.setHex(next.collar);hat.color.setHex(next.hat);scarf.visible=next.scarf;
@@ -74,8 +115,8 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
     wave(now) { waveUntil = now + 1800; },
     snapshot() {
       return {x, speed: lastSpeed, motion:lastSpeed===0?'idle':dashing?'dash':'walk', scale:root.scale.x, wardrobe,scarf:scarf.visible,
-        outfitMaterials:[coat.uuid,collar.uuid,hat.uuid],firstVisit, instructionCorners:
-        [[-3.3, -.93], [3.3, .93]].map(([x,y]) =>
+        outfitMaterials:[coat.uuid,collar.uuid,hat.uuid],firstVisit, signGlow:material.emissiveIntensity, instructionCorners:
+        [[-3.9, -1.465], [3.9, 1.465]].map(([x,y]) =>
           instructions.localToWorld(new T.Vector3(x,y,0)).project(camera).toArray())};
     },
     update(dt, now, focus, travelling, speaking=false) {
@@ -103,12 +144,6 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
       arms[1].rotation.x = walking ? Math.sin(step) * (dashing ? .95 : .45) : 0;
       arms[1].rotation.z = !reduced.matches && !walking && now < waveUntil ? -2.5 + Math.sin(now / 110) * .28 : 0;
       lastMoving = walking;
-      instructions.quaternion.copy(camera.quaternion);
-      const desired = focus < 4 && !travelling && !speaking ? (firstVisit ? 1 : .78) : 0;
-      material.opacity += (desired - material.opacity) * (1 - Math.exp(-dt * 8));
-      instructions.visible = material.opacity > .01 && !speaking;
-      if (firstVisit && !reduced.matches && desired) instructions.scale.setScalar(1.04 + Math.sin(now / 700) * .015);
-      else instructions.scale.setScalar(1);
     }
   };
 }

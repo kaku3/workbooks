@@ -4,7 +4,6 @@ import {createTown} from './town.js';
 import {createTraffic} from './traffic.js';
 import {createGuide} from './guide.js';
 import {createMovement} from './movement.js';
-import {createDiagnostics} from './diagnostics.js';
 import {createLighting} from './lighting.js';
 import {createEventDecorations} from './event-decorations.js';
 import {createGuideSpeech} from './guide-speech.js';
@@ -31,7 +30,6 @@ export function startTown(shops, ui, time, calendar) {
   const streetLife=createStreetLife(T,scene,resources,town,shops);
   const lighting = createLighting(T, scene, hemisphere, sun, resources, town, shops, time.read().lighting);
   const guide = createGuide(T, scene, resources, town, camera, reduced);
-  const diagnostics = createDiagnostics(renderer);
   const ray = new T.Raycaster();
   let lowPower = new URLSearchParams(location.search).get('quality') === 'low';
   let width = innerWidth, height = document.documentElement.clientHeight;
@@ -108,6 +106,7 @@ export function startTown(shops, ui, time, calendar) {
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const atmosphere = lighting.update(renderDt,reduced.matches);
+    guide.setLighting(atmosphere.night);
     decorations.update({night:atmosphere.night});
     const animationTime = reduced.matches ? 0 : now;
     town.updateSignals(animationTime);
@@ -120,7 +119,6 @@ export function startTown(shops, ui, time, calendar) {
     for (const park of town.parks) park.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
     streetLife.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
     renderer.render(scene, camera);
-    diagnostics.frame(now);
     dirty = false;
   }
 
@@ -131,31 +129,6 @@ export function startTown(shops, ui, time, calendar) {
     dirty = true;
     if (!document.hidden) request = requestAnimationFrame(frame);
   });
-  if (diagnostics.enabled) {
-    window.workbooksTownDebug = {
-      metrics: diagnostics.metrics,
-      state: () => ({position: movement.position, goal: movement.goal, guide: guide.snapshot(), speech:speech.snapshot(), lowPower,
-        camera: camera.position.toArray(), hidden: document.hidden, scheduled: request !== null,
-        resources:{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
-        time:{date:time.read().date.toISOString(),source:time.read().source},lighting:lighting.snapshot(),
-        clocks:town.clocks.map(clock=>clock.snapshot()),population:traffic.population(),parks:town.parks.map(park=>park.life()),
-        traffic:traffic.snapshot(),streetLife:streetLife.snapshot(),
-        calendar:{status:calendar.read().status,active:calendar.read().active.map(item=>item.id),upcoming:calendar.read().upcoming.map(item=>item.id),decorations:decorations.snapshot()}}),
-      projectShop: index => {
-        const point = town.groups[index].localToWorld(new T.Vector3(0, 2, 2.5)).project(camera);
-        return {x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2};
-      },
-      projectParkBoard: () => {
-        const board=town.parks.find(park=>park.group.name==='town-square').targets[0];
-        const point=board.getWorldPosition(new T.Vector3()).project(camera);
-        return {x:(point.x+1)*width/2,y:(1-point.y)*height/2};
-      },
-      projectGuide: () => {const point=guide.project(1);return {x:(point.x+1)*width/2,y:(1-point.y)*height/2};},
-      setTime: time.setPreview,
-      reloadCalendar: calendar.reload,
-      goTo: movement.goTo
-    };
-  }
   request = requestAnimationFrame(frame);
   return {goTo: movement.goTo};
 }

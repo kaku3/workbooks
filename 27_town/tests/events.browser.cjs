@@ -1,11 +1,12 @@
+const {resolveFile,isServable}=require('./support/paths.cjs');
 const fs=require('fs'),http=require('http'),path=require('path'),os=require('os'),assert=require('node:assert/strict'),puppeteer=require('puppeteer');
 const root=path.resolve(__dirname,'../../docs');
-const source=JSON.parse(fs.readFileSync(path.join(root,'town/data/events.json'),'utf8'));
+const source=JSON.parse(fs.readFileSync(resolveFile(root,'town/data/events.json'),'utf8'));
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.png':'image/png','.ico':'image/x-icon'};
 let responseMode='normal',delayWinter=false;
 const server=http.createServer((request,response)=>{
-  const url=new URL(request.url,'http://localhost'),file=path.resolve(root,decodeURIComponent(url.pathname).replace(/^\/workbooks\//,''));
-  if(!file.startsWith(root+path.sep)){response.writeHead(403).end();return;}
+  const url=new URL(request.url,'http://localhost'),file=resolveFile(root,decodeURIComponent(url.pathname).replace(/^\/workbooks\//,''));
+  if(!isServable(file)){response.writeHead(403).end();return;}
   if(file.endsWith('events.json')){
     if(responseMode==='error'){response.writeHead(503).end();return;}
     if(responseMode==='invalid'){response.setHeader('Content-Type','application/json');response.end('{bad');return;}

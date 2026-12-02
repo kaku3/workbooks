@@ -1,0 +1,88 @@
+import {createBooks} from './books.js';
+import {workbookId} from './progress-adapters.js';
+export function createUI(content,contentURL,shops,goTo,onParkOpen=()=>{}){
+const books=createBooks(content,contentURL);
+const catalogItems=document.querySelector('#catalogItems');
+const catalogClose=document.querySelector('#catalogClose');
+let lastCategory=-1,lastMoving=null,lastStation=null,lastPark=null,lastParkTools=null;
+const park=shops.find(shop=>shop.kind==='park');
+const parkTools=document.querySelector('#park-tools');
+const parkBoard=document.querySelector('#park-board');
+function openParkBoard(){onParkOpen();parkBoard.showModal();}
+document.querySelector('#park-board-open').onclick=openParkBoard;
+document.querySelector('#park-board-close').onclick=()=>parkBoard.close();
+document.querySelector('#park-catalog-open').onclick=()=>{parkBoard.close();document.querySelector('#catalog').showModal();};
+function thumb(i,j){const c=['#d9ae62','#d78e76','#78aaa8','#aaa1c8','#e2a85b','#9db78a'][i], ink='#23334d';let shapes='';if(i===0||i===1){for(let k=0;k<3;k++){let x=28+k*50,y=j===0?20+k*8:24+(k%2)*12;shapes+=`<rect x="${x}" y="${y}" width="38" height="25" rx="2" fill="${k===1?c:'#f8f6f0'}" stroke="${ink}"/><path d="M${x+7} ${y+8}h24m-24 6h17" stroke="${ink}" stroke-width="2"/>`;if(k<2)shapes+=`<path d="M${x+39} ${y+12}h10" stroke="${ink}" stroke-width="2"/>`}}else if(i===2||i===4){shapes=`<rect x="45" y="10" width="110" height="53" rx="4" fill="${ink}"/><rect x="52" y="17" width="96" height="38" fill="${c}"/><path d="M66 28h40m-40 8h60m-60 8h28" stroke="${ink}" stroke-width="3"/><path d="M88 64h24l8 7H80z" fill="${ink}"/>`}else{shapes=`<path d="M100 22Q68 7 39 19v42q32-10 61 3 29-13 61-3V19q-29-12-61 3z" fill="#f8f6f0" stroke="${ink}" stroke-width="2"/><path d="M100 22v42M50 30h36m-36 9h36m-36 9h25m28-18h36m-36 9h36m-36 9h25" stroke="${ink}" stroke-width="2"/>`};return `<svg viewBox="0 0 200 76" aria-hidden="true"><rect width="200" height="76" fill="${c}"/><circle cx="174" cy="12" r="35" fill="#fff" opacity=".15"/>${shapes}</svg>`}
+function makeProduct(i,j) {
+  const item = shops[i].items[j];
+  const isBook = item.kind === 'book';
+  const product = document.createElement(isBook ? 'button' : 'a');
+  product.className = 'product';
+  if (isBook) {
+    product.type = 'button';
+    product.append(books.bookThumb(item.bookIndex));
+    product.onclick = () => books.openItem(item);
+  } else {
+    const image = document.createElement('img');
+    image.className = 'real-thumb';
+    image.loading = 'lazy';
+    image.alt = item.imageAlt || '';
+    image.src = contentURL(item.image);
+    image.onerror = function () { this.outerHTML = thumb(shops[i].model,j); };
+    product.append(image);
+    product.href = contentURL(item.href);
+    product.dataset.workbookId = workbookId(item.href);
+  }
+  const title = document.createElement('strong');
+  title.textContent = item.title;
+  product.append(title);
+  return product;
+}
+const nav=document.querySelector('#nav');
+shops.forEach((shop,index)=>{const button=document.createElement('button');button.type='button';button.textContent=shop.en;button.dataset.destination=shop.en;button.setAttribute('aria-label',shop.name);button.onclick=()=>goTo(index);nav.append(button);});
+const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';document.body.append(fixedPlate);const ribbon=document.createElement('div');ribbon.className='ribbon';fixedPlate.append(ribbon);const panels=shops.map((s,i)=>{let panel=document.createElement('div');panel.dataset.shop=s.en;panel.className='plate ribbon-panel'+(s.items.length===3?' has-three-items':s.items.length===2?' has-two-items':'');panel.innerHTML=`<div class="plate-head"><div><p>${String(i+1).padStart(2,"0")} / ${s.en} — ${s.name}</p><h2>${s.copy}</h2></div></div><div class="products"></div>`;s.items.forEach((_,j)=>panel.querySelector('.products').append(makeProduct(i,j)));ribbon.append(panel);if(!s.items.length){panel.classList.add(s.kind==='park'?'is-park':'is-station','is-scenic');panel.inert=true;}return panel});let ribbonCenters=[],ribbonViewportWidth=0,lastRibbon=-1;
+function measureRibbon(){
+  ribbonCenters=panels.map(panel=>panel.offsetLeft+panel.getBoundingClientRect().width/2);
+  ribbonViewportWidth=document.documentElement.clientWidth;
+  lastRibbon=-1;
+}
+function moveRibbon(p){
+  if(p===lastRibbon)return;
+  lastRibbon=p;
+  const position=Math.max(0,Math.min(p/12,panels.length-1));
+  const index=Math.floor(position),next=Math.min(index+1,panels.length-1);
+  const center=ribbonCenters[index]+(ribbonCenters[next]-ribbonCenters[index])*(position-index);
+  ribbon.style.transform=`translate3d(${ribbonViewportWidth/2-center}px,0,0)`;
+}
+measureRibbon();
+const catalog=document.querySelector('#catalog');
+shops.forEach((shop,index)=>{
+  if(!shop.items.length)return;
+  const stop=document.createElement('div');stop.className='catalog-stop';stop.setAttribute('role','group');
+  const heading=document.createElement('h3');heading.id=`catalog-stop-${index}`;stop.setAttribute('aria-labelledby',heading.id);
+  const number=document.createElement('span');number.className='catalog-number';number.textContent=String(index+1).padStart(2,'0');
+  const label=document.createElement('span');label.textContent=shop.name;
+  const english=document.createElement('small');english.textContent=shop.en;label.append(english);heading.append(number,label);
+  const grid=document.createElement('div');grid.className='products';shop.items.forEach((_,item)=>grid.append(makeProduct(index,item)));
+  stop.append(heading,grid);catalogItems.append(stop);
+});
+document.querySelector('#all').onclick=()=>catalog.showModal();catalogClose.onclick=()=>catalog.close();return {fixedPlate,measureRibbon,moveRibbon,openParkBoard,
+ update(position,moving){
+  moveRibbon(position);
+  if(moving!==lastMoving){fixedPlate.classList.toggle('is-travelling',moving);lastMoving=moving;}
+  const atStation=position<5;
+  if(atStation!==lastStation){fixedPlate.classList.toggle('is-at-station',atStation);lastStation=atStation;}
+  const atPark=!!park&&Math.abs(position-park.x)<5;
+  if(atPark!==lastPark){fixedPlate.classList.toggle('is-at-park',atPark);lastPark=atPark;}
+  const showPark=atPark&&!moving;
+  if(showPark!==lastParkTools){parkTools.hidden=!showPark;lastParkTools=showPark;}
+  const category=Math.round(position/12);
+  if(category===lastCategory)return;
+  lastCategory=category;
+  document.querySelectorAll('#nav button').forEach((button,index)=>{
+   const current=index===category;
+   button.classList.toggle('active',current);
+   if(current)button.setAttribute('aria-current','location');else button.removeAttribute('aria-current');
+  });
+ }};
+}
