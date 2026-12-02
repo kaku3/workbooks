@@ -5,7 +5,7 @@ export function createMovement(count, canvas, board, onPick) {
   let suppressClick = false;
   let lastInput = -Infinity;
   const max = (count - 1) * 12;
-  const blocked = () => !!document.querySelector('dialog[open]');
+  const blocked = () => document.body.classList.contains('is-entering') || !!document.querySelector('dialog[open]');
 
   function setGoal(value) {
     goal = Math.max(0, Math.min(max, value));

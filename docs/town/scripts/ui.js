@@ -1,6 +1,6 @@
 import {createBooks} from './books.js';
 import {workbookId} from './progress-adapters.js';
-export function createUI(content,contentURL,shops,goTo,onParkOpen=()=>{}){
+export function createUI(content,contentURL,shops,goTo,onParkOpen=()=>{},onSelect=(index,open)=>open()){
 const books=createBooks(content,contentURL);
 const catalogItems=document.querySelector('#catalogItems');
 const catalogClose=document.querySelector('#catalogClose');
@@ -21,7 +21,7 @@ function makeProduct(i,j) {
   if (isBook) {
     product.type = 'button';
     product.append(books.bookThumb(item.bookIndex));
-    product.onclick = () => books.openItem(item);
+    product.onclick = () => onSelect(i,() => books.openItem(item));
   } else {
     const image = document.createElement('img');
     image.className = 'real-thumb';

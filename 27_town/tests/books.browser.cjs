@@ -24,7 +24,7 @@ const server=http.createServer((request,response)=>{
       for(const thumb of thumbnails){assert(thumb.height>15);assert(thumb.scroll<=thumb.height+1,JSON.stringify({width,thumb}));assert(thumb.scrollWidth<=thumb.width+1);}
       await page.screenshot({path:path.join(os.tmpdir(),`town-books-shelf-${width}.png`)});
       for(let index=0;index<bookData.length;index++){
-        await page.click(`[data-shop="BOOKS"] button.product:nth-child(${index+1})`);
+        await page.click(`[data-shop="BOOKS"] button.product:nth-child(${index+1})`);await page.waitForFunction(()=>document.querySelector("#book").open);
         const initial=await frame();assert.equal(await page.$eval('#prevPage',node=>node.disabled),true);
         assert.equal(await page.$eval('#volume',node=>node.scrollWidth<=node.clientWidth+1),true);
         assert.equal(await page.$eval('.cover',node=>node.scrollHeight<=node.clientHeight+1),true);
@@ -46,7 +46,7 @@ const server=http.createServer((request,response)=>{
       }
       console.log('PASS:',width,'three intact thumbnails, stable cover/page frames, all shared content, internal scroll and controls');
     }
-    await page.setViewport({width:390,height:844});await page.click('[data-shop="BOOKS"] button.product:nth-child(2)');await page.click('#flip');
+    await page.setViewport({width:390,height:844});await page.click('[data-shop="BOOKS"] button.product:nth-child(2)');await page.waitForFunction(()=>document.querySelector("#book").open);await page.click('#flip');
     const before=await page.$eval('#folio',node=>node.textContent);
     async function swipe(dx,dy){await page.evaluate(({dx,dy})=>{const node=document.querySelector('#volume');for(const [type,touches] of [['touchstart',[{clientX:200,clientY:400}]],['touchend',[{clientX:200+dx,clientY:400+dy}]]]){const event=new Event(type);Object.defineProperty(event,'touches',{value:type==='touchstart'?touches:[]});Object.defineProperty(event,'changedTouches',{value:touches});node.dispatchEvent(event);}},{dx,dy});}
     await swipe(-80,-250);assert.equal(await page.$eval('#folio',node=>node.textContent),before);

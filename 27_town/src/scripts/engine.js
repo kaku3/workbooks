@@ -69,6 +69,33 @@ export function startTown(shops, ui, time, calendar) {
     else { guide.wave(performance.now()); speech.talk(); dirty = true; }
   }
   const movement = createMovement(shops.length, renderer.domElement, ui.fixedPlate, pick);
+  const fade=document.createElement('div');fade.id='town-fade';fade.hidden=true;
+  fade.setAttribute('aria-hidden','true');document.body.append(fade);
+  let entry = null;
+  function resetEntry({keepFade=false}={}) {
+    entry=null;camera.zoom=1;
+    for(const door of town.doors)door?.setOpen(0);
+    guide.cancelEntry();fade.hidden=!keepFade;fade.style.opacity=keepFade?'1':'0';
+    document.body.classList.toggle('is-entering',keepFade);
+    renderer.domElement.setAttribute('aria-label','左右にドラッグして散策する街');
+    dirty=true;
+  }
+  function enter(index,open) {
+    if(entry)return;
+    if(!town.entrances[index]){open();return;}
+    for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+    if(reduced.matches){open();return;}
+    movement.goTo(index);
+    entry={index,open,phase:'approach',elapsed:0,doorElapsed:0,fadeElapsed:0};
+    town.doors[index].setOpen(.02);fade.hidden=false;fade.style.opacity='0';
+    document.body.classList.add('is-entering');
+    renderer.domElement.setAttribute('aria-label',`${shops[index].name}の入口へ移動しています`);
+    dirty=true;
+  }
+  addEventListener('pageshow',resetEntry);
+  addEventListener('keydown',event=>{
+    if(entry&&event.key==='Escape'){event.preventDefault();resetEntry();}
+  });
 
   function resize() {
     width = innerWidth; height = document.documentElement.clientHeight;
@@ -95,8 +122,9 @@ export function startTown(shops, ui, time, calendar) {
     last = now;
     const moving = movement.update(dt, now);
     ui.update(movement.position, moving);
+    if(entry&&reduced.matches){const open=entry.open;resetEntry();open();}
     if (reduced.matches && !dirty && !moving) return;
-    const fps = lowPower ? 15 : moving ? 60 : 30;
+    const fps = lowPower ? 15 : moving || entry ? 60 : 30;
     if (!dirty && now - lastRender < 1000 / fps - 1) return;
     const renderDt = Math.min(.15, (now - lastRender) / 1000 || .016);
     lastRender = now;
@@ -108,6 +136,29 @@ export function startTown(shops, ui, time, calendar) {
     const half = mobile ? 11 : 8.5, aspect = width / height;
     camera.left = -half * aspect; camera.right = half * aspect;
     camera.top = half; camera.bottom = -half;
+    camera.zoom=1;
+    if(entry) {
+      entry.doorElapsed+=renderDt;
+      const opening=Math.min(1,entry.doorElapsed/.4);
+      town.doors[entry.index].setOpen(opening*opening*(3-2*opening));
+      if(entry.phase==='approach'&&Math.abs(focus-shops[entry.index].x)<.04&&!moving&&guide.readyForEntry(focus)) {
+        entry.phase='zoom';
+        guide.enter(town.entrances[entry.index]);
+        entry.from=camera.position.clone();
+        entry.fromLook=new T.Vector3(point.x,-1,point.z);
+        entry.door=town.entrances[entry.index].getWorldPosition(new T.Vector3());
+        const angle=(shops[entry.index].x-30)/town.R;
+        entry.to=entry.door.clone().add(new T.Vector3(-Math.sin(angle)*4.4+Math.cos(angle)*.4,.35,Math.cos(angle)*4.4+Math.sin(angle)*.4));
+      }
+      if(entry.phase!=='approach') {
+        entry.elapsed+=renderDt*1000;
+        const progress=Math.min(1,entry.elapsed/850),blend=progress*progress*(3-2*progress);
+        camera.position.lerpVectors(entry.from,entry.to,blend);
+        camera.lookAt(new T.Vector3().lerpVectors(entry.fromLook,entry.door,blend));
+        const targetZoom=Math.min(mobile?3.8:3.2,2*half*aspect/3.2);
+        camera.zoom=1+(targetZoom-1)*blend;
+      }
+    }
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -119,12 +170,22 @@ export function startTown(shops, ui, time, calendar) {
     traffic.moveActors(animationTime,atmosphere,visible);
     traffic.moveTrain(reduced.matches ? 8500 : now);
     guide.update(renderDt, now, focus, moving, speech.snapshot().visible);
+    if(entry?.phase==='zoom'&&entry.elapsed>=850&&guide.entered)entry.phase='fade';
+    if(entry?.phase==='fade') {
+      entry.fadeElapsed+=renderDt*1000;
+      fade.style.opacity=String(Math.min(1,entry.fadeElapsed/350));
+    }
     const guidePoint=guide.project();
-    speech.update({travelling:moving,events:decorations.snapshot().active.map(id=>id.split(':')[0]),
+    speech.update({travelling:moving||!!entry,events:decorations.snapshot().active.map(id=>id.split(':')[0]),
       point:{x:(guidePoint.x+1)*width/2,y:(1-guidePoint.y)*height/2,z:guidePoint.z},width,height});
     for (const park of town.parks) park.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
     streetLife.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
     renderer.render(scene, camera);
+    // Hold the opaque fade through navigation, including a slow destination load.
+    if(entry?.fadeElapsed>=550) {
+      const open=entry.open;resetEntry({keepFade:true});open();
+      if(document.querySelector('dialog[open]'))resetEntry();
+    }
 // @development-start
     diagnostics.frame(now);
 // @development-end
@@ -143,6 +204,9 @@ export function startTown(shops, ui, time, calendar) {
     window.workbooksTownDebug = {
       metrics: diagnostics.metrics,
       state: () => ({position: movement.position, goal: movement.goal, guide: guide.snapshot(), speech:speech.snapshot(), lowPower,
+        entry:entry?{index:entry.index,phase:entry.phase,progress:Math.min(1,entry.elapsed/850),door:town.doors[entry.index].read(),fade:Number(fade.style.opacity)}:null,zoom:camera.zoom,
+        entrances:town.entrances.map(door=>door?door.getWorldPosition(new T.Vector3()).project(camera).toArray():null),
+        doors:town.doors.map(door=>door?.read()??null),
         camera: camera.position.toArray(), hidden: document.hidden, scheduled: request !== null,
         resources:{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},
         time:{date:time.read().date.toISOString(),source:time.read().source},lighting:lighting.snapshot(),
@@ -166,5 +230,5 @@ export function startTown(shops, ui, time, calendar) {
   }
 // @development-end
   request = requestAnimationFrame(frame);
-  return {goTo: movement.goTo};
+  return {goTo:index=>{if(!entry)movement.goTo(index);},enter};
 }

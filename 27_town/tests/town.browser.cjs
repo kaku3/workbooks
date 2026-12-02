@@ -109,6 +109,7 @@ async function run() {
       const links = await page.$$eval('#catalogItems a.product', links => links.map(link => link.href));
       assert(links.every(link => link.startsWith(base) && !link.includes('/town/')));
       await page.click('#catalogItems button.product');
+      await page.waitForFunction(()=>document.querySelector('#book').open);
       assert.equal(await page.$eval('#book', book => book.open), true);
       await page.click('#flip');
       assert.equal(await page.$eval('.reading-copy', leaf => leaf.innerHTML),
@@ -116,6 +117,7 @@ async function run() {
       await page.click('#shut');
 
       // Long-distance travel leaves the guide independent of the camera.
+      await page.click('#nav button:nth-child(2)');await settle(12);
       await page.click('#nav button:last-child');
       await page.waitForFunction(() => window.workbooksTownDebug.state().position > 65);
       const travel = await page.evaluate(() => window.workbooksTownDebug.state());

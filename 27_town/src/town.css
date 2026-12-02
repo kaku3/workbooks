@@ -32,6 +32,12 @@ html,body{overflow:hidden!important;width:100%;height:100%}main{display:none!imp
 #fixedPlate{opacity:1;transition:opacity .4s ease}
 #fixedPlate.is-travelling{opacity:.16}
 #fixedPlate.is-at-station{opacity:0;visibility:hidden}
+body.is-entering #fixedPlate,body.is-entering #walkHint,body.is-entering #park-tools{opacity:0;pointer-events:none}
+body.is-entering header,body.is-entering nav{opacity:.15;pointer-events:none}
+body.is-entering canvas{cursor:progress}
+body.is-entering #guide-talk,body.is-entering #guide-speech{visibility:hidden}
+#town-fade{position:fixed;inset:0;z-index:100;background:#101820;pointer-events:none;opacity:0}
+#town-fade[hidden]{display:none}
 #quality[aria-pressed="true"]{background:#23334d;color:#fff}
 #town-status,.fallback{position:fixed;z-index:4;top:155px;left:24px;max-width:min(440px,90vw);padding:14px 18px;background:#f8f6f0;border:1px solid #b7c0cb;border-radius:5px;font-size:13px}
 #town-status[hidden]{display:none}
