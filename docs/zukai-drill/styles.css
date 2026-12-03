@@ -27,6 +27,20 @@ body {
   line-height: 1.72;
 }
 
+.site-footer {
+  padding: 24px 0 40px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.site-footer a {
+  display: inline-block;
+  padding: 10px 8px;
+  color: var(--accent);
+  text-underline-offset: 4px;
+}
+
 .bg-shape {
   position: fixed;
   pointer-events: none;
