@@ -4,6 +4,8 @@ import {createProgressPortal} from './progress-ui.js';
 import {createTownTime} from './time.js';
 import {createCalendarPortal} from './calendar-ui.js';
 import {workbookId} from './progress-adapters.js';
+import {returningShop} from './return-source.js';
+import './pwa.js';
 
 let navigate = () => {};
 let enter = (index,open) => open();
@@ -28,7 +30,7 @@ prepareParkBoard = calendar.prepareOpen;
 const status = document.querySelector('#town-status');
 try {
   const {startTown} = await import('./engine.js');
-  const engine = startTown(shops, ui, time, calendar.service);
+  const engine = startTown(shops, ui, time, calendar.service, returningShop(shops));
   navigate = engine.goTo;
   enter = engine.enter;
   status.hidden = true;

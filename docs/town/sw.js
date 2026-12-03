@@ -1,0 +1,41 @@
+// The publication build replaces the version and asset list with a content hash.
+const VERSION='39cebc54317b2fc2';
+const ASSETS=["./","./data/dialogue.json","./data/events.json","./icons/town-180.png","./icons/town-192.png","./icons/town-512.png","./icons/town.svg","./index.html","./manifest.webmanifest","./scripts/books.js","./scripts/calendar-service.js","./scripts/calendar-ui.js","./scripts/calendar.js","./scripts/clocks.js","./scripts/data.js","./scripts/dialogue.js","./scripts/engine.js","./scripts/event-decorations.js","./scripts/event-models/autumn.js","./scripts/event-models/blossoms.js","./scripts/event-models/market.js","./scripts/event-models/model-builder.js","./scripts/event-models/new-year.js","./scripts/event-models/winter-tree.js","./scripts/guide-speech.js","./scripts/guide.js","./scripts/life.js","./scripts/lighting.js","./scripts/main.js","./scripts/movement.js","./scripts/parks.js","./scripts/progress-adapters.js","./scripts/progress-history.js","./scripts/progress-ui.js","./scripts/pwa.js","./scripts/resources.js","./scripts/return-source.js","./scripts/street-life.js","./scripts/time.js","./scripts/town.js","./scripts/traffic.js","./scripts/ui.js","./scripts/vehicle-motion.js","./town.css","../assets/content-data.js"];
+const CACHE='workbooks-town-'+VERSION;
+const THREE='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+self.addEventListener('install',event=>{
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE);
+    await cache.addAll(ASSETS);
+    // A CDN outage must not prevent installation of the accessible catalog.
+    await cache.add(new Request(THREE,{mode:'cors'})).catch(()=>{});
+  })());
+});
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    for(const key of await caches.keys())if(key.startsWith('workbooks-town-')&&key!==CACHE)await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch',event=>{
+  const request=event.request,url=new URL(request.url),scope=new URL(self.registration.scope);
+  const town=url.origin===scope.origin&&url.pathname.startsWith(scope.pathname);
+  const content=url.href===new URL('../assets/content-data.js',scope).href;
+  if(request.method!=='GET'||(!town&&!content&&url.href!==THREE))return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    // Queries identify a return animation, not a separate offline document.
+    const key=request.mode==='navigate'?new URL('./index.html',scope).href:request;
+    if(request.mode!=='navigate') {
+      const cached=await cache.match(key);if(cached)return cached;
+    }
+    try {
+      const response=await fetch(request);
+      if(response.ok)await cache.put(key,response.clone());
+      return response;
+    } catch(error) {
+      const cached=await cache.match(key);if(cached)return cached;
+      throw error;
+    }
+  })());
+});

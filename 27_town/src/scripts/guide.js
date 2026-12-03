@@ -110,6 +110,14 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
       entryWalk={from:root.position.clone(),porch:destination.parent.localToWorld(new T.Vector3(0,floor,1.15)),
         inside:destination.parent.localToWorld(new T.Vector3(0,floor,-.35)),progress:0};
     },
+    exit(destination,focus) {
+      x=lastFocus=focus+1.6;
+      const angle=(x-30)/town.R,point=town.bend(x),lane=walkingLane(x,3.65);
+      entryWalk={exiting:true,from:destination.parent.localToWorld(new T.Vector3(0,destination.userData.floor,-.35)),
+        porch:destination.parent.localToWorld(new T.Vector3(0,destination.userData.floor,1.15)),
+        inside:new T.Vector3(point.x-Math.sin(angle)*lane,.15,point.z+Math.cos(angle)*lane),progress:0};
+      root.position.copy(entryWalk.from);root.visible=true;
+    },
     cancelEntry() { entryWalk=null;root.visible=true; },
     get entered() { return entryWalk?.progress===1; },
     setLighting(night) {
@@ -123,7 +131,7 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
     project(height=1.9) { return root.localToWorld(new T.Vector3(0,height,0)).project(camera); },
     wave(now) { waveUntil = now + 1800; },
     snapshot() {
-      return {x, speed: lastSpeed, motion:entryWalk?'enter':lastSpeed===0?'idle':dashing?'dash':'walk', entryProgress:entryWalk?.progress??null,visible:root.visible,scale:root.scale.x, wardrobe,scarf:scarf.visible,
+      return {x, speed: lastSpeed, motion:entryWalk?(entryWalk.exiting?'exit':'enter'):lastSpeed===0?'idle':dashing?'dash':'walk', entryProgress:entryWalk?.progress??null,visible:root.visible,scale:root.scale.x, wardrobe,scarf:scarf.visible,
         outfitMaterials:[coat.uuid,collar.uuid,hat.uuid],firstVisit, signGlow:material.emissiveIntensity, instructionCorners:
         [[-3.9, -1.465], [3.9, 1.465]].map(([x,y]) =>
           instructions.localToWorld(new T.Vector3(x,y,0)).project(camera).toArray())};
@@ -131,14 +139,14 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
     update(dt, now, focus, travelling, speaking=false) {
       if(entryWalk) {
         entryWalk.progress=Math.min(1,entryWalk.progress+dt/1.15);
-        const p=entryWalk.progress,first=p<.65;
+        const p=entryWalk.progress,split=entryWalk.exiting?.4:.65,first=p<split;
         const from=first?entryWalk.from:entryWalk.porch,to=first?entryWalk.porch:entryWalk.inside;
-        root.position.lerpVectors(from,to,first?p/.65:(p-.65)/.35);
+        root.position.lerpVectors(from,to,first?p/split:(p-split)/(1-split));
         root.rotation.set(0,Math.atan2(to.x-from.x,to.z-from.z),0);
         step+=dt*9;lastSpeed=p<1?2.5:0;
         legs.forEach((leg,index)=>{leg.rotation.x=Math.sin(step+index*Math.PI)*.6;});
         arms.forEach((arm,index)=>{arm.rotation.set(Math.sin(step+(index?0:Math.PI))*.4,0,0);});
-        root.visible=p<1;
+        root.visible=entryWalk.exiting||p<1;
         return;
       }
       const target = focus + 1.6;

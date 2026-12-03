@@ -9,7 +9,7 @@ import {createEventDecorations} from './event-decorations.js';
 import {createGuideSpeech} from './guide-speech.js';
 import {createStreetLife} from './street-life.js';
 
-export function startTown(shops, ui, time, calendar) {
+export function startTown(shops, ui, time, calendar, returnIndex=-1) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new T.Scene();
   scene.background = new T.Color(0xe8e5dd);
@@ -86,7 +86,7 @@ export function startTown(shops, ui, time, calendar) {
     renderer.domElement.setAttribute('aria-label',`${shops[index].name}の入口へ移動しています`);
     dirty=true;
   }
-  addEventListener('pageshow',resetEntry);
+  addEventListener('pageshow',event=>{if(event.persisted)resetEntry();});
   addEventListener('keydown',event=>{
     if(entry&&event.key==='Escape'){event.preventDefault();resetEntry();}
   });
@@ -105,6 +105,16 @@ export function startTown(shops, ui, time, calendar) {
   }
   quality.onclick = () => { lowPower = !lowPower; updateQuality(); };
   updateQuality();
+  if(returnIndex>=0&&town.entrances[returnIndex]) {
+    movement.jumpTo(returnIndex);
+    if(!reduced.matches) {
+      entry={index:returnIndex,phase:'exit',elapsed:0,doorElapsed:0,fadeElapsed:0};
+      town.doors[returnIndex].setOpen(1);
+      guide.exit(town.entrances[returnIndex],shops[returnIndex].x);
+      document.body.classList.add('is-entering');
+      renderer.domElement.setAttribute('aria-label',`${shops[returnIndex].name}のドアから街へ出ています`);
+    }
+  }
   document.fonts?.ready.then(() => { ui.measureRibbon(); dirty = true; });
   reduced.addEventListener('change', () => { dirty = true; });
 
@@ -116,7 +126,7 @@ export function startTown(shops, ui, time, calendar) {
     last = now;
     const moving = movement.update(dt, now);
     ui.update(movement.position, moving);
-    if(entry&&reduced.matches){const open=entry.open;resetEntry();open();}
+    if(entry&&reduced.matches){const open=entry.open;resetEntry();open?.();}
     if (reduced.matches && !dirty && !moving) return;
     const fps = lowPower ? 15 : moving || entry ? 60 : 30;
     if (!dirty && now - lastRender < 1000 / fps - 1) return;
@@ -131,7 +141,18 @@ export function startTown(shops, ui, time, calendar) {
     camera.left = -half * aspect; camera.right = half * aspect;
     camera.top = half; camera.bottom = -half;
     camera.zoom=1;
-    if(entry) {
+    if(entry?.phase==='exit') {
+      entry.elapsed+=renderDt*1000;
+      const progress=Math.min(1,entry.elapsed/2100),blend=progress*progress*(3-2*progress);
+      const door=town.entrances[entry.index].getWorldPosition(new T.Vector3());
+      const close=door.clone().add(new T.Vector3(-Math.sin(angle)*4.4+Math.cos(angle)*.4,.35,Math.cos(angle)*4.4+Math.sin(angle)*.4));
+      camera.position.lerpVectors(close,camera.position.clone(),blend);
+      camera.lookAt(door.clone().lerp(new T.Vector3(point.x,-1,point.z),blend));
+      camera.zoom=1+(Math.min(mobile?3.8:3.2,2*half*aspect/3.2)-1)*(1-blend);
+      // The guide clears the porch at 460ms; only then close the leaves.
+      const closing=Math.max(0,Math.min(1,(entry.elapsed-550)/550));
+      town.doors[entry.index].setOpen(1-closing*closing*(3-2*closing));
+    } else if(entry) {
       entry.doorElapsed+=renderDt;
       const opening=Math.min(1,entry.doorElapsed/.4);
       town.doors[entry.index].setOpen(opening*opening*(3-2*opening));
@@ -164,6 +185,7 @@ export function startTown(shops, ui, time, calendar) {
     traffic.moveActors(animationTime,atmosphere,visible);
     traffic.moveTrain(reduced.matches ? 8500 : now);
     guide.update(renderDt, now, focus, moving, speech.snapshot().visible);
+    if(entry?.phase==='exit'&&entry.elapsed>=2100)resetEntry();
     if(entry?.phase==='zoom'&&entry.elapsed>=850&&guide.entered)entry.phase='fade';
     if(entry?.phase==='fade') {
       entry.fadeElapsed+=renderDt*1000;

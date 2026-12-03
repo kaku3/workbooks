@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "WORKBOOKS TOWN",
+  "short_name": "TOWN",
+  "description": "小さな練習を、ひとつずつ。街を歩いて仕事の教材に出会う。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e8e5dd",
+  "theme_color": "#23334d",
+  "icons": [
+    {"src": "icons/town-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/town-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

@@ -1,3 +1,5 @@
 artifacts/
 node_modules/
 _api-key.js
+__pycache__/
+*.py[cod]

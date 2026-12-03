@@ -76,6 +76,7 @@ export function createMovement(count, canvas, board, onPick) {
 
   return {
     goTo,
+    jumpTo(index) { position=goal=Math.max(0,Math.min(max,index*12)); },
     get position() { return position; },
     get goal() { return goal; },
     update(dt, now) {

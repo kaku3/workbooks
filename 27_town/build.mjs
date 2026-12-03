@@ -1,6 +1,7 @@
 import {readdir,readFile,writeFile,mkdir,rm} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
 
 const project=path.dirname(fileURLToPath(import.meta.url));
 const source=path.join(project,'src');
@@ -35,16 +36,22 @@ function production(text,name) {
 
 // Explicit publication types keep notes, tests and helper scripts out of Pages.
 const names=(await files(source)).filter(name=>!excluded.has(name)&&
-  (['index.html','town.css'].includes(name)||/^data\/[^/]+\.json$/.test(name)||/^scripts\/.*\.js$/.test(name)));
+  (['index.html','town.css','manifest.webmanifest','sw.js'].includes(name)||/^icons\/[^/]+\.(svg|png)$/.test(name)||/^data\/[^/]+\.json$/.test(name)||/^scripts\/.*\.js$/.test(name)));
 const expected=new Map();
-for(const name of names)expected.set(name,production(await readFile(path.join(source,name),'utf8'),name));
+for(const name of names)expected.set(name,name.endsWith('.png')?await readFile(path.join(source,name)):production(await readFile(path.join(source,name),'utf8'),name));
+const hash=createHash('sha256');
+for(const [name,contents] of expected)hash.update(name).update(contents);
+hash.update(await readFile(path.resolve(output,'../assets/content-data.js')));
+expected.set('sw.js',expected.get('sw.js').replace("const VERSION='development';",`const VERSION='${hash.digest('hex').slice(0,16)}';`)
+  .replace(/const ASSETS=\[[^;]+;/,`const ASSETS=${JSON.stringify(['./',...names.filter(name=>name!=='sw.js').map(name=>'./'+name),'../assets/content-data.js'])};`));
 const existing=await files(output);
-const stale=existing.filter(name=>!expected.has(name));
+// Promo media is published separately from promo/ and must survive source builds.
+const stale=existing.filter(name=>!expected.has(name)&&!name.startsWith('assets/'));
 if(check) {
   const changed=[];
   for(const [name,contents] of expected) {
-    const actual=await readFile(path.join(output,name),'utf8').catch(()=>null);
-    if(actual?.replace(/\r\n/g,'\n')!==contents)changed.push(name);
+    const actual=await readFile(path.join(output,name),Buffer.isBuffer(contents)?undefined:'utf8').catch(()=>null);
+    if(Buffer.isBuffer(contents)?!actual?.equals(contents):actual?.replace(/\r\n/g,'\n')!==contents)changed.push(name);
   }
   if(stale.length||changed.length)throw new Error(`Run node 27_town/build.mjs. Changed: ${changed.join(', ')}; extra: ${stale.join(', ')}`);
   console.log(`PASS: ${names.length} publication files match working sources; no development files.`);

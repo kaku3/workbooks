@@ -38,6 +38,7 @@ body.is-entering canvas{cursor:progress}
 body.is-entering #guide-talk,body.is-entering #guide-speech{visibility:hidden}
 #town-fade{position:fixed;inset:0;z-index:100;background:#101820;pointer-events:none;opacity:0}
 #town-fade[hidden]{display:none}
+@media(max-width:650px){.quick{gap:4px}.quick a,.quick button{font-size:10px;padding:6px}}
 #quality[aria-pressed="true"]{background:#23334d;color:#fff}
 #town-status,.fallback{position:fixed;z-index:4;top:155px;left:24px;max-width:min(440px,90vw);padding:14px 18px;background:#f8f6f0;border:1px solid #b7c0cb;border-radius:5px;font-size:13px}
 #town-status[hidden]{display:none}
