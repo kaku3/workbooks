@@ -47,6 +47,9 @@ body.is-entering #guide-talk,body.is-entering #guide-speech{visibility:hidden}
 
 button:focus-visible,a:focus-visible{outline:3px solid #ba714e;outline-offset:4px}
 @media(max-width:650px){#town-status,.fallback{left:12px;top:160px}}
+body.town-loading{background:#000}
+.town-loading canvas,.town-loading header,.town-loading #nav,.town-loading #fixedPlate,.town-loading #walkHint,.town-loading #park-tools{visibility:hidden}
+.town-loading #town-status{top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100vw - 48px);margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#999;text-align:center;font-size:13px;line-height:1.9;letter-spacing:.04em}
 @media(prefers-reduced-motion:reduce){#fixedPlate{transition:none}}
 
 /* Saved progress sits on the thumbnail without adding a row to the street boards. */

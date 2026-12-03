@@ -33,6 +33,8 @@ try {
   const engine = startTown(shops, ui, time, calendar.service, returningShop(shops));
   navigate = engine.goTo;
   enter = engine.enter;
+  // Keep the loading screen until the engine has painted its first frame.
+  await new Promise(requestAnimationFrame);
   status.hidden = true;
 } catch (error) {
   status.textContent = '街の3D表示を読み込めませんでした。教材一覧、または通常版からご利用ください。';
@@ -40,4 +42,6 @@ try {
   document.querySelector('#quality').hidden = true;
   document.querySelector('#park-tools').hidden = false;
   console.error('WORKBOOKS TOWN:', error);
+} finally {
+  document.body.classList.remove('town-loading');
 }
