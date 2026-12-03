@@ -1,0 +1,7 @@
+{
+  "devDependencies": {
+    "@ffmpeg-installer/win32-x64": "4.1.0",
+    "playwright": "1.65.2",
+    "three": "0.160.0"
+  }
+}

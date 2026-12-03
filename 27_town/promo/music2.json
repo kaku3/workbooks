@@ -1,0 +1,15 @@
+{
+  "bpm":116,
+  "key":"C major / major pentatonic",
+  "bars":4,
+  "targetLUFS":-20,
+  "peakCeilingDB":-2.5,
+  "accompanimentGain":1.0,
+  "effectsGain":0.82,
+  "melodyGain":0.065,
+  "bassGain":0.038,
+  "woodGain":0.016,
+  "humanTimingMs":9,
+  "humanVelocity":0.12,
+  "nightDensity":0.45
+}

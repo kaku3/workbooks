@@ -1,0 +1,33 @@
+{
+  "sampleRate": 48000,
+  "loudnessLUFS": -20,
+  "truePeakDB": -1.5,
+  "cues": [
+    {"scene":"00-prologue","at":0,"asset":"train","gain":0.32,"pan":0},
+    {"scene":"01-arrival","at":0.05,"asset":"arrival","gain":0.29,"pan":0},
+    {"scene":"01-arrival","at":1.1,"asset":"birds","gain":0.12,"pan":-0.4},
+    {"scene":"02-stroll","at":0.6,"asset":"footstep","gain":0.13,"pan":-0.12},
+    {"scene":"02-stroll","at":0.98,"asset":"footstep","gain":0.11,"pan":0.12},
+    {"scene":"02-stroll","at":1.36,"asset":"footstep","gain":0.12,"pan":-0.12},
+    {"scene":"02-stroll","at":3.4,"asset":"footstep","gain":0.10,"pan":0.12},
+    {"scene":"02-stroll","at":3.78,"asset":"footstep","gain":0.12,"pan":-0.12},
+    {"scene":"02-stroll","at":4.16,"asset":"footstep","gain":0.11,"pan":0.12},
+    {"scene":"02-stroll","at":3.95,"asset":"discovery","gain":0.20,"pan":0},
+    {"scene":"04a-winter-park","at":1.3,"asset":"crickets","gain":0.065,"pan":-0.4},
+    {"scene":"04a-winter-park","at":2.9,"asset":"crickets","gain":0.055,"pan":0.3},
+    {"scene":"06-ending","at":0.12,"asset":"title","gain":0.30,"pan":0},
+    {"scene":"06-ending","at":2.5,"asset":"crickets","gain":0.045,"pan":0.35}
+  ],
+  "eventCues": {
+    "card_select":{"asset":"select","gain":0.25},
+    "door_open":{"asset":"door","gain":0.13,"delay":0.06},
+    "entry_step":{"asset":"footstep","gain":0.15},
+    "entered":{"asset":"inside","gain":0.10},
+    "card_drag":{"asset":"drag","gain":0.10},
+    "card_drop":{"asset":"drop","gain":0.20},
+    "card_connect":{"asset":"connect-{note}","gain":0.16},
+    "route_change":{"asset":"ui-tick","gain":0.14},
+    "test_play":{"asset":"test-start","gain":0.17},
+    "test_pass":{"asset":"success","gain":0.26}
+  }
+}
