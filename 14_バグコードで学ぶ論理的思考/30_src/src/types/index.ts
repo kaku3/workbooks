@@ -7,6 +7,7 @@ export interface TestResult {
   expected: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   actual: any;
+  consoleOutput?: string;
   error?: string;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 interface HowToPlayProps {
   isOpen: boolean;
@@ -6,31 +6,23 @@ interface HowToPlayProps {
 }
 
 export function HowToPlay({ isOpen, onClose }: HowToPlayProps) {
-  const [isClosing, setIsClosing] = useState(false);
-
-  const handleClose = () => {
-    setIsClosing(true);
-    setTimeout(() => {
-      setIsClosing(false);
-      onClose();
-    }, 300); // アニメーション時間と同期
-  };
-
-  if (!isOpen) return null;
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const element=dialog.current;
+    if(isOpen&&!element?.open)element?.showModal();
+    else if(!isOpen&&element?.open)element.close();
+  },[isOpen]);
+  const handleClose=onClose;
 
   return (
-    <div className={`modal-overlay ${isClosing ? 'closing' : ''}`} onClick={handleClose}>
-      <div className={`modal-content ${isClosing ? 'closing' : ''}`} onClick={(e) => e.stopPropagation()}>
+    <dialog className="howto-dialog" ref={dialog} aria-labelledby="howto-title" onCancel={event=>{event.preventDefault();handleClose();}} onClick={event=>{if(event.target===event.currentTarget)handleClose();}}>
+      <div className="modal-content">
         <div className="modal-header">
           <div className="modal-header-title">
-            <h2>ThinkLab from Buggy Code</h2>
+            <h2 id="howto-title">ThinkLab from Buggy Code</h2>
             <span className="modal-header-subtitle">バグコードで学ぶ論理的思考</span>
           </div>
-          <button className="modal-close" onClick={handleClose}>×</button>
-        </div>
-
-        <div className="modal-image">
-          <img src={`${import.meta.env.BASE_URL}og-image.png`} alt="ThinkLab from Buggy Code" />
+          <button className="modal-close" onClick={handleClose} aria-label="プレイ方法を閉じる">×</button>
         </div>
 
         <div className="modal-body">
@@ -41,7 +33,7 @@ export function HowToPlay({ isOpen, onClose }: HowToPlayProps) {
           </section>
 
           <section className="modal-section">
-            <h3>💡 なぜバグコード解析で論理的思考が身につくのか</h3>
+            <h3>バグコード解析で学ぶこと</h3>
             <p>
               バグコードの解析は、論理的思考を鍛える最適なトレーニングです。
               以下のステップを通じて、問題解決能力が自然と向上します：
@@ -75,7 +67,7 @@ export function HowToPlay({ isOpen, onClose }: HowToPlayProps) {
           </section>
 
           <section className="modal-section">
-            <h3>🎮 プレイ方法</h3>
+            <h3>プレイ方法</h3>
             <ol className="how-to-list">
               <li>
                 <strong>問題を選択</strong>
@@ -101,7 +93,7 @@ export function HowToPlay({ isOpen, onClose }: HowToPlayProps) {
           </section>
 
           <section className="modal-section">
-            <h3>📊 進捗管理</h3>
+            <h3>進捗管理</h3>
             <p>
               各問題の✓マークがクリア状況を示します。
               難易度ごとの達成率も確認できるので、自分のペースで学習を進めましょう。
@@ -115,28 +107,6 @@ export function HowToPlay({ isOpen, onClose }: HowToPlayProps) {
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
-}
-
-export function useHowToPlay() {
-  const [isOpen, setIsOpen] = useState(false);
-
-  useEffect(() => {
-    // 初回アクセスチェック
-    const hasVisited = localStorage.getItem('thinklab-visited');
-    if (!hasVisited) {
-      // スプラッシュアニメーション完了後に表示
-      const timer = setTimeout(() => {
-        setIsOpen(true);
-        localStorage.setItem('thinklab-visited', 'true');
-      }, 1200); // スプラッシュの800ms + 余裕400ms
-      return () => clearTimeout(timer);
-    }
-  }, []);
-
-  const open = () => setIsOpen(true);
-  const close = () => setIsOpen(false);
-
-  return { isOpen, open, close };
 }

@@ -9,6 +9,7 @@ import './styles/code-editor.css'
 import './styles/hint-explanation.css'
 import './styles/log.css'
 import './styles/result.css'
+import './styles/overlays.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

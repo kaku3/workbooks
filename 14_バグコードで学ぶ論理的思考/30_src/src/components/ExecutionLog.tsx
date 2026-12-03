@@ -1,21 +1,12 @@
-interface ExecutionLogProps {
-  output: string;
-}
+import {useState} from 'react';
 
-export function ExecutionLog({ output }: ExecutionLogProps) {
-  return (
-    <>
-      <h3 className="execution-log-title">📝 実行ログ（console.logの出力）</h3>
-      {output ? (
-        <pre className="execution-log">
-          {output}
-        </pre>
-      ) : (
-        <div className="execution-log-empty">
-          💡 デバッグのヒント: コード内に <code className="code-inline">console.log()</code> を追加すると、ここに出力されます。<br />
-          例: <code className="code-inline">console.log('変数x:', x);</code>
-        </div>
-      )}
-    </>
-  );
+export function ExecutionLog({output,onClear}:{output:string;onClear:()=>void}) {
+  const [wrap,setWrap]=useState(true);
+  return <div className="output-view">
+    <div className="output-toolbar"><span>console.log と実行メッセージ</span><div>
+      <button aria-pressed={wrap} onClick={()=>setWrap(value=>!value)}>折り返し</button>
+      <button onClick={onClear} disabled={!output}>出力を消去</button>
+    </div></div>
+    {output?<pre className={`execution-log ${wrap?'wrap':''}`} tabIndex={0}>{output}</pre>:<p className="panel-empty">出力はありません。<code>console.log()</code> を使うとここで確認できます。</p>}
+  </div>;
 }

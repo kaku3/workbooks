@@ -1,5 +1,6 @@
 import type { Problem, Level, LearningLog } from '../types';
 import { LEVEL_LABELS } from '../constants';
+import {Icon} from './Icon';
 
 interface ProblemSelectorProps {
   problems: Problem[];
@@ -44,11 +45,12 @@ export function ProblemSelector({
             <button
               onClick={() => onSelectLevel(level as Level)}
               className={`tree-level-header ${isLevelExpanded ? 'expanded' : ''}`}
+              aria-expanded={isLevelExpanded}
             >
-              <span className="tree-expand-icon">{isLevelExpanded ? '˅' : '›'}</span>
+              <span className="tree-expand-icon"><Icon name="chevron"/></span>
               <span className="tree-level-label">
                 {label}
-                {progressRate === 100 && <span className="tree-level-star">★</span>}
+                {progressRate === 100 && <span className="tree-level-star" aria-label="すべてクリア">✓</span>}
               </span>
               <span className="tree-level-progress">
                 {clearedCount}/{totalCount}
@@ -76,8 +78,9 @@ export function ProblemSelector({
                       onClick={() => onSelectProblem(globalIdx)}
                       className={`tree-problem-item ${isActive ? 'active' : ''} ${isCleared ? 'cleared' : ''}`}
                       title={p.title}
+                      aria-current={isActive?'page':undefined}
                     >
-                      <span className="tree-problem-check">{isCleared ? '✓' : '○'}</span>
+                      <span className="tree-problem-check"><Icon name={isCleared?'check':'code'}/></span>
                       <span className="tree-problem-title">{p.title}</span>
                     </button>
                   );

@@ -5,8 +5,7 @@ import {
   extractFunctionNames,
   determineMainFunction,
   createUserFunction,
-  runTestCase,
-  captureConsoleLog
+  runTestCase
 } from '../utils/codeExecution';
 
 /**
@@ -16,6 +15,7 @@ export function useCodeRunner() {
   const [output, setOutput] = useState<string>('');
   const [results, setResults] = useState<TestResult[]>([]);
   const [syntaxHint, setSyntaxHint] = useState<string>('');
+  const [executionError,setExecutionError]=useState('');
 
   /**
    * コードを実行してテスト
@@ -30,6 +30,7 @@ export function useCodeRunner() {
 
     // 構文ヒントをリセット
     setSyntaxHint('');
+    setExecutionError('');
 
     try {
       // 簡易的な構文チェック
@@ -41,7 +42,7 @@ export function useCodeRunner() {
       // 関数名を抽出
       const functionNames = extractFunctionNames(code);
       const functionName = determineMainFunction(functionNames);
-      fullLog += `📌 実行する関数: ${functionName}\n\n`;
+      fullLog += `[runner] 実行する関数: ${functionName}\n\n`;
 
       // ユーザーコードを実行可能な関数に変換
       // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
@@ -60,16 +61,12 @@ export function useCodeRunner() {
         throw new Error('関数の取得に失敗しました。');
       }
 
-      // console.logをキャプチャしながらテストケース実行
-      const capturedLog = captureConsoleLog(() => {
-        testResults = problem.testCases.map((testCase, idx) => {
-          const { result, log } = runTestCase(userFunc, testCase, code, idx);
-          fullLog += log;
-          return result;
-        });
+      // ケースごとに出力を記録して、結果と対応づける
+      testResults = problem.testCases.map((testCase, idx) => {
+        const { result, log } = runTestCase(userFunc, testCase, code, idx);
+        fullLog += log;
+        return result;
       });
-
-      fullLog = capturedLog + fullLog;
 
       // 成功時のコールバック
       if (testResults.length > 0 && testResults.every(r => r.passed)) {
@@ -79,7 +76,8 @@ export function useCodeRunner() {
     } catch (e) {
       const error = e as Error;
       const errorMsg = error.message || error.toString();
-      fullLog += `❌ ${errorMsg}\n`;
+      setExecutionError(errorMsg);
+      fullLog += `[runner] エラー: ${errorMsg}\n`;
     }
 
     setOutput(fullLog);
@@ -94,12 +92,15 @@ export function useCodeRunner() {
     setOutput('');
     setResults([]);
     setSyntaxHint('');
+    setExecutionError('');
   };
 
   return {
     output,
     results,
     syntaxHint,
+    executionError,
+    clearOutput:()=>setOutput(''),
     runCode,
     resetResults
   };

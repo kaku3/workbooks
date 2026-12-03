@@ -1,84 +1,18 @@
-/* ========================================
-   基本スタイル・リセット
-   ======================================== */
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-body {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  overflow: hidden;
-}
-
-#root {
-  max-width: 100vw;
-  margin: 0;
-  padding: 0;
-  text-align: left;
-  height: 100vh;
-}
-
-/* ========================================
-   共通要素
-   ======================================== */
-button {
-  border-radius: 4px;
-  transition: all 0.2s;
-}
-
-button:hover {
-  opacity: 0.8;
-  transform: translateY(-1px);
-}
-
-button:active {
-  opacity: 0.6;
-  transform: translateY(0);
-}
-
-/* ========================================
-   コードエディタのスタイル
-   ======================================== */
-.code-editor-textarea {
-  outline: none !important;
-}
-
-/* ========================================
-   スクロールバーのカスタマイズ
-   ======================================== */
-div[style*="overflow: auto"]::-webkit-scrollbar,
-pre::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-div[style*="overflow: auto"]::-webkit-scrollbar-track,
-pre::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.05);
-}
-
-div[style*="overflow: auto"]::-webkit-scrollbar-thumb,
-pre::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.4);
-  border-radius: 4px;
-}
-
-div[style*="overflow: auto"]::-webkit-scrollbar-thumb:hover,
-pre::-webkit-scrollbar-thumb:hover {
-  background: rgba(128, 128, 128, 0.6);
-}
-
-.w-tc-editor-text::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.1);
-}
-
-.w-tc-editor-text::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.5);
-  border-radius: 4px;
-}
-
-.w-tc-editor-text::-webkit-scrollbar-thumb:hover {
-  background: rgba(128, 128, 128, 0.7);
-}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html,body,#root { width: 100%; height: 100%; overflow: hidden; }
+body { font: 13px/1.6 var(--font-ui); color: var(--text-primary); background: var(--bg-primary); }
+button,input,select { font: inherit; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border-color); border-radius: 3px; color: var(--text-secondary); background: var(--bg-primary); cursor: pointer; transition: background .12s,border-color .12s; }
+button:hover { background: var(--bg-secondary); }
+button:disabled { color: #8a929a; cursor: not-allowed; }
+a { color: var(--color-primary); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+[hidden] { display: none !important; }
+.ui-icon { width: 16px; height: 16px; flex: 0 0 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.muted { color: var(--text-muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+pre,code { font-family: var(--font-mono); font-size: 12px; font-variant-ligatures: none; tab-size: 2; }
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-thumb { background: #bdc3c9; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

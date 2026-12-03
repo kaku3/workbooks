@@ -1,4 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import Markdown from 'react-markdown';
+import {Tabs} from './components/Tabs';
+import {Icon} from './components/Icon';
 
 // Types
 import type { Level } from './types';
@@ -17,26 +20,28 @@ import { TestResults } from './components/TestResults';
 import { ExecutionLog } from './components/ExecutionLog';
 import { LearningStats } from './components/LearningStats';
 import { SplashScreen } from './components/SplashScreen';
-import { HowToPlay, useHowToPlay } from './components/HowToPlay';
-import { Confetti } from './components/Confetti';
-import { TypewriterText } from './components/TypewriterText';
+import { HowToPlay } from './components/HowToPlay';
+import { useHowToPlay } from './hooks/useHowToPlay';
 
 function App() {
   // カスタムフック
   const { problems, loading } = useProblems();
   const { learningLog, initProblemLog, updateLog, exportLog } = useLearningLog();
-  const { output, results, syntaxHint, runCode, resetResults } = useCodeRunner();
+  const { output, results, syntaxHint, executionError, runCode, resetResults, clearOutput } = useCodeRunner();
   const { isOpen: isHowToPlayOpen, open: openHowToPlay, close: closeHowToPlay } = useHowToPlay();
 
   // ローカルステート
   const [currentProblemIndex, setCurrentProblemIndex] = useState(0);
-  const [isLoadingExiting, setIsLoadingExiting] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState<string|null>(null);
   const [selectedLevel, setSelectedLevel] = useState<Level>('beginner');
   const [activeCodeTab, setActiveCodeTab] = useState<'code' | 'hint' | 'explanation'>('code');
   const [screenWidth, setScreenWidth] = useState(window.innerWidth);
-  const [showConfetti, setShowConfetti] = useState(false);
+  const [panelOpen,setPanelOpen]=useState(true);
+  const [panelTab,setPanelTab]=useState<'tests'|'output'>('tests');
+  const [runRevision,setRunRevision]=useState(0);
+  const initialized=useRef(false);
+  const isLoadingExiting=!loading&&showSplash&&problems.length>0;
 
   // 画面幅の監視
   useEffect(() => {
@@ -51,23 +56,22 @@ function App() {
   // ローディング終了時のフェードアウトアニメーション
   useEffect(() => {
     if (!loading && showSplash && problems.length > 0) {
-      setIsLoadingExiting(true);
       const timer = setTimeout(() => {
         setShowSplash(false);
-      }, 800); // アニメーション時間と同期
+      }, 200);
       return () => clearTimeout(timer);
     }
   }, [loading, showSplash, problems.length]);
 
   // 初期表示で最初の問題を自動実行
   useEffect(() => {
-    if (problems.length > 0 && !code) {
-      setCode(problems[0].initialCode);
+    if (problems.length > 0 && !initialized.current) {
+      initialized.current=true;
       setTimeout(() => {
         document.querySelector<HTMLButtonElement>('[data-run-button]')?.click();
       }, 100);
     }
-  }, [problems, code]);
+  }, [problems]);
 
   // コード実行ハンドラー
   const handleRun = () => {
@@ -90,8 +94,9 @@ function App() {
       lastAttemptTime: Date.now()
     };
 
+    setPanelOpen(true);setPanelTab('tests');setRunRevision(value=>value+1);
     // コード実行
-    runCode(code, problem, () => {
+    runCode(code??problem.initialCode, problem, () => {
       // 全テストクリア時のコールバック
       updatedLog.cleared = true;
       if (!currentLog.cleared) {
@@ -158,15 +163,6 @@ function App() {
     }
   };
 
-  // 正解時の紙吹雪エフェクト
-  useEffect(() => {
-    if (allTestsPassed && results.length > 0) {
-      setShowConfetti(true);
-      const timer = setTimeout(() => setShowConfetti(false), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [allTestsPassed, results.length]);
-
   // 画面幅チェック（これだけは早期return）
   if (screenWidth < 1280) return <SplashScreen message="" />;
 
@@ -175,146 +171,57 @@ function App() {
     return <SplashScreen message="Loading..." />;
   }
 
-  return (
-    <>
-      <div className="app-container">
-        <Header onExportLog={exportLog} />
-
-        <div className="main-content">
-          {/* 左サイドバー: 問題選択ツリービュー */}
-          <div className="sidebar-pane">
-            <ProblemSelector
-              problems={problems}
-              currentProblemIndex={currentProblemIndex}
-              selectedLevel={selectedLevel}
-              learningLog={learningLog}
-              onSelectLevel={handleSelectLevel}
-              onSelectProblem={handleSelectProblem}
-            />
-
-            {/* プレイ方法ボタン */}
-            <button className="how-to-play-button" onClick={openHowToPlay}>
-              ❓ プレイ方法
-            </button>
-          </div>
-
-          {/* 中央ペイン: 問題記述とエディタ */}
-          <div className="center-pane">
-            {/* 上部ヘッダー: 問題タイトルと実行ボタン */}
-            <div className="center-header">
-              <h2 className="problem-header">
-                {currentProblem.title}
-              </h2>
-              <div className="header-buttons">
-                {!allTestsPassed && (
-                  <button onClick={handleRun} data-run-button className="run-button">
-                    実行 & テスト
-                  </button>
-                )}
-                {allTestsPassed && currentProblemIndex < problems.length - 1 && (
-                  <button onClick={goToNextProblem} className="next-button next-button-highlighted">
-                    次へ &gt;
-                  </button>
-                )}
-              </div>
+  return <>
+    <div className="app-container">
+      <Header onExportLog={exportLog}/>
+      <main className="main-content">
+        <aside className="sidebar-pane" aria-label="問題一覧">
+          <div className="sidebar-heading">EXPLORER / 問題一覧</div>
+          <ProblemSelector problems={problems} currentProblemIndex={currentProblemIndex} selectedLevel={selectedLevel} learningLog={learningLog} onSelectLevel={handleSelectLevel} onSelectProblem={handleSelectProblem}/>
+          <button className="how-to-play-button" onClick={openHowToPlay}><Icon name="help"/>プレイ方法</button>
+        </aside>
+        <div className="center-pane">
+          <div className="center-header">
+            <h2 className="problem-header">{currentProblem.title}</h2>
+            <div className="header-buttons">
+              <button className="panel-toggle" onClick={()=>setPanelOpen(value=>!value)} aria-label={panelOpen?'検証パネルを閉じる':'検証パネルを開く'} title={panelOpen?'検証パネルを閉じる':'検証パネルを開く'} aria-expanded={panelOpen} aria-controls="verification-content"><Icon name="panel"/></button>
+              {allTestsPassed&&currentProblemIndex<problems.length-1&&<button onClick={goToNextProblem} className="next-button">次の問題へ</button>}
+              <button onClick={handleRun} data-run-button className="run-button"><Icon name="play"/>実行・テスト</button>
             </div>
-
-            <div className="center-divider"></div>
-
-            <div className="center-split">
-              {/* 左側: 問題説明/テストケース */}
-              <div className="center-left">
-                <ProblemDescription problem={currentProblem} />
-              </div>
-
-              {/* 右側: コードエディタ */}
-              <div className="center-right">
-                <div className="code-editor-wrapper">
-                  {/* タブヘッダー */}
-                  <div className="code-tabs">
-                    <button
-                      onClick={() => handleTabChange('code')}
-                      className={`code-tab ${activeCodeTab === 'code' ? 'active' : ''}`}
-                    >
-                      📝 コード
-                    </button>
-                    <button
-                      onClick={() => handleTabChange('hint')}
-                      className={`code-tab ${activeCodeTab === 'hint' ? 'active' : ''}`}
-                    >
-                      💡 ヒント
-                    </button>
-                    <button
-                      onClick={() => handleTabChange('explanation')}
-                      className={`code-tab ${activeCodeTab === 'explanation' ? 'active' : ''}`}
-                    >
-                      📖 解説
-                    </button>
-                  </div>
-
-                  {/* タブコンテンツ */}
-                  <div className="code-tab-content">
-                    {activeCodeTab === 'code' && (
-                      <CodeEditor value={code} onChange={setCode} />
-                    )}
-
-                    {activeCodeTab === 'hint' && (
-                      <div className="hint-content">
-                        <strong>💡 ヒント:</strong>
-                        <p>{currentProblem.hint}</p>
-                        {syntaxHint && (
-                          <div className="syntax-hint-detail">
-                            <strong>🔍 構文エラーの詳細:</strong>
-                            <pre className="syntax-hint-code">{syntaxHint}</pre>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {activeCodeTab === 'explanation' && (
-                      <div className="explanation-content">
-                        <strong>📖 解説:</strong>
-                        <div className="explanation-body">
-                          <TypewriterText
-                            text={currentProblem.explanation}
-                            key={`${currentProblem.id}-explanation`}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
+          </div>
+          <div className="center-split">
+            <section className="center-left" aria-label="問題の内容"><ProblemDescription problem={currentProblem}/></section>
+            <section className="center-right" aria-label="コードの編集">
+              <div className="code-editor-wrapper">
+                <Tabs id="editor" label="コードと解説" items={[{value:'code',label:'コード'},{value:'hint',label:'ヒント'},{value:'explanation',label:'解説'}]} value={activeCodeTab} onChange={handleTabChange}/>
+                <div className="code-tab-content" role="tabpanel" id="editor-panel-code" aria-labelledby="editor-tab-code" hidden={activeCodeTab!=='code'}><CodeEditor value={code??currentProblem.initialCode} onChange={setCode}/></div>
+                <div className="hint-content" role="tabpanel" id="editor-panel-hint" aria-labelledby="editor-tab-hint" hidden={activeCodeTab!=='hint'} tabIndex={0}>
+                  <strong>ヒント</strong><p>{currentProblem.hint}</p>
+                  {syntaxHint&&<div className="syntax-hint-detail"><strong>構文の確認</strong><pre className="syntax-hint-code">{syntaxHint}</pre></div>}
                 </div>
+                <div className="explanation-content" role="tabpanel" id="editor-panel-explanation" aria-labelledby="editor-tab-explanation" hidden={activeCodeTab!=='explanation'} tabIndex={0}><strong>解説</strong><div className="explanation-body"><Markdown>{currentProblem.explanation}</Markdown></div></div>
               </div>
+            </section>
+          </div>
+          <section className={`results-panel ${panelOpen?'':'collapsed'}`} aria-label="検証パネル">
+            <div className="panel-toolbar">
+              <Tabs id="verification" label="検証内容" items={[{value:'tests',label:`テスト${results.length?` ${results.filter(result=>result.passed).length}/${results.length}`:''}`},{value:'output',label:'出力'}]} value={panelTab} onChange={tab=>{setPanelTab(tab);setPanelOpen(true);}}/>
+              <button className="panel-close" onClick={()=>setPanelOpen(value=>!value)} title={panelOpen?'パネルを閉じる':'パネルを開く'} aria-label={panelOpen?'パネルを閉じる':'パネルを開く'} aria-expanded={panelOpen}><Icon name={panelOpen?'close':'panel'}/></button>
             </div>
-
-            <LearningStats log={learningLog[currentProblem.id]} />
-          </div>
-
-          {/* 右ペイン: 実行結果 */}
-          <div className="right-pane">
-            <h3 className="test-results-title">✅ テスト結果</h3>
-            <TestResults results={results} />
-
-            <ExecutionLog output={output} />
-          </div>
+            <div className="panel-content" id="verification-content" hidden={!panelOpen}>
+              <div className="panel-content verification-tab-panel" role="tabpanel" id="verification-panel-tests" aria-labelledby="verification-tab-tests" hidden={panelTab!=='tests'}>
+                <TestResults key={`${currentProblem.id}:${runRevision}`} results={results} testCases={currentProblem.testCases} error={executionError}/>
+              </div>
+              <div className="panel-content verification-tab-panel" role="tabpanel" id="verification-panel-output" aria-labelledby="verification-tab-output" hidden={panelTab!=='output'}><ExecutionLog output={output} onClear={clearOutput}/></div>
+            </div>
+          </section>
         </div>
-
-        {/* プレイ方法モーダル */}
-        <HowToPlay isOpen={isHowToPlayOpen} onClose={closeHowToPlay} />
-
-        {/* 紙吹雪エフェクト */}
-        <Confetti active={showConfetti} />
-      </div>
-
-      {/* スプラッシュスクリーン（オーバーレイ） */}
-      {(loading || showSplash) && (
-        <SplashScreen
-          message="Loading..."
-          isExiting={isLoadingExiting}
-        />
-      )}
-    </>
-  );
+      </main>
+      <footer className="status-bar"><LearningStats log={learningLog[currentProblem.id]}/><a className="town-link" href="https://kaku3.github.io/workbooks/town/?from=think-lab-from-buggy-code">WORKBOOKS TOWN ↗</a></footer>
+      <HowToPlay isOpen={isHowToPlayOpen} onClose={closeHowToPlay}/>
+    </div>
+    {(loading||showSplash)&&<SplashScreen message="Loading..." isExiting={isLoadingExiting}/>}
+  </>;
 }
 
 export default App;

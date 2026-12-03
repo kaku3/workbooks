@@ -38,7 +38,6 @@ export function SplashScreen({ message = 'Loading...', isExiting = false }: Spla
         {isWidthInsufficient && (
           <div className="splash-screen-warning">
             <div className="warning-header">
-              <div className="warning-icon">⚠️</div>
               <h3>画面幅が不足しています</h3>
             </div>
             <div className="warning-content">
@@ -52,6 +51,7 @@ export function SplashScreen({ message = 'Loading...', isExiting = false }: Spla
             </div>
           </div>
         )}
+        {isWidthInsufficient&&<a className="splash-town-link" href="https://kaku3.github.io/workbooks/town/?from=think-lab-from-buggy-code">WORKBOOKS TOWN へ ↗</a>}
       </div>
     </div>
   );

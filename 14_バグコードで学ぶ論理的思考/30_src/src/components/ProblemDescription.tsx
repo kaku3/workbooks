@@ -1,69 +1,23 @@
-import { useState } from 'react';
-import type { Problem } from '../types';
+import {useState} from 'react';
+import type {Problem} from '../types';
+import {Tabs} from './Tabs';
+import {ValueField} from './ValueField';
 
-interface ProblemDescriptionProps {
-  problem: Problem;
-}
-
-export function ProblemDescription({ problem }: ProblemDescriptionProps) {
-  const [activeTab, setActiveTab] = useState<'description' | 'testcases'>('description');
-
-  return (
-    <div className="problem-details-tabbed">
-      {/* タブヘッダー */}
-      <div className="problem-tabs">
-        <button
-          onClick={() => setActiveTab('description')}
-          className={`problem-tab ${activeTab === 'description' ? 'active' : ''}`}
-        >
-          📝 問題
-        </button>
-        <button
-          onClick={() => setActiveTab('testcases')}
-          className={`problem-tab ${activeTab === 'testcases' ? 'active' : ''}`}
-        >
-          📋 テストケース
-        </button>
-      </div>
-
-      {/* タブコンテンツ */}
-      <div className="problem-tab-content">
-        {activeTab === 'description' && (
-          <div className="problem-description">
-            <div className="description-text">
-              {problem.description}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'testcases' && (
-          <div className="test-cases">
-            {problem.testCases.map((testCase, idx) => (
-              <div key={idx} className="test-case-item">
-                <strong>Case {idx + 1}:</strong>
-                {testCase.description && (
-                  <div className="test-case-description">
-                    {testCase.description}
-                  </div>
-                )}
-                <div className="test-case-code">
-                  <code className="code-inline">
-                    {typeof testCase.input === 'string' ? testCase.input : JSON.stringify(testCase.input)}
-                  </code>
-                  {testCase.expectedOutput !== null && testCase.expectedOutput !== undefined && (
-                    <>
-                      {' → '}
-                      <code className="code-inline-expected">
-                        {JSON.stringify(testCase.expectedOutput)}
-                      </code>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+export function ProblemDescription({problem}:{problem:Problem}) {
+  const [tab,setTab]=useState<'description'|'testcases'>('description');
+  return <div className="problem-details-tabbed">
+    <Tabs id="problem" label="問題の情報" items={[{value:'description',label:'問題'},{value:'testcases',label:'テストケース'}]} value={tab} onChange={setTab}/>
+    <div className="problem-tab-content" role="tabpanel" id="problem-panel-description" aria-labelledby="problem-tab-description" hidden={tab!=='description'} tabIndex={0}>
+      <div className="document-kicker">PROBLEM</div><h3 className="document-title">{problem.title}</h3><div className="description-text">{problem.description}</div>
     </div>
-  );
+    <div className="problem-tab-content" role="tabpanel" id="problem-panel-testcases" aria-labelledby="problem-tab-testcases" hidden={tab!=='testcases'} tabIndex={0}>
+      {problem.testCases.map((item,index)=><section className="test-case-item" key={index}>
+        <h3>Case {index+1}</h3>{item.description&&<p>{item.description}</p>}
+        <ValueField label={typeof item.input==='string'?'実行するコード':'入力（関数に渡す引数）'} value={item.input}/>
+        {item.expectedOutput!==null&&item.expectedOutput!==undefined&&<ValueField label="期待する戻り値" value={item.expectedOutput}/>}
+        {item.expectedConsoleOutput!==undefined&&<div className="value-field"><span className="value-label">期待する出力</span><pre>{item.expectedConsoleOutput||'出力なし'}</pre></div>}
+        {item.expectedOutput==null&&item.expectedConsoleOutput===undefined&&<div className="value-field"><span className="value-label">期待する結果</span><p>エラーなく実行できること</p></div>}
+      </section>)}
+    </div>
+  </div>;
 }

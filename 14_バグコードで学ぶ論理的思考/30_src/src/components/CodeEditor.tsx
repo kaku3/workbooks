@@ -24,6 +24,7 @@ export function CodeEditor({ value, onChange }: CodeEditorProps) {
 
       {/* エディタ本体 */}
       <div className="editor-wrapper">
+        <label className="sr-only" htmlFor="code-input">JavaScriptコード</label>
         <Editor
           value={value}
           onValueChange={onChange}
@@ -37,6 +38,7 @@ export function CodeEditor({ value, onChange }: CodeEditorProps) {
             lineHeight: '1.5',
           }}
           textareaClassName="code-editor-textarea"
+          textareaId="code-input"
         />
       </div>
     </div>

@@ -45,18 +45,21 @@ export function runTestCase(
   idx: number
 ): { result: TestResult; log: string } {
   let logOutput = `\n=== Test Case ${idx + 1} ===\n`;
+  let consoleOutput = '';
 
   try {
     let actual;
 
     // inputが文字列の場合は即時実行関数として評価（特殊なテストケース用）
-    if (typeof testCase.input === 'string') {
-      const evalFunc = new Function(code + '\nreturn ' + testCase.input);
-      actual = evalFunc();
-    } else {
-      // 配列の場合は通常の関数呼び出し
-      actual = userFunc(...testCase.input);
-    }
+    captureConsoleLog(() => {
+      if (typeof testCase.input === 'string') {
+        const evalFunc = new Function(code + '\nreturn ' + testCase.input);
+        actual = evalFunc();
+      } else {
+        // 配列の場合は通常の関数呼び出し
+        actual = userFunc(...testCase.input);
+      }
+    }, line => { consoleOutput += line; });
 
     // 戻り値の比較（expectedOutputがnullやundefinedでない場合のみ）
     let returnValuePassed = true;
@@ -80,13 +83,14 @@ export function runTestCase(
         input: testCase.input as any[],
         expected: testCase.expectedOutput,
         actual,
+        consoleOutput: consoleOutput.replace(/\n$/, ''),
       },
-      log: logOutput
+      log: logOutput + consoleOutput
     };
   } catch (e) {
     const error = e as Error;
     const errorMsg = error.message || error.toString();
-    logOutput += `[Test Case ${idx + 1} - Error] ${errorMsg}\n`;
+    logOutput += consoleOutput + `[Test Case ${idx + 1} - Error] ${errorMsg}\n`;
     return {
       result: {
         passed: false,
@@ -94,6 +98,7 @@ export function runTestCase(
         input: testCase.input as any[],
         expected: testCase.expectedOutput,
         actual: null,
+        consoleOutput: consoleOutput.replace(/\n$/, ''),
         error: errorMsg
       },
       log: logOutput
@@ -104,12 +109,12 @@ export function runTestCase(
 /**
  * console.log をキャプチャするラッパー
  */
-export function captureConsoleLog(callback: () => void): string {
+export function captureConsoleLog(callback: () => void, onLog?: (line: string) => void): string {
   let logOutput = '';
   const originalLog = console.log;
 
   console.log = (...args) => {
-    logOutput += args.map(arg => {
+    const line = args.map(arg => {
       if (typeof arg === 'object' && arg !== null) {
         try {
           return JSON.stringify(arg, null, 2);
@@ -119,6 +124,8 @@ export function captureConsoleLog(callback: () => void): string {
       }
       return String(arg);
     }).join(' ') + '\n';
+    logOutput += line;
+    onLog?.(line);
     originalLog(...args);  // ブラウザコンソールにも出力
   };
 

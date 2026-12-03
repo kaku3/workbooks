@@ -1,21 +1,11 @@
-import type { ProblemLog } from '../types';
+import type {ProblemLog} from '../types';
+import {formatDuration} from '../utils/formatDuration';
 
-interface LearningStatsProps {
-  log?: ProblemLog;
-}
-
-export function LearningStats({ log }: LearningStatsProps) {
-  if (!log) return null;
-
-  return (
-    <div className="learning-stats">
-      <strong>📊 学習記録:</strong>
-      {' '}試行回数: {log.attempts}回 |
-      {' '}ヒント使用: {log.hintUsed ? 'あり' : 'なし'} |
-      {' '}状態: {log.cleared ? '✓ クリア済み' : '未クリア'}
-      {log.clearTime && (
-        <span> | クリア時間: {Math.floor((log.clearTime - log.startTime) / 1000)}秒</span>
-      )}
-    </div>
-  );
+export function LearningStats({log}:{log?:ProblemLog}) {
+  return <div className="learning-stats" aria-label="学習記録">
+    <span className={`learning-state ${log?.cleared?'is-cleared':''}`}>{log?.cleared?'クリア済み':'未クリア'}</span>
+    <span>試行 <b>{log?.attempts??0}回</b></span>
+    <span>ヒント <b>{log?.hintUsed?'使用':'未使用'}</b></span>
+    {log?.cleared&&log.clearTime!==undefined&&<span>クリア時間 <b>{formatDuration(log.clearTime-log.startTime)}</b></span>}
+  </div>;
 }

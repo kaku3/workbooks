@@ -1,64 +1,7 @@
-.test-case-item {
-    margin-bottom: 8px;
-    font-size: var(--font-md);
-    color: var(--text-secondary);
-}
-
-.test-case-description {
-    margin-left: var(--spacing-md);
-    margin-top: var(--spacing-xs);
-    color: var(--text-muted);
-}
-
-.test-case-code {
-    margin-left: var(--spacing-md);
-    margin-top: var(--spacing-xs);
-}
-
-.code-inline {
-    background: var(--bg-light);
-    padding: var(--spacing-xs) var(--spacing-sm);
-    border-radius: var(--radius-sm);
-    font-size: var(--font-sm);
-}
-
-.code-inline-expected {
-    background: var(--bg-pass);
-    padding: var(--spacing-xs) var(--spacing-sm);
-    border-radius: var(--radius-sm);
-    font-size: var(--font-sm);
-}
-
-/* ========================================
-   Code Editor
-   ======================================== */
-.code-editor-container {
-    flex: 1;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    overflow: auto;
-    background: var(--bg-primary);
-}
-
-.code-editor {
-    font-family: var(--font-mono);
-    font-size: var(--font-lg);
-    min-height: 100%;
-    background: var(--bg-primary);
-}
-
-.run-button-container {
-    margin-top: var(--spacing-md);
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-}
-
-.run-button {
-    padding: var(--spacing-md) var(--spacing-xl);
-    font-size: var(--font-lg);
-    background: var(--color-primary);
-    color: white;
-    border: none;
-    cursor: pointer;
-}
+.code-editor-container { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: auto; background: var(--editor-bg); }
+.line-numbers { flex: 0 0 44px; padding: 10px 8px; text-align: right; color: var(--editor-line-number-color); background: var(--editor-bg); font: 14px/21px var(--font-mono); user-select: none; }
+.line-number { height: 21px; }
+.editor-wrapper { flex: 1; min-width: 0; border-left: 1px solid var(--editor-line-number-border); }
+.code-editor-textarea:focus-visible { outline: 0; }
+.editor-wrapper:focus-within { box-shadow: inset 2px 0 #28679a33; }
+.editor-wrapper pre { border: 0; border-radius: 0; background: transparent; text-shadow: none; }
