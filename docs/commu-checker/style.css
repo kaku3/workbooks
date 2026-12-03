@@ -732,6 +732,16 @@ img { max-width: 100%; }
 }
 
 /* ========== Share Button ========== */
+.site-footer .footer-town-link {
+  display: block;
+  width: fit-content;
+  margin: 8px auto 0;
+  padding: 6px 10px;
+  color: var(--green-dark);
+  text-underline-offset: 4px;
+}
+.site-footer .footer-town-link:hover { text-decoration: underline; }
+
 .share-btn {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 13px; color: var(--text-sub);
