@@ -1172,3 +1172,5 @@
   .guide-drag .guide-card p{font-size:14px;margin-bottom:0}
   .guide-drag .guide-card .guide-label{left:10px;font-size:12px;padding:2px 6px}
 }
+
+.title-footer .workbooks-link{display:inline-block;padding:8px 0;color:inherit;text-underline-offset:4px;white-space:nowrap}
