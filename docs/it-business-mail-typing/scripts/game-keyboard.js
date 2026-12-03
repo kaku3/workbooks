@@ -20,11 +20,14 @@
  * keyboard.reset();
  *
  */
-function GameKeyboard(containerId) {
+function GameKeyboard(containerId, options = {}) {
   this.container = document.getElementById(containerId);
   this.svg = null;
   this.keyElements = {};
   this.nextKey = null;
+  this.lightweight = !!options.lightweight;
+  this._typingRipples = new Map();
+  this._motion = matchMedia('(prefers-reduced-motion: reduce)');
   // パフォーマンス制御用
   this._activeEffects = 0;
   this._lastRippleAt = 0;
@@ -280,12 +283,38 @@ GameKeyboard.prototype.showKeyPress = function (key) {
     keyElement.resetTimer = null;
   }, 150);
   // 通常タイピング時も中立色のリップルを発火（IME入力でも毎回出るように）
-  this.createRippleEffect(keyElement, { theme: 'neutral' });
+  if(!this.lightweight)this.createRippleEffect(keyElement, { theme: 'neutral' });
+};
+
+// Mail typing uses a small, unfiltered ring instead of full-keyboard fireworks.
+GameKeyboard.prototype.createTypingRipple = function(keyElement, opts) {
+  if(this._motion.matches)return;
+  const now=performance.now();
+  if(now-this._lastRippleAt<80)return;
+  this._lastRippleAt=now;
+  const remove=ring=>{clearTimeout(this._typingRipples.get(ring));this._typingRipples.delete(ring);ring.remove();};
+  if(this._typingRipples.size>=3)remove(this._typingRipples.keys().next().value);
+  const ns='http://www.w3.org/2000/svg',rect=keyElement.rect;
+  const ring=document.createElementNS(ns,'circle');ring.setAttribute('class','typing-ripple');
+  ring.setAttribute('cx',Number(rect.getAttribute('x'))+Number(rect.getAttribute('width'))/2);
+  ring.setAttribute('cy',Number(rect.getAttribute('y'))+Number(rect.getAttribute('height'))/2);
+  ring.setAttribute('r','20');ring.setAttribute('fill','none');ring.setAttribute('stroke-width','2');
+  ring.setAttribute('stroke',opts?.theme==='error'?'#e74c3c':opts?.theme==='hint'?'#e67e22':'#2f89ff');
+  for(const [attribute,from,to] of [['r','20','42'],['opacity','.7','0']]) {
+    const animation=document.createElementNS(ns,'animate');
+    animation.setAttribute('attributeName',attribute);animation.setAttribute('from',from);animation.setAttribute('to',to);
+    animation.setAttribute('dur','.2s');animation.setAttribute('fill','freeze');animation.setAttribute('begin','indefinite');
+    ring.appendChild(animation);
+  }
+  this.svg.appendChild(ring);
+  for(const animation of ring.children)animation.beginElement();
+  this._typingRipples.set(ring,setTimeout(()=>remove(ring),240));
 };
 
 // リップルエフェクト作成（巨大リップル + 花火スパーク）
 // opts.theme: 'neutral' | 'correct' | 'error'
 GameKeyboard.prototype.createRippleEffect = function (keyElement, opts) {
+  if(this.lightweight)return this.createTypingRipple(keyElement,opts);
   const NS = 'http://www.w3.org/2000/svg';
   const rect = keyElement.rect;
   const cx = parseFloat(rect.getAttribute('x')) + parseFloat(rect.getAttribute('width')) / 2;
@@ -566,6 +595,7 @@ GameKeyboard.prototype.createRippleEffect = function (keyElement, opts) {
 
 // ヒント（収束）リップルを内部生成
 GameKeyboard.prototype.createHintRippleInward = function (keyElement) {
+  if(this.lightweight)return this.createTypingRipple(keyElement,{theme:'hint'});
   const NS = 'http://www.w3.org/2000/svg';
   if (!this.svg || !keyElement || !keyElement.rect) return;
   if (typeof this.ensureDefs === 'function') this.ensureDefs();
@@ -719,7 +749,7 @@ GameKeyboard.prototype.showCorrectKeyEffect = function (key) {
   // 青系の花火リップル
   this.createRippleEffect(keyElement, { theme: 'correct' });
 
-  this.createCorrectEffect(keyElement);
+  if(!this.lightweight)this.createCorrectEffect(keyElement);
 };
 
 // 正解エフェクト（星や光る効果）
@@ -784,7 +814,7 @@ GameKeyboard.prototype.showErrorKeyEffect = function (key) {
   shake.setAttribute('dur', '0.1s');
   shake.setAttribute('repeatCount', '3');
 
-  keyElement.group.appendChild(shake);
+  if(!this.lightweight&&!this._motion.matches)keyElement.group.appendChild(shake);
 
   keyElement.resetTimer = setTimeout(() => {
     const colors = keyElement.defaultColors || this.fingerColors.none;
@@ -803,6 +833,9 @@ GameKeyboard.prototype.showErrorKeyEffect = function (key) {
 // キーボード全体をリセット
 GameKeyboard.prototype.reset = function () {
   this.clearNextKeySuggestion();
+  for(const [ring,timer] of this._typingRipples){clearTimeout(timer);ring.remove();}
+  this._typingRipples.clear();
+  this._lastRippleAt=0;
 
   // すべてのキーを初期状態に戻す
   Object.keys(this.keyElements).forEach(key => {

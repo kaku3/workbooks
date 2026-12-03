@@ -128,66 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // guide.html を iframe で表示するモーダル生成・表示
 function showGuideModal() {
-    // 既に存在する場合は何もしない
-    if (document.getElementById('guide-modal')) return;
-    const modal = document.createElement('div');
-    modal.id = 'guide-modal';
-    modal.style.position = 'fixed';
-    modal.style.top = '0';
-    modal.style.left = '0';
-    modal.style.width = '100vw';
-    modal.style.height = '100vh';
-    modal.style.background = 'rgba(0,0,0,0.5)';
-    modal.style.zIndex = '9999';
-    modal.style.display = 'flex';
-    modal.style.alignItems = 'center';
-    modal.style.justifyContent = 'center';
-
-    const inner = document.createElement('div');
-    inner.style.background = '#fff';
-    inner.style.borderRadius = '8px';
-    inner.style.boxShadow = '0 2px 16px rgba(0,0,0,0.2)';
-    inner.style.overflow = 'hidden';
-    inner.style.width = '96vw';
-    inner.style.height = '96vh';
-    inner.style.maxWidth = '1200px';
-    inner.style.maxHeight = '100vh';
-    inner.style.position = 'relative';
-
-
-    const closeBtn = document.createElement('button');
-    closeBtn.textContent = '開始する';
-    closeBtn.style.position = 'absolute';
-    closeBtn.style.right = '24px';
-    closeBtn.style.bottom = '24px';
-    closeBtn.style.zIndex = '10';
-    closeBtn.style.background = '#1976d2';
-    closeBtn.style.color = '#fff';
-    closeBtn.style.border = 'none';
-    closeBtn.style.borderRadius = '4px';
-    closeBtn.style.padding = '12px 32px';
-    closeBtn.style.fontSize = '1.1em';
-    closeBtn.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)';
-    closeBtn.style.cursor = 'pointer';
-    closeBtn.onclick = () => {
-        document.body.removeChild(modal);
-        
-        // 初回起動時のフロー: 登場人物設定 → タイムカード
-        setTimeout(() => {
-            showInitialSetup();
-        }, 100);
-    };
-
-    const iframe = document.createElement('iframe');
-    iframe.src = 'guide.html';
-    iframe.style.width = '100%';
-    iframe.style.height = '100%';
-    iframe.style.border = 'none';
-
-    inner.appendChild(closeBtn);
-    inner.appendChild(iframe);
-    modal.appendChild(inner);
-    document.body.appendChild(modal);
+    openMailFrame('guide-modal','guide.html','開始する',()=>setTimeout(showInitialSetup,100));
 }
 
 // ゲーム終了時に呼び出す処理例
@@ -215,6 +156,8 @@ const timeEl = document.getElementById('time');
 const accuracyEl = document.getElementById('accuracy');
 const replySubjectGameEl = document.getElementById('reply-subject-game');
 const gameReplyBodyEl = document.getElementById('game-reply-body');
+let gameLineViews = [];
+let displayedLineIndex = -1;
 window.inputArea = document.getElementById('input-area');
 
 const HIGHSCORE_KEY = 'typingGameHighScore';
@@ -253,12 +196,9 @@ function prepareGame() {
         const allLinesCharacters = window.getAllLinesCharacters(currentQuestion.id);
         
         gameReplyBodyEl.innerHTML = `<div class="game-content-wrapper">${lines.map((line, idx) => {
-            let style = '';
-            // 最初は現在の行以外は非表示
-            if (idx !== 0) style = ' style="display:none"';
             
             if (line === '') {
-                return `<div class="game-line empty-line" data-line="${idx}"${style}><span class="empty-mark">↵</span></div>`;
+                return `<div class="game-line empty-line" data-line="${idx}"><span class="empty-mark">↵</span></div>`;
             } else {
                 // ルビ対応の表示を生成
                 let lineHtml = '';
@@ -269,26 +209,25 @@ function prepareGame() {
                     lineHtml = line.split('').map(char => `<span class="untyped">${char}</span>`).join('');
                 }
                 
-                return `<div class="game-line" data-line="${idx}"${style}>${lineHtml}</div>`;
+                return `<div class="game-line" data-line="${idx}">${lineHtml}</div>`;
             }
         }).join('')}</div>`;
     } else {
         // ルビデータが利用できない場合の従来の処理
         gameReplyBodyEl.innerHTML = `<div class="game-content-wrapper">${lines.map((line, idx) => {
-            let style = '';
-            // 最初は現在の行以外は非表示
-            if (idx !== 0) style = ' style="display:none"';
             if (line === '') {
-                return `<div class="game-line empty-line" data-line="${idx}"${style}><span class="empty-mark">↵</span></div>`;
+                return `<div class="game-line empty-line" data-line="${idx}"><span class="empty-mark">↵</span></div>`;
             } else {
-                return `<div class="game-line" data-line="${idx}"${style}>` +
+                return `<div class="game-line" data-line="${idx}">` +
                     line.split('').map(char => `<span class="untyped">${char}</span>`).join('') +
                     `</div>`;
             }
         }).join('')}</div>`;
     }
     // スクロール位置をリセット
-    gameReplyBodyEl.scrollTop = gameReplyBodyEl.scrollHeight;
+    gameLineViews = Array.from(gameReplyBodyEl.querySelectorAll('.game-line'),div=>({div,spans:Array.from(div.children).filter(node=>node.tagName==='SPAN')}));
+    displayedLineIndex = -1;
+    gameReplyBodyEl.scrollTop = 0;
 
     // キーボード表示を再表示し、必要に応じて初期化
     const keyboardContainer = document.getElementById('game-keyboard-container');
@@ -297,7 +236,7 @@ function prepareGame() {
         
         // キーボードが初期化されていない場合は再初期化
         if (!window.gameKeyboard && typeof GameKeyboard !== 'undefined') {
-            window.gameKeyboard = new GameKeyboard('game-keyboard-container');
+            window.gameKeyboard = new GameKeyboard('game-keyboard-container', {lightweight:true});
         }
     }
 
@@ -469,13 +408,12 @@ function updateTimeProgressBar(elapsedTime) {
 function calculateAccuracy() {
     const totalTyped = correctChars + incorrectChars;
     const accuracy = totalTyped > 0 ? Math.round((correctChars / totalTyped) * 100) : 100;
-    accuracyEl.textContent = accuracy;
+    if(accuracyEl.textContent!==String(accuracy))accuracyEl.textContent = accuracy;
     return accuracy;
 }
 
 
 window.handleTyping = function(e) {
-    const gameModal = document.getElementById('game-modal');
     if (!currentQuestion || gameModal.style.display !== 'flex') return false;
 
     if (!gameStartTime) {
@@ -483,7 +421,7 @@ window.handleTyping = function(e) {
         if (currentLineIndex === 0) {
             inputArea.placeholder = '２行目を入力';
         }
-    } else {
+    } else if(displayedLineIndex!==currentLineIndex) {
         inputArea.placeholder = `${currentLineIndex + 1}行目を入力`;
     }
 
@@ -493,76 +431,22 @@ window.handleTyping = function(e) {
     window.lines = lines;
     window.currentLineIndex = currentLineIndex;
     const typedText = (window.inputArea && window.inputArea.value !== undefined) ? window.inputArea.value : inputArea.value;
-    const lineDivs = gameReplyBodyEl.querySelectorAll('.game-line');
-    if (!lineDivs[currentLineIndex]) return false;
-    const currentDiv = lineDivs[currentLineIndex];
-    const spans = currentDiv.querySelectorAll('span');
-
-    // 入力中の行のspanのみclassを最小限で更新（完全一致・未入力は一括処理）
-    typedChars = typedText.length;
-    let currentCorrectCount = 0;
-    let hasMistype = false;
-    
-    // ルビ対応の表示更新
-    if (window.getExpandedLineCharacters && currentQuestion.id) {
-        // ルビデータが利用可能な場合、現在行を再生成
-        const lineCharacters = window.getExpandedLineCharacters(currentQuestion.id, currentLineIndex);
-        if (lineCharacters.length > 0) {
-            const updatedHtml = window.generateGameLineWithRuby(lineCharacters, typedText, currentLine);
-            currentDiv.innerHTML = updatedHtml;
-            
-            // 正誤判定
-            if (typedText === currentLine && currentLine.length > 0) {
-                currentCorrectCount = currentLine.length;
-            } else if (typedText.length === 0 && currentLine.length > 0) {
-                currentCorrectCount = 0;
-            } else {
-                for (let i = 0; i < typedText.length && i < currentLine.length; i++) {
-                    if (typedText[i] === currentLine[i]) {
-                        currentCorrectCount++;
-                    } else {
-                        hasMistype = true;
-                    }
-                }
-            }
-        } else {
-            // ルビデータがない場合は従来の処理
-            updateSpansClassic(spans, typedText, currentLine);
-        }
-    } else {
-        // ルビデータが利用できない場合の従来の処理
-        updateSpansClassic(spans, typedText, currentLine);
+    const view=gameLineViews[currentLineIndex];
+    if(!view)return false;
+    const currentDiv=view.div;
+    typedChars=typedText.length;
+    let currentCorrectCount=0,hasMistype=false;
+    for(let i=0;i<Math.min(typedText.length,currentLine.length);i++) {
+        if(typedText[i]===currentLine[i])currentCorrectCount++;
+        else hasMistype=true;
     }
-    
-    function updateSpansClassic(spans, typedText, currentLine) {
-        if (typedText === currentLine && currentLine.length > 0) {
-            // 完全一致なら全span correct
-            for (let i = 0; i < spans.length; i++) {
-                if (spans[i].className !== 'correct') spans[i].className = 'correct';
-            }
-            currentCorrectCount = currentLine.length;
-        } else if (typedText.length === 0 && currentLine.length > 0) {
-            // 未入力なら全span untyped
-            for (let i = 0; i < spans.length; i++) {
-                if (spans[i].className !== 'untyped') spans[i].className = 'untyped';
-            }
-            currentCorrectCount = 0;
-        } else {
-            // 差分のみclass更新
-            for (let i = 0; i < currentLine.length; i++) {
-                if (i < typedText.length) {
-                    if (typedText[i] === currentLine[i]) {
-                        if (spans[i].className !== 'correct') spans[i].className = 'correct';
-                        currentCorrectCount++;
-                    } else {
-                        if (spans[i].className !== 'incorrect') spans[i].className = 'incorrect';
-                        hasMistype = true;
-                    }
-                } else {
-                    if (spans[i].className !== 'untyped') spans[i].className = 'untyped';
-                }
-            }
+    // Ruby and text nodes are created once in prepareGame; only change states.
+    if(currentLine.length&&view.typedText!==typedText) {
+        for(let i=0;i<view.spans.length;i++) {
+            const state=i>=typedText.length?'untyped':typedText[i]===currentLine[i]?'correct':'incorrect';
+            if(view.spans[i].className!==state)view.spans[i].className=state;
         }
+        view.typedText=typedText;
     }
     correctChars = currentCorrectCount;
     window.correctChars = correctChars;
@@ -584,11 +468,11 @@ window.handleTyping = function(e) {
             // IME確定時も物理キーを使用
             keyToShow = lastPhysicalKey;
         }
-        console.log('Key to show:', keyToShow, 'isComposingText:', isComposingText, e);
+
 
         if (keyToShow && keyToShow.length === 1) {
             // 入力されたキーのエフェクト表示
-            window.gameKeyboard.showKeyPress(keyToShow);
+            // Physical keydown already highlights the key; do not repeat it.
             
             // 正誤判定によるエフェクト
             if (typedText.length > 0 && typedText.length <= currentLine.length) {
@@ -623,40 +507,16 @@ window.handleTyping = function(e) {
         }
     }
 
-    // 行の表示・class切り替えは必要な行のみ
-    // 前の行（currentLineIndex-1）、現在行、次の行（currentLineIndex+1）だけを更新
-    for (let idx = 0; idx < lineDivs.length; idx++) {
-        const div = lineDivs[idx];
-        if (idx < currentLineIndex - 1 || idx > currentLineIndex + 1) continue; // それ以外は何もしない
-        if (idx < currentLineIndex) {
-            if (div.style.display !== '') div.style.display = '';
-            if (!div.classList.contains('confirmed')) div.classList.add('confirmed');
-            div.classList.remove('current');
-        } else if (idx === currentLineIndex) {
-            if (div.style.display !== '') div.style.display = '';
-            if (!div.classList.contains('current')) div.classList.add('current');
-            div.classList.remove('confirmed');
-        } else if (idx === currentLineIndex + 1) {
-            if (div.style.display !== 'none') div.style.display = 'none';
-            div.classList.remove('confirmed');
-            div.classList.remove('current');
-        }
-        div.style.marginTop = '';
-        div.style.marginBottom = '';
+    if(displayedLineIndex!==currentLineIndex) {
+        const previous=gameLineViews[displayedLineIndex]?.div;
+        if(previous){previous.classList.remove('current');previous.classList.add('confirmed');}
+        currentDiv.classList.remove('confirmed');currentDiv.classList.add('current');
+        displayedLineIndex=currentLineIndex;
     }
 
-    // order調整も必要な行のみ
-    // 入力済み行と現在行だけを下に寄せる
-    const shown = Array.from(lineDivs).filter((div, idx) => idx <= currentLineIndex);
-    const total = shown.length;
-    shown.forEach((div, i) => {
-        const newOrder = i + (lineDivs.length - total);
-        if (div.style.order != newOrder) div.style.order = newOrder;
-    });
-
-    // 入力行が見切れた場合はスクロール（更新時のみ）
+    // Keep natural reading order. Scroll only within the preview when advancing.
     if (e && e.type === 'keydown' && e.key === 'Enter') {
-        currentDiv.scrollIntoView({block: 'end', behavior: 'smooth'});
+        gameReplyBodyEl.scrollTop+=currentDiv.getBoundingClientRect().top-gameReplyBodyEl.getBoundingClientRect().top-32;
     }
     return hasMistype;
 }
@@ -730,12 +590,12 @@ function finishGame() {
 function showWageUpNotice(up, now) {
     const el = document.getElementById('wage-up-notice');
     if (!el) return;
-    el.innerHTML = `💰 <span style="color:#e67e22;">時給UP!</span> +${up}円 → <span style="color:#1976d2;">${now}円</span>`;
+    el.textContent = `時給 ${now-up}円 → ${now}円（+${up}円）`;
     el.style.display = 'block';
     el.style.animation = 'none'; // リセット
     // 強制再描画
     void el.offsetWidth;
-    el.style.animation = 'wageUpPop 1.2s cubic-bezier(.5,1.8,.5,1)';
+    el.style.animation = matchMedia('(prefers-reduced-motion: reduce)').matches?'none':'noticeIn .16s ease-out';
     setTimeout(() => {
         el.style.display = 'none';
     }, 1400);
@@ -840,7 +700,7 @@ window.initGame = function() {
     // keydown: Enter処理 + 物理キー記録 + キーボードエフェクト
     window.inputArea.addEventListener('keydown', function(e) {
 
-        console.log(e);
+
 
         // GameKeyboardエフェクト処理（物理キーベース）＋ lastPhysicalKey 記録（IMEでも e.code から推定）
         let keyFromCode = null;
@@ -900,6 +760,7 @@ window.initGame = function() {
             }
         }
 
+        if (e.key === 'Enter' && (e.isComposing || isComposingText || window.isComposing || e.keyCode === 229)) return;
         if (e.key === 'Enter') {
             const currentLine = lines[currentLineIndex] || '';
             const typedText = window.inputArea.value;
@@ -938,23 +799,8 @@ function showInitialSetup() {
         // 設定モーダルのクローズ処理を上書き
         const originalSaveBtn = document.getElementById('save-settings-btn');
         if (originalSaveBtn) {
-            // 元のクリックイベントを削除
-            originalSaveBtn.replaceWith(originalSaveBtn.cloneNode(true));
-            const newSaveBtn = document.getElementById('save-settings-btn');
-            
-            newSaveBtn.onclick = () => {
-                // 設定を保存
-                const userInfo = {
-                    company: document.getElementById('user-company').value,
-                    name: document.getElementById('user-name').value,
-                    customer_company: document.getElementById('customer-company').value,
-                    customer_name: document.getElementById('customer-name').value,
-                };
-                localStorage.setItem('typingGameUserInfo', JSON.stringify(userInfo));
-                
-                // 設定モーダルを閉じる
-                settingsModal.classList.remove('active');
-                
+            // Keep the normal settings handler, including volume persistence.
+            originalSaveBtn.addEventListener('click', () => {
                 // タイムカードを表示（ログインボーナス発生時のみ）
                 if (localStorage.getItem('show_timecard_on_startup') === 'true') {
                     setTimeout(() => {
@@ -962,7 +808,7 @@ function showInitialSetup() {
                         localStorage.removeItem('show_timecard_on_startup');
                     }, 100);
                 }
-            };
+            }, {once:true});
         }
     }
 }
@@ -1126,7 +972,12 @@ function calculateWorkHours(loginTime, logoutTime) {
 // --- ここから追記 ---
 // 入力エリアのリサイズ処理を共通化
 function adjustTextareaHeight(textarea) {
-    textarea.style.height = 'auto';
-    textarea.style.height = (textarea.scrollHeight) + 'px';
+    if(textarea._resizeFrame)return;
+    textarea._resizeFrame=requestAnimationFrame(()=>{
+        textarea._resizeFrame=null;
+        if(!textarea.isConnected)return;
+        textarea.style.height='auto';
+        textarea.style.height=textarea.scrollHeight+'px';
+    });
 }
 // --- ここまで追記 ---

@@ -17,6 +17,12 @@ SoundManager.prototype.load = function(name, src, isBgm = false) {
     }
     this.sounds[name] = { audio, isBgm };
 };
+SoundManager.prototype._playAudio = function(audio) {
+    // A quick screen change can pause a pending play request.
+    audio.play()?.catch(error => {
+        if(error.name!=='AbortError'&&error.name!=='NotAllowedError')console.warn('Audio:',error);
+    });
+};
 SoundManager.prototype.play = function(name) {
     const sound = this.sounds[name];
     if (!sound) return;
@@ -36,11 +42,11 @@ console.log(`Playing BGM: ${name}`, sound);
         this.bgm = sound.audio;
         this.bgm.volume = this.bgmVolume;
         this.bgm.currentTime = 0;
-        this.bgm.play();
+        this._playAudio(this.bgm);
     } else {
         sound.audio.volume = this.seVolume;
         sound.audio.currentTime = 0;
-        sound.audio.play();
+        this._playAudio(sound.audio);
     }
 };
 SoundManager.prototype.stop = function(name) {
@@ -65,7 +71,7 @@ SoundManager.prototype.mute = function() {
 };
 SoundManager.prototype.unmute = function() {
     this.muted = false;
-    if (this.bgm) this.bgm.play();
+    if (this.bgm) this._playAudio(this.bgm);
 };
 SoundManager.prototype.isMuted = function() {
     return this.muted;

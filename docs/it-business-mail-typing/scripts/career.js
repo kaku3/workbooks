@@ -136,6 +136,11 @@ function createTitleCard(title, isUnlocked) {
     
     // クリックイベント（解放済みの場合のみ）
     if (isUnlocked) {
+        card.tabIndex=0;card.setAttribute('role','button');
+        card.setAttribute('aria-label',title.name+'の詳細');
+        card.addEventListener('keydown',event=>{
+            if(event.key==='Enter'||event.key===' '){event.preventDefault();showTitleModal(title);}
+        });
         card.addEventListener('click', () => showTitleModal(title));
     }
     

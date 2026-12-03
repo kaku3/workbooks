@@ -1,121 +1,33 @@
-html, body {
-    height: 100%;
-    min-height: 100%;
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    overflow: hidden;
-}
-
-#wage-info {
-    position: absolute;
-    top: 0.6rem;
-    right: 1.5rem;
-    font-size: 1em;
-    color: #1976d2;
-    background: #fff7e0;
-    padding: 6px 16px;
-    border-radius: 8px;
-    box-shadow: 0 1px 4px #0001;
-    z-index: 10;
-}
-#wage-info span {
-    font-size: 1.4em;
-    font-weight: bold;
-}
-#wage-info span.separator {
-    margin: 0 4px;
-    font-size: 1.2em;
-    color: #888;
-}
-#wage-info span#current-title {
-    font-size: 1em;
-    font-weight: normal;
-    color: #555;
-}
-
-body {
-    display: flex;
-    flex-direction: column;
-    min-height: 100vh;
-    height: 100vh;
-    width: 100vw;
-    overflow: hidden;
-}
-
-header {
-    @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&display=swap');
-    font-family: 'M PLUS Rounded 1c', sans-serif;
-
-    width: 100%;
-    max-width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-shrink: 0;
-    padding: 1rem;
-    margin-bottom: 20px;
-    background: #f7fafc; /* 明るいグレー */
-    color: #222;
-    border-radius: 8px 8px 0 0;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
-    min-height: 0;
-}
-
-header h1 {
-    color: #222;
-    font-size: 1.2em;
-    font-weight: normal;
-    margin: 0;
-}
-
-footer {
-    width: 100vw;
-    min-width: 100vw;
-    height: 40px;
-    min-height: 40px;
-    background: #f7fafc;
-    color: #888;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 0.95em;
-    border-top: 1px solid #e0e0e0;
-    flex-shrink: 0;
-    padding: 0 18px;
-    box-sizing: border-box;
-    position: fixed;
-    left: 0;
-    bottom: 0;
-    z-index: 100;
-}
-
-.footer-left {
-    display: flex;
-    align-items: center;
-    height: 100%;
-}
-.footer-left a {
-    color: #2176b6;
-    text-decoration: none;
-    font-weight: bold;
-    font-size: 1em;
-}
-.footer-left a:hover {
-    text-decoration: underline;
-}
-.footer-right {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 100%;
-}
-.footer-share-btn img {
-    display: inline-block;
-    vertical-align: middle;
-    opacity: 0.85;
-    transition: opacity 0.2s;
-}
-.footer-share-btn:hover img {
-    opacity: 1;
-}
+/* Application shell. Component styles live in their own files. */
+html, body { min-height: 100%; }
+body.mail-app { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.app-header { height: 58px; flex: 0 0 58px; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 0 26px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.app-brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { width: 30px; height: 30px; display: grid; place-items: center; background: var(--accent); border-radius: 6px; color: #fff; }
+.app-header h1 { font-size: 14px; letter-spacing: .03em; margin: 0; }
+.brand-caption { color: var(--muted); font-size: 10px; letter-spacing: .12em; }
+#wage-info { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+#wage-info #wage-value { color: var(--ink); font-size: 15px; font-weight: 600; }
+#wage-info #current-title { padding-left: 16px; margin-left: 8px; border-left: 1px solid var(--line); color: var(--ink); }
+.main-wrapper { display: grid; grid-template-columns: 168px 440px minmax(0,1fr); flex: 1; min-height: 0; overflow: hidden; }
+.side-nav { display: flex; flex-direction: column; padding: 24px 12px 16px; border-right: 1px solid var(--line); background: var(--surface); min-height: 0; overflow-y: auto; }
+.nav-section-label { margin: 0 12px 12px; font-size: 10px; letter-spacing: .14em; color: var(--muted); }
+.side-nav ul { list-style: none; margin: 0; padding: 0; }
+.side-nav button { width: 100%; min-height: 38px; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; text-align: left; padding: 9px 12px; font-size: 12px; font-weight: 500; }
+.side-nav button:hover, .side-nav .active { background: #e6edf2; color: var(--accent); }
+.side-nav-bottom { display: flex; flex-direction: column; gap: 3px; margin-top: auto; padding-top: 32px; }
+.side-nav-bottom button:nth-last-child(2) { margin-top: 18px; }
+.left-panel { min-width: 0; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); background: #fcfcfd; }
+.content-area { min-width: 0; min-height: 0; overflow-y: auto; background: var(--paper); padding: 0 36px 36px; }
+.app-footer { flex: 0 0 30px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 22px; border-top: 1px solid var(--line); background: var(--surface); font-size: 10px; color: var(--muted); }
+.app-footer a { color: inherit; text-decoration: none; }
+.footer-right { display: flex; align-items: center; gap: 14px; }
+.footer-share-btn { display: flex; align-items: center; }
+.footer-share-btn svg, .footer-share-btn img { width: 14px; height: 14px !important; }
+.modal, .training-modal, #howto-modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; background: #17212b66; }
+.training-modal, #howto-modal { display: flex; z-index: 2000; }
+.modal-content, .frame-content, .training-content { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 18px 70px #17212b24; max-height: calc(100dvh - 40px); overflow: auto; }
+.frame-content, .training-content { position: relative; width: min(1280px,96vw); height: calc(100dvh - 40px); padding-top: 48px; overflow: hidden; }
+.frame-close, .training-close { position: absolute; top: 8px; right: 12px; height: 32px; z-index: 2; font-size: 12px; }
+#career-modal { z-index: 2000; }
+@media(max-width:1279px) { .main-wrapper { grid-template-columns: 144px 420px minmax(0,1fr); } .content-area { padding-right: 24px; padding-left: 24px; } .app-header { padding: 0 18px; } }

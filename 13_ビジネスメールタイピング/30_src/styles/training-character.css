@@ -2,16 +2,8 @@
 
 /* 背景エフェクト - 夜空と星 */
 #training-container {
-    background: 
-        radial-gradient(circle at 10% 20%, rgba(255, 255, 255, 0.1) 0%, transparent 2%),
-        radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.1) 0%, transparent 2%),
-        radial-gradient(circle at 70% 10%, rgba(255, 255, 255, 0.1) 0%, transparent 2%),
-        radial-gradient(circle at 90% 30%, rgba(255, 255, 255, 0.1) 0%, transparent 2%),
-        radial-gradient(circle at 50% 70%, rgba(255, 255, 255, 0.1) 0%, transparent 2%),
-        radial-gradient(circle at 20% 80%, rgba(255, 255, 255, 0.1) 0%, transparent 2%),
-        radial-gradient(circle at 80% 90%, rgba(255, 255, 255, 0.1) 0%, transparent 2%),
-        linear-gradient(0deg, #000033 0%, #000066 50%, #000033 100%);
-    animation: starry-night 10s linear infinite;
+    background: var(--surface);
+
 }
 
 @keyframes starry-night {
@@ -39,8 +31,8 @@
     font-size: 1.2em;
     font-weight: bold;
     color: #ffffff;
-    text-shadow: 2px 2px 0px #000066;
-    font-family: 'Courier New', monospace;
+    text-shadow: none;
+    font-family: var(--font);
 }
 
 /* ゲームエリア */
@@ -73,12 +65,12 @@
 /* 落下する文字 */
 #training-container .drop-character {
     position: absolute;
-    font-family: 'Courier New', monospace;
+    font-family: var(--font);
     font-weight: bold;
     color: #ffffff;
-    text-shadow: 2px 2px 0px #000000;
+    text-shadow: none;
     pointer-events: none;
-    animation: character-glow 2s infinite alternate;
+    animation: none;
     transition: all 0.3s ease-out;
     display: flex;
     align-items: center;
@@ -110,14 +102,12 @@
 @keyframes character-glow {
     0% { 
         filter: brightness(1);
-        text-shadow: 2px 2px 0px #000000;
+        text-shadow: none;
         border-color: rgba(255, 255, 255, 0.7);
     }
     100% { 
         filter: brightness(1.2);
-        text-shadow: 
-            2px 2px 0px #000000,
-            0 0 5px rgba(255, 255, 255, 0.5);
+        text-shadow: none;
         border-color: rgba(255, 255, 255, 0.9);
     }
 }
@@ -217,25 +207,9 @@
 }
 
 /* タイトル画面のCHARACTER DROP特有エフェクト */
-#training-container #title-screen .game-title {
-    position: relative;
-    color: #ffffff;
-    text-shadow: 
-        2px 2px 0px #000066,
-        0 0 10px rgba(255, 255, 255, 0.3);
-}
+#training-container #title-screen .game-title {font-size: 32px; font-weight: 500; margin-bottom: 32px; color: var(--ink);}
 
-#training-container #title-screen .game-title::before {
-    content: '';
-    position: absolute;
-    top: -10px;
-    left: -10px;
-    right: -10px;
-    bottom: -10px;
-    background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.1), transparent);
-    animation: title-scan 4s linear infinite;
-    z-index: -1;
-}
+#training-container #title-screen .game-title::before {content: none;}
 
 @keyframes title-scan {
     0% { transform: translateX(-100%); }
@@ -252,22 +226,9 @@
 }
 
 /* タイトル画面の難易度カード */
-#training-container #title-screen {
-    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-    color: white;
-    text-align: center;
-    padding: 40px 20px;
-}
+#training-container #title-screen {background: var(--surface); color: var(--ink); text-align: center; padding: 32px 20px; overflow-y: auto;}
 
-#training-container #title-screen .game-title {
-    font-size: 3em;
-    font-weight: bold;
-    margin-bottom: 40px;
-    color: #ffffff;
-    text-shadow: 
-        2px 2px 0px #000066,
-        0 0 10px rgba(255, 255, 255, 0.3);
-}
+#training-container #title-screen .game-title {font-size: 32px; font-weight: 500; margin-bottom: 32px; color: var(--ink);}
 
 #training-container #title-screen .difficulty-cards {
     display: flex;
@@ -276,77 +237,29 @@
     flex-wrap: wrap;
 }
 
-#training-container #title-screen .difficulty-card {
-    background: linear-gradient(145deg, #2d3748, #1a202c);
-    border: 2px solid #4a5568;
-    border-radius: 20px;
-    padding: 25px;
-    width: 300px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
-}
+#training-container #title-screen .difficulty-card {background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 22px; width: 280px;}
 
-#training-container #title-screen .difficulty-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
-    border-color: #63b3ed;
-    background: linear-gradient(145deg, #3d4852, #2d3748);
-}
+#training-container #title-screen .difficulty-card:hover {border-color: #a4b7c5;}
 
 #training-container #title-screen .difficulty-header {
     margin-bottom: 20px;
 }
 
-#training-container #title-screen .difficulty-name {
-    font-size: 2em;
-    font-weight: bold;
-    color: #63b3ed;
-    margin-bottom: 5px;
-}
+#training-container #title-screen .difficulty-name {color: var(--ink); font-size: 18px; font-weight: 600;}
 
-#training-container #title-screen .difficulty-level {
-    font-size: 1.1em;
-    color: #cbd5e0;
-}
+#training-container #title-screen .difficulty-level {color: var(--muted); font-size: 12px;}
 
 #training-container #title-screen .difficulty-stats {
     margin-bottom: 20px;
 }
 
-#training-container #title-screen .high-score {
-    font-size: 1.2em;
-    color: #ffd700;
-    margin-bottom: 15px;
-    font-weight: bold;
-}
+#training-container #title-screen .high-score {font-size: 12px; color: var(--muted); margin-bottom: 16px; font-weight: 400;}
 
-#training-container #title-screen .graph-container {
-    background: rgba(0, 0, 0, 0.2);
-    border-radius: 10px;
-    padding: 10px;
-    margin-bottom: 15px;
-}
+#training-container #title-screen .graph-container {background: var(--surface); border-radius: 4px; padding: 8px; margin-bottom: 16px;}
 
-#training-container #title-screen .start-btn {
-    background: linear-gradient(145deg, #4299e1, #3182ce);
-    border: none;
-    border-radius: 12px;
-    padding: 15px 30px;
-    color: white;
-    font-size: 1.2em;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    width: 100%;
-    box-shadow: 0 4px 15px rgba(66, 153, 225, 0.3);
-}
+#training-container #title-screen .start-btn {background: var(--accent); color: white; border: 1px solid var(--accent); border-radius: 5px; padding: 8px 20px; cursor: pointer;}
 
-#training-container #title-screen .start-btn:hover {
-    background: linear-gradient(145deg, #3182ce, #2b77cb);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(66, 153, 225, 0.4);
-}
+#training-container #title-screen .start-btn:hover {background: #254962;}
 
 #training-container #title-screen .start-btn:active {
     transform: translateY(0);
@@ -363,7 +276,7 @@
     text-align: center;
     color: #ffdd00;
     font-weight: bold;
-    text-shadow: 2px 2px 0px #ff6600, 0 0 20px rgba(255, 221, 0, 0.8);
+    text-shadow: none;
     z-index: 2000;
     opacity: 0;
     pointer-events: none;
@@ -382,7 +295,7 @@
 .levelup-level {
     font-size: 2em;
     color: #ffffff;
-    text-shadow: 2px 2px 0px #0066ff, 0 0 15px rgba(255, 255, 255, 0.6);
+    text-shadow: none;
 }
 
 @keyframes levelup-animation {
@@ -438,21 +351,17 @@
     50% { 
         transform: scale(1.2);
         color: #ffff00;
-        text-shadow: 
-            2px 2px 0px #000066,
-            0 0 10px #ffff00;
+        text-shadow: none;
     }
     100% { transform: scale(1); }
 }
 
 /* ゲームオーバー画面 */
 #training-container .game-over-title {
-    font-family: 'Courier New', monospace;
+    font-family: var(--font);
     font-size: 3em;
     color: #ff4444;
-    text-shadow: 
-        3px 3px 0px #660000,
-        0 0 20px rgba(255, 68, 68, 0.5);
+    text-shadow: none;
     margin-bottom: 30px;
     animation: game-over-blink 2s infinite;
 }
@@ -593,13 +502,11 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    font-family: 'Courier New', monospace;
+    font-family: var(--font);
     font-size: 4em;
     font-weight: bold;
     color: #ff4444;
-    text-shadow: 
-        3px 3px 0px #660000,
-        0 0 30px rgba(255, 68, 68, 0.8);
+    text-shadow: none;
     opacity: 0;
     animation: gameover-text-appear 1s ease-out 1.5s forwards;
     z-index: 3001;

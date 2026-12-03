@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // GameKeyboardインスタンスの作成（DOMが完全に読み込まれてから実行）
     setTimeout(() => {
         if (typeof GameKeyboard !== 'undefined') {
-            window.gameKeyboard = new GameKeyboard('game-keyboard-container');
+            window.gameKeyboard = new GameKeyboard('game-keyboard-container', {lightweight:true});
         }
     }, 100);
 
@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (currentQuestion) {
             displayQuestionDetails(currentQuestion);
             document.querySelector('#question-selector li').classList.add('active');
+            document.querySelector('.question-select').setAttribute('aria-current','true');
         }
     }
 });

@@ -12,6 +12,7 @@ const REPLACEMENT_VALUES = {
   '{{customer_company}}': '顧客株式会社',
   '{{customer_name}}': '佐藤次郎'
 };
+const expandedRubyLines = new Map();
 
 /**
  * 行のトークン配列から文字配列を展開する関数（置き換え変数を実際の値に変換）
@@ -90,7 +91,12 @@ window.getExpandedLineCharacters = function(questionId, lineIndex) {
     return [];
   }
   
-  return window.expandLineTokensToCharacters(lines[lineIndex]);
+  const key=questionId+':'+lineIndex;
+  const cached=expandedRubyLines.get(key);
+  if(cached?.tokens===lines[lineIndex])return cached.characters;
+  const characters=window.expandLineTokensToCharacters(lines[lineIndex]);
+  expandedRubyLines.set(key,{tokens:lines[lineIndex],characters});
+  return characters;
 };
 
 /**
@@ -109,7 +115,7 @@ window.getAllLinesCharacters = function(questionId) {
     return [];
   }
   
-  return lines.map(lineTokens => window.expandLineTokensToCharacters(lineTokens));
+  return lines.map((_,index) => window.getExpandedLineCharacters(questionId,index));
 };
 
 /**
@@ -146,6 +152,7 @@ window.calculateLineBreaks = function(allLinesCharacters) {
  */
 window.setReplacementValues = function(values) {
   Object.assign(REPLACEMENT_VALUES, values);
+  expandedRubyLines.clear();
 };
 
 // === 後方互換性のための関数 ===

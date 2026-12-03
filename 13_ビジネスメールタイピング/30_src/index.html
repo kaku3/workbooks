@@ -12,10 +12,10 @@
     <meta property="og:image" content="https://kaku3.github.io/workbooks/it-business-mail-typing/images/ogp.png">
     <meta property="og:site_name" content="香ばしビジメ - 極タイピング">
     <meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="styles/tokens.css">
     <link rel="stylesheet" href="styles/layout.css">
     <link rel="stylesheet" href="styles/main.css">
     <link rel="stylesheet" href="styles/game.css">
-    <link rel="stylesheet" href="styles/game-overrides.css">
     <link rel="stylesheet" href="styles/setting.css">
     <link rel="stylesheet" href="styles/typing.css">
     <link rel="stylesheet" href="styles/util.css">
@@ -26,55 +26,52 @@
 <script data-goatcounter="https://kaku3.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
 </head>
-<body>
+<body class="mail-app">
 
     <!-- 画面幅が狭い場合のブロック画面 -->
     <div id="screen-blocker">
-      <div class="blocker-bg">
-        <video id="blocker-bg-video" src="movies/main-visual.mp4" autoplay loop muted playsinline style="width:100vw;height:100vh;object-fit:cover;position:absolute;top:0;left:0;z-index:0;"></video>
-        <div class="blocker-dot-overlay"></div>
-      </div>
       <div class="blocker-inner">
         <div class="blocker-title1">香ばしビジメ</div>
         <div class="blocker-title2">極タイピング</div>
         <div class="blocker-msg">
-          このアプリはPCの大きな画面（横1280px超）でのご利用を推奨しています。<br>
+          キーボードのあるPCでご利用ください（推奨：横1280px以上）。<br>
           画面を広げて再度アクセスしてください。
         </div>
       </div>
+      <div class="blocker-links"><a href="guide.html">ガイドを読む</a><a href="https://kaku3.github.io/workbooks/town/?from=it-business-mail-typing">WORKBOOKS TOWN へ</a></div>
       <a href="https://note.com/kakup/n/n23c4a96fe22f" target="_blank" class="blocker-note-link">
         <div class="blocker-note-link-label">関連記事：</div>
         なぜ、あの「香ばしいビジネスメール」をひたすら打つことが、SESで「１人称で動ける人」を育てるのか？<br>
         <div class="blocker-note-link-sub">noteで詳しく読む</div>
       </a>
-      </div>
     </div>
 
-    <header>
-        <h1>香ばしビジメ - 極タイピング</h1>
+    <header class="app-header">
+        <div class="app-brand"><span class="brand-mark" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg></span><div><h1>香ばしビジメ</h1><div class="brand-caption">BUSINESS MAIL / TYPING</div></div></div>
         <div id="wage-info">
-            あなたの時給 <span id="wage-value">0</span>円 : 人月単価 <span id="wage-monthly">0</span>円
-            <span class="separator"> : </span><span id="current-title">aaa</span>
+            時給 <span id="wage-value">0</span>円 <span class="wage-secondary">/ 人月単価 <span id="wage-monthly">0</span>円</span>
+            <span id="current-title">未経験エンジニア</span>
         </div>
     </header>
 
     <main class="main-wrapper">
         <nav class="side-nav">
+            <p class="nav-section-label">WORKSPACE</p>
             <ul>
-                <li><button id="inbox-btn" class="nav-btn active">出題トレイ</button></li>
+                <li><button id="inbox-btn" class="nav-btn active"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5-2 9v5h20v-5l-2-9Z"/><path d="M2 14h6l2 3h4l2-3h6"/></svg>出題トレイ</button></li>
             </ul>
             <div class="side-nav-bottom">
-                <button id="howto-btn">ガイド 🛈</button>
-                <button id="training-a-btn">研修A ⚡</button>
-                <button id="training-b-btn">研修B 🎯</button>
-                <button id="career-btn">キャリア 🏆</button>
-                <button id="timecard-btn">勤怠 📋</button>
-                <button id="settings-btn">設定 ⚙</button>
+                <button id="training-a-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-8Z"/></svg>研修A</button>
+                <button id="training-b-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>研修B</button>
+                <button id="career-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10h5v10m0 0V4h5v16m0 0v-7h5v7M3 20h19"/></svg>キャリア</button>
+                <button id="timecard-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 11h16m-12 4h3"/></svg>勤怠</button>
+                <button id="howto-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3Zm9 2v15"/></svg>ガイド</button>
+                <button id="settings-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>設定</button>
             </div>
         </nav>
         <div class="left-panel">
             <div id="inbox-list-panel" class="question-list-panel">
-                <h2>✉️ 出題トレイ</h2>
+                <h2>出題トレイ <span id="mailbox-count" class="mailbox-count"></span></h2>
                 <ul id="question-selector">
                     <!-- お題選択リストがここに動的に追加されます -->
                 </ul>
@@ -84,8 +81,8 @@
             <!-- 受信メール詳細表示時 -->
             <div id="received-email-full" class="email-panel received-panel">
                 <div class="email-header">
-                    <p><span class="subject-label">件名:</span> <span id="received-subject-full"></span></p>
-                    <button id="reply-btn" class="action-btn">返信</button>
+                    <div><div class="mail-meta">INBOX / RECEIVED MAIL</div><p><span id="received-subject-full"></span></p></div>
+                    <button id="reply-btn" class="action-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5-7 7 7 7m-7-7h12c5 0 7 3 7 7"/></svg>返信</button>
                 </div>
                 <div id="received-body-full" class="email-body"></div>
             </div>
@@ -93,7 +90,8 @@
                 <h3>返信のポイント</h3>
                 <div id="reply-point-text"></div>
             </div>
-            <div id="rank-panel" class="rank-panel" style="display:none;">
+            <div class="detail-tabs" role="tablist" aria-label="学習記録と評価"><button id="rank-tab" role="tab" aria-controls="rank-panel" aria-selected="true" tabindex="0">評価基準</button><button id="history-tab" role="tab" aria-controls="history-panel" aria-selected="false" tabindex="-1">プレイ履歴</button></div>
+            <div id="rank-panel" class="rank-panel" role="tabpanel" aria-labelledby="rank-tab" tabindex="0" style="display:none;">
                 <h3>評価基準</h3>
                 <div id="rank-criteria-row">
                   <span class="rank-label rank-s">S:</span> <span id="rank-s-cond"></span>
@@ -104,17 +102,17 @@
                   <span class="rank-label rank-e">E:</span> <span id="rank-e-cond"></span>
                 </div>
             </div>
-            <div id="history-panel" class="history-panel" style="display:none;">
+            <div id="history-panel" class="history-panel" role="tabpanel" aria-labelledby="history-tab" tabindex="0" hidden>
                 <h3>履歴</h3>
-                <canvas id="history-graph" width="600" height="120" style="width:100%;max-width:100%;display:block;"></canvas>
-                <div id="history-empty-msg" style="display:none; color:#666; font-size:15px; margin:16px 0; text-align:center;">履歴はまだありません。返信ボタンを押して返信を作成してください。</div>
+                <canvas id="history-graph" width="680" height="160" role="img" aria-label="選択した問題のタイム推移"></canvas>
+                <div id="history-empty-msg" style="display:none;">まだ記録がありません。「返信」から最初の1通を作成しましょう。</div>
             </div>
         </div>
     </main>
 
-    <footer>
+    <footer class="app-footer">
         <div class="footer-left">
-            <a href="https://github.com/kaku3/workbooks" target="_blank" rel="noopener noreferrer">©エンジニアのためのお仕事問題集</a>
+            <a href="https://kaku3.github.io/workbooks/town/?from=it-business-mail-typing">WORKBOOKS TOWN ↗</a>
         </div>
         <div class="footer-right">
             <a href="https://www.facebook.com/sharer/sharer.php?u=https://kaku3.github.io/workbooks/it-business-mail-typing/index.html" target="_blank" rel="noopener noreferrer" class="footer-share-btn" title="Facebookでシェア">
@@ -129,8 +127,9 @@
     </footer>
 
     <!-- ゲーム用モーダル -->
-    <div id="game-modal" class="modal">
+    <div id="game-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="compose-title">
         <div class="game-modal-content">
+            <div class="compose-heading"><strong id="compose-title">返信を作成</strong><span>見本に沿って入力し、Enterで次の行へ</span></div>
             <div class="modal-panels-row">
                 <div class="modal-left-panel">
                     <h3>受信メール</h3>
@@ -141,9 +140,12 @@
                 </div>
                 <div class="modal-right-panel">
                     <div class="typing-area">
-                        <p class="reply-subject-display">件名: <span id="reply-subject-game"></span></p>
-                        <div class="typing-area-wrapper" style="position:relative;">
-                            <div id="game-keyboard-container" style="position:absolute;top:0;left:0;right:0;bottom:224px;pointer-events:none;z-index:10;display:flex;align-items:center;justify-content:center;"></div>
+                        <div class="reply-subject-row">
+                            <p class="reply-subject-display">件名: <span id="reply-subject-game"></span></p>
+                            <p class="status-accuracy"><span class="accuracy-label">正確率</span><span id="accuracy">100</span><span>%</span></p>
+                        </div>
+                        <div class="typing-area-wrapper" >
+                            <div id="game-keyboard-container"></div>
                             <div class="typing-flexbox">
                                 <div id="game-reply-body" class="email-body"></div>
                                 <textarea id="input-area" autocomplete="off" placeholder="1行目を入力してスタート" rows="1"></textarea>
@@ -154,8 +156,7 @@
             </div>
             <div class="modal-bottom-bar">
                 <div class="status-area">
-                    <p class="status-time"><span class="icon-clock" aria-label="タイマー">⏱️</span> <span id="time">0.00</span> 秒</p>
-                    <p class="status-accuracy"><span class="icon-accuracy" aria-label="正確さ">✔️</span> <span id="accuracy">100</span>%</p>
+                    <p class="status-time"><span class="status-label">経過時間</span><span id="time">0.00</span> 秒</p>
                 </div>
                 <div class="progressbar-area">
                     <div id="time-progress-labels">
@@ -179,7 +180,7 @@
     </div>
 
     <!-- 結果表示モーダル -->
-    <div id="result-modal" class="modal" style="display:none;">
+    <div id="result-modal" class="modal" role="dialog" aria-modal="true" aria-label="送信結果" style="display:none;">
         <div class="result-modal-content">
             <div class="result-mail-anim">
                 <div id="wage-up-notice" style="display:none;"></div>
@@ -188,6 +189,7 @@
                   <polyline points="8,20 32,40 56,20" fill="none" stroke="#1976d2" stroke-width="2"/>
                 </svg>
             </div>
+            <p class="result-eyebrow">MESSAGE SENT / YOUR RESULT</p>
             <div class="result-rank" id="result-rank">S</div>
             <div class="result-time"><span id="result-time">0.00</span> 秒</div>
             <div class="result-comment" id="result-comment">コメントが入ります</div>
@@ -209,7 +211,7 @@
     </div>
 
     <!-- 設定モーダル -->
-    <div id="settings-modal" class="modal">
+    <div id="settings-modal" class="modal" role="dialog" aria-modal="true" aria-label="設定">
         <div class="modal-content">
             <h2>登場人物設定</h2>
             <div class="input-row">
@@ -247,17 +249,17 @@
                 </div>
             </div>
             
-            <button id="save-settings-btn">保存</button>
+            <div class="settings-actions"><button id="save-settings-btn">保存</button></div>
             <p>*アプリ内でのみ利用。サーバに保存などはしていません。</p>
         </div>
     </div>
 
     <!-- タイムカード表示モーダル -->
-    <div id="timecard-modal" style="display:none;">
+    <div id="timecard-modal" class="modal" role="dialog" aria-modal="true" aria-label="勤怠記録" style="display:none;">
         <div class="timecard-modal-content">
             <div class="timecard-header">
-                <h2>📋 タイムカード</h2>
-                <button class="timecard-close" onclick="hideTimecardModal()">&times;</button>
+                <h2>勤怠記録<span class="timecard-kicker">TIME CARD</span></h2>
+                <button class="timecard-close" onclick="hideTimecardModal()" aria-label="勤怠記録を閉じる">&times;</button>
             </div>
             <div class="timecard-body">
                 <div class="timecard-month-nav">
@@ -287,9 +289,9 @@
 
     <!-- キャリアモーダル -->
     <div id="career-modal" class="modal" style="display:none;z-index:2000;">
-        <div class="career-modal-content" style="position:relative;width:calc(100vw - 40px);height:calc(100vh - 40px);padding:0;background:#f5f7fa;border-radius:18px;box-shadow:0 8px 32px rgba(0,0,0,0.18);overflow:hidden;">
-            <button id="career-modal-close" style="position:absolute;top:12px;right:18px;z-index:10;font-size:2em;background:none;border:none;color:#333;cursor:pointer;">&times;</button>
-            <iframe id="career-iframe" src="career.html" style="width:100%;height:100%;border:none;border-radius:18px;"></iframe>
+        <div class="frame-content">
+            <button id="career-modal-close" class="frame-close" aria-label="キャリアを閉じる">&times;</button>
+            <iframe id="career-iframe" src="about:blank" title="キャリア"></iframe>
         </div>
     </div>
 

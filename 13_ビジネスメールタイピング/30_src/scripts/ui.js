@@ -1,59 +1,14 @@
-// --- 遊び方モーダル ---
-function showHowtoModal() {
-    if (document.getElementById('howto-modal')) return;
-    const modal = document.createElement('div');
-    modal.id = 'howto-modal';
-    modal.style.position = 'fixed';
-    modal.style.top = '0';
-    modal.style.left = '0';
-    modal.style.width = '100vw';
-    modal.style.height = '100vh';
-    modal.style.background = 'rgba(0,0,0,0.5)';
-    modal.style.zIndex = '9999';
-    modal.style.display = 'flex';
-    modal.style.alignItems = 'center';
-    modal.style.justifyContent = 'center';
-
-    const inner = document.createElement('div');
-    inner.style.background = '#fff';
-    inner.style.borderRadius = '12px';
-    inner.style.boxShadow = '0 2px 24px rgba(0,0,0,0.18)';
-    inner.style.overflow = 'hidden';
-    inner.style.width = '80%';
-    inner.style.height = '96vh';
-    inner.style.maxWidth = 'none';
-    inner.style.maxHeight = '100vh';
-    inner.style.position = 'relative';
-
-    const closeBtn = document.createElement('button');
-    closeBtn.textContent = '閉じる';
-    closeBtn.style.position = 'absolute';
-    closeBtn.style.top = '18px';
-    closeBtn.style.right = '32px';
-    closeBtn.style.zIndex = '10';
-    closeBtn.style.background = '#1976d2';
-    closeBtn.style.color = '#fff';
-    closeBtn.style.border = 'none';
-    closeBtn.style.borderRadius = '4px';
-    closeBtn.style.padding = '10px 28px';
-    closeBtn.style.fontSize = '1.1em';
-    closeBtn.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)';
-    closeBtn.style.cursor = 'pointer';
-    closeBtn.onclick = () => {
-        document.body.removeChild(modal);
-    };
-
-    const iframe = document.createElement('iframe');
-    iframe.src = 'guide.html';
-    iframe.style.width = '100%';
-    iframe.style.height = '100%';
-    iframe.style.border = 'none';
-
-    inner.appendChild(closeBtn);
-    inner.appendChild(iframe);
-    modal.appendChild(inner);
-    document.body.appendChild(modal);
+function openMailFrame(id,src,label,onClose) {
+    if(document.getElementById(id))return;
+    const modal=document.createElement('div');modal.id=id;modal.className='training-modal';
+    modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',label);
+    const inner=document.createElement('div');inner.className='frame-content';
+    const close=document.createElement('button');close.className='frame-close';close.textContent=label;
+    close.onclick=()=>{modal.remove();onClose?.();};
+    const frame=document.createElement('iframe');frame.src=src;frame.title=src.startsWith('guide')?'ガイド':'研修';
+    inner.append(close,frame);modal.append(inner);document.body.append(modal);close.focus();
 }
+function showHowtoModal() { openMailFrame('howto-modal','guide.html','閉じる'); }
 
 // --- トレーニングモーダル ---
 function showTrainingModal(gameType) {
@@ -63,26 +18,10 @@ function showTrainingModal(gameType) {
         document.body.removeChild(existingModal);
     }
 
-    const modal = document.createElement('div');
-    modal.id = 'training-modal';
-    modal.className = 'training-modal';
-    modal.innerHTML = `
-        <button class="training-close" onclick="closeTrainingModal()">&times;</button>
-        <div class="training-content">
-            <iframe src="training-${gameType}.html" style="width:100%;height:100%;border:none;" tabindex="0" onload="this.focus()"></iframe>
-        </div>
-    `;
-    document.body.appendChild(modal);
-    
-    // iframe が読み込まれた後でフォーカスを確実に設定
-    setTimeout(() => {
-        const iframe = modal.querySelector('iframe');
-        if (iframe) {
-            iframe.focus();
-            console.log('Training iframe focused');
-        }
-    }, 100);
-    
+    openMailFrame('training-modal', 'training-'+gameType+'.html', '研修を閉じる', ()=>{
+        document.getElementById(gameType==='reactor'?'training-a-btn':'training-b-btn').focus();
+        if(window.soundManager)window.soundManager.play('bgm-main');
+    });
     // メインBGMを停止
     if (window.soundManager) {
         window.soundManager.stop('bgm-main');
@@ -157,7 +96,7 @@ function addCareerUIevent() {
             // iframeの中身をリロードして最新の状態を反映
             const careerIframe = document.getElementById('career-iframe');
             if (careerIframe) {
-                careerIframe.src = careerIframe.src;
+                careerIframe.src = 'career.html';
             }
         });
         careerClose.addEventListener('click', function() {
@@ -190,6 +129,25 @@ const modalReceivedBody = document.getElementById('modal-received-body');
 
 
 function setupUIEventListeners() {
+    installModalFocus();
+    const tabs=[document.querySelector('#rank-tab'),document.querySelector('#history-tab')];
+    function selectTab(tab) {
+        tabs.forEach(button=>{
+            const active=button===tab;
+            button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
+            document.getElementById(button.getAttribute('aria-controls')).hidden=!active;
+        });
+        if(tab.id==='history-tab'&&currentQuestion)showHistoryPanel(currentQuestion.id);
+    }
+    tabs.forEach((tab,index)=>{
+        tab.addEventListener('click',()=>selectTab(tab));
+        tab.addEventListener('keydown',event=>{
+            if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+            event.preventDefault();
+            const next=tabs[event.key==='Home'?0:event.key==='End'?1:1-index];
+            selectTab(next);next.focus();
+        });
+    });
     if (inboxBtn) {
         inboxBtn.addEventListener('click', () => {
             inboxListPanel.classList.remove('hidden');
@@ -271,6 +229,45 @@ function setupUIEventListeners() {
             }
         });
     }
+}
+
+// Restrict keyboard focus to the foreground dialog, and return to its opener.
+function installModalFocus() {
+    let foreground=null;
+    const openers=new Map(),observed=new WeakSet();
+    const selector='.modal,.training-modal,#howto-modal';
+    const focusable='button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),iframe,[tabindex="0"]';
+    const visible=element=>!!element.getClientRects().length;
+    function sync() {
+        const all=[...document.querySelectorAll(selector)];
+        all.forEach(modal=>{
+            if(!observed.has(modal)) {
+                observed.add(modal);observer.observe(modal,{attributes:true,attributeFilter:['style','class']});
+                modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
+            }
+        });
+        const active=all.filter(visible).sort((a,b)=>(Number(getComputedStyle(a).zIndex)||0)-(Number(getComputedStyle(b).zIndex)||0)).at(-1)||null;
+        if(active===foreground)return;
+        const previous=foreground;foreground=active;
+        for(const element of document.querySelectorAll('.app-header,.main-wrapper,.app-footer'))element.inert=!!active;
+        all.forEach(modal=>{modal.inert=!!active&&modal!==active;});
+        if(active) {
+            if(!openers.has(active))openers.set(active,document.activeElement);
+            if(!active.contains(document.activeElement))active.querySelector(focusable)?.focus();
+        } else if(previous) {
+            const opener=openers.get(previous);openers.delete(previous);
+            if(opener?.isConnected&&!opener.closest('[inert]'))opener.focus();
+        }
+    }
+    const observer=new MutationObserver(sync);
+    observer.observe(document.body,{childList:true});sync();
+    document.addEventListener('keydown',event=>{
+        if(event.key!=='Tab'||!foreground)return;
+        const items=[...foreground.querySelectorAll(focusable)].filter(visible);
+        if(!items.length)return;
+        if(event.shiftKey&&document.activeElement===items[0]){event.preventDefault();items.at(-1).focus();}
+        else if(!event.shiftKey&&document.activeElement===items.at(-1)){event.preventDefault();items[0].focus();}
+    });
 }
 
 // 結果モーダル表示処理
@@ -367,14 +364,23 @@ function showGameModal(question) {
 
     // モーダルを表示
     gameModal.style.display = 'flex';
+    // Reset after display so reopening or retrying always starts at the top.
+    gameModal.querySelectorAll('.modal-left-panel,#modal-received-body,#game-reply-body').forEach(panel=>{
+        panel.scrollTop=0;
+    });
 }
 
 function hideGameModal() {
     gameModal.style.display = 'none';
+    replyBtn.focus();
 }
 
 
 function updateQuestionList(questions, onSelect) {
+    onSelect ||= questionId=>{
+        currentQuestion=questions.find(question=>question.id===questionId);
+        if(currentQuestion){displayQuestionDetails(currentQuestion);resetGameStats();}
+    };
     const questionSelector = document.getElementById('question-selector');
     const history = JSON.parse(localStorage.getItem('typingGameHistory')) || [];
     questionSelector.innerHTML = '';
@@ -437,7 +443,7 @@ function updateQuestionList(questions, onSelect) {
 
         let playCount = questionHistory.length;
         if (playCount > 999) playCount = 999;
-        let playCountStr = playCount.toString().padStart(3, '0');
+
 
         let bestTime = playCount > 0 ? Math.min(...questionHistory.map(h => h.time)).toFixed(2) : '-';
         if (bestTime !== '-') {
@@ -454,38 +460,34 @@ function updateQuestionList(questions, onSelect) {
             return (currIdx !== -1 && (bestIdx === -1 || currIdx < bestIdx)) ? current.rank : best;
         }, 'E') : '-';
 
-        // ここでidをタイトルの先頭に表示
-        li.innerHTML = `
-            <span class="question-title"><span class="question-id">${q.id}.</span> ${q.title}</span>
-            <div class="question-stats">
-                <span title="挑戦回数">
-                  <svg width="16" height="16" viewBox="0 0 16 16" style="vertical-align:middle; margin-right:2px;"><rect x="2" y="3" width="12" height="2" rx="1" fill="#888"/><rect x="2" y="7" width="12" height="2" rx="1" fill="#888"/><rect x="2" y="11" width="8" height="2" rx="1" fill="#888"/></svg><span style="font-variant-numeric: tabular-nums; min-width:2.5em; display:inline-block; text-align:right;">${playCountStr}</span>
-                </span>
-                <span title="最短タイム">
-                  <svg width="16" height="16" viewBox="0 0 16 16" style="vertical-align:middle; margin-right:2px;"><circle cx="8" cy="8" r="7" stroke="#888" stroke-width="2" fill="none"/><path d="M8 4v4l3 2" stroke="#888" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span style="font-variant-numeric: tabular-nums; min-width:2.5em; display:inline-block; text-align:right;">${bestTime !== '-' ? bestTime : '---'}</span>
-                </span>
-                <span title="最高ランク">
-                  <svg width="16" height="16" viewBox="0 0 16 16" style="vertical-align:middle; margin-right:2px;"><polygon points="8,2 10,7 15,7 11,10 12,15 8,12 4,15 5,10 1,7 6,7" fill="#f5c518" stroke="#888" stroke-width="1"/></svg>${bestRank}
-                </span>
-            </div>
-        `;
-
-        li.addEventListener('click', () => {
+        const title=document.createElement('span');title.className='question-title';
+        const number=document.createElement('span');number.className='question-id';number.textContent=String(q.id).padStart(2,'0');
+        title.append(number,document.createTextNode(q.title));
+        const select=document.createElement('button');
+        select.type='button';select.className='question-select';
+        select.appendChild(title);
+        const stats=document.createElement('div');stats.className='question-stats';
+        stats.innerHTML=`<span class="question-state">${playCount?'挑戦済み':'未挑戦'}</span><span>${playCount}回</span><span>${bestTime==='-'?'—':Number(bestTime)+'秒'}</span><span>${bestRank==='-'?'—':bestRank+'ランク'}</span>`;
+        select.appendChild(stats);li.replaceChildren(select);
+        if(currentQuestion?.id===q.id){li.classList.add('active');select.setAttribute('aria-current','true');}
+        select.addEventListener('click', () => {
             if (onSelect) {
                 onSelect(q.id);
             }
             // アクティブな項目をハイライト
             document.querySelectorAll('#question-selector li').forEach(item => item.classList.remove('active'));
             li.classList.add('active');
+            document.querySelectorAll('.question-select').forEach(button=>button.removeAttribute('aria-current'));
+            select.setAttribute('aria-current','true');
         });
         questionSelector.appendChild(li);
     });
+    document.querySelector('#mailbox-count').textContent=`${questionSelector.children.length} 通`;
     // 2段目: 解放条件表示
     let condDiv = document.getElementById('unlock-conditions-row');
     if (!condDiv) {
         condDiv = document.createElement('div');
         condDiv.id = 'unlock-conditions-row';
-        condDiv.style.margin = '0.5em 0 0.5em 0';
         questionSelector.parentNode.insertBefore(condDiv, questionSelector.nextSibling);
     }
     // 次に解放される問題の条件をすべて表示（複数同時ロック対応・現時点で達成可能なもののみ）
@@ -527,7 +529,7 @@ function updateQuestionList(questions, onSelect) {
             desc = desc.replace(/\{value\}/g, r.value);
             return desc;
         }
-        let html = '<div style="color:#888; font-weight:bold; margin-bottom:0.3em;">次の問題の解放条件：</div>';
+        let html = '<details><summary>次の問題を解放するには</summary>';
         html += nextLockedList.map(q => {
             const cond = unlocks.find(u => u.id === q.id);
             if (cond && cond.required && cond.required.length > 0) {
@@ -538,7 +540,7 @@ function updateQuestionList(questions, onSelect) {
                 return '';
             }
         }).filter(Boolean).join('');
-        condDiv.innerHTML = html;
+        condDiv.innerHTML = html+'</details>';
     } else {
         condDiv.innerHTML = '';
     }
@@ -546,6 +548,7 @@ function updateQuestionList(questions, onSelect) {
 
 // 履歴グラフ描画
 function showHistoryPanel(questionId) {
+    if(document.querySelector('#history-tab').getAttribute('aria-selected')!=='true')return;
     const historyPanel = document.getElementById('history-panel');
     const canvas = document.getElementById('history-graph');
     const emptyMsg = document.getElementById('history-empty-msg');
@@ -584,7 +587,7 @@ function drawHistoryGraph(canvas, times) {
     ctx.lineTo(padding, padding);
     ctx.stroke();
     // 折れ線
-    ctx.strokeStyle = '#2a7a6c';
+    ctx.strokeStyle = '#315b78';
     ctx.lineWidth = 2;
     ctx.beginPath();
     times.forEach((t, i) => {
@@ -595,7 +598,7 @@ function drawHistoryGraph(canvas, times) {
     });
     ctx.stroke();
     // 点
-    ctx.fillStyle = '#6bbdb7';
+    ctx.fillStyle = '#315b78';
     times.forEach((t, i) => {
         const x = padding + (w - 2 * padding) * (i / Math.max(1, times.length - 1));
         const y = h - padding - (h - 2 * padding) * ((t - minTime) / Math.max(0.01, maxTime - minTime));
@@ -660,6 +663,7 @@ function displayQuestionDetails(question) {
     // 履歴パネル表示
     if (historyPanel) showHistoryPanel(question.id);
     receivedEmailFull.classList.remove('hidden');
+    document.querySelector('.content-area').scrollTop=0;
 }
 
 function replacePlaceholders(text, userInfo) {
