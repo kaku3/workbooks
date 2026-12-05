@@ -1,0 +1,98 @@
+const assert=require('node:assert/strict'),path=require('node:path'),os=require('node:os'),puppeteer=require('puppeteer');
+const {createServer}=require('../../27_town/tools/serve.cjs');
+const historyKey='organize-drill-history-v1',careerKey='organize-drill-career-v1';
+(async()=>{
+ const server=createServer({development:false});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
+ try{
+  browser=await puppeteer.launch({executablePath:process.env.TOWN_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,pipe:true});
+  const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(String(error)));
+  await page.setRequestInterception(true);let failGuide=false;page.on('request',request=>new URL(request.url()).hostname!=='127.0.0.1'||(failGuide&&request.url().includes('howto.html'))?request.abort():request.continue());
+  await page._client.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  const base=`http://127.0.0.1:${server.address().port}/workbooks/organize-drill/`;
+  await page.setViewport({width:1440,height:900});await page.goto(base+'?drill=order-flow',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelector('#howtoDialog').open&&!document.querySelector('#howtoFrame').hidden);
+  assert.equal(await page.$$eval('.prompt-document-note',nodes=>nodes.length),0,'direct problem waits until the first guide closes');
+  const frame=await(await page.$('#howtoFrame')).contentFrame();
+  assert.deepEqual(await frame.$$eval('.tutorial-notes strong',nodes=>nodes.map(node=>node.textContent)),await frame.$$eval('.tutorial-node>span',nodes=>nodes.map(node=>node.textContent)),'note headings match the diagram cards');
+  await frame.$eval('#tutorial',node=>node.scrollIntoView({block:'start',behavior:'instant'}));
+  await page.screenshot({path:path.join(os.tmpdir(),'organize-tutorial-compact.png')});
+  assert.equal(await frame.$eval('#exampleAnswer',node=>node.getBoundingClientRect().bottom<=innerHeight+1),true,'answer button fits in the tutorial viewport');
+  await frame.click('#exampleAnswer');assert.match(await frame.$eval('#exampleFeedback',node=>node.textContent),/不正解/);
+  await frame.click('#exampleRetry');
+  await frame.click('[data-item-id="monthly"] .tutorial-remove');assert.equal(await frame.$$eval('.tutorial-trash button',nodes=>nodes.length),1);
+  await frame.click('.tutorial-trash button');assert.equal(await frame.$$eval('.tutorial-node',nodes=>nodes.length),4);
+  await frame.click('[data-item-id="monthly"] .tutorial-remove');
+  await frame.click('[data-item-id="receive"]');await frame.click('[data-item-id="check"]');await frame.click('[data-item-id="reply"]');
+  // Escape ends a connection before it closes the guide.
+  await page.keyboard.press('Escape');assert.equal(await page.$eval('#howtoDialog',node=>node.open),true);
+  const linePoint=await frame.$eval('.tutorial-canvas svg g path',node=>{const r=node.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}),iframeRect=await(await page.$('#howtoFrame')).boundingBox();
+  await page.mouse.click(iframeRect.x+linePoint.x,iframeRect.y+linePoint.y);
+  await frame.click('.tutorial-edge-tools button');
+  assert.equal(await frame.$$eval('.tutorial-canvas svg g path',nodes=>nodes.length),1);
+  await frame.click('[data-item-id="receive"]');await frame.click('[data-item-id="check"]');await frame.click('.tutorial-canvas');
+  const beforeDrag=await frame.$eval('[data-item-id="reply"]',node=>node.style.left);
+  await frame.$eval('[data-item-id="reply"]',node=>node.scrollIntoView({block:'center'}));const card=await(await frame.$('[data-item-id="reply"]')).boundingBox();
+  await page.mouse.move(card.x+card.width/2,card.y+card.height/2);await page.mouse.down();await page.mouse.move(card.x+card.width/2+30,card.y+card.height/2-15,{steps:8});await page.mouse.up();
+  assert.notEqual(await frame.$eval('[data-item-id="reply"]',node=>node.style.left),beforeDrag);
+  await frame.click('#exampleAnswer');assert.match(await frame.$eval('#exampleFeedback',node=>node.textContent),/正解！/);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),historyKey),null);assert.equal(await page.evaluate(key=>localStorage.getItem(key),careerKey),null);
+  await page.screenshot({path:path.join(os.tmpdir(),'organize-howto-desktop.png')});
+  await page.click('[data-close="howtoDialog"]');await page.waitForSelector('.prompt-document-note');
+  assert.equal(await page.evaluate(()=>current.id),'order-flow');
+  await page.click('.prompt-reveal-note');assert.equal(await page.evaluate(()=>hintDocumentsOpened),1);
+  await page.evaluate(()=>selectConnectionNode(current.items.find(item=>item.kind==='required').id));
+  assert.match(await page.$eval('#connectStatus',node=>node.textContent),/Escape/);await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>linkStart),null);
+  const snapshot=()=>page.evaluate(()=>JSON.stringify({positions:[...positions],edges:connections,ids:[...placed.keys()],opened:hintDocumentsOpened}));const saved=await snapshot();
+  await page.click('#menuOpen');await page.click('#menuHowto');
+  await page.evaluate(()=>{const now=Date.now;Date.now=()=>now()+120000;});await page.click('[data-close="howtoDialog"]');
+  assert.equal(await snapshot(),saved,'opening guide preserves editor state');
+  const solve=async()=>{
+   await page.evaluate(()=>{
+    current.items.filter(item=>item.kind==='extra').forEach(item=>removeNode(item.id));
+    connections=current.connections.map(([from,to])=>({from,to}));userEdited=true;
+    [...placed.keys()].forEach((id,index)=>setNodePosition(placed.get(id),(index+1)/(placed.size+1),.5));drawCurrentConnections();
+   });
+   await page.click('#submitButton');
+   assert.equal(await page.$eval('#feedback .scoring-heading-row h3',node=>{const r=node.getBoundingClientRect();return document.activeElement===node&&r.top>=0&&r.bottom<=innerHeight;}),true,'result heading is visible');
+   assert.match(await page.$eval('#feedback .scoring-heading-row',node=>node.textContent),/正解！/);
+   assert.equal(await page.$$eval('.answer-celebration',nodes=>nodes.length),0);
+   await page.click('#nextButton');
+  };
+  await solve();assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).length,historyKey),1);
+  await page.evaluate(()=>document.querySelector('#nextButton').click());assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).length,historyKey),1,'results reward is not duplicated');
+  assert((await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0].duration,historyKey))<60);
+  await page.click('#resultStart3');assert.equal(await page.evaluate(()=>session.length),3);
+  for(let i=0;i<3;i++)await solve();
+  await page.screenshot({path:path.join(os.tmpdir(),'organize-result-desktop.png')});
+  assert.equal(await page.$$eval('#accuracyChart .chart-point',nodes=>nodes.length),1,'direct single question excluded');
+  await page.click('#resultDailyButton');await solve();assert.equal(await page.$$eval('#accuracyChart .chart-point',nodes=>nodes.length),1,'daily question excluded');
+  assert.equal(await page.$eval('#resultDailyButton',node=>node.hidden),true);
+  await page.click('#menuOpen');await page.click('#menuRecords');assert.equal(await page.$eval('#recordsDialog',node=>node.scrollWidth<=node.clientWidth+1),true);await page.keyboard.press('Escape');
+  assert.equal(await page.$$eval('#inlineRecords #recordsPanel',nodes=>nodes.length),1);
+  const legacy={date:'2026-11-20T00:00:00.000Z',day:'2026-11-20',type:'practice',count:3,correct:2,accuracy:67,duration:90,basePoints:20,compositionPoints:3,bonusPoints:0,pointsEarned:23};
+  const existing=await page.evaluate(({key,legacy})=>{const records=JSON.parse(localStorage.getItem(key));records.push(legacy);localStorage.setItem(key,JSON.stringify(records));return records;},{key:historyKey,legacy});
+  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>typeof document.querySelector('#menuOpen').onclick==='function');
+  assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),historyKey),existing,'existing records retained');
+  const town=await page.evaluate(async()=>{const {collectProgress}=await import('../town/scripts/progress-adapters.js');return collectProgress([{href:'organize-drill/'}],localStorage)[0];});assert.equal(town.status,'recorded');
+  for(const width of [320,390]){
+   if(width===320)await page.evaluate(()=>{localStorage.removeItem('workbooks-howto-organize-drill-v1');sessionStorage.removeItem('workbooks-howto-organize-drill-v1');});
+   await page.setViewport({width,height:900});await page.goto(base,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>typeof document.querySelector('#menuOpen').onclick==='function');
+   assert.equal(await page.$eval('#mobileNotice',node=>getComputedStyle(node).display!=='none'),true);if(!await page.$eval('#howtoDialog',node=>node.open))await page.click('#mobileHowto');await page.waitForFunction(()=>!document.querySelector('#howtoFrame').hidden);
+   const mobileFrame=await(await page.$('#howtoFrame')).contentFrame();assert.equal(await mobileFrame.$eval('#tutorialEditor',node=>getComputedStyle(node).display),'none');
+   await mobileFrame.click('#exampleShow');assert.equal(await mobileFrame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+   await page.screenshot({path:path.join(os.tmpdir(),`organize-howto-${width}.png`)});await page.keyboard.press('Escape');
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+   console.log(`PASS ${width}: readable guide/solution and accessible PC notice`);
+  }
+  await page.setViewport({width:1440,height:1000});await page.goto(base,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>typeof document.querySelector('#menuOpen').onclick==='function');
+  await page.mouse.move(0,0);
+  assert.equal(await page.$eval('#start5',node=>getComputedStyle(node).backgroundColor),'rgba(0, 0, 0, 0)','long session is the outlined secondary action');
+  assert.equal(await page.$eval('#inlineRecords',node=>node.getBoundingClientRect().width<=1000),true);
+  await page.screenshot({path:path.join(os.tmpdir(),'organize-start-desktop.png')});
+  await page.goto(base+'howto.html',{waitUntil:'domcontentloaded'});await page.waitForSelector('.tutorial-node');assert.equal(await page.$eval('.standalone-only',node=>getComputedStyle(node).display),'flex');
+  await page.click('[data-howto-action="start"]');await page.waitForFunction(()=>typeof document.querySelector('#menuOpen').onclick==='function');assert.equal(await page.$eval('#howtoDialog',node=>node.open),false);
+  failGuide=true;await page.click('#menuOpen');await page.click('#menuHowto');await page.waitForFunction(()=>document.querySelector('#howtoStatus').textContent.includes('読み込めません'),{timeout:12000});
+  failGuide=false;await page.click('#howtoRetry');await page.waitForFunction(()=>!document.querySelector('#howtoFrame').hidden);await page.click('[data-close="howtoDialog"]');
+  assert.deepEqual(errors,[]);console.log('PASS: tutorial operations/isolation, requested problem, state/timing, normal/daily records, no duplicate reward, town progress, standalone/retry');
+ }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+})().catch(error=>{console.error(error);process.exitCode=1;});

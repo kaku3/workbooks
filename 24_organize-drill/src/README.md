@@ -2,6 +2,30 @@
 
 開発用ファイルとデータを置く場所です。
 
+## 現行の入口と使い方
+
+- `index.html` は練習画面。開始のコピーとイラスト、3問・5問、今日の1問を表示します。共通ルールは `27_town/docs/drills/design-system/README.md` に従います。
+- `howto.html` は単独でも開ける案内。初回とメニューから同じページをモーダル表示し、独立した例題でカード移動・接続・線の削除・ゴミ箱への移動と復元を試せます。例題は履歴・ポイント・日替わり・出席を変更しません。
+- `diagram-practice.js` は本番と例題のカード・関係の判定を共用します。配置の芸術点は従来の `scorePlacement` と `assessComposition` で判定し、座標の正解一致は求めません。
+- `navigation.js` は案内と記録の表示、フォーカスの復帰を担当します。案内の既読キーは `workbooks-howto-organize-drill-v1` です。
+- 本番のカード位置、矢印、追加メモ、接続途中の状態は、案内の開閉でリセットしません。閲覧中は計時を停止します。
+- スマートフォンでは使い方と静的な解答例、学習記録を読めます。本番はPC向けのままです。850px以下では開始ボタンを無効化し、PC向けの案内と街へ戻る入口を表示します。
+- 学習記録は23の構成・22のカレンダーのデザインに統一。通常の3問・5問のみグラフに含め、今日の1問・直接指定した1問はカレンダーと履歴に残します。
+- `?drill=<問題ID>` は初回の案内を閉じた後で開始します。不明なIDは開始画面で案内します。
+
+## 公開と確認
+
+`node 24_organize-drill/build.mjs` で `docs/organize-drill/` を更新し、`--check` で一致を確認します。共通 `controls.css` はdesign-systemから、記録用 `records.css` は23のソースから取り込みます。
+
+検証コマンド：
+
+- `node 24_organize-drill/tests/scoring.cjs`：従来の芸術点と報酬設定
+- `node 24_organize-drill/tests/diagram-practice.cjs`：50問と全ての接続の別解
+- `node 24_organize-drill/tests/browser-smoke.cjs`：50問の表示と既存の図編集
+- `node 24_organize-drill/tests/renewal.browser.cjs`：例題、初回案内、状態・計時、履歴と日替わり、スマートフォン
+
+履歴とキャリアのキーは従来どおりです。`duration` は所要時間として残し、`timingVersion: 2` と回答までの時間の合計 `answerDuration` を追加します。以前の履歴は書き換えません。
+
 ## 初期実装の考え方
 
 - 問題文・カード・正解配置などの問題固有データは `src/data/` に分離する

@@ -24,6 +24,12 @@ function selectSessionQuestions(count) {
   });
 }
 
+let navigation=null,requestedHandled=false,sessionFinished=true,pausedAt=0,pausedMs=0,questionStartedAt=0,answerMs=0;
+function pauseClock(){if(startedAt&&!sessionFinished&&!pausedAt)pausedAt=Date.now();}
+function resumeClock(){if(!pausedAt)return;const gap=Date.now()-pausedAt;pausedMs+=gap;if(!locked&&questionStartedAt)questionStartedAt+=gap;pausedAt=0;}
+function applyDesktopAvailability(){const mobile=innerWidth<=850;['start3','start5','resultStart3','resultStart5','retryButton'].forEach(id=>$("#"+id).disabled=mobile);$('#dailyStart').disabled=mobile||getCareer().dailyDates.includes(todayKey());$('#resultDailyButton').disabled=mobile;}
+function maybeStartRequested(){if(!navigation||navigation.isOpen()||requestedHandled||innerWidth<=850)return;requestedHandled=true;startRequestedDrill();}
+function resetHome(){sessionFinished=true;startedAt=0;pausedAt=0;requestedHandled=true;$('#quizView').hidden=true;$('#resultView').hidden=true;$('#reviewList').hidden=true;$('#startView').hidden=false;$('#inlineRecords').hidden=false;renderContinuity();$('#start3').focus();}
 let problems = [];
 let session = [];
 let sessionResults = [];
@@ -66,11 +72,12 @@ function renderContinuity() {
   $('#milestoneText').textContent = next ? `次の昇進まであと ${next.points - c.points} pt` : '最高ステージ到達';
   const bonusHint = milestone ? `次のボーナスまで ${milestone.points - c.points} pt` : 'ボーナス節目達成';
   $('#milestoneText').title = bonusHint;
-  const completed = c.dailyDates.includes(todayKey()); $('#dailyStart').hidden = !c.hasPlayed;
+  const completed = c.dailyDates.includes(todayKey()); $('#dailyStart').hidden = !c.hasPlayed;$('#dailyChallenge').hidden=!c.hasPlayed;
   $('#dailyStart').disabled = completed; $('#dailyStart').textContent = completed ? '今日の1問は完了しました' : '今日の1問に挑戦 →';
+  applyDesktopAvailability();
   $('#dailyStatus').textContent = completed
-    ? '今日の挑戦は記録済みです。明日また挑戦できます。基礎点と芸術点は別に採点し、どちらもキャリアポイントに反映します。'
-    : `正解で基礎点を獲得（通常${careerConfig.rewards.practiceCorrect}pt、今日の1問${careerConfig.rewards.dailyCorrect}pt）。芸術点も別に採点し、キャリアポイントに加算します。`;
+    ? '今日の1問は完了しました。明日また挑戦できます。'
+    : `今日だけの問題です。正解すると基礎点${careerConfig.rewards.dailyCorrect}ptが加算されます。`;
 }
 function dateFromRecord(record) { if (record.day) return record.day; const d = new Date(record.date); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function renderRecords() {
@@ -86,7 +93,7 @@ function renderRecords() {
   for (let day = 1; day <= days; day++) {
     const key = `${monthPrefix}-${String(day).padStart(2,'0')}`, sessions = sessionsByDay.get(key) || [], button = document.createElement('button');
     button.type = 'button'; button.className = `calendar-day${sessions.length ? ' attended' : ''}${key === todayKey() ? ' today' : ''}${key === selectedCalendarDate ? ' selected' : ''}`;
-    button.textContent = day; button.disabled = sessions.length === 0; button.setAttribute('aria-label', `${key}${sessions.length ? `、${sessions.length}回挑戦` : ''}`);
+    const number=document.createElement('span');number.textContent=day;button.append(number); button.disabled = sessions.length === 0; button.setAttribute('aria-label', `${key}${sessions.length ? `、${sessions.length}回挑戦` : ''}`);
     if (sessions.length) button.addEventListener('click', () => { selectedCalendarDate = key; renderRecords(); });
     grid.append(button);
   }
@@ -101,8 +108,8 @@ function renderRecords() {
   renderAccuracyChart(records);
 }
 function renderAccuracyChart(records) {
-  const recent = records.slice(0, 10).reverse(), svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 360 180'); svg.setAttribute('role', 'presentation');
-  $('#chartSummary').textContent = recent.length ? `直近${recent.length}回の平均正答率 ${Math.round(recent.reduce((sum, r) => sum + r.accuracy, 0) / recent.length)}%` : '挑戦すると正答率の推移が表示されます。';
+  const recent = records.filter(record=>(record.type==='practice'||record.type==null)&&[3,5].includes(record.count)).slice(0, 10).reverse(), svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 360 180'); svg.setAttribute('role', 'presentation');
+  $('#chartSummary').textContent = recent.length ? `通常練習の直近${recent.length}回の平均正答率 ${Math.round(recent.reduce((sum, r) => sum + r.accuracy, 0) / recent.length)}%` : '3問・5問の練習を終えると、正答率の推移が表示されます。';
   [0, 50, 100].forEach(value => { const y = 145 - value * 1.2, line = document.createElementNS(NS, 'line'); line.setAttribute('x1', '34'); line.setAttribute('x2', '350'); line.setAttribute('y1', y); line.setAttribute('y2', y); line.setAttribute('class', 'chart-gridline'); svg.append(line); const label = document.createElementNS(NS, 'text'); label.setAttribute('x', '26'); label.setAttribute('y', y + 4); label.setAttribute('text-anchor', 'end'); label.setAttribute('class', 'chart-axis-label'); label.textContent = `${value}%`; svg.append(label); });
   if (recent.length) {
     const points = recent.map((record, i) => ({ x: recent.length === 1 ? 192 : 42 + i * (292 / (recent.length - 1)), y: 145 - record.accuracy * 1.2, record }));
@@ -123,8 +130,8 @@ function awardAndRecord() {
   careerConfig.rewards.milestones.forEach(m => { if (c.points + basePoints + compositionPoints >= m.points && !c.milestones.includes(m.points)) { c.milestones.push(m.points); bonusPoints += m.bonus; } });
   const points = basePoints + compositionPoints + bonusPoints;
   c.points += points; writeStore(CAREER_KEY, c);
-  const duration = Math.max(0, Math.round((Date.now() - startedAt) / 1000)), accuracy = Math.round(correct / session.length * 100);
-  const history = readStore(HISTORY_KEY, []); history.unshift({ date: new Date().toISOString(), day: date, type: sessionType, count: session.length, correct, accuracy, duration, basePoints, compositionPoints: artPoints, bonusPoints, pointsEarned: points }); writeStore(HISTORY_KEY, history.slice(0,100));
+  const duration = Math.max(0, Math.round((Date.now() - startedAt - pausedMs) / 1000)), accuracy = Math.round(correct / session.length * 100);
+  const history = readStore(HISTORY_KEY, []); history.unshift({ date: new Date().toISOString(), day: date, type: sessionType, count: session.length, correct, accuracy, duration, timingVersion:2, answerDuration:Math.round(answerMs/1000), basePoints, compositionPoints: artPoints, bonusPoints, pointsEarned: points }); writeStore(HISTORY_KEY, history.slice(0,100));
   $('#resultAccuracy').textContent = `${accuracy}%`; $('#resultTime').textContent = `${Math.floor(duration/60)}:${String(duration%60).padStart(2,'0')}`; $('#resultPoints').textContent = `+${points} pt`;
   $('#resultPointBreakdown').textContent = `基礎点 ${basePoints}pt ＋ 芸術点 ${artPoints}pt${bonusPoints ? ` ＋ 節目ボーナス ${bonusPoints}pt` : ''}`;
   renderContinuity(); renderRecords();
@@ -332,7 +339,7 @@ function enablePromptNoteDrag(note, surface, nextLayer) {
 }
 
 function renderQuestion() {
-  current = session[questionIndex];
+  current = session[questionIndex];questionStartedAt=Date.now();
   reviewZoom = 1;
   placed = new Map(); positions = new Map(); trashed = new Set(); trashedPositions = new Map(); trashedConnections = new Map(); connections = []; linkStart = null; selectedConnection = null;
   reviewExpectedEdges = new Set();
@@ -683,7 +690,7 @@ function updateConnectionStatus() {
   const connectStatus = $('#connectStatus');
   if (!connectStatus) return;
   connectStatus.textContent = linkStart
-    ? `「${current.items.find(item => item.id === linkStart)?.label}」を選択中。次の箱をクリックして線を続けます。同じ箱か空白をクリックすると終了します。`
+    ? `「${current.items.find(item => item.id === linkStart)?.label}」を選択中。次につなぐカードを選ぶ。同じカード・空白・Escapeで接続を終了します。`
     : selectedConnection
       ? '線を選択中です。表示された×で個別に削除できます。'
       : 'カードを並べ終えたら、通る順に箱をクリック。線をクリックすると×で個別に削除できます。';
@@ -772,24 +779,7 @@ function renderEdgeTools() {
   tools.append(remove);
 }
 
-function compareAnswer() {
-  const required = current.items.filter(item => item.kind === 'required').map(item => item.id);
-  const extras = current.items.filter(item => item.kind === 'extra').map(item => item.id);
-  const missingItems = required.filter(id => !placed.has(id));
-  const extraItems = extras.filter(id => placed.has(id));
-  const key = edge => `${edge.from}->${edge.to}`;
-  const actual = connections.map(key);
-  const expectedSets = [current.connections, ...(current.connectionAlternatives || [])].map(set => set.map(([from, to]) => `${from}->${to}`));
-  const comparisons = expectedSets.map(expected => ({
-    expectedEdges: expected,
-    missingEdges: expected.filter(edge => !actual.includes(edge)),
-    extraEdges: actual.filter(edge => !expected.includes(edge))
-  }));
-  comparisons.sort((a, b) => (a.missingEdges.length + a.extraEdges.length) - (b.missingEdges.length + b.extraEdges.length));
-  const { expectedEdges, missingEdges, extraEdges } = comparisons[0];
-  const correct = !missingItems.length && !extraItems.length && !missingEdges.length && !extraEdges.length;
-  return { correct, missingItems, extraItems, expectedEdges, missingEdges, extraEdges };
-}
+function compareAnswer() { return DiagramPractice.compare(current,[...placed.keys()],connections); }
 
 function labelFor(itemId) { return current.items.find(item => item.id === itemId)?.label || itemId; }
 function labelForEdge(edgeKey) { const [from, to] = edgeKey.split('->'); return `${labelFor(from)} → ${labelFor(to)}`; }
@@ -867,7 +857,7 @@ function renderFeedback(comparison, composition) {
   feedback.className = `feedback ${comparison.correct ? 'is-correct' : 'is-incorrect'}`;
   const heading = document.createElement('div'); heading.className = 'scoring-heading-row';
   const headingText = document.createElement('h3');
-  headingText.textContent = comparison.correct ? '必要な要素と関係が整理できています。' : '完成例と見比べて、関係を確認しましょう。';
+  headingText.textContent = comparison.correct ? '正解！' : '不正解。もう一歩！';
   const helpButton = document.createElement('button'); helpButton.type = 'button'; helpButton.className = 'scoring-help-button';
   helpButton.textContent = '?'; helpButton.setAttribute('aria-expanded', 'false'); helpButton.setAttribute('aria-label', '採点項目の説明を表示');
   const helpPanel = document.createElement('div'); helpPanel.className = 'scoring-help-panel'; helpPanel.hidden = true;
@@ -889,7 +879,7 @@ function renderFeedback(comparison, composition) {
   helpHead.append(helpNames); helpBody.append(helpDescriptions, helpPoints); helpTable.append(helpHead, helpBody);
   helpPanel.append(helpTable);
   helpButton.addEventListener('click', () => { helpPanel.hidden = !helpPanel.hidden; helpButton.setAttribute('aria-expanded', String(!helpPanel.hidden)); });
-  heading.append(headingText, helpButton);
+  heading.append(DiagramPractice.icon(comparison.correct), headingText, helpButton);
   const table = document.createElement('table'); table.className = 'scoring-table';
   const rows = [
     ['要素の選択', comparison.missingItems.length || comparison.extraItems.length ? '要見直し' : 'OK', !(comparison.missingItems.length || comparison.extraItems.length), '一致していればOK'],
@@ -1127,62 +1117,9 @@ function alignReviewFirstCard() {
   });
 }
 
-function showAnswerCelebration(comparison, composition) {
-  const elementsCorrect = !comparison.missingItems.length && !comparison.extraItems.length;
-  const connectionsCorrect = !comparison.missingEdges.length && !comparison.extraEdges.length;
-  let tier = 'bad';
-  let label = 'Bad';
-  let subtitle = '要素とつながりを見直してみよう';
-  if (elementsCorrect && connectionsCorrect) {
-    tier = composition.points >= 3 ? 'excellent' : composition.points === 2 ? 'great' : composition.points === 1 ? 'cool' : 'good';
-    label = ({ good: 'Good', cool: 'Cool', great: 'Great', excellent: 'Excellent' })[tier];
-    subtitle = composition.points ? `正解！ ＋芸術点 ${composition.points}` : '必要な要素とつながりが正解';
-  } else if (elementsCorrect || connectionsCorrect) {
-    tier = 'not-good'; label = 'Not Good';
-    subtitle = elementsCorrect ? '要素はOK。矢印のつながりを見直そう' : '矢印はOK。必要な要素と不要な要素を見直そう';
-  } else {
-    subtitle = '必要な要素の選択と矢印の両方を見直そう';
-  }
-
-  document.querySelector('.answer-celebration')?.remove();
-  const overlay = document.createElement('div');
-  overlay.className = `answer-celebration tier-${tier}`;
-  overlay.setAttribute('role', 'status');
-  overlay.setAttribute('aria-live', 'polite');
-  const content = document.createElement('div'); content.className = 'celebration-content';
-  const mark = document.createElement('div'); mark.className = 'celebration-mark';
-  mark.textContent = ({ bad: '×', 'not-good': '!', good: '✓', cool: '★', great: '★★', excellent: '✦' })[tier];
-  const title = document.createElement('strong'); title.className = 'celebration-title'; title.textContent = label;
-  const text = document.createElement('span'); text.className = 'celebration-subtitle'; text.textContent = subtitle;
-  content.append(mark, title, text); overlay.append(content);
-
-  const confettiCount = tier === 'excellent' ? 100 : tier === 'great' ? 64 : tier === 'cool' ? 36 : 0;
-  for (let i = 0; i < confettiCount; i++) {
-    const piece = document.createElement('i'); piece.className = 'celebration-confetti';
-    piece.style.left = `${Math.random() * 100}%`;
-    piece.style.setProperty('--fall-duration', `${1.15 + Math.random() * 1.1}s`);
-    piece.style.setProperty('--fall-delay', `${Math.random() * .35}s`);
-    piece.style.setProperty('--spin', `${Math.round(Math.random() * 720 - 360)}deg`);
-    overlay.append(piece);
-  }
-  if (tier === 'excellent' || tier === 'great') {
-    for (let burstIndex = 0; burstIndex < (tier === 'excellent' ? 4 : 2); burstIndex++) {
-      const burst = document.createElement('div'); burst.className = 'celebration-burst';
-      burst.style.left = `${22 + burstIndex * (tier === 'excellent' ? 18 : 42)}%`;
-      burst.style.top = `${24 + (burstIndex % 2) * 20}%`;
-      for (let i = 0; i < 18; i++) {
-        const spark = document.createElement('i'); spark.style.setProperty('--angle', `${i * 20}deg`); burst.append(spark);
-      }
-      overlay.append(burst);
-    }
-  }
-  document.body.append(overlay);
-  window.setTimeout(() => overlay.classList.add('is-leaving'), 1650);
-  window.setTimeout(() => overlay.remove(), 2050);
-}
-
 function submitAnswer() {
-  if (locked) return;
+  if (locked || sessionFinished || navigation?.isOpen()) return;
+  if(questionStartedAt){answerMs+=Math.max(0,Date.now()-questionStartedAt);questionStartedAt=0;}
   const activeCanvas = $('#diagramCanvas');
   reviewCanvasSize = { width: activeCanvas.offsetWidth, height: activeCanvas.offsetHeight };
   locked = true;
@@ -1227,7 +1164,7 @@ function submitAnswer() {
   $('#trashPanel').querySelectorAll('button').forEach(button => { button.disabled = true; });
   renderFeedback(comparison, composition); renderSolution(); $('#explanationText').textContent = current.explanation || ''; alignReviewFirstCard();
   $('#feedback').classList.add('feedback-enter');
-  showAnswerCelebration(comparison, composition);
+  const heading=$('#feedback .scoring-heading-row h3');heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});
   window.requestAnimationFrame(() => drawCurrentConnections());
 }
 
@@ -1250,7 +1187,9 @@ function drawSolutionConnections() {
 }
 
 function showResults() {
+  if(sessionFinished)return;sessionFinished=true;$('#inlineRecords').hidden=false;
   $('#quizView').hidden = true; $('#resultView').hidden = false;
+  const papers=$('#finishedPapers');papers.replaceChildren();sessionResults.forEach((result,index)=>{const paper=document.createElement('span');paper.className='result-paper';paper.style.setProperty('--i',index);paper.style.setProperty('--n',session.length);paper.style.setProperty('--tilt',`${(index%3-1)*5}deg`);papers.append(paper);});
   $('#resultView').classList.remove('result-enter');
   void $('#resultView').offsetWidth;
   $('#resultView').classList.add('result-enter');
@@ -1265,7 +1204,8 @@ function showResults() {
   $('#progressBar').style.width = '100%';
   updateResultActions();
   $('#reviewList').hidden = true; $('#reviewList').replaceChildren(); updateReviewToggle();
-  $('#resultView').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const heading=$('#resultView h2');heading.tabIndex=-1;heading.focus({preventScroll:true});
+  $('#resultView').scrollIntoView({ behavior: 'instant', block: 'start' });
 }
 
 function h(tag, className, text) {
@@ -1289,6 +1229,7 @@ function updateResultActions() {
   $('#retryButton').hidden = sessionType === 'daily';
   // 今日の1問は、挑戦可能なとき（練習済みで、今日まだ未挑戦）だけ表示する。
   $('#resultDailyButton').hidden = !(c.hasPlayed && !c.dailyDates.includes(todayKey()));
+  $('#resultDailyButton').parentElement.classList.toggle('has-daily',!$('#resultDailyButton').hidden);
 }
 
 function updateReviewToggle() {
@@ -1428,6 +1369,7 @@ function showReview() {
 }
 
 function startSession(count = 5, type = 'practice', selected = null) {
+  if(innerWidth<=850||navigation?.isOpen())return;sessionFinished=false;pausedAt=0;pausedMs=0;answerMs=0;$('#inlineRecords').hidden=true;
   session = selected || selectSessionQuestions(count); lastSession = [...session]; sessionType = type; startedAt = Date.now();
   questionIndex = 0; score = 0; sessionResults = [];
   $('#startView').hidden = true; $('#resultView').hidden = true; $('#reviewList').hidden = true; $('#quizView').hidden = false;
@@ -1454,7 +1396,7 @@ async function init() {
   $('#dailyStart').addEventListener('click', startDailyChallenge);
   $('#submitButton').addEventListener('click', submitAnswer);
   $('#nextButton').addEventListener('click', () => {
-    if (!locked) return;
+    if (!locked || sessionFinished || navigation?.isOpen()) return;
     if (questionIndex >= session.length - 1) showResults();
     else { questionIndex++; $('#diagramCanvas').classList.remove('is-locked'); renderQuestion(); $('#quizView').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
@@ -1526,9 +1468,11 @@ async function init() {
     addNode(itemId, { x: x / rect.width, y: y / rect.height });
     dragJustEnded = true; window.setTimeout(() => { dragJustEnded = false; }, 80);
   });
-  window.addEventListener('resize', () => { drawCurrentConnections(); drawSolutionConnections(); });
+  window.addEventListener('resize', () => { drawCurrentConnections(); drawSolutionConnections();applyDesktopAvailability();maybeStartRequested(); });
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!navigation?.isOpen()&&linkStart){event.preventDefault();linkStart=null;updateConnectionStatus();updateNodeStates();}});
   renderContinuity(); renderRecords();
-  startRequestedDrill();
+  navigation=createOrganizeNavigation({pause:pauseClock,resume:resumeClock,home:resetHome,hasProgress:()=>!$('#quizView').hidden&&!sessionFinished,afterHowtoClose:maybeStartRequested});
+  maybeStartRequested();
 }
 
 // ?drill=zukai-payment-auth のように問題IDを指定すると、その1問だけを練習として始める。

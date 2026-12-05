@@ -21,13 +21,14 @@ const server = http.createServer((req, res) => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
   try {
-    browser = await puppeteer.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+    browser = await puppeteer.launch({ headless: true, pipe:true, executablePath:process.env.CHROME_PATH||process.env.TOWN_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' });
     const page = await browser.newPage();
+    await page.evaluateOnNewDocument(()=>localStorage.setItem('workbooks-howto-organize-drill-v1','seen'));
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const base = `http://127.0.0.1:${server.address().port}/index.html`;
     const open = async id => {
-      await page.goto(`${base}?drill=${id}`);
+      await page.goto(`${base}?drill=${id}`,{waitUntil:'domcontentloaded'});
       await page.waitForSelector('.prompt-document-note');
     };
     await page.setViewport({ width: 1440, height: 1000 });

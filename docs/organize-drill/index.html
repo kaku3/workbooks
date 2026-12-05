@@ -13,44 +13,31 @@
   <title>図で整理ドリル｜散らかった頭の中を、図でととのえる。</title>
   <meta name="twitter:image" content="https://kaku3.github.io/workbooks/organize-drill/assets/ogp.png">
   <link rel="icon" type="image/x-icon" href="../favicon.ico">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="drill.css"><link rel="stylesheet" href="records.css"><link rel="stylesheet" href="controls.css">
 <script data-goatcounter="https://kaku3.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
   <header class="site-header">
     <a class="brand" href="./"><span class="brand-mark">図</span><span><strong>図で整理ドリル</strong><small>情報を見つけて、並べて、つなぐ</small></span></a>
-    <span class="desktop-label">PC向け</span>
+    <button id="menuOpen" class="secondary-button menu-toggle" type="button" aria-haspopup="dialog" aria-controls="drillMenu">☰ メニュー</button>
   </header>
 
   <main class="page-shell">
-    <section class="intro">
-      <p class="eyebrow">WORKBOOKS / THINKING DRILL</p>
-      <h1>散らかった頭の中を、<br><em>図でととのえる。</em></h1>
-      <p class="lead">メモから必要な情報を集めて、並べて、つなぐ。<br>散らばった情報を整理しながら、考える力を少しずつ身につけるドリル。</p>
-      <div class="continuity" id="continuity" aria-label="学習の継続状況">
-        <div><span class="eyebrow">YOUR PROGRESS</span><strong id="pointsTotal">0 pt</strong><small id="careerStage">はじめの一歩</small></div>
-        <div class="progress-copy"><span id="recordSummary">累計挑戦 0回</span><span id="milestoneText">次の昇進まであと 20 pt</span></div>
-        <div class="career-track"><i id="careerBar"></i></div>
-      </div>
-    </section>
+  <div id="mobileNotice" class="mobile-notice"><div><span>PC</span><h2>練習はPCでお試しください</h2><p>カードの配置と接続は、マウスやトラックパッドを使うPC向けです。スマートフォンでも使い方と解答例を確認できます。</p><button id="mobileHowto" class="drill-button drill-button-primary" type="button">使い方と例題を見る</button> <a href="../town/?from=organize-drill" class="text-button">街へ戻る ↗</a></div></div>
 
     <section id="startView" class="panel start-panel">
       <p class="eyebrow">A LITTLE PRACTICE</p>
-      <h2>情報の関係を整理して、図に組み立てよう</h2>
-      <p>要求仕様と左側の付箋メモを読み、右側のカードで図を作ります。必要なカードを選んで、並べて、関係をつないでみましょう。</p>
-      <div class="howto">
-        <article><b>1</b><span><strong>付箋メモを読む</strong><small>要求仕様とメモから、必要な情報を集める</small></span></article>
-        <article><b>2</b><span><strong>カードを選ぶ</strong><small>図に使わないカードはゴミ箱へ。あとから戻せます</small></span></article>
-        <article><b>3</b><span><strong>位置を整える</strong><small>カードをドラッグして読みやすく並べる</small></span></article>
-        <article><b>4</b><span><strong>関係をつなぐ</strong><small>カードを順にクリックして、矢印でつなぐ</small></span></article>
+      <h1>メモを読み、<br>関係を図にしてみる。</h1>
+      <img class="sorting-illustration" src="assets/diagram-desk.svg" width="640" height="220" alt="付箋メモから必要なカードを選び、矢印でつなぐイラスト">
+      <p>必要な情報を選んで、並べて、つなぐ。図を組み立てながら考える練習です。</p>
+      <div class="start-options drill-start-actions" aria-label="問題数を選んで開始">
+        <button id="start3" class="primary-button drill-button drill-button-start">さらっと3問 <span aria-hidden="true">→</span></button>
+        <button id="start5" class="primary-button drill-button drill-button-secondary">じっくり5問 <span aria-hidden="true">→</span></button>
       </div>
-      <div class="start-options" aria-label="問題数を選んで開始">
-        <button id="start3" class="primary-button"><span>さらっと3問<small class="question-mix">初級・中級・上級</small></span><span aria-hidden="true">→</span></button>
-        <button id="start5" class="primary-button"><span>じっくり5問<small class="question-mix">初級・中級・初級・中級・上級</small></span><span aria-hidden="true">→</span></button>
-      </div>
-      <button id="dailyStart" class="daily-start" hidden>今日の1問に挑戦 →</button>
-      <p id="dailyStatus" class="daily-status">正解で基礎点を獲得。芸術点もキャリアポイントに加算します。</p>
+      <p class="timing-note">3問は初級・中級・上級を1問ずつ。5問は初級・中級を2問ずつ、上級を1問出題します。PC向けです。</p>
+      <button id="howtoOpen" class="text-button drill-help-link" type="button">このドリルについて・使い方</button>
+      <section id="dailyChallenge" class="drill-daily" aria-labelledby="dailyTitle" hidden><div class="drill-daily-copy"><h2 id="dailyTitle" class="drill-daily-title">今日の1問</h2><p id="dailyStatus"></p><small>基礎点と図の整いポイントは別に採点します。</small></div><button id="dailyStart" class="drill-button drill-button-daily" type="button" hidden>今日の1問に挑戦 →</button></section>
     </section>
 
     <section id="quizView" class="panel quiz-panel" hidden>
@@ -59,6 +46,7 @@
         <div class="progress-meta"><span id="progressText">1 / 5</span><span id="scoreText">正解 0</span></div>
       </div>
       <div class="progress-track"><i id="progressBar"></i></div>
+      <p class="operation-note"><strong>メモを読む → カードを整理 → 関係をつなぐ</strong><br>カードはドラッグで移動、順にクリックして接続します。使わないカードはゴミ箱へ移せて、あとから戻せます。</p>
       <div class="prompt-hint-row">
         <div id="promptInstruction" class="prompt-text" aria-label="要求仕様"></div>
         <div class="hint-row" id="hintPanel"><span class="hint-badge" id="hintBadge">ヒント</span><div id="hintText"></div></div>
@@ -66,6 +54,7 @@
       <div id="workbench" class="workbench">
         <section id="promptBoardPanel" class="prompt-board-panel" aria-label="出題付箋ボード"><div class="board-panel-heading"><h3>出題付箋ボード</h3><span>必要な情報を選ぼう</span></div><div id="promptText" class="prompt-text"></div></section>
         <section id="diagramPanel" class="diagram-panel" aria-label="図のキャンバス">
+          <div class="connection-guide"><p id="connectStatus" role="status" aria-live="polite"></p><small>選択中のカードは矢印キーで移動。Enter／Spaceで接続し、Escapeまたは空白のクリックで接続を終了します。</small></div>
           <div id="editViewport" class="canvas-viewport edit-viewport"><div id="diagramCanvas" class="diagram-canvas" aria-label="カードを配置して関係をつなぐキャンバス">
             <svg id="connectionSvg" class="connection-svg" aria-hidden="true"><defs><marker id="arrowHead" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3.5 L0,7 z" fill="#668a7a"></path></marker><marker id="arrowCorrect" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3.5 L0,7 z" fill="#3976b8"></path></marker><marker id="arrowWrong" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3.5 L0,7 z" fill="#b75c4f"></path></marker></defs><g id="alignmentGuides"></g><g id="connectionLayer"></g></svg>
             <div id="edgeTools" class="edge-tools" aria-live="polite"></div>
@@ -74,7 +63,7 @@
               <section id="trashPanel" class="trash-panel" hidden aria-label="ゴミ箱に入れた情報カード"></section>
               <button id="trashToggle" class="trash-toggle" type="button" aria-expanded="false" aria-controls="trashPanel" aria-label="ゴミ箱を開く">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 3v7m6-7v7" /></svg>
-                <span class="trash-count" id="trashCount" hidden>0</span>
+                <span>カードを戻す</span><span class="trash-count" id="trashCount" hidden>0</span>
               </button>
               <button id="clearLinks" class="small-button" type="button">すべての線を消す</button>
             </div>
@@ -96,22 +85,24 @@
         <div id="feedback" class="feedback" hidden></div>
       </div>
       <div id="itemBank" hidden></div><span id="bankCount" hidden></span>
-      <div class="quiz-actions"><div class="quiz-submit-group"><p class="assessment-note">判定するのはカードの選択と矢印です。配置位置は自由です。</p><button id="submitButton" class="primary-button" type="button">解答する <span aria-hidden="true">→</span></button></div><button id="nextButton" class="primary-button" type="button" hidden>次の問題へ <span aria-hidden="true">→</span></button></div>
+      <div class="quiz-actions"><div class="quiz-submit-group"><p class="assessment-note">判定するのはカードの選択と矢印です。配置位置は自由です。</p><button id="submitButton" class="drill-button drill-button-primary primary-button" type="button">解答する <span aria-hidden="true">→</span></button></div><button id="nextButton" class="drill-button drill-button-primary primary-button" type="button" hidden>次の問題へ <span aria-hidden="true">→</span></button></div>
     </section>
 
     <section id="resultView" class="panel result-panel" hidden>
       <p class="eyebrow">SESSION COMPLETE</p>
       <h2>情報を整理する練習、おつかれさまでした。</h2>
+      <div id="finishedPapers" class="finished-papers" aria-hidden="true"></div>
       <div class="result-stats"><div><small>正解</small><strong id="finalScore">0 / 5</strong></div><div><small>正答率</small><strong id="resultAccuracy">0%</strong></div><div><small>所要時間</small><strong id="resultTime">0:00</strong></div><div><small>今回の獲得ポイント</small><strong id="resultPoints">+0 pt</strong></div></div>
+      <p class="timing-note">所要時間は解説を読む時間を含み、使い方・メニュー・記録の閲覧中は停止します。</p>
       <p id="resultPointBreakdown" class="result-point-breakdown"></p>
       <p class="result-composition-total">図の整いポイント（芸術点） <strong id="finalCompositionScore">0点</strong></p>
       <p id="resultMessage" class="result-message"></p>
-      <div class="result-actions result-actions-stack">
-        <button id="retryButton" class="primary-button result-again" type="button">同じ問題でもう一度 <span aria-hidden="true">↻</span></button>
+      <div class="result-actions result-actions-stack drill-result-actions">
+        <button id="retryButton" class="drill-button drill-button-primary primary-button result-again" type="button">同じ問題でもう一度 <span aria-hidden="true">↻</span></button>
         <div class="result-quick-actions">
-          <button id="resultDailyButton" class="secondary-button" type="button" hidden>今日の1問</button>
-          <button id="resultStart3" class="secondary-button" type="button">さらっと3問</button>
-          <button id="resultStart5" class="secondary-button" type="button">じっくり5問</button>
+          <button id="resultDailyButton" class="secondary-button drill-button drill-button-secondary" type="button" hidden>今日の1問</button>
+          <button id="resultStart3" class="secondary-button drill-button drill-button-secondary" type="button">さらっと3問</button>
+          <button id="resultStart5" class="secondary-button drill-button drill-button-secondary" type="button">じっくり5問</button>
         </div>
         <div class="result-links">
           <a class="secondary-button drill-link" href="https://kaku3.github.io/workbooks/jyunban-drill/"><span class="drill-link-icon" aria-hidden="true">順</span>順番のセンス <span aria-hidden="true">↗</span></a>
@@ -122,19 +113,28 @@
     </section>
     <section id="reviewList" class="review-list" aria-label="解答と解説" hidden></section>
 
+    <div id="inlineRecords"><section id="recordsPanel" class="records-layout" aria-labelledby="recordTitle"><h2 id="recordTitle">学習の記録</h2>
+      <div class="continuity" id="continuity" aria-label="学習の継続状況">
+        <div><span class="eyebrow">YOUR PROGRESS</span><strong id="pointsTotal">0 pt</strong><small id="careerStage">はじめの一歩</small></div>
+        <div class="progress-copy"><span id="recordSummary">累計挑戦 0回</span><span id="milestoneText">次の昇進まであと 20 pt</span></div>
+        <div class="career-track"><i id="careerBar"></i></div>
+      </div>
     <section class="learning-record" aria-labelledby="recordTitle">
-      <div class="record-heading"><div><p class="eyebrow">YOUR LEARNING</p><h2 id="recordTitle">学習の記録</h2></div><span id="recordTotal">挑戦 0回</span></div>
+      <div class="record-heading"><p class="eyebrow">YOUR LEARNING</p><span id="recordTotal">挑戦 0回</span></div>
       <div class="record-grid">
         <article class="record-card"><div class="calendar-heading"><button id="monthPrev" type="button" aria-label="前の月">‹</button><h3 id="calendarMonth"></h3><button id="monthNext" type="button" aria-label="次の月">›</button></div><div class="calendar-grid" id="calendarGrid" aria-label="学習カレンダー"></div><p id="calendarSummary" class="calendar-summary">挑戦した日がここに表示されます。</p><div id="calendarDetail" class="calendar-detail" aria-live="polite"></div></article>
-        <article class="record-card"><div class="chart-heading"><h3>最近の正答率</h3><span>直近10回</span></div><div id="accuracyChart" class="accuracy-chart" role="img" aria-label="最近の正答率グラフ"></div><p id="chartSummary" class="chart-summary">挑戦すると正答率の推移が表示されます。</p></article>
+        <article class="record-card"><div class="chart-heading"><h3>最近の練習の正答率</h3><span>直近10回</span></div><p class="timing-note">3問・5問の通常練習が対象です。今日の1問はカレンダーに記録します。</p><div id="accuracyChart" class="accuracy-chart" role="img" aria-label="通常練習の正答率グラフ" aria-describedby="chartSummary"></div><p id="chartSummary" class="chart-summary">通常練習を終えると推移が表示されます。</p></article>
       </div>
     </section>
 
+    </section></div>
     <p class="pc-note"><strong>PC向けのドリルです。</strong>カードのドラッグや、ノードを順にクリックして線をつなぐ操作にはマウスまたはトラックパッドを使います。選択したカードは矢印キーで微調整できます。</p>
   </main>
 
-  <div id="mobileNotice" class="mobile-notice" hidden><div><span>PC</span><h1>PCでお試しください</h1><p>このドリルはカードを配置し、線でつなぐ操作を練習するため、PC向けに作っています。大きな画面でお試しください。</p></div></div>
   <footer class="site-footer"><div class="footer-brand"><a class="workbooks-brand-link" href="https://kaku3.github.io/workbooks/town/?from=organize-drill"><strong>WORKBOOKS</strong></a><span>小さな練習を、ひとつずつ。</span></div><nav class="footer-share" aria-label="このページをシェア"><span>シェア</span><a id="share-facebook" target="_blank" rel="noopener noreferrer">Facebook</a><a id="share-x" target="_blank" rel="noopener noreferrer">X</a><a id="share-line" target="_blank" rel="noopener noreferrer">LINE</a></nav><a class="workbooks-link" href="https://kaku3.github.io/workbooks/town/?from=organize-drill">エンジニアのためのお仕事問題集 ↗</a></footer>
-  <script src="app.js"></script>
+  <dialog id="drillMenu" class="drill-dialog menu-dialog" aria-labelledby="menuTitle"><div class="dialog-head"><h2 id="menuTitle" tabindex="-1">メニュー</h2><button class="secondary-button" data-close="drillMenu">閉じる</button></div><nav aria-label="ドリルのメニュー"><button id="menuHowto">このドリルについて・使い方</button><button id="menuRecords">学習の記録</button><button id="menuHome">← 練習の開始画面へ</button><a href="../town/?from=organize-drill">街へ戻る ↗</a></nav></dialog>
+  <dialog id="howtoDialog" class="drill-dialog howto-dialog" aria-labelledby="howtoTitle"><div class="dialog-head"><h2 id="howtoTitle" tabindex="-1">図で整理ドリルの使い方</h2><button class="secondary-button" data-close="howtoDialog">閉じる</button></div><div id="howtoFallback" class="howto-fallback" role="status"><p id="howtoStatus">使い方を読み込んでいます。</p><button id="howtoRetry" class="secondary-button">再読み込み</button> <a href="howto.html" target="_blank" rel="noopener">別のページで読む ↗</a></div><iframe id="howtoFrame" title="図で整理ドリルの説明と例題" hidden></iframe></dialog>
+  <dialog id="recordsDialog" class="drill-dialog records-dialog" aria-labelledby="recordsDialogTitle"><div class="dialog-head"><h2 id="recordsDialogTitle" tabindex="-1">学習の記録</h2><button class="secondary-button" data-close="recordsDialog">閉じる</button></div></dialog>
+  <script src="diagram-practice.js"></script><script src="navigation.js"></script><script src="app.js"></script>
 </body>
 </html>
