@@ -5,8 +5,9 @@ const CAREER_KEY = 'design-layer-drill-career-v1';
 const $ = selector => document.querySelector(selector);
 const shuffle = values => { const result = [...values]; for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; } return result; };
 const today = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
-let data, careerConfig, questions = [], idx = 0, score = 0, current, done = false, drag = null;
+let data, careerConfig, questions = [], idx = 0, score = 0, current, done = false;
 let answers = [], startedAt = 0, sessionType = 'practice', lastQuestions = [], earnedPoints = 0, isFinishing = false;
+let classification, navigation, pausedAt = 0, pausedMs = 0, questionStartedAt = 0, answerMs = 0;
 let calendarYear = new Date().getFullYear(), calendarMonth = new Date().getMonth(), selectedCalendarDate = '';
 
 function readJSON(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key)); return value ?? fallback; } catch { return fallback; } }
@@ -61,104 +62,61 @@ function renderRecords() {
 }
 function renderAccuracyChart(records) {
   const container = $('#accuracyChart'); container.replaceChildren();
-  const recent = records.slice(0, 10).reverse(), ns = 'http://www.w3.org/2000/svg';
-  $('#chartSummary').textContent = recent.length ? `直近${recent.length}回の平均正答率 ${Math.round(recent.reduce((sum, item) => sum + item.accuracy, 0) / recent.length)}%` : '挑戦すると正答率の推移が表示されます。';
+  // Legacy sessions without a type are identified by the usual question counts.
+  const recent = records.filter(record => (record.type === 'practice' || record.type == null) && [5, 10].includes(record.count)).slice(0, 10).reverse(), ns = 'http://www.w3.org/2000/svg';
+  $('#chartSummary').textContent = recent.length ? `通常練習の直近${recent.length}回の平均正答率 ${Math.round(recent.reduce((sum, item) => sum + item.accuracy, 0) / recent.length)}%` : '5問・10問の練習を終えると、正答率の推移が表示されます。';
   const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 360 180'); svg.setAttribute('role', 'presentation');
   [0, 50, 100].forEach(value => { const y = 145 - value * 1.2, line = document.createElementNS(ns, 'line'); line.setAttribute('x1', '34'); line.setAttribute('x2', '350'); line.setAttribute('y1', y); line.setAttribute('y2', y); line.setAttribute('class', 'chart-gridline'); svg.append(line); const label = document.createElementNS(ns, 'text'); label.setAttribute('x', '26'); label.setAttribute('y', y + 4); label.setAttribute('text-anchor', 'end'); label.setAttribute('class', 'chart-axis-label'); label.textContent = `${value}%`; svg.append(label); });
   if (recent.length) {
     const points = recent.map((record, index) => ({ x: recent.length === 1 ? 192 : 42 + index * (292 / (recent.length - 1)), y: 145 - record.accuracy * 1.2, record }));
     const path = document.createElementNS(ns, 'polyline'); path.setAttribute('points', points.map(point => `${point.x},${point.y}`).join(' ')); path.setAttribute('class', 'chart-line'); svg.append(path);
-    points.forEach(point => { const circle = document.createElementNS(ns, 'circle'); circle.setAttribute('cx', point.x); circle.setAttribute('cy', point.y); circle.setAttribute('r', '4'); circle.setAttribute('class', 'chart-point'); const title = document.createElementNS(ns, 'title'); title.textContent = `${recordDay(point.record)}　正答率 ${point.record.accuracy}%`; circle.append(title); svg.append(circle); });
+    points.forEach(point => { const circle = document.createElementNS(ns, 'circle'); circle.setAttribute('cx', point.x); circle.setAttribute('cy', point.y); circle.setAttribute('r', '4'); circle.setAttribute('class', 'chart-point'); const title = document.createElementNS(ns, 'title'); title.textContent = `${recordDay(point.record)}　${point.record.count}問の練習・正答率 ${point.record.accuracy}%`; circle.append(title); svg.append(circle); });
   }
   container.append(svg);
 }
-function drawZones() {
-  $('#zones').replaceChildren();
-  data.levels.forEach(level => {
-    const zone = document.createElement('button'); zone.type = 'button'; zone.className = 'zone'; zone.dataset.level = level.id;
-    const title = document.createElement('h3'); title.textContent = level.id;
-    const description = document.createElement('p'); description.textContent = level.description;
-    const mark = document.createElement('span'); mark.className = 'mark'; mark.textContent = 'ここに置く';
-    zone.append(title, description, mark); zone.addEventListener('click', () => place(level.id));
-    zone.addEventListener('dragover', event => { event.preventDefault(); zone.classList.add('over'); });
-    zone.addEventListener('dragleave', () => zone.classList.remove('over'));
-    zone.addEventListener('drop', event => { event.preventDefault(); zone.classList.remove('over'); place(level.id); });
-    zone.addEventListener('pointerup', () => { if (drag?.moved) place(level.id); });
-    $('#zones').append(zone);
-  });
+function pauseClock() { if (startedAt && !isFinishing && !pausedAt) pausedAt = Date.now(); }
+function resumeClock() {
+  if (!pausedAt) return;
+  const gap = Date.now() - pausedAt; pausedMs += gap;
+  if (questionStartedAt && !done) questionStartedAt += gap;
+  pausedAt = 0;
 }
+function stopAnswerClock() { if (questionStartedAt) { answerMs += Math.max(0, Date.now() - questionStartedAt); questionStartedAt = 0; } }
 function startSession(selected, type = 'practice') {
-  questions = selected; lastQuestions = [...selected]; idx = 0; score = 0; answers = []; earnedPoints = 0; isFinishing = false; sessionType = type; startedAt = Date.now();
-  $('#startView').hidden = true; $('#resultView').hidden = true; $('#quizView').hidden = false; drawZones(); loadQuestion();
-  $('.game').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  questions = selected; lastQuestions = [...selected]; idx = 0; score = 0; answers = []; earnedPoints = 0; isFinishing = false; sessionType = type;
+  startedAt = Date.now(); pausedAt = 0; pausedMs = 0; answerMs = 0;
+  $('#startView').hidden = true; $('#resultView').hidden = true; $('#quizView').hidden = false;
+  $('#inlineRecords').hidden = true;
+  loadQuestion(); $('.game').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function loadQuestion() {
   if (idx >= questions.length) { finish(); return; }
-  current = questions[idx]; done = false; $('#qnum').textContent = `QUESTION ${String(idx + 1).padStart(2, '0')}`;
+  current = questions[idx]; done = false; questionStartedAt = Date.now();
+  $('#qnum').textContent = `QUESTION ${String(idx + 1).padStart(2, '0')}`;
   $('#progressText').textContent = `${idx + 1} / ${questions.length} 問`; $('#scoreText').textContent = `正解 ${score}`;
   $('#bar').style.width = `${idx / questions.length * 100}%`;
-  const card = document.createElement('div'); card.className = 'card'; card.draggable = true; card.tabIndex = 0; card.textContent = current.text;
-  card.setAttribute('aria-label', `分類する文章：${current.text}。下の分類ボタンから回答してください。`);
-  card.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', current.id); });
-  card.addEventListener('pointerdown', startDrag);
-  card.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); $('#zones .zone').item(0).focus(); } });
-  $('#tray').replaceChildren(card);
-  card.classList.remove('note-arrive');
-  void card.offsetWidth;
-  card.classList.add('note-arrive');
-  $('#zones').querySelectorAll('.zone').forEach((zone, index) => {
-    zone.classList.remove('zone-arrive');
-    zone.style.setProperty('--arrival-order', index);
-    void zone.offsetWidth;
-    zone.classList.add('zone-arrive');
+  const card = classification.render(current.text); card.focus();
+  $('#feedback').className = 'feedback'; $('#feedback').textContent = '「この文章で何を決めようとしているか」に注目しましょう。';
+  $('#skip').hidden = false; $('#next').hidden = true;
+}
+function answerReady(selected, skipped = false) {
+  if (done || isFinishing || navigation?.isOpen()) return;
+  stopAnswerClock(); done = true;
+  const correct = !skipped && LayerClassification.isCorrect(current, selected); if (correct) score++;
+  answers.push({id:current.id,selected,correct,skipped});
+  classification.reveal(current.answer, selected);
+  LayerClassification.showFeedback($('#feedback'),{
+    outcome:skipped?'skipped':correct?'correct':'wrong',
+    title:skipped?'スキップ。理由を確かめよう。':correct?'正解！':'不正解。もう一歩！',
+    reason:`正解は「${current.answer}」。${current.reason}`
   });
-  $('#zones').querySelectorAll('.zone').forEach(zone => { zone.classList.remove('correct', 'wrong', 'over'); zone.querySelector('.mark').textContent = 'ここに置く'; });
-  $('#feedback').className = 'feedback'; $('#feedback').innerHTML = '<span class="hint-badge">✦ ヒント</span><p>「何が書かれているか」だけでなく、「この文章で何を決めようとしているか」に注目しましょう。</p>';
-  $('#skip').disabled = false;
+  $('#scoreText').textContent = `正解 ${score}`; $('#skip').hidden = true; $('#next').hidden = false;
+  $('#next').textContent = idx + 1 === questions.length ? '結果を見る →' : '次の問題へ →';
+  $('#next').focus({preventScroll:true});
 }
-function startDrag(event) {
-  if (event.button !== 0 || done) return;
-  const card = event.currentTarget, rect = card.getBoundingClientRect();
-  drag = { el: card, x: event.clientX, y: event.clientY, ox: event.clientX - rect.left, oy: event.clientY - rect.top, moved: false };
-  card.setPointerCapture(event.pointerId); card.addEventListener('pointermove', moveDrag); card.addEventListener('pointerup', endDrag, { once: true });
-}
-function moveDrag(event) {
-  if (!drag) return; const d = drag;
-  if (!d.moved && Math.hypot(event.clientX - d.x, event.clientY - d.y) > 7) { d.moved = true; d.el.classList.add('dragging'); d.el.style.position = 'fixed'; d.el.style.zIndex = '99'; d.el.style.width = `${Math.min(d.el.offsetWidth, innerWidth - 26)}px`; d.el.style.pointerEvents = 'none'; }
-  if (d.moved) { d.el.style.left = `${event.clientX - d.ox}px`; d.el.style.top = `${event.clientY - d.oy}px`; $('#zones').querySelectorAll('.zone').forEach(zone => { const r = zone.getBoundingClientRect(); zone.classList.toggle('over', event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom); }); }
-}
-function endDrag(event) {
-  const d = drag; if (!d) return; d.el.removeEventListener('pointermove', moveDrag);
-  if (d.moved) { const zone = document.elementFromPoint(event.clientX, event.clientY)?.closest('.zone'); d.el.remove(); $('#zones').querySelectorAll('.zone').forEach(item => item.classList.remove('over')); if (zone) place(zone.dataset.level); else loadQuestion(); }
-  drag = null;
-}
-function place(level) {
-  if (done || isFinishing) return; done = true;
-  const correct = level === current.answer; if (correct) score++;
-  answers.push({ id: current.id, selected: level, correct, skipped: false });
-  showFeedback(correct, level); showAnswerFlash(correct, () => { if (idx + 1 < questions.length) { idx++; loadQuestion(); } else finish(); });
-}
-function skipQuestion() {
-  if (done || isFinishing) return; done = true; answers.push({ id: current.id, selected: '', correct: false, skipped: true });
-  $('#feedback').className = 'feedback bad'; $('#feedback').innerHTML = '<b>この問題はスキップしました</b><p>結果の振り返りで正解と理由を確認できます。</p>';
-  showAnswerFlash(false, () => { if (idx + 1 < questions.length) { idx++; loadQuestion(); } else finish(); }, 'スキップ');
-}
-function showFeedback(correct, selected) {
-  $('#zones').querySelectorAll('.zone').forEach(zone => {
-    if (zone.dataset.level === current.answer) zone.classList.add('correct');
-    if (selected && zone.dataset.level === selected && !correct) zone.classList.add('wrong');
-    zone.querySelector('.mark').textContent = zone.dataset.level === current.answer ? '✓ 正解の置き場所' : zone.dataset.level === selected ? 'あなたの回答' : '';
-  });
-  $('#feedback').className = `feedback ${correct ? 'good' : 'bad'}`;
-  const heading = document.createElement('b'); heading.textContent = correct ? '正解！' : '今回は違いました';
-  const reason = document.createElement('p'); const strong = document.createElement('strong'); strong.textContent = current.answer; reason.append(strong, document.createTextNode(`：${current.reason}`));
-  $('#feedback').replaceChildren(heading, reason); $('#scoreText').textContent = `正解 ${score}`;
-}
-function showAnswerFlash(correct, callback, label = '') {
-  const flash = $('#answerFlash'); flash.className = `answer-flash ${correct ? 'is-correct' : 'is-incorrect'}`;
-  flash.querySelector('.flash-mark').textContent = correct ? '○' : '×'; flash.querySelector('.flash-label').textContent = label || (correct ? '正解' : '不正解'); flash.hidden = false;
-  window.setTimeout(() => { flash.hidden = true; if (!isFinishing) callback(); }, 850);
-}
+function place(level) { answerReady(level); }
+function skipQuestion() { answerReady('', true); }
+function nextQuestion() { if (!done || isFinishing || navigation?.isOpen()) return; idx++; loadQuestion(); }
 function rewardSession() {
   const c = career(), eventDate = today(); let points = 0;
   if (sessionType === 'daily') {
@@ -182,11 +140,18 @@ function rewardSession() {
 function finish() {
   if (isFinishing) return; isFinishing = true;
   $('#quizView').hidden = true; $('#resultView').hidden = false;
-  earnedPoints = rewardSession(); const duration = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+  $('#inlineRecords').hidden = false;
+  const papers=$('#finishedPapers');papers.replaceChildren();
+  answers.forEach((answer,index)=>{
+    const paper=document.createElement('span');paper.className=answer.correct?'sorted-paper is-correct':'sorted-paper';
+    paper.style.setProperty('--paper-index',index);paper.style.setProperty('--paper-count',answers.length);
+    paper.style.setProperty('--paper-tilt',`${(index%3-1)*5}deg`);papers.append(paper);
+  });
+  earnedPoints = rewardSession(); const duration = Math.max(0, Math.round((Date.now() - startedAt - pausedMs) / 1000));
   const accuracy = questions.length ? Math.round(score / questions.length * 100) : 0;
-  const record = { date: new Date().toISOString(), type: sessionType, count: questions.length, correct: score, accuracy, duration, answers: answers.map(answer => ({ id: answer.id, correct: answer.correct, selected: answer.selected, skipped: answer.skipped })) };
+  const record = { date: new Date().toISOString(), type: sessionType, count: questions.length, correct: score, accuracy, duration, answerDuration: Math.round(answerMs / 1000), timingVersion: 2, answers: answers.map(answer => ({ id: answer.id, correct: answer.correct, selected: answer.selected, skipped: answer.skipped })) };
   if (answers.length) { const history = readJSON(HISTORY_KEY, []); history.unshift(record); writeJSON(HISTORY_KEY, history.slice(0, 100)); }
-  $('#resultAccuracy').textContent = `${accuracy}%`; $('#resultTime').textContent = `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, '0')}`; const average = questions.length ? Math.round(duration / questions.length) : 0; $('#resultAverage').textContent = `${average}秒`; $('#resultPoints').textContent = `${earnedPoints > 0 ? '+' : ''}${earnedPoints} pt`;
+  $('#resultAccuracy').textContent = `${accuracy}%`; $('#resultTime').textContent = `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, '0')}`; const average = questions.length ? Math.round(answerMs / 1000 / questions.length) : 0; $('#resultAverage').textContent = `${average}秒`; $('#resultPoints').textContent = `${earnedPoints > 0 ? '+' : ''}${earnedPoints} pt`;
   $('#resultMessage').textContent = '繰り返すうちに、少しずつ見えてきます。';
   const reviewList = $('#reviewList'); const reviewRoot = reviewList.parentElement;
   reviewRoot.querySelectorAll('.review-filter-bar').forEach(node => node.remove());
@@ -240,7 +205,7 @@ function finish() {
   $('#again').hidden = false;
   $('#bar').style.width = '100%'; renderContinuity(); renderRecords(); $('.game').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-function resetHome() { $('#resultView').hidden = true; $('#quizView').hidden = true; $('#startView').hidden = false; sessionType = 'practice'; renderContinuity(); $('.game').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function resetHome() { startedAt = 0; questionStartedAt = 0; pausedAt = 0; pausedMs = 0; done = true; $('#resultView').hidden = true; $('#quizView').hidden = true; $('#startView').hidden = false; $('#inlineRecords').hidden = false; sessionType = 'practice'; renderContinuity(); $('#start5').focus(); $('.game').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 async function init() {
   const [problemsResponse, careerResponse] = await Promise.all([fetch(DATA), fetch(CAREER_DATA)]);
   if (!problemsResponse.ok) throw new Error('問題データを読み込めません');
@@ -248,6 +213,8 @@ async function init() {
   [data, careerConfig] = await Promise.all([problemsResponse.json(), careerResponse.json()]);
   if (!Array.isArray(data.problems) || data.problems.length < 10) throw new Error('問題データの形式が正しくありません');
   if (careerConfig.version !== 1 || !careerConfig.rewards || !Number.isFinite(careerConfig.rewards.practiceCorrect) || !Number.isFinite(careerConfig.rewards.dailyCorrect) || !Array.isArray(careerConfig.rewards.milestones) || !careerConfig.rewards.milestones.length || !Array.isArray(careerConfig.stages) || !careerConfig.stages.length || careerConfig.stages.some(stage => !Number.isFinite(stage.points) || !stage.title)) throw new Error('継続機能の設定形式が正しくありません');
+  classification = LayerClassification.create({tray:$('#tray'), zones:$('#zones'), levels:data.levels, onAnswer:place, isLocked:()=>done || isFinishing || navigation?.isOpen()});
+  $('#next').addEventListener('click', nextQuestion);
   $('#start5').addEventListener('click', () => startSession(shuffle(data.problems).slice(0, 5)));
   $('#start10').addEventListener('click', () => startSession(shuffle(data.problems).slice(0, 10)));
   $('#dailyStart').addEventListener('click', () => { const c = career(); if (c.dailyDates.includes(today())) return; const number = Number(today().replaceAll('-', '')); const question = data.problems[number % data.problems.length]; startSession([question], 'daily'); });
@@ -263,5 +230,6 @@ async function init() {
   $('#monthPrev').addEventListener('click', () => { calendarMonth--; if (calendarMonth < 0) { calendarMonth = 11; calendarYear--; } selectedCalendarDate = ''; renderRecords(); });
   $('#monthNext').addEventListener('click', () => { calendarMonth++; if (calendarMonth > 11) { calendarMonth = 0; calendarYear++; } selectedCalendarDate = ''; renderRecords(); });
   renderContinuity(); renderRecords();
+  navigation = createLayerNavigation({pause:pauseClock,resume:resumeClock,home:resetHome,hasProgress:()=>!$('#quizView').hidden && !isFinishing});
 }
 init().catch(error => { $('#startView').innerHTML = `<p class="load-error">${error.message}。ローカルサーバーで起動してください。</p>`; });

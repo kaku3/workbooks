@@ -32,49 +32,36 @@
     <span class="brand-icon" aria-hidden="true">階</span>
     <span class="brand-copy"><span class="brand-workbooks">WORKBOOKS</span><span class="brand-title">設計の階層ドリル</span></span>
   </a>
-  <small>1問ずつ、手を動かして考える</small>
+  <button id="menuOpen" class="secondary menu-toggle" type="button" aria-haspopup="dialog" aria-controls="drillMenu"><span aria-hidden="true">☰</span> メニュー</button>
 </header>
 <main>
-  <section class="hero">
-    <p class="eyebrow">SPECIFICATION STRUCTURE PRACTICE</p><h1>その文章、<br>どこに置く？</h1>
-    <p class="lead">要求・要件・外部仕様・詳細設計。<br>文章が「何を決めているのか」を考えて、箱に入れてみよう。</p>
-    <div class="continuity" id="continuity">
-      <div><span class="eyebrow">YOUR PROGRESS</span><strong id="pointsTotal">0 pt</strong><small id="careerStage">はじめの一歩</small></div>
-      <div class="progress-copy"><span id="recordSummary">これまでの挑戦 0回</span><span id="milestoneText">次の節目まで正解 10問</span></div>
-      <div class="career-track"><i id="careerBar"></i></div>
-    </div>
-  </section>
-
-  <section class="game" aria-live="polite">
+  <section class="game" aria-label="分類の練習">
     <div id="startView">
-      <div class="taskhead"><b>今日のドリル</b><small>全50問から毎回ランダムに出題</small></div>
-      <p class="start-instruction">出題の文章を「要求」「要件」「外部仕様」「詳細設計」の4つの箱のいずれかに入れてください。</p>
-      <section class="guide start-view-guide" aria-labelledby="guideTitle">
-        <h2 id="guideTitle">4つの箱</h2><div class="guidegrid">
-          <article><em>01</em><h3>要求</h3><p>誰が、何を実現したいのか。業務上の目的や利用者の希望。</p></article>
-          <article><em>02</em><h3>要件</h3><p>そのために、システムが満たすべき能力や条件。</p></article>
-          <article><em>03</em><h3>外部仕様</h3><p>利用者から見える画面・操作・振る舞い・ルール。</p></article>
-          <article><em>04</em><h3>詳細設計</h3><p>内部でどう処理するか。データ構造や処理方式など。</p></article>
-        </div><p class="caveat">※ 工程名や文書の分け方は組織によって異なります。ここでは練習用に4つの箱の意味を固定しています。</p>
-      </section>
+      <p class="eyebrow">CLASSIFY THE SENTENCE</p><h1>なにげない文章を、<br>４つの箱に仕分ける。</h1>
+      <img class="sorting-illustration" src="assets/sorting-desk.svg" width="640" height="220" alt="文章のカードを、要求・要件・外部仕様・詳細設計の4つの箱に仕分ける机の上のイラスト">
+      <p class="start-description">要求・要件・外部仕様・詳細設計。1問ずつ分類し、理由を確かめながら進めます。</p>
       <div class="start-options" aria-label="問題数を選んで挑戦を開始">
         <button id="start5" class="primary">さらっと5問 <span>→</span></button>
-        <button id="start10" class="primary">じっくり10問 <span>→</span></button>
+        <button id="start10" class="secondary">じっくり10問 <span>→</span></button>
       </div>
       <button id="dailyStart" class="daily-start" hidden>今日の1問に挑戦 →</button>
       <p class="start-note" id="dailyStatus">正解を重ねてポイントをためよう。</p>
+      <button id="howtoOpen" class="text-button" type="button">このドリルについて・使い方</button>
     </div>
     <div id="quizView" hidden>
       <div class="taskhead"><b id="qnum">QUESTION 01</b><span><small id="progressText">1 / 10 問</small>　<strong id="scoreText">正解 0</strong></span></div>
       <div class="track"><i id="bar"></i></div>
       <p class="task-prompt">この文章は、どの階層で決める内容？</p>
+      <p class="operation-note">箱を押すか、カードをドラッグすると回答が確定します。</p>
       <div id="tray" class="tray"></div><div id="zones" class="zones"></div>
-      <div id="feedback" class="feedback"><span class="hint-badge">✦ ヒント</span><p>「何が書かれているか」だけでなく、「この文章で何を決めようとしているか」に注目しましょう。</p></div>
-      <div class="actions"><button id="skip" class="secondary">スキップ</button></div>
+      <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+      <div class="actions"><button id="skip" class="secondary">スキップして解説を見る</button><button id="next" class="primary" hidden>次の問題へ →</button></div>
     </div>
     <section id="resultView" class="result-view" hidden>
       <p class="eyebrow">SESSION COMPLETE</p><h2>おつかれさまでした。</h2>
+      <div id="finishedPapers" class="finished-papers" aria-hidden="true"></div>
       <div class="result-stats"><div><small>所要時間</small><strong id="resultTime">0:00</strong></div><div><small>平均解答時間</small><strong id="resultAverage">—</strong></div><div><small>正答率</small><strong id="resultAccuracy">0%</strong></div><div><small>獲得ポイント</small><strong id="resultPoints">0 pt</strong></div></div>
+      <p class="timing-note">所要時間は解説を読む時間を含み、使い方・メニュー・記録の閲覧中は停止します。平均解答時間は、問題が出てから回答するまでの時間です。</p>
       <p id="resultMessage" class="result-message">繰り返すうちに、少しずつ見えてきます。</p>
       <div class="result-actions result-actions-stack">
         <button id="again" class="primary result-again">同じ問題でもう一度</button>
@@ -87,9 +74,28 @@
       <details class="review"><summary>解答と解説を振り返る</summary><ol id="reviewList"></ol></details>
     </section>
   </section>
-
-  <section class="learning-record" aria-labelledby="recordTitle">
-    <div class="record-heading"><div><p class="eyebrow">YOUR LEARNING</p><h2 id="recordTitle">学習の記録</h2></div><span id="recordTotal">挑戦 0回</span></div>
+  <div id="inlineRecords"></div>
+</main>
+<dialog id="drillMenu" class="drill-dialog menu-dialog" aria-labelledby="menuTitle">
+  <div class="dialog-head"><h2 id="menuTitle" tabindex="-1">メニュー</h2><button class="secondary" data-close="drillMenu" type="button">閉じる</button></div>
+  <nav aria-label="ドリルのメニュー"><button id="menuHowto" type="button">このドリルについて・使い方</button><button id="menuRecords" type="button">学習の記録</button><button id="menuHome" type="button">← 練習の開始画面へ</button><a href="../town/?from=design-layer-drill">街へ戻る <span aria-hidden="true">↗</span></a></nav>
+</dialog>
+<dialog id="howtoDialog" class="drill-dialog howto-dialog" aria-labelledby="howtoTitle">
+  <div class="dialog-head"><h2 id="howtoTitle" tabindex="-1">設計の階層ドリルの使い方</h2><button class="secondary" data-close="howtoDialog" type="button">閉じる</button></div>
+  <div id="howtoFallback" class="howto-fallback" role="status"><p id="howtoStatus">使い方を読み込んでいます。</p><button id="howtoRetry" class="secondary" type="button">再読み込み</button> <a href="howto.html" target="_blank" rel="noopener">別のページで読む ↗</a></div>
+  <iframe id="howtoFrame" title="設計の階層ドリルの説明と練習用の例題" hidden></iframe>
+</dialog>
+<dialog id="recordsDialog" class="drill-dialog records-dialog" aria-labelledby="recordsDialogTitle">
+  <div class="dialog-head"><h2 id="recordsDialogTitle" tabindex="-1">学習の記録</h2><button class="secondary" data-close="recordsDialog" type="button">閉じる</button></div>
+  <section id="recordsPanel" class="dialog-body" aria-labelledby="recordTitle">
+    <h2 id="recordTitle">学習の記録</h2>
+    <div class="continuity" id="continuity">
+      <div><span class="eyebrow">YOUR PROGRESS</span><strong id="pointsTotal">0 pt</strong><small id="careerStage">はじめの一歩</small></div>
+      <div class="progress-copy"><span id="recordSummary">これまでの挑戦 0回</span><span id="milestoneText">次の節目まで正解 10問</span></div>
+      <div class="career-track"><i id="careerBar"></i></div>
+    </div>
+  <section class="learning-record" aria-label="カレンダーと正答率">
+    <div class="record-heading"><p class="eyebrow">YOUR LEARNING</p><span id="recordTotal">挑戦 0回</span></div>
     <div class="record-grid">
       <article class="record-card calendar-card">
         <div class="calendar-heading"><button id="monthPrev" aria-label="前の月">‹</button><h3 id="calendarMonth"></h3><button id="monthNext" aria-label="次の月">›</button></div>
@@ -97,15 +103,19 @@
         <p class="calendar-note"><i></i> 挑戦した日</p><p id="calendarSummary" class="calendar-summary">挑戦した日がここに表示されます。</p>
       </article>
       <article class="record-card chart-card">
-        <div class="chart-heading"><h3>最近の正答率</h3><span>直近10回</span></div>
-        <div id="accuracyChart" class="accuracy-chart" role="img" aria-label="最近の挑戦の正答率グラフ"></div>
-        <p id="chartSummary" class="chart-summary">挑戦すると正答率の推移が表示されます。</p>
+        <div class="chart-heading"><h3>最近の練習の正答率</h3><span>直近10回</span></div>
+        <p class="timing-note">5問・10問の通常練習が対象です。今日の1問はカレンダーに記録します。</p>
+        <div id="accuracyChart" class="accuracy-chart" role="img" aria-label="通常練習の直近10回の正答率グラフ" aria-describedby="chartSummary"></div>
+        <p id="chartSummary" class="chart-summary">5問・10問の練習を終えると、正答率の推移が表示されます。</p>
       </article>
     </div>
   </section>
 
-</main>
-<div id="answerFlash" class="answer-flash" aria-live="assertive" hidden><span class="flash-mark"></span><strong class="flash-label"></strong></div>
+  <p class="timing-note">記録はこのブラウザに保存されます。過去の所要時間は当時の計測方法のまま保持しています。</p>
+  </section>
+</dialog>
 <footer class="site-footer"><div class="footer-brand"><a href="https://kaku3.github.io/workbooks/town/?from=design-layer-drill" aria-label="WORKBOOKS トップページ"><strong>WORKBOOKS</strong></a><span>小さな練習を、ひとつずつ。</span></div><nav class="footer-share" aria-label="このページをシェア"><span>シェア</span><a id="share-facebook" target="_blank" rel="noopener noreferrer">Facebook</a><a id="share-x" target="_blank" rel="noopener noreferrer">X</a><a id="share-line" target="_blank" rel="noopener noreferrer">LINE</a></nav><a class="workbooks-link" href="https://kaku3.github.io/workbooks/town/?from=design-layer-drill">エンジニアのためのお仕事問題集 <span>↗</span></a></footer>
+<script src="classification.js"></script>
+<script src="navigation.js"></script>
 <script src="app.js"></script>
 </body></html>

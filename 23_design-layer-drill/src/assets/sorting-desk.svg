@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" fill="none">
+  <defs>
+    <filter id="shadow" x="-30%" y="-30%" width="180%" height="190%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#665840" flood-opacity=".13"/></filter>
+    <g id="box"><path d="m-52-28 34-20 77 8-31 23z" fill="currentColor" opacity=".35"/><path d="m-52-28 80 11v64l-80-13z" fill="currentColor" opacity=".8"/><path d="m28-17 31-23v63L28 47z" fill="currentColor"/><path d="m-52-28 80 11 7-13-80-11z" fill="#fffdf6" fill-opacity=".65"/><path d="m28-17 31-23 9 9-33 23z" fill="currentColor" opacity=".7"/><rect x="-40" y="-4" width="58" height="25" rx="4" fill="#fffdf6"/><path d="m-43 29 57 9" stroke="#fffdf6" stroke-opacity=".4" stroke-width="2"/></g>
+    <g id="paper"><rect x="0" y="0" width="76" height="47" rx="4" fill="#fffdf8" stroke="#d6cdb9"/><path d="M10 13h41m-41 9h54m-54 9h33" stroke="#9ca7a0" stroke-width="2" stroke-linecap="round"/><path d="M10 0h22" stroke="#dfbd72" stroke-width="4"/></g>
+  </defs>
+  <ellipse cx="320" cy="172" rx="291" ry="28" fill="#d9cfb9" opacity=".3"/>
+  <path d="m45 133 275-41 275 48-276 62z" fill="#ede3ce"/>
+  <path d="m45 133 274 57 276-50v9l-276 60-274-66z" fill="#d9c6a3"/>
+  <g filter="url(#shadow)">
+    <g transform="translate(106 122)" color="#cba854"><use href="#box"/><text x="-11" y="13" text-anchor="middle" fill="#635127" font-family="system-ui,sans-serif" font-size="13" font-weight="700">要求</text></g>
+    <g transform="translate(247 139)" color="#7ba18a"><use href="#box"/><text x="-11" y="13" text-anchor="middle" fill="#355d48" font-family="system-ui,sans-serif" font-size="13" font-weight="700">要件</text></g>
+    <g transform="translate(388 132)" color="#81a6b9"><use href="#box"/><text x="-11" y="13" text-anchor="middle" fill="#375f73" font-family="system-ui,sans-serif" font-size="12" font-weight="700">外部仕様</text></g>
+    <g transform="translate(530 118)" color="#ad937e"><use href="#box"/><text x="-11" y="13" text-anchor="middle" fill="#6d5140" font-family="system-ui,sans-serif" font-size="12" font-weight="700">詳細設計</text></g>
+    <g transform="translate(142 39) rotate(-13 38 24)"><use href="#paper"/></g>
+    <g transform="translate(305 19) rotate(8 38 24)"><use href="#paper"/></g>
+    <g transform="translate(454 27) rotate(-6 38 24)"><use href="#paper"/></g>
+  </g>
+  <path d="M184 91q6 14 22 16m-7-7 8 7-10 2M344 83q3 14 17 19m-5-9 6 10-11-1" stroke="#789489" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <path d="m568 50 3-7 3 7 7 3-7 3-3 7-3-7-7-3zM77 56l2-5 2 5 5 2-5 2-2 5-2-5-5-2z" fill="#cfb36f"/>
+</svg>

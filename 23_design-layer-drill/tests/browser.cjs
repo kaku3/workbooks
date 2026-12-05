@@ -1,0 +1,141 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const puppeteer=require('puppeteer');
+const {createServer}=require('../../27_town/tools/serve.cjs');
+const problems=JSON.parse(fs.readFileSync(path.join(__dirname,'../src/data/problems.json'),'utf8')).problems;
+const historyKey='design-layer-drill-history-v1',careerKey='design-layer-drill-career-v1',seenKey='workbooks-howto-design-layer-drill-v1';
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+(async()=>{
+  const server=createServer({development:false});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
+  try{
+    browser=await puppeteer.launch({executablePath:process.env.TOWN_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,pipe:true});
+    const base=`http://127.0.0.1:${server.address().port}/workbooks/design-layer-drill/`;
+    for(const width of [320,390,1280]){
+      const context=await browser.createIncognitoBrowserContext(),page=await context.newPage(),errors=[];
+      page.on('pageerror',error=>errors.push(String(error)));
+      await page.setViewport({width,height:900});await page._client.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+      await page.goto(base);await page.waitForFunction(()=>document.querySelector('#howtoDialog').open&&!document.querySelector('#howtoFrame').hidden);
+      assert.equal(await page.$eval('#quizView',node=>node.hidden),true);
+      const frame=await (await page.$('#howtoFrame')).contentFrame();
+      assert.equal(await frame.$eval('header',node=>getComputedStyle(node).display),'none');
+      await frame.focus('[data-howto-action="close"]');await page.keyboard.down('Shift');await page.keyboard.press('Tab');await page.keyboard.up('Shift');
+      await page.waitForFunction(()=>document.activeElement.matches('[data-close="howtoDialog"]'));
+      await page.keyboard.down('Shift');await page.keyboard.press('Tab');await page.keyboard.up('Shift');
+      await frame.waitForFunction(()=>document.activeElement.tagName==='SUMMARY');
+      await page.keyboard.press('Tab');await page.waitForFunction(()=>document.activeElement.matches('[data-close="howtoDialog"]'));
+      await frame.click('[data-level="要求"]');assert.match(await frame.$eval('#tutorialFeedback',node=>node.textContent),/外部仕様/);
+      await frame.click('#retryExample');
+      // Exercise the same pointer drag handler as the real quiz.
+      const card=await frame.$('#tutorialTray .card'),box=await frame.$('[data-level="外部仕様"]');
+      await frame.$eval('[data-level="外部仕様"]',node=>node.scrollIntoView({block:'center'}));
+      const from=await card.boundingBox(),to=await box.boundingBox();
+      await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();
+      await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});await page.mouse.up();
+      await frame.waitForFunction(()=>!document.querySelector('#tutorialFeedback').hidden);
+      assert.match(await frame.$eval('#tutorialFeedback',node=>node.textContent),/正解！/);
+      await frame.click('#retryExample');await frame.click('#showExample');
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),historyKey),null);
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),careerKey),null);
+      assert.equal(await frame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      await page.screenshot({path:path.join(os.tmpdir(),`layer-howto-${width}.png`)});
+      await frame.focus('#retryExample');await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#howtoDialog').open);
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),seenKey),'seen');
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'start5');
+      await page.reload();await page.waitForFunction(()=>typeof navigation!=='undefined'&&navigation);
+      assert.equal(await page.$eval('#howtoDialog',node=>node.open),false);
+      assert.equal(await page.$eval('#startView h1',node=>node.textContent),'なにげない文章を、４つの箱に仕分ける。');
+      assert.equal(await page.$eval('.sorting-illustration',node=>node.complete&&node.naturalWidth>0),true);
+      assert.equal(await page.$$eval('#inlineRecords #recordsPanel',nodes=>nodes.length),1);
+      await page.screenshot({path:path.join(os.tmpdir(),`layer-start-${width}.png`)});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      await page.click('#start5');
+      assert.equal(await page.$eval('#inlineRecords',node=>node.hidden),true);
+      const question=await page.$eval('#tray',node=>node.textContent);
+      await page.click('#menuOpen');await page.click('#menuHowto');
+      await page.waitForFunction(()=>!document.querySelector('#howtoFrame').hidden);
+      // Advance the wall clock by two minutes while the guide is open.
+      await page.evaluate(()=>{const original=Date.now;Date.now=()=>original()+120000;});
+      const reopenedFrame=await (await page.$('#howtoFrame')).contentFrame();
+      await reopenedFrame.click('[data-howto-action="close"]');
+      await page.waitForFunction(()=>!document.querySelector('#howtoDialog').open);
+      assert.equal(await page.$eval('#tray',node=>node.textContent),question);
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'menuOpen');
+      const solve=async(skip=false,wrong=false)=>{
+        const text=await page.$eval('#tray',node=>node.textContent),problem=problems.find(item=>item.text===text);
+        if(skip)await page.click('#skip');else await page.click(`#zones [data-level="${wrong?(problem.answer==='要求'?'要件':'要求'):problem.answer}"]`);
+      };
+      await solve();const progress=await page.$eval('#progressText',node=>node.textContent);await wait(950);
+      assert.equal(await page.$eval('#progressText',node=>node.textContent),progress,'wait for explicit Next');
+      assert.match(await page.$eval('#feedback',node=>node.textContent),/正解！/);
+      assert.equal(await page.$$eval('#zones button:disabled',nodes=>nodes.length),4);
+      assert.equal(await page.$$eval('.filing-card',nodes=>nodes.length),0,'reduced motion does not fly cards');
+      await page.screenshot({path:path.join(os.tmpdir(),`layer-answer-${width}.png`)});
+      await page.click('#next');await solve(false,true);await page.click('#next');await solve(true);await page.click('#next');
+      await solve();await page.click('#next');await solve();await page.click('#next');
+      const record=await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[0],historyKey);
+      assert.equal(await page.$eval('#inlineRecords',node=>node.hidden),false);
+      assert.equal(await page.$$eval('#finishedPapers .sorted-paper',nodes=>nodes.length),5);
+      await page.screenshot({path:path.join(os.tmpdir(),`layer-result-${width}.png`),fullPage:true});
+      assert.equal(record.correct,3);assert.equal(record.answers.length,5);assert.equal(record.answers[2].skipped,true);
+      assert(record.duration<30,'guide time is excluded');assert(record.answerDuration<=record.duration);assert.equal(record.timingVersion,2);
+      assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).points,careerKey),6);
+      assert.equal(await page.$eval('#dailyStart',node=>node.hidden),false);
+      await page.click('#menuOpen');await page.click('#menuRecords');assert.match(await page.$eval('#recordTotal',node=>node.textContent),/1/);
+      await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>document.activeElement.id),'menuOpen');
+      assert.equal(await page.$$eval('#inlineRecords #recordsPanel',nodes=>nodes.length),1,'record panel returns inline after the dialog');
+      await page.click('#resultDaily');await solve();await page.click('#next');
+      assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).points,careerKey),11);
+      assert.equal(await page.$$eval('#accuracyChart .chart-point',nodes=>nodes.length),1,'daily result does not add a graph point');
+      assert.match(await page.$eval('#chartSummary',node=>node.textContent),/直近1回の平均正答率 60%/);
+      assert.match(await page.$eval('#calendarSummary',node=>node.textContent),/2回挑戦/);
+      assert.equal(await page.$eval('#resultDaily',node=>node.hidden),true);
+      await page.click('#result10');assert.match(await page.$eval('#progressText',node=>node.textContent),/10/);
+      await page.click('#menuOpen');page.once('dialog',dialog=>dialog.dismiss());await page.click('#menuHome');
+      assert.equal(await page.$eval('#drillMenu',node=>node.open),true);
+      page.once('dialog',dialog=>dialog.accept());await page.click('#menuHome');assert.equal(await page.$eval('#startView',node=>node.hidden),false);
+      assert.deepEqual(errors,[]);console.log(`PASS ${width}: tutorial, drag, records isolation, modal state/timing, manual next, daily rewards, home`);
+      await context.close();
+    }
+    const page=await browser.newPage();
+    await page.goto(base+'howto.html');await page.waitForSelector('#tutorialTray .card');
+    assert.equal(await page.$eval('header',node=>getComputedStyle(node).display),'flex');
+    await page.click('[data-howto-action="start"]');await page.waitForFunction(()=>typeof navigation!=='undefined'&&navigation);
+    assert.equal(await page.$eval('#howtoDialog',node=>node.open),false,'standalone launch skips repeated introduction');
+    const legacy={date:'2026-11-20T00:00:00.000Z',type:'practice',count:5,correct:4,accuracy:80,duration:75,answers:[]};
+    await page.evaluate(({historyKey,careerKey,legacy})=>{
+      localStorage.setItem(historyKey,JSON.stringify([legacy]));localStorage.setItem(careerKey,JSON.stringify({points:14,correctCount:9,milestones:[],dailyDates:[],hasPlayed:true}));
+    },{historyKey,careerKey,legacy});await page.reload();await page.waitForFunction(()=>typeof navigation!=='undefined'&&navigation);
+    await page.click('#start5');
+    for(let i=0;i<5;i++){
+      const text=await page.$eval('#tray',node=>node.textContent),answer=problems.find(item=>item.text===text).answer;
+      await page.click(`#zones [data-level="${answer}"]`);await page.click('#next');
+    }
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key))[1],historyKey),legacy);
+    assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).points,careerKey),34,'milestone reward preserved');
+    const townRecord=await page.evaluate(async()=>{
+      const {collectProgress}=await import('../town/scripts/progress-adapters.js');
+      return collectProgress([{href:'design-layer-drill/',title:'設計の階層ドリル'}],localStorage)[0];
+    });
+    assert.equal(townRecord.status,'recorded');assert.equal(townRecord.metrics.find(metric=>metric.label==='累計ポイント').value,34);
+    const saved=await page.evaluate(()=>JSON.stringify(localStorage));
+    await page.click('#again');assert.match(await page.$eval('#progressText',node=>node.textContent),/5/);
+    assert.equal(await page.evaluate(()=>JSON.stringify(localStorage)),saved);
+    const firstText=await page.$eval('#tray',node=>node.textContent),firstAnswer=problems.find(item=>item.text===firstText).answer;
+    await page.click(`#zones [data-level="${firstAnswer}"]`);
+    assert.equal(await page.$$eval('.filing-card',nodes=>nodes.length),1,'normal motion files the card into a box');
+    assert.equal(await page.$eval(`#zones [data-level="${firstAnswer}"]`,node=>node.getAnimations().length>0),true);
+    await page.click('#next');assert.equal(await page.$$eval('.filing-card',nodes=>nodes.length),0,'next question cancels the previous flight');
+    // Failed iframe loading must leave the close button and standalone link usable.
+    await page.setRequestInterception(true);page.on('request',request=>request.url().includes('howto.html')?request.abort():request.continue());
+    await page.click('#menuOpen');await page.click('#menuHowto');
+    await page.waitForFunction(()=>document.querySelector('#howtoStatus').textContent.includes('読み込めません'),{timeout:12000});
+    await page.click('[data-close="howtoDialog"]');assert.equal(await page.$eval('#quizView',node=>node.hidden),false);
+    const restricted=await (await browser.createIncognitoBrowserContext()).newPage();
+    await restricted.evaluateOnNewDocument(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError');}}));
+    await restricted.goto(base);await restricted.waitForFunction(()=>document.querySelector('#howtoDialog').open);
+    await restricted.click('[data-close="howtoDialog"]');await restricted.reload();
+    await restricted.waitForFunction(()=>typeof navigation!=='undefined'&&navigation);
+    assert.equal(await restricted.$eval('#howtoDialog',node=>node.open),false,'session storage keeps the introduction dismissed when local storage is unavailable');
+    await restricted.click('#start5');await restricted.click('#skip');await restricted.click('#next');
+    console.log('PASS: standalone howto, legacy history, town progress, milestone rewards, retry, failed guide recovery, restricted storage');
+  }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+})().catch(error=>{console.error(error);process.exitCode=1;});
