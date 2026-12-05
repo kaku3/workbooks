@@ -1,0 +1,67 @@
+{
+  "fetchedAt": "2026-12-05T04:46:20.534Z",
+  "uniqueArticleCount": 137,
+  "complete": true,
+  "magazines": [
+    {
+      "id": "mf8d64e89cfcf",
+      "title": "AIと未来の働き方",
+      "pages": 2,
+      "memberCount": 28,
+      "bodyFetchedCount": 28,
+      "complete": true,
+      "error": null,
+      "failed": []
+    },
+    {
+      "id": "m71154b009fe9",
+      "title": "ITエンジニアの成長とキャリア",
+      "pages": 3,
+      "memberCount": 33,
+      "bodyFetchedCount": 33,
+      "complete": true,
+      "error": null,
+      "failed": []
+    },
+    {
+      "id": "mf10df4c36c6d",
+      "title": "IT開発係の日誌",
+      "pages": 4,
+      "memberCount": 46,
+      "bodyFetchedCount": 46,
+      "complete": true,
+      "error": null,
+      "failed": []
+    },
+    {
+      "id": "me60ab39e4af4",
+      "title": "上司・顧客にスッと伝わる。現場で役立つ実践プロンプト集",
+      "pages": 1,
+      "memberCount": 7,
+      "bodyFetchedCount": 7,
+      "complete": true,
+      "error": null,
+      "failed": []
+    },
+    {
+      "id": "m94489d8bd44d",
+      "title": "2026年版-SES業界の観測ログ",
+      "pages": 2,
+      "memberCount": 16,
+      "bodyFetchedCount": 16,
+      "complete": true,
+      "error": null,
+      "failed": []
+    },
+    {
+      "id": "m37fa5eab5c7f",
+      "title": "観測者の箱",
+      "pages": 1,
+      "memberCount": 10,
+      "bodyFetchedCount": 10,
+      "complete": true,
+      "error": null,
+      "failed": []
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "archive": "20261205.zip",
+  "xmlEntry": "note-kakup-1.xml",
+  "xmlSha256": "93d594f146b74825375b3a1b604c9516d2fd035480b0653cdc9b9b044af16588",
+  "exportArticleCount": 160,
+  "requiredArticleCount": 137,
+  "importedCount": 137,
+  "missingIds": [],
+  "titleMismatches": [],
+  "magazineMembershipIncluded": false,
+  "tagsIncluded": false
+}

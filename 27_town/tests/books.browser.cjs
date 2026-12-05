@@ -1,3 +1,4 @@
+const {chooseBook,openBookshop}=require('./support/bookshop.cjs');
 const {resolveFile,isServable}=require('./support/paths.cjs');
 const fs=require('fs'),http=require('http'),path=require('path'),os=require('os'),assert=require('node:assert/strict'),puppeteer=require('puppeteer');
 const root=path.resolve(__dirname,'../../docs');
@@ -12,6 +13,7 @@ const server=http.createServer((request,response)=>{
   try{
     browser=await puppeteer.launch({executablePath:process.env.TOWN_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,pipe:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(String(error)));
+    await page._client.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
     await page.goto(`http://127.0.0.1:${server.address().port}/workbooks/town/index.html?debug=1`,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.workbooksTownDebug?.metrics.readyMs>0);
     await page.addStyleTag({content:'#town-time-controls,#town-metrics{display:none!important}'});
@@ -20,13 +22,14 @@ const server=http.createServer((request,response)=>{
     const bookData=await page.evaluate(()=>window.workbooksContent.readings);
     for(const width of [320,390,1440]){
       await page.setViewport({width,height:844});
-      const thumbnails=await page.$$eval('[data-shop="BOOKS"] .mini-cover',nodes=>nodes.map(node=>({height:node.clientHeight,scroll:node.scrollHeight,width:node.clientWidth,scrollWidth:node.scrollWidth})));
+      await openBookshop(page);
+      const thumbnails=await page.$$eval('#bookshop .mini-cover',nodes=>nodes.map(node=>({height:node.clientHeight,scroll:node.scrollHeight,width:node.clientWidth,scrollWidth:node.scrollWidth})));
       for(const thumb of thumbnails){assert(thumb.height>15);assert(thumb.scroll<=thumb.height+1,JSON.stringify({width,thumb}));assert(thumb.scrollWidth<=thumb.width+1);}
       await page.screenshot({path:path.join(os.tmpdir(),`town-books-shelf-${width}.png`)});
       for(let index=0;index<bookData.length;index++){
-        await page.click(`[data-shop="BOOKS"] button.product:nth-child(${index+1})`);await page.waitForFunction(()=>document.querySelector("#book").open);
+        await chooseBook(page,index);await page.waitForFunction(()=>document.querySelector("#book").open);
         const initial=await frame();assert.equal(await page.$eval('#prevPage',node=>node.disabled),true);
-        const isQiita=bookData[index].kind==='qiita';
+        const isQiita=['qiita','note'].includes(bookData[index].kind);
         if(isQiita)await page.waitForSelector('.qiita-tabs');
         assert.equal(await page.$eval('#volume',node=>node.scrollWidth<=node.clientWidth+1),true);
         if(!isQiita)assert.equal(await page.$eval('.cover',node=>node.scrollHeight<=node.clientHeight+1),true);
@@ -38,9 +41,9 @@ const server=http.createServer((request,response)=>{
           assert(overflow.scroll<=overflow.width+1,JSON.stringify({width,index,item,overflow}));
           const text=await page.$eval('.reading-copy',node=>node.textContent);
           const expected=await page.evaluate(html=>{const node=document.createElement('div');node.innerHTML=html;return node.textContent;},bookData[index].pages[item].html);
-          if(bookData[index].kind==='qiita'){
+          if(isQiita){
             const heading=await page.evaluate(html=>{const node=document.createElement('div');node.innerHTML=html;return node.querySelector('h2').textContent;},bookData[index].pages[item].html);
-            assert(text.includes(item===0?'仕事の、つまずき地図':heading));
+            assert(text.includes(item===0&&bookData[index].kind==='qiita'?'仕事の、つまずき地図':heading));
           }
           else assert.equal(text,expected);
           await page.$eval('#volume',node=>{node.scrollTop=node.scrollHeight;});
@@ -51,10 +54,11 @@ const server=http.createServer((request,response)=>{
         await page.keyboard.press('ArrowLeft');assert.deepEqual(await frame(),initial);
         assert.equal(await page.$eval('#volume',node=>node.scrollTop),0);
         await page.keyboard.press('Escape');assert.equal(await page.$eval('#book',node=>node.open),false);
+        await page.waitForFunction(()=>document.querySelector('#bookshop').open);
       }
-      console.log('PASS:',width,'three intact thumbnails, stable cover/page frames, all shared content, internal scroll and controls');
+      console.log('PASS:',width,bookData.length,'intact thumbnails, stable page frames, all shared content, internal scroll and controls');
     }
-    await page.setViewport({width:390,height:844});await page.click('[data-shop="BOOKS"] button.product:nth-child(2)');await page.waitForFunction(()=>document.querySelector("#book").open);await page.click('#flip');
+    await page.setViewport({width:390,height:844});await chooseBook(page,1);await page.waitForFunction(()=>document.querySelector("#book").open);await page.click('#flip');
     const before=await page.$eval('#folio',node=>node.textContent);
     async function swipe(dx,dy){await page.evaluate(({dx,dy})=>{const node=document.querySelector('#volume');for(const [type,touches] of [['touchstart',[{clientX:200,clientY:400}]],['touchend',[{clientX:200+dx,clientY:400+dy}]]]){const event=new Event(type);Object.defineProperty(event,'touches',{value:type==='touchstart'?touches:[]});Object.defineProperty(event,'changedTouches',{value:touches});node.dispatchEvent(event);}},{dx,dy});}
     await swipe(-80,-250);assert.equal(await page.$eval('#folio',node=>node.textContent),before);

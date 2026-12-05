@@ -1,0 +1,565 @@
+{
+  "id": "mf10df4c36c6d",
+  "title": "IT開発係の日誌",
+  "url": "https://note.com/kakup/m/mf10df4c36c6d",
+  "shelfOrder": 3,
+  "description": "これは、あるIT開発係が書き留めた日誌です。日々のプロジェクトで直面する課題、試行錯誤の記録や考察などが綴られたものです。",
+  "pages": 4,
+  "complete": true,
+  "error": null,
+  "fetchedAt": "2026-12-05T04:45:11.577Z",
+  "members": [
+    {
+      "id": "nce3ec5771c91",
+      "title": "スマホ対応をしていたら、未来のUIが気になった",
+      "url": "https://note.com/kakup/n/nce3ec5771c91",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 1,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n08465426c2fd",
+      "title": "AIにセリフを書かせたら、全部書き直すことになった",
+      "url": "https://note.com/kakup/n/n08465426c2fd",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 2,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nb5c8bb88fdd0",
+      "title": "「確認して、回答します。」を体験するWebアプリを作っているのだが",
+      "url": "https://note.com/kakup/n/nb5c8bb88fdd0",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 3,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nedfe86ffcad6",
+      "title": "図で整理ドリルの開発によせて",
+      "url": "https://note.com/kakup/n/nedfe86ffcad6",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 4,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nfeb1bbac7351",
+      "title": "Codexで半日。ゲームで学んだことを、若い個体に伝えて土に還るｗ",
+      "url": "https://note.com/kakup/n/nfeb1bbac7351",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 5,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "na3a1de98550e",
+      "title": "それでもわたしが仕様書を書く理由",
+      "url": "https://note.com/kakup/n/na3a1de98550e",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 6,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nd6fb91925132",
+      "title": "決まらない会議の進め方 - 宇宙人に記憶を消されても -",
+      "url": "https://note.com/kakup/n/nd6fb91925132",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 7,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nf133d92c0519",
+      "title": "手を伸ばすということ",
+      "url": "https://note.com/kakup/n/nf133d92c0519",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 8,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nff154b7a62a6",
+      "title": "インド人をびっくりさせた話",
+      "url": "https://note.com/kakup/n/nff154b7a62a6",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 9,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nfca1e7453c46",
+      "title": "AI研修から見えるデスティニープラン",
+      "url": "https://note.com/kakup/n/nfca1e7453c46",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 10,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n1714a5041696",
+      "title": "繰り返される指摘と消えるチェックリスト",
+      "url": "https://note.com/kakup/n/n1714a5041696",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 11,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n9a5e23908569",
+      "title": "盆も近づいてきたので帰省について考えてみる",
+      "url": "https://note.com/kakup/n/n9a5e23908569",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 12,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "ne4772e57f818",
+      "title": "日曜日、遊びたいゲームがなかったからAIで作った",
+      "url": "https://note.com/kakup/n/ne4772e57f818",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 13,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n433959c8cd95",
+      "title": "AIの記事がコレジャナイになる理由をAIと探ってみた話",
+      "url": "https://note.com/kakup/n/n433959c8cd95",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 14,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n3dea51c0f14b",
+      "title": "ジュニアエンジニアの育成で「何度も同じ指摘」に心が折れそうなあなたへ。AIメンターという最適解",
+      "url": "https://note.com/kakup/n/n3dea51c0f14b",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 15,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n7cf67352fae1",
+      "title": "AI時代でも変わらない、企画思考法",
+      "url": "https://note.com/kakup/n/n7cf67352fae1",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 16,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n288040c5f65c",
+      "title": "「忍者」が「ゾンビ」になって帰ってきた日——15年前に体験した、最高のリモートワーク",
+      "url": "https://note.com/kakup/n/n288040c5f65c",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 17,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n2a7c5861f9f8",
+      "title": "「子供に売るんじゃない、問屋に売るんだ」——ゲーム業界で学んだ、SES営業が技術者を評価できない構造的理由",
+      "url": "https://note.com/kakup/n/n2a7c5861f9f8",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 18,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n4486ffa93b6a",
+      "title": "Re:ゼロから始めるIT生活 - SaaSの死編",
+      "url": "https://note.com/kakup/n/n4486ffa93b6a",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 19,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nba3ac334340a",
+      "title": "ミルでコーヒー豆を挽こう",
+      "url": "https://note.com/kakup/n/nba3ac334340a",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 20,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nb7ec85a678a7",
+      "title": "料理が来ない居酒屋と、動かないシステム——\"丸投げ文化\"の行き着く先",
+      "url": "https://note.com/kakup/n/nb7ec85a678a7",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 21,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n361f730d4e72",
+      "title": "2025年振り返り：記事総括 by Gemini 3 Pro(Antigravity)",
+      "url": "https://note.com/kakup/n/n361f730d4e72",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 22,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n7e2f2d34f068",
+      "title": "とあるSES企業の風景（2026年版）",
+      "url": "https://note.com/kakup/n/n7e2f2d34f068",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 23,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nbc0027450654",
+      "title": "「こざかしい」の持つ言葉のエグさ",
+      "url": "https://note.com/kakup/n/nbc0027450654",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 24,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n0cab33251018",
+      "title": "SESはレンタルバナナ",
+      "url": "https://note.com/kakup/n/n0cab33251018",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 25,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n5d5ef7dc0b84",
+      "title": "SES戦国時代：起業ブームの熱狂と老化するエンジニアのジレンマ",
+      "url": "https://note.com/kakup/n/n5d5ef7dc0b84",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 26,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "na4439346f66b",
+      "title": "「サイコメトリー」にかわる言葉を探して",
+      "url": "https://note.com/kakup/n/na4439346f66b",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 27,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n198af54efe07",
+      "title": "未経験からゲームプログラマ - 混沌と誕生",
+      "url": "https://note.com/kakup/n/n198af54efe07",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 28,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "na3bd35e3e1d0",
+      "title": "未経験からゲームプログラマ - 転機",
+      "url": "https://note.com/kakup/n/na3bd35e3e1d0",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 29,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n73c0c377abf2",
+      "title": "未経験からゲームプログラマ - 黎明期2",
+      "url": "https://note.com/kakup/n/n73c0c377abf2",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 30,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n2db4e90c6137",
+      "title": "未経験からゲームプログラマ - 黎明期",
+      "url": "https://note.com/kakup/n/n2db4e90c6137",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 31,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n5719d18b2724",
+      "title": "「未経験からエンジニア」はやめとけ論に、30年前の自分からのメッセージ",
+      "url": "https://note.com/kakup/n/n5719d18b2724",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 32,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n5be7a042c8e7",
+      "title": "「40代以上が労働人口の7割」という現実。生存ルートは？",
+      "url": "https://note.com/kakup/n/n5be7a042c8e7",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 33,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n6472e72f4e62",
+      "title": "副業で月5万円稼ぐのはかなり難しそうだ",
+      "url": "https://note.com/kakup/n/n6472e72f4e62",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 34,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nef197bb3244f",
+      "title": "週1で話を聞いて立ち会えた、人が変わる瞬間",
+      "url": "https://note.com/kakup/n/nef197bb3244f",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 35,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nd0c3a7b7b30d",
+      "title": "SES求人の幻想と現実：「30代即戦力募集」の裏側にあるもの(追章：AIの奇譚のない意見)",
+      "url": "https://note.com/kakup/n/nd0c3a7b7b30d",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 36,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "nb90894c3b998",
+      "title": "SES求人の幻想と現実：「30代即戦力募集」の裏側にあるもの",
+      "url": "https://note.com/kakup/n/nb90894c3b998",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 37,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n4401501650c5",
+      "title": "SESの現場からは以上です。- 崩れゆくキャリアパス",
+      "url": "https://note.com/kakup/n/n4401501650c5",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 38,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n1155c7ec4a7e",
+      "title": "不老不死と無敵コマンド",
+      "url": "https://note.com/kakup/n/n1155c7ec4a7e",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 39,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n961dcc2ae916",
+      "title": "人とのつながり方が変わる時代に",
+      "url": "https://note.com/kakup/n/n961dcc2ae916",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 40,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n7ecb814e3cfb",
+      "title": "深夜２時のタクシーとゲーセン",
+      "url": "https://note.com/kakup/n/n7ecb814e3cfb",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 41,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "na407ee484d88",
+      "title": "要求仕様と顧客が本当にほしかったもの",
+      "url": "https://note.com/kakup/n/na407ee484d88",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 42,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n22d1db255b78",
+      "title": "成功するプロジェクトの人間はいつもニコニコしている",
+      "url": "https://note.com/kakup/n/n22d1db255b78",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 43,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n6ad89def46f7",
+      "title": "アイデアを形にすること - 「思った通り」の罠と創造の喜び",
+      "url": "https://note.com/kakup/n/n6ad89def46f7",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 44,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n9fba65fa50fc",
+      "title": "ウォーターフォールは死んだのか",
+      "url": "https://note.com/kakup/n/n9fba65fa50fc",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 45,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    },
+    {
+      "id": "n7ce0b1439589",
+      "title": "IT囚人のジレンマ",
+      "url": "https://note.com/kakup/n/n7ce0b1439589",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 46,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf10df4c36c6d"
+    }
+  ]
+}

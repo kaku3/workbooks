@@ -108,7 +108,9 @@ async function run() {
       assert.equal(await page.$$eval('#catalogItems a.product', links => links.length), 11);
       const links = await page.$$eval('#catalogItems a.product', links => links.map(link => link.href));
       assert(links.every(link => link.startsWith(base) && !link.includes('/town/')));
-      await page.click('#catalogItems button.product');
+      await page.click('#catalogItems .bookshop-entry');
+      await page.waitForFunction(()=>document.querySelector('#bookshop').open);
+      await page.click('#bookshopGrid button');
       await page.waitForFunction(()=>document.querySelector('#book').open);
       assert.equal(await page.$eval('#book', book => book.open), true);
       await page.waitForSelector('.qiita-map');
@@ -116,6 +118,8 @@ async function run() {
       await page.click('#flip');
       assert.equal(await page.$$eval('.qiita-card',nodes=>nodes.length),2);
       await page.click('#shut');
+      await page.waitForFunction(()=>document.querySelector('#bookshop').open);
+      await page.click('#bookshop-exit');
 
       // Long-distance travel leaves the guide independent of the camera.
       await page.click('#nav button:nth-child(2)');await settle(12);

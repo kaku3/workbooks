@@ -103,7 +103,7 @@
   if (!content.pickups.length) pickups.hidden = true;
 
   // These authored HTML fragments are shared with the town's book reader.
-  content.readings.forEach(function (book) {
+  content.readings.concat(content.siteReadings || []).forEach(function (book) {
     book.pages.forEach(function (page) {
       var target = document.querySelector('[data-reading-page="' + page.id + '"]');
       if (target) target.innerHTML = page.html;

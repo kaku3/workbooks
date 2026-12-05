@@ -1,0 +1,349 @@
+{
+  "id": "mf8d64e89cfcf",
+  "title": "AIと未来の働き方",
+  "url": "https://note.com/kakup/m/mf8d64e89cfcf",
+  "shelfOrder": 1,
+  "description": "AIツールの具体的な活用方法、AIがIT業界にもたらす変化、そしてAI時代におけるITエンジニアのキャリアや働き方に焦点を当てたマガジンです。",
+  "pages": 2,
+  "complete": true,
+  "error": null,
+  "fetchedAt": "2026-12-05T04:45:08.588Z",
+  "members": [
+    {
+      "id": "n7791e476c909",
+      "title": "AIとロボット失業とユニバーサル・ハイインカムがある世界について考える",
+      "url": "https://note.com/kakup/n/n7791e476c909",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 1,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n83e9a0f1c661",
+      "title": "SESの構造的限界と、経験でしか身につかない開発スキルの消失",
+      "url": "https://note.com/kakup/n/n83e9a0f1c661",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 2,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n06d1c9b88eee",
+      "title": "「現場にいれば育つ」は幻想。K型2極化するAI時代のSES生存戦略",
+      "url": "https://note.com/kakup/n/n06d1c9b88eee",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 3,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n3583ed4c16de",
+      "title": "「エンジニア」の求人が急回復中、は主語がデカすぎる。AI時代の終わったゴールドラッシュで生存する人材",
+      "url": "https://note.com/kakup/n/n3583ed4c16de",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 4,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n5b0abe6dc7a6",
+      "title": "元・会議不要論者が語る、組織から削ってはいけない３つの会議",
+      "url": "https://note.com/kakup/n/n5b0abe6dc7a6",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 5,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n4e6dd59826db",
+      "title": "「相手の気持ちを考えて」と言われても困る人のための、返信作成プロンプト",
+      "url": "https://note.com/kakup/n/n4e6dd59826db",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 6,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n43d5a45dc222",
+      "title": "「なんか違う」と言われない報告書作成のプロンプト",
+      "url": "https://note.com/kakup/n/n43d5a45dc222",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 7,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n410f55c6ce08",
+      "title": "IT焼畑農業の果てに：焦土を耕し、次世代へ希望をつなぐ",
+      "url": "https://note.com/kakup/n/n410f55c6ce08",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 8,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n99c1998e5012",
+      "title": "2026年、SES業界を揺るがすAI。低予算・短納期を生き抜くために今こそ学ぶ「設計」",
+      "url": "https://note.com/kakup/n/n99c1998e5012",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 9,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n7b8a748b4678",
+      "title": "2026年、SES業界に何が起きているのか——業界再編と「案件二極化」の実態",
+      "url": "https://note.com/kakup/n/n7b8a748b4678",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 10,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n3c48d0f26774",
+      "title": "GPT-5.1 はロジカルに心を折ってくる：賢いAIも「あなたのゴール」までは描けない",
+      "url": "https://note.com/kakup/n/n3c48d0f26774",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 11,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n772d6fe9398f",
+      "title": "AIで伝える技術が身につくかも",
+      "url": "https://note.com/kakup/n/n772d6fe9398f",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 12,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n91b1c0a5353b",
+      "title": "AIが名作ゲームをリメイクする未来は、クリエイターの終わりか、始まりか？",
+      "url": "https://note.com/kakup/n/n91b1c0a5353b",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 13,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "nd0ff6237521d",
+      "title": "パワハラプロンプトを使うと思った通りの出力をするのか各AIに聞いてみた",
+      "url": "https://note.com/kakup/n/nd0ff6237521d",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 14,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n8040dccb8d79",
+      "title": "SES業界は「令和の町工場」か？AI時代の働き方",
+      "url": "https://note.com/kakup/n/n8040dccb8d79",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 15,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n5f6113ea5702",
+      "title": "AI失業時代に大切にしたいこと",
+      "url": "https://note.com/kakup/n/n5f6113ea5702",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 16,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "nc56e95d427b5",
+      "title": "AI再入門 - 触ってみたけど結局よく分からない人へ",
+      "url": "https://note.com/kakup/n/nc56e95d427b5",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 17,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "nf842d45b320a",
+      "title": "「仕事が奪われるなら起業すればいい」はマリー的発想？ ― AI時代のパーティーの楽しみ方 ―",
+      "url": "https://note.com/kakup/n/nf842d45b320a",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 18,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n7e528c7dce01",
+      "title": "AIゆでがえる現象：気づかぬうちに消えるSES業界",
+      "url": "https://note.com/kakup/n/n7e528c7dce01",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 19,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "nff8408a9603f",
+      "title": "AIとの共存に必要なITエンジニアのスキルは？",
+      "url": "https://note.com/kakup/n/nff8408a9603f",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 20,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n1c1baf21fca6",
+      "title": "ー 人事評価の未来 ー上司の『感覚』からAIの『透明な数値判断』へ？",
+      "url": "https://note.com/kakup/n/n1c1baf21fca6",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 21,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n0ae0f525ade7",
+      "title": "【Gemini CLI】おとなのIT童話とサムネを作ってみた",
+      "url": "https://note.com/kakup/n/n0ae0f525ade7",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 22,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n73015d33c1e4",
+      "title": "【Gemini が語る】AIで伸びる人、取り残される人：二人の物語",
+      "url": "https://note.com/kakup/n/n73015d33c1e4",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 23,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "nbabc5e334172",
+      "title": "AIエージェントと協働する - シン・タスク管理 -",
+      "url": "https://note.com/kakup/n/nbabc5e334172",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 24,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n8aa5f9d0b61b",
+      "title": "AIエージェントClineにチケット管理システム「Trak」を作らせてみた話",
+      "url": "https://note.com/kakup/n/n8aa5f9d0b61b",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 25,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n483837cc2954",
+      "title": "Copilot神アプデでClineに全賭けしなくなった話",
+      "url": "https://note.com/kakup/n/n483837cc2954",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 26,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "nbf406071f822",
+      "title": "全賭けしろと評判のClineは無料のAIエージェントなので賭けてみたら想像以上にヤバかった話",
+      "url": "https://note.com/kakup/n/nbf406071f822",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 27,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    },
+    {
+      "id": "n3ee1df6738cb",
+      "title": "「80万人不足のIT人材」は本当に必要？ AIエージェントが全て解決するかも",
+      "url": "https://note.com/kakup/n/n3ee1df6738cb",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 28,
+      "membershipSourceUrl": "https://note.com/kakup/m/mf8d64e89cfcf"
+    }
+  ]
+}

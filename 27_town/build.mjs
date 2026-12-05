@@ -43,7 +43,7 @@ const hash=createHash('sha256');
 for(const [name,contents] of expected)hash.update(name).update(contents);
 hash.update(await readFile(path.resolve(output,'../assets/content-data.js')));
 // Fetch the reading guide only when its book opens; cache it on first use.
-const onDemand=new Set(['data/qiita-education.json','scripts/qiita-reader.js','scripts/qiita-search.js']);
+const onDemand=new Set(['data/qiita-education.json','scripts/qiita-reader.js','scripts/qiita-search.js','scripts/article-reader.js','scripts/note-reader.js',...names.filter(name=>/^data\/note-.*\.json$/.test(name))]);
 expected.set('sw.js',expected.get('sw.js').replace("const VERSION='development';",`const VERSION='${hash.digest('hex').slice(0,16)}';`)
   .replace(/const ASSETS=\[[^;]+;/,`const ASSETS=${JSON.stringify(['./',...names.filter(name=>name!=='sw.js'&&!onDemand.has(name)).map(name=>'./'+name),'../assets/content-data.js'])};`));
 const existing=await files(output);

@@ -1,0 +1,409 @@
+{
+  "id": "m71154b009fe9",
+  "title": "ITエンジニアの成長とキャリア",
+  "url": "https://note.com/kakup/m/m71154b009fe9",
+  "shelfOrder": 2,
+  "description": "ITエンジニアとしてのスキルアップ、キャリア形成、日々の業務における心構えや実践的なアドバイスなど、個人の成長に焦点を当てたマガジンです。",
+  "pages": 3,
+  "complete": true,
+  "error": null,
+  "fetchedAt": "2026-12-05T04:45:09.935Z",
+  "members": [
+    {
+      "id": "n35d55ff23008",
+      "title": "設計の問題集を作ったら、経歴詐称から始まるゲームになった",
+      "url": "https://note.com/kakup/n/n35d55ff23008",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 1,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n9ef0d584617c",
+      "title": "AI丸投げのmeat proxyにならないために",
+      "url": "https://note.com/kakup/n/n9ef0d584617c",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 2,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n4ae60410cf75",
+      "title": "図が描けない人に、設計はできるのか",
+      "url": "https://note.com/kakup/n/n4ae60410cf75",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 3,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "nd225c221f1da",
+      "title": "ロストテクノロジー化する問題解決力",
+      "url": "https://note.com/kakup/n/nd225c221f1da",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 4,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n6e9cb511e24e",
+      "title": "押せるパンくずの最下層",
+      "url": "https://note.com/kakup/n/n6e9cb511e24e",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 5,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n2c065ebf6fca",
+      "title": "SES求人「一人称で動ける人」になるには痛みを伴う説",
+      "url": "https://note.com/kakup/n/n2c065ebf6fca",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 6,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n4bca0b900e95",
+      "title": "未経験が最初に学ぶプログラミング言語は CSS",
+      "url": "https://note.com/kakup/n/n4bca0b900e95",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 7,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n06d1c9b88eee",
+      "title": "「現場にいれば育つ」は幻想。K型2極化するAI時代のSES生存戦略",
+      "url": "https://note.com/kakup/n/n06d1c9b88eee",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 8,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n4331e4f2f27a",
+      "title": "SES5年目。明日からすべき３つのこと",
+      "url": "https://note.com/kakup/n/n4331e4f2f27a",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 9,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n123c3f44d083",
+      "title": "2026年、エンジニアに必要なのは「動かないコード」と向き合う力かもしれない。",
+      "url": "https://note.com/kakup/n/n123c3f44d083",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 10,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "nab629adc2e45",
+      "title": "経験10年・Java/AWS・60万——それでも案件が決まらない？",
+      "url": "https://note.com/kakup/n/nab629adc2e45",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 11,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n38f248b11445",
+      "title": "「一人称で動ける即戦力」は業界に1%もいない？——リスキリングでは埋まらない、IT業界の構造的ミスマッチ",
+      "url": "https://note.com/kakup/n/n38f248b11445",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 12,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n162822c15734",
+      "title": "【2026年問題】静かに始まる「ゾンビSES企業」の埋葬。自分と向き合い、自分の足で走るということ",
+      "url": "https://note.com/kakup/n/n162822c15734",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 13,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n198c8a02c228",
+      "title": "ITエンジニアの旅路 〜 レガシーな迷宮で見つける「生存戦略」 〜",
+      "url": "https://note.com/kakup/n/n198c8a02c228",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 14,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n0380d8fbc651",
+      "title": "タイパの壁を超える：AIが『答えのある仕事』を奪う時代に",
+      "url": "https://note.com/kakup/n/n0380d8fbc651",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 15,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n77339a7782e2",
+      "title": "「未経験エンジニアは自社サービス企業を目指すべき」は本当か？",
+      "url": "https://note.com/kakup/n/n77339a7782e2",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 16,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "nea0fea5deacc",
+      "title": "SESの20%ルール：泥のように働くあなたが「詰まない」ための生存戦略",
+      "url": "https://note.com/kakup/n/nea0fea5deacc",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 17,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "nb8db9cbd953f",
+      "title": "「好きなことで、生きていく」その前に",
+      "url": "https://note.com/kakup/n/nb8db9cbd953f",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 18,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "ne6d135f5e304",
+      "title": "人生、何が役に立つか分からない",
+      "url": "https://note.com/kakup/n/ne6d135f5e304",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 19,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n75e98706ebd0",
+      "title": "PMの3大能力、俯瞰力、整理力、あとひとつは?",
+      "url": "https://note.com/kakup/n/n75e98706ebd0",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 20,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "nb286fbc19688",
+      "title": "「マネージャーなんて責任ばかり、指示待ちでいいよね」が増えた未来をフェルミ推定してみた",
+      "url": "https://note.com/kakup/n/nb286fbc19688",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 21,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "nbb21c0644441",
+      "title": "「タイパ」重視の落とし穴ーなんとなく伸び悩んでいると感じるあなたへ",
+      "url": "https://note.com/kakup/n/nbb21c0644441",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 22,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "nbc4a4c2791dd",
+      "title": "SES社員の評価面談について考える",
+      "url": "https://note.com/kakup/n/nbc4a4c2791dd",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 23,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "nb05b012213c8",
+      "title": "多くのコードはなぜ複雑化するのか？―設計を学ぶことの本当の価値",
+      "url": "https://note.com/kakup/n/nb05b012213c8",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 24,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n37ce513640a3",
+      "title": "うまくいかない時こそ、真実の報告を",
+      "url": "https://note.com/kakup/n/n37ce513640a3",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 25,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "nd91a848070f7",
+      "title": "仕事がつまらないのはなぜ？「楽しさ」の正体について考える",
+      "url": "https://note.com/kakup/n/nd91a848070f7",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 26,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n6d241ffcae80",
+      "title": "なぜIT転職すると年収が上がるのか−短期戦略と長期戦略",
+      "url": "https://note.com/kakup/n/n6d241ffcae80",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 27,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "na46e30f32f97",
+      "title": "桃太郎で学ぶ設計書の概要の書き方【要約スキル向上編】",
+      "url": "https://note.com/kakup/n/na46e30f32f97",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 28,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n4ef3141d1a51",
+      "title": "『育つ人は勝手に育つ』って本当？",
+      "url": "https://note.com/kakup/n/n4ef3141d1a51",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 29,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n23c4a96fe22f",
+      "title": "なぜ、あの「香ばしいビジネスメール」をひたすら打つことが、SESで「１人称で動ける人」を育てるのか？",
+      "url": "https://note.com/kakup/n/n23c4a96fe22f",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 30,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n3af49b4cdc7d",
+      "title": "海図なき航海の乗客たち ～SES業界、それぞれの持ち場で沈みゆく物語～",
+      "url": "https://note.com/kakup/n/n3af49b4cdc7d",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 31,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "n2df1adecb6f7",
+      "title": "新卒エンジニア必読！脳をたがやし、伸びる人になる方法",
+      "url": "https://note.com/kakup/n/n2df1adecb6f7",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 32,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    },
+    {
+      "id": "nb0a6ec436012",
+      "title": "『飲んだ翌朝はきちんと出社しろ』の話",
+      "url": "https://note.com/kakup/n/nb0a6ec436012",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 33,
+      "membershipSourceUrl": "https://note.com/kakup/m/m71154b009fe9"
+    }
+  ]
+}

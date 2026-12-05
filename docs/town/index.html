@@ -47,10 +47,14 @@
   <div id="records-list"></div>
   <p class="record-note">記録はこのブラウザ内に保存されています。別の端末とは自動同期しません。保存されていない日時やプレイ結果は未記録として表示しています。</p>
 </dialog>
+<dialog id="bookshop" aria-labelledby="bookshop-title">
+  <div class="bookshop-head"><div><p>BOOKS / Qiita &amp; note</p><h2 id="bookshop-title">うんちく書房</h2></div><button id="bookshop-exit" class="bookshop-exit" type="button" aria-label="街へ戻る" title="街へ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5M9 3l6 3v12l-6 3V3m4 9h9m-3-3 3 3-3 3"/></svg></button></div>
+  <div id="bookshopGrid" aria-label="本を選ぶ"></div>
+</dialog>
 <dialog id="book" aria-label="うんちく書房">
   <button id="book-menu" class="reader-icon" type="button" aria-label="記事の検索・絞り込みを開く" aria-expanded="false" aria-controls="book-tools" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg></button>
   <span id="folio" class="reader-folio" aria-live="polite"></span>
-  <button id="shut" class="reader-icon" type="button" aria-label="書房へ戻る" title="書房へ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5M9 3l6 3v12l-6 3V3m4 9h9m-3-3 3 3-3 3"/></svg></button>
+  <button id="shut" class="reader-icon" type="button" aria-label="本棚へ戻る" title="本棚へ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h12a6 6 0 0 1 6 6"/></svg></button>
   <div id="volume"></div>
   <button id="prevPage" class="reader-edge reader-icon" type="button" aria-label="前のページ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
   <button id="flip" class="reader-edge reader-icon" type="button" aria-label="次のページ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>

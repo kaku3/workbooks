@@ -1,0 +1,518 @@
+{
+  "reviewedAt": "2026-12-05",
+  "formats": [
+    "考察",
+    "実践",
+    "体験記",
+    "物語"
+  ],
+  "magazines": [
+    {
+      "id": "mf8d64e89cfcf",
+      "mapTitle": "AIと働く、その先へ",
+      "chapters": [
+        {
+          "id": "tools",
+          "title": "AIを使う",
+          "description": "AIエージェントと創作・開発を試した記録。",
+          "mapLabel": [
+            "AIを",
+            "使う"
+          ],
+          "articleIds": [
+            "n0ae0f525ade7",
+            "nbabc5e334172",
+            "n8aa5f9d0b61b",
+            "n483837cc2954",
+            "nbf406071f822"
+          ]
+        },
+        {
+          "id": "thinking",
+          "title": "伝える・決める",
+          "description": "AIと話す前に、人が整理し判断すること。",
+          "mapLabel": [
+            "伝える",
+            "決める"
+          ],
+          "articleIds": [
+            "n83e9a0f1c661",
+            "n5b0abe6dc7a6",
+            "n4e6dd59826db",
+            "n43d5a45dc222",
+            "n99c1998e5012",
+            "n3c48d0f26774",
+            "n772d6fe9398f",
+            "nd0ff6237521d",
+            "nc56e95d427b5",
+            "nff8408a9603f"
+          ]
+        },
+        {
+          "id": "future",
+          "title": "働き方の変化",
+          "description": "仕事の役割や業界の行く先を考える。",
+          "mapLabel": [
+            "働き方の",
+            "変化"
+          ],
+          "articleIds": [
+            "n7791e476c909",
+            "n06d1c9b88eee",
+            "n3583ed4c16de",
+            "n410f55c6ce08",
+            "n7b8a748b4678",
+            "n91b1c0a5353b",
+            "n8040dccb8d79",
+            "n5f6113ea5702",
+            "nf842d45b320a",
+            "n7e528c7dce01",
+            "n1c1baf21fca6",
+            "n73015d33c1e4",
+            "n3ee1df6738cb"
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "tabTitle": "使ってみる",
+          "title": "AIを使い始める",
+          "description": "基礎の考え方から、道具を試した制作記録へ。",
+          "ids": [
+            "nc56e95d427b5",
+            "nbf406071f822",
+            "n8aa5f9d0b61b"
+          ]
+        },
+        {
+          "tabTitle": "人の役割",
+          "title": "人間に残る役割",
+          "description": "コードの確認、目的の設定、考え続ける場所へ。",
+          "ids": [
+            "nff8408a9603f",
+            "n3c48d0f26774",
+            "n7791e476c909"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m71154b009fe9",
+      "mapTitle": "仕事の力を、育てる",
+      "chapters": [
+        {
+          "id": "learn",
+          "title": "学びと設計",
+          "description": "作って確かめ、図や文章で理解を外に出す。",
+          "mapLabel": [
+            "学ぶ",
+            "つくる"
+          ],
+          "articleIds": [
+            "n35d55ff23008",
+            "n9ef0d584617c",
+            "n4ae60410cf75",
+            "nd225c221f1da",
+            "n6e9cb511e24e",
+            "n4bca0b900e95",
+            "n123c3f44d083",
+            "nb05b012213c8",
+            "na46e30f32f97",
+            "n3af49b4cdc7d",
+            "n2df1adecb6f7"
+          ]
+        },
+        {
+          "id": "career",
+          "title": "働き方と市場",
+          "description": "日々の経験と、これからの働き方を考える。",
+          "mapLabel": [
+            "経験を",
+            "次へ"
+          ],
+          "articleIds": [
+            "n2c065ebf6fca",
+            "n4331e4f2f27a",
+            "nab629adc2e45",
+            "n38f248b11445",
+            "n162822c15734",
+            "n198c8a02c228",
+            "n0380d8fbc651",
+            "n77339a7782e2",
+            "nea0fea5deacc",
+            "nb8db9cbd953f",
+            "ne6d135f5e304",
+            "nbb21c0644441",
+            "nd91a848070f7",
+            "n6d241ffcae80"
+          ]
+        },
+        {
+          "id": "dialogue",
+          "title": "対話と育成",
+          "description": "伝えること、任せること、一緒に育つこと。",
+          "mapLabel": [
+            "伝える",
+            "育てる"
+          ],
+          "articleIds": [
+            "n06d1c9b88eee",
+            "n75e98706ebd0",
+            "nb286fbc19688",
+            "nbc4a4c2791dd",
+            "n37ce513640a3",
+            "n4ef3141d1a51",
+            "n23c4a96fe22f",
+            "nb0a6ec436012"
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "tabTitle": "学び始める",
+          "title": "学び始める人へ",
+          "description": "手を動かす基礎から、考えて確かめる練習へ。",
+          "ids": [
+            "n4bca0b900e95",
+            "n2df1adecb6f7",
+            "n123c3f44d083"
+          ]
+        },
+        {
+          "tabTitle": "自分で進める",
+          "title": "自分で仕事を進める",
+          "description": "理解を外に出し、事実を伝え、判断を引き受ける。",
+          "ids": [
+            "n4ae60410cf75",
+            "n37ce513640a3",
+            "n2c065ebf6fca"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mf10df4c36c6d",
+      "mapTitle": "ある開発係の、日々",
+      "chapters": [
+        {
+          "id": "making",
+          "title": "つくる・試す",
+          "description": "教材やゲームを作りながら考えたこと。",
+          "mapLabel": [
+            "つくる",
+            "試す"
+          ],
+          "articleIds": [
+            "nce3ec5771c91",
+            "n08465426c2fd",
+            "nb5c8bb88fdd0",
+            "nedfe86ffcad6",
+            "nfeb1bbac7351",
+            "ne4772e57f818",
+            "n433959c8cd95",
+            "n7cf67352fae1",
+            "n6ad89def46f7"
+          ]
+        },
+        {
+          "id": "work",
+          "title": "仕事を進める",
+          "description": "顧客、仕様、対話、現場での判断。",
+          "mapLabel": [
+            "現場の",
+            "判断"
+          ],
+          "articleIds": [
+            "na3a1de98550e",
+            "nd6fb91925132",
+            "nfca1e7453c46",
+            "n1714a5041696",
+            "n3dea51c0f14b",
+            "n2a7c5861f9f8",
+            "n4486ffa93b6a",
+            "nb7ec85a678a7",
+            "n361f730d4e72",
+            "n7e2f2d34f068",
+            "n0cab33251018",
+            "n5d5ef7dc0b84",
+            "na4439346f66b",
+            "n5be7a042c8e7",
+            "nef197bb3244f",
+            "na407ee484d88",
+            "n22d1db255b78",
+            "n9fba65fa50fc",
+            "n7ce0b1439589"
+          ]
+        },
+        {
+          "id": "memory",
+          "title": "キャリアの記憶",
+          "description": "ゲーム屋の頃から続く、仕事の経験。",
+          "mapLabel": [
+            "仕事の",
+            "記憶"
+          ],
+          "articleIds": [
+            "nf133d92c0519",
+            "nff154b7a62a6",
+            "n288040c5f65c",
+            "n198af54efe07",
+            "na3bd35e3e1d0",
+            "n73c0c377abf2",
+            "n2db4e90c6137",
+            "n5719d18b2724",
+            "nd0c3a7b7b30d",
+            "nb90894c3b998",
+            "n4401501650c5",
+            "n7ecb814e3cfb"
+          ]
+        },
+        {
+          "id": "life",
+          "title": "暮らしの気づき",
+          "description": "仕事を離れた時間から、もう一度眺める。",
+          "mapLabel": [
+            "暮らしを",
+            "眺める"
+          ],
+          "articleIds": [
+            "n9a5e23908569",
+            "nba3ac334340a",
+            "nbc0027450654",
+            "n6472e72f4e62",
+            "n1155c7ec4a7e",
+            "n961dcc2ae916"
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "tabTitle": "ゲーム屋時代",
+          "title": "ゲーム屋時代をたどる",
+          "description": "連載の黎明期から、転機と開発現場へ。",
+          "ids": [
+            "n2db4e90c6137",
+            "n73c0c377abf2",
+            "na3bd35e3e1d0",
+            "n198af54efe07"
+          ]
+        },
+        {
+          "tabTitle": "現場の判断",
+          "title": "現場で何を決めるか",
+          "description": "顧客の望み、会議での合意、仕様書の役割。",
+          "ids": [
+            "na407ee484d88",
+            "nd6fb91925132",
+            "na3a1de98550e"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "me60ab39e4af4",
+      "mapTitle": "伝わる仕事の、練習帳",
+      "chapters": [
+        {
+          "id": "report",
+          "title": "報告をまとめる",
+          "description": "考えたことを、相手が判断できる形に。",
+          "mapLabel": [
+            "報告を",
+            "まとめる"
+          ],
+          "articleIds": [
+            "n60e4b7dc8f34",
+            "n43d5a45dc222",
+            "n09a6a672acb7"
+          ]
+        },
+        {
+          "id": "proposal",
+          "title": "提案を通す",
+          "description": "影響と選択肢を整理し、次の一手を示す。",
+          "mapLabel": [
+            "次の一手を",
+            "提案する"
+          ],
+          "articleIds": [
+            "n24b8ca3b8dfa",
+            "nb0b44ad105b1"
+          ]
+        },
+        {
+          "id": "reply",
+          "title": "応答の線引き",
+          "description": "相手の不安と、自分が担う範囲を考える。",
+          "mapLabel": [
+            "返答を",
+            "考える"
+          ],
+          "articleIds": [
+            "n4e6dd59826db",
+            "n4a3c1fe18461"
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "tabTitle": "基本から",
+          "title": "考える練習から始める",
+          "description": "思考の入口から、報告と調査結果の整理へ。",
+          "ids": [
+            "n60e4b7dc8f34",
+            "n43d5a45dc222",
+            "n09a6a672acb7"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m94489d8bd44d",
+      "mapTitle": "SES業界を、ほどく",
+      "chapters": [
+        {
+          "id": "structure",
+          "title": "業界の構造",
+          "description": "単価や案件の変化を、構造から考える。",
+          "mapLabel": [
+            "業界を",
+            "見渡す"
+          ],
+          "articleIds": [
+            "n4f5f240a76c2",
+            "nd2d9ad4e2665",
+            "n99e54a7b1868",
+            "nd22052c1023f"
+          ]
+        },
+        {
+          "id": "personal",
+          "title": "個人の備え",
+          "description": "現場にいる人の視点から、次を考える。",
+          "mapLabel": [
+            "自分の",
+            "備え"
+          ],
+          "articleIds": [
+            "n4cb232a7107c",
+            "nb4e1b9af9ed4",
+            "n63e6eaf083fc",
+            "ne0f1632d32c4",
+            "n58f022b0c4bd",
+            "nc87e94f2b0a4",
+            "nbe96d050bb7c"
+          ]
+        },
+        {
+          "id": "sales",
+          "title": "営業の課題",
+          "description": "技術者と案件をつなぐ仕事のあり方。",
+          "mapLabel": [
+            "つなぐ仕事を",
+            "見直す"
+          ],
+          "articleIds": [
+            "naefa1d36c077",
+            "n77356d86a46a",
+            "n8bd7cfde78b5",
+            "nd1acd174cffb",
+            "n20264b9a91c3"
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "tabTitle": "構造を見る",
+          "title": "構造から読み始める",
+          "description": "長く続く問題から、案件と単価の見え方へ。",
+          "ids": [
+            "n99e54a7b1868",
+            "n4f5f240a76c2",
+            "nd2d9ad4e2665"
+          ]
+        },
+        {
+          "tabTitle": "現場の視点",
+          "title": "現場にいる人の視点",
+          "description": "物語や比喩から、個人と仕組みの関係を考える。",
+          "ids": [
+            "ne0f1632d32c4",
+            "nc87e94f2b0a4",
+            "nbe96d050bb7c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m37fa5eab5c7f",
+      "mapTitle": "見えている世界を、疑う",
+      "chapters": [
+        {
+          "id": "relations",
+          "title": "人とAI",
+          "description": "言葉や関係性から、AIとの違いを考える。",
+          "mapLabel": [
+            "人とAIの",
+            "あいだ"
+          ],
+          "articleIds": [
+            "n015917b1b42d",
+            "na1d2ec158d0e"
+          ]
+        },
+        {
+          "id": "questions",
+          "title": "問いと学び",
+          "description": "経験と前提を観察し、問いを育てる。",
+          "mapLabel": [
+            "問いを",
+            "育てる"
+          ],
+          "articleIds": [
+            "nb1e163eb3b1b",
+            "nec252bfe9cda",
+            "nbb105660ed7c",
+            "nd613835382a4"
+          ]
+        },
+        {
+          "id": "society",
+          "title": "働く環境",
+          "description": "働き方や社会の変化を、別の角度から。",
+          "mapLabel": [
+            "働く場を",
+            "眺める"
+          ],
+          "articleIds": [
+            "na5bd01db640d",
+            "nb800c72a1b49",
+            "n186366a7a82f",
+            "nae002f7d6561"
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "tabTitle": "関係性",
+          "title": "言葉と関係性から",
+          "description": "相談しやすいAIと、言葉が残る人間関係。",
+          "ids": [
+            "na1d2ec158d0e",
+            "n015917b1b42d"
+          ]
+        },
+        {
+          "tabTitle": "問いを育てる",
+          "title": "問いを育てる",
+          "description": "問いの質と、過去の答え、見えない前提を考える。",
+          "ids": [
+            "nd613835382a4",
+            "nbb105660ed7c",
+            "nb1e163eb3b1b"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -38,9 +38,31 @@ function makeProduct(i,j) {
   product.append(title);
   return product;
 }
+function makeBookshopEntry(index) {
+  const entrance=document.createElement('button');entrance.type='button';entrance.className='bookshop-entry';
+  entrance.setAttribute('aria-haspopup','dialog');entrance.setAttribute('aria-controls','bookshop');
+  const icon=document.createElement('span');icon.className='bookshop-entry-icon';icon.setAttribute('aria-hidden','true');
+  icon.innerHTML='<svg viewBox="0 0 64 64" fill="none"><path d="M13 55V9h27v46M40 16h10v39H13M21 9v46m6-22h3M44 26h10m-4-4 4 4-4 4"/><path d="M7 55h50"/></svg>';
+  const copy=document.createElement('span'),title=document.createElement('strong'),hint=document.createElement('small');
+  title.textContent='本屋に入る';hint.textContent='SES・IT・教育・AIに関するQiita・note記事';
+  copy.append(title);entrance.append(icon,copy);
+  entrance.onclick=()=>onSelect(index,books.openShop);
+  const entry=document.createElement('div');entry.className='bookshop-entrance';hint.className='bookshop-entry-caption';entry.append(entrance,hint);
+  return entry;
+}
 const nav=document.querySelector('#nav');
 shops.forEach((shop,index)=>{const button=document.createElement('button');button.type='button';button.textContent=shop.en;button.dataset.destination=shop.en;button.setAttribute('aria-label',shop.name);button.onclick=()=>goTo(index);nav.append(button);});
-const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';document.body.append(fixedPlate);const ribbon=document.createElement('div');ribbon.className='ribbon';fixedPlate.append(ribbon);const panels=shops.map((s,i)=>{let panel=document.createElement('div');panel.dataset.shop=s.en;panel.className='plate ribbon-panel'+(s.items.length===3?' has-three-items':s.items.length===2?' has-two-items':'');panel.innerHTML=`<div class="plate-head"><div><p>${String(i+1).padStart(2,"0")} / ${s.en} — ${s.name}</p><h2>${s.copy}</h2></div></div><div class="products"></div>`;s.items.forEach((_,j)=>panel.querySelector('.products').append(makeProduct(i,j)));ribbon.append(panel);if(!s.items.length){panel.classList.add(s.kind==='park'?'is-park':'is-station','is-scenic');panel.inert=true;}return panel});let ribbonCenters=[],ribbonViewportWidth=0,lastRibbon=-1;
+const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';document.body.append(fixedPlate);const ribbon=document.createElement('div');ribbon.className='ribbon';fixedPlate.append(ribbon);const panels=shops.map((s,i)=>{
+  const panel=document.createElement('div');panel.dataset.shop=s.en;
+  panel.className='plate ribbon-panel'+(s.items.length===3?' has-three-items':s.items.length===2?' has-two-items':'');
+  panel.innerHTML=`<div class="plate-head"><div><p>${String(i+1).padStart(2,"0")} / ${s.en} — ${s.name}</p><h2>${s.kind==='books'?'うんちく書房':s.copy}</h2></div></div><div class="products"></div>`;
+  const products=panel.querySelector('.products');
+  if(s.kind==='books'){panel.classList.add('is-bookshop-entry');products.append(makeBookshopEntry(i));}
+  else s.items.forEach((_,j)=>products.append(makeProduct(i,j)));
+  ribbon.append(panel);
+  if(!s.items.length){panel.classList.add(s.kind==='park'?'is-park':'is-station','is-scenic');panel.inert=true;}
+  return panel;
+});let ribbonCenters=[],ribbonViewportWidth=0,lastRibbon=-1;
 function measureRibbon(){
   ribbonCenters=panels.map(panel=>panel.offsetLeft+panel.getBoundingClientRect().width/2);
   ribbonViewportWidth=document.documentElement.clientWidth;
@@ -63,7 +85,9 @@ shops.forEach((shop,index)=>{
   const number=document.createElement('span');number.className='catalog-number';number.textContent=String(index+1).padStart(2,'0');
   const label=document.createElement('span');label.textContent=shop.name;
   const english=document.createElement('small');english.textContent=shop.en;label.append(english);heading.append(number,label);
-  const grid=document.createElement('div');grid.className='products';shop.items.forEach((_,item)=>grid.append(makeProduct(index,item)));
+  const grid=document.createElement('div');grid.className='products';
+  if(shop.kind==='books')grid.append(makeBookshopEntry(index));
+  else shop.items.forEach((_,item)=>grid.append(makeProduct(index,item)));
   stop.append(heading,grid);catalogItems.append(stop);
 });
 document.querySelector('#all').onclick=()=>catalog.showModal();catalogClose.onclick=()=>catalog.close();return {fixedPlate,measureRibbon,moveRibbon,openParkBoard,

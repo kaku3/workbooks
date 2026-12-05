@@ -1,0 +1,97 @@
+{
+  "id": "me60ab39e4af4",
+  "title": "上司・顧客にスッと伝わる。現場で役立つ実践プロンプト集",
+  "url": "https://note.com/kakup/m/me60ab39e4af4",
+  "shelfOrder": 4,
+  "description": "一生懸命に書いた報告書やメールを出して、「なんか違うんだよなあ」と突き返されたことはありませんか？\n\nこのマガジンでは、AIに文章を丸投げするのではなく、上司やお客様の「期待値」を正しく読み解き、一発OKを勝ち取るための実践的なプロンプトをまとめています。\n\n報告や返信、難しい交渉まで、AIを「コーチ」として使いこなし、自分の評価を上げながら日々のストレスを減らすための具体的なTipsをお届けします。もう相手の顔色を伺いながら送信ボタンを押すのは、終わりにしましょう。",
+  "pages": 1,
+  "complete": true,
+  "error": null,
+  "fetchedAt": "2026-12-05T04:45:12.129Z",
+  "members": [
+    {
+      "id": "n60e4b7dc8f34",
+      "title": "「コーディングの仕事はなくなる」と言われる時代の、生き残りのための「思考」プロンプト集",
+      "url": "https://note.com/kakup/n/n60e4b7dc8f34",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 1,
+      "membershipSourceUrl": "https://note.com/kakup/m/me60ab39e4af4"
+    },
+    {
+      "id": "n43d5a45dc222",
+      "title": "「なんか違う」と言われない報告書作成のプロンプト",
+      "url": "https://note.com/kakup/n/n43d5a45dc222",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 2,
+      "membershipSourceUrl": "https://note.com/kakup/m/me60ab39e4af4"
+    },
+    {
+      "id": "n4e6dd59826db",
+      "title": "「相手の気持ちを考えて」と言われても困る人のための、返信作成プロンプト",
+      "url": "https://note.com/kakup/n/n4e6dd59826db",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 3,
+      "membershipSourceUrl": "https://note.com/kakup/m/me60ab39e4af4"
+    },
+    {
+      "id": "n24b8ca3b8dfa",
+      "title": "「モノが来ない」と報告して怒られる人のための、方針提案プロンプト",
+      "url": "https://note.com/kakup/n/n24b8ca3b8dfa",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 4,
+      "membershipSourceUrl": "https://note.com/kakup/m/me60ab39e4af4"
+    },
+    {
+      "id": "nb0b44ad105b1",
+      "title": "「バグ修正しますか？」と聞いて「今はいい」とあしらわれる人のための、落とし所提案プロンプト",
+      "url": "https://note.com/kakup/n/nb0b44ad105b1",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 5,
+      "membershipSourceUrl": "https://note.com/kakup/m/me60ab39e4af4"
+    },
+    {
+      "id": "n09a6a672acb7",
+      "title": "「で、結局どうすればいいの？」と言わせないための、結論ファースト調査報告プロンプト",
+      "url": "https://note.com/kakup/n/n09a6a672acb7",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 6,
+      "membershipSourceUrl": "https://note.com/kakup/m/me60ab39e4af4"
+    },
+    {
+      "id": "n4a3c1fe18461",
+      "title": "「動かないので教えて」と丸投げしてくる相手に、ズルズル巻き込まれない「境界線」を引く回答プロンプト",
+      "url": "https://note.com/kakup/n/n4a3c1fe18461",
+      "author": {
+        "name": "kaku",
+        "url": "https://note.com/kakup"
+      },
+      "access": "free",
+      "sourceOrder": 7,
+      "membershipSourceUrl": "https://note.com/kakup/m/me60ab39e4af4"
+    }
+  ]
+}

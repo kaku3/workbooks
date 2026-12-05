@@ -161,6 +161,174 @@ window.workbooksContent = {
       ]
     },
     {
+      "id": "note-mf8d64e89cfcf",
+      "kind": "note",
+      "magazineId": "mf8d64e89cfcf",
+      "title": "AIと未来の働き方",
+      "spineTitle": "AIと未来の働き方",
+      "subtitle": "AIツールの具体的な活用方法、AIがIT業界にもたらす変化、そしてAI時代におけるITエンジニアのキャリアや働き方に焦点を当てたマガジンです。",
+      "dataURL": "town/data/note-mf8d64e89cfcf.json",
+      "pages": [
+        {
+          "id": "note-mf8d64e89cfcf-map",
+          "html": "<h2>AIと働く、その先へ</h2>"
+        },
+        {
+          "id": "note-mf8d64e89cfcf-tools",
+          "html": "<h2>AIを使う</h2>"
+        },
+        {
+          "id": "note-mf8d64e89cfcf-thinking",
+          "html": "<h2>伝える・決める</h2>"
+        },
+        {
+          "id": "note-mf8d64e89cfcf-future",
+          "html": "<h2>働き方の変化</h2>"
+        }
+      ]
+    },
+    {
+      "id": "note-m71154b009fe9",
+      "kind": "note",
+      "magazineId": "m71154b009fe9",
+      "title": "ITエンジニアの成長とキャリア",
+      "spineTitle": "成長とキャリア",
+      "subtitle": "ITエンジニアとしてのスキルアップ、キャリア形成、日々の業務における心構えや実践的なアドバイスなど、個人の成長に焦点を当てたマガジンです。",
+      "dataURL": "town/data/note-m71154b009fe9.json",
+      "pages": [
+        {
+          "id": "note-m71154b009fe9-map",
+          "html": "<h2>仕事の力を、育てる</h2>"
+        },
+        {
+          "id": "note-m71154b009fe9-learn",
+          "html": "<h2>学びと設計</h2>"
+        },
+        {
+          "id": "note-m71154b009fe9-career",
+          "html": "<h2>働き方と市場</h2>"
+        },
+        {
+          "id": "note-m71154b009fe9-dialogue",
+          "html": "<h2>対話と育成</h2>"
+        }
+      ]
+    },
+    {
+      "id": "note-mf10df4c36c6d",
+      "kind": "note",
+      "magazineId": "mf10df4c36c6d",
+      "title": "IT開発係の日誌",
+      "spineTitle": "IT開発係の日誌",
+      "subtitle": "これは、あるIT開発係が書き留めた日誌です。日々のプロジェクトで直面する課題、試行錯誤の記録や考察などが綴られたものです。",
+      "dataURL": "town/data/note-mf10df4c36c6d.json",
+      "pages": [
+        {
+          "id": "note-mf10df4c36c6d-map",
+          "html": "<h2>ある開発係の、日々</h2>"
+        },
+        {
+          "id": "note-mf10df4c36c6d-making",
+          "html": "<h2>つくる・試す</h2>"
+        },
+        {
+          "id": "note-mf10df4c36c6d-work",
+          "html": "<h2>仕事を進める</h2>"
+        },
+        {
+          "id": "note-mf10df4c36c6d-memory",
+          "html": "<h2>キャリアの記憶</h2>"
+        },
+        {
+          "id": "note-mf10df4c36c6d-life",
+          "html": "<h2>暮らしの気づき</h2>"
+        }
+      ]
+    },
+    {
+      "id": "note-me60ab39e4af4",
+      "kind": "note",
+      "magazineId": "me60ab39e4af4",
+      "title": "上司・顧客にスッと伝わる。現場で役立つ実践プロンプト集",
+      "spineTitle": "実践プロンプト集",
+      "subtitle": "一生懸命に書いた報告書やメールを出して、「なんか違うんだよなあ」と突き返されたことはありませんか？\n\nこのマガジンでは、AIに文章を丸投げするのではなく、上司やお客様の「期待値」を正しく読み解き、一発OKを勝ち取るための実践的なプロンプトをまとめています。\n\n報告や返信、難しい交渉まで、AIを「コーチ」として使いこなし、自分の評価を上げながら日々のストレスを減らすための具体的なTipsをお届けします。もう相手の顔色を伺いながら送信ボタンを押すのは、終わりにしましょう。",
+      "dataURL": "town/data/note-me60ab39e4af4.json",
+      "pages": [
+        {
+          "id": "note-me60ab39e4af4-map",
+          "html": "<h2>伝わる仕事の、練習帳</h2>"
+        },
+        {
+          "id": "note-me60ab39e4af4-report",
+          "html": "<h2>報告をまとめる</h2>"
+        },
+        {
+          "id": "note-me60ab39e4af4-proposal",
+          "html": "<h2>提案を通す</h2>"
+        },
+        {
+          "id": "note-me60ab39e4af4-reply",
+          "html": "<h2>応答の線引き</h2>"
+        }
+      ]
+    },
+    {
+      "id": "note-m94489d8bd44d",
+      "kind": "note",
+      "magazineId": "m94489d8bd44d",
+      "title": "2026年版-SES業界の観測ログ",
+      "spineTitle": "SES業界の観測ログ",
+      "subtitle": "SES業界は、なぜここまで息苦しくなったのか。\n答えは「あなた個人の責任」ではなく「業界の構造」にあります。\n\n2026年現在、AIの台頭や「中間案件」の消失により、SES業界は過去30年で最大の地殻変動を迎えています。本マガジンでは、単価の二極化、機能不全に陥った教育システム、そしてスキルシートしか見ない営業手法まで、業界が抱える「不都合な真実」を現場の観測データと構造論から徹底的に解剖します。\n\n「今の現場に漠然とした不安があるエンジニア」\n「スキルアップの方向性に迷っている若手」\n「なぜ自社の組織が回らないのか悩む管理層・営業」\n\n誰かを責めるためではなく、この沈みゆく船の上で「",
+      "dataURL": "town/data/note-m94489d8bd44d.json",
+      "pages": [
+        {
+          "id": "note-m94489d8bd44d-map",
+          "html": "<h2>SES業界を、ほどく</h2>"
+        },
+        {
+          "id": "note-m94489d8bd44d-structure",
+          "html": "<h2>業界の構造</h2>"
+        },
+        {
+          "id": "note-m94489d8bd44d-personal",
+          "html": "<h2>個人の備え</h2>"
+        },
+        {
+          "id": "note-m94489d8bd44d-sales",
+          "html": "<h2>営業の課題</h2>"
+        }
+      ]
+    },
+    {
+      "id": "note-m37fa5eab5c7f",
+      "kind": "note",
+      "magazineId": "m37fa5eab5c7f",
+      "title": "観測者の箱",
+      "spineTitle": "観測者の箱",
+      "subtitle": "本マガジン『観測者の箱』は、社会構造、歴史のうねり、そして人間の本能という多角的な視点から「私たちがなぜ同じ過ちを繰り返すのか」を紐解く考察集です。\n\nバブル以降の停滞やAI狂騒曲といった「現代社会のバグ」から、DNAに刻まれた生存戦略や『平家物語』に見る諸行無常といった「人類史のOS」まで。一見バラバラに見える事象の根底に流れる、逃れられない構造を静かに観測します。\n\nしかし、ただ絶望を語る場ではありません。答えのない時代にどう「問い」を立て、思考のバトンを次世代へどう手渡していくか。現場での並走や知恵の伝承を通じて、構造の中でもがく「個」の生存戦略を模索します。\n\n日々の喧騒から一",
+      "dataURL": "town/data/note-m37fa5eab5c7f.json",
+      "pages": [
+        {
+          "id": "note-m37fa5eab5c7f-map",
+          "html": "<h2>見えている世界を、疑う</h2>"
+        },
+        {
+          "id": "note-m37fa5eab5c7f-relations",
+          "html": "<h2>人とAI</h2>"
+        },
+        {
+          "id": "note-m37fa5eab5c7f-questions",
+          "html": "<h2>問いと学び</h2>"
+        },
+        {
+          "id": "note-m37fa5eab5c7f-society",
+          "html": "<h2>働く環境</h2>"
+        }
+      ]
+    }
+  ],
+  "siteReadings": [
+    {
       "id": "thinking",
       "title": "AIが来たから、始めたわけではない。",
       "subtitle": "AIに聞く前に、ひと呼吸。",
