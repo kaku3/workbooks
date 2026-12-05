@@ -3,10 +3,15 @@
   const STORAGE_KEY = 'junban-drill-history-v1';
   const CAREER_STORAGE_KEY = 'junban-drill-career-v1';
   const ATTENDANCE_STORAGE_KEY = 'junban-drill-attendance-v1';
+  const ADAPTIVE_STORAGE_KEY = 'junban-drill-adaptive-v1';
+  let adaptive;
+  try { adaptive=JunbanAdaptive.normalize(JSON.parse(localStorage.getItem(ADAPTIVE_STORAGE_KEY)||'null')); } catch { adaptive=JunbanAdaptive.normalize(); }
+  function saveAdaptive(){try{localStorage.setItem(ADAPTIVE_STORAGE_KEY,JSON.stringify(adaptive));}catch{}}
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
   const state = { problems: [], careerConfig: null, attendanceDays: [], calendarYear: new Date().getFullYear(), calendarMonth: new Date().getMonth(), category: 'すべて', count: 5, questions: [], index: 0, startedAt: 0, questionStartedAt: 0, timerId: null, order: [], answers: [], dragIndex: null, finished: false, sessionType: 'practice', sessionId: '', dailyDate: '', earnedPoints: 0, earnedMilestones: [], hintsUsed: 0, hintUsed: false };
   let board, navigation;
+  state.collection=adaptive.preferredCollection;state.workProblems=[];state.everydayProblems=[];state.targetCount=5;state.selectionMode='adaptive';state.sessionCollection=state.collection;
   state.pausedAt=0;state.pausedMs=0;state.answered=false;
   const views = { start: $('#start-view'), quiz: $('#quiz-view'), result: $('#result-view') };
   const descriptions = {
@@ -155,11 +160,11 @@
     if (dailyRecordOpener?.isConnected) dailyRecordOpener.focus();
   }
   function getDailyQuestion(dateKey = localDateKey()) {
-    if (!state.problems.length) return null;
+    if (!state.workProblems.length) return null;
     const [year, month, day] = dateKey.split('-').map(Number);
     const dayNumber = Date.UTC(year, month - 1, day) / 86400000;
-    const index = (Math.imul(dayNumber, 2654435761) >>> 0) % state.problems.length;
-    return state.problems[index];
+    const index = (Math.imul(dayNumber, 2654435761) >>> 0) % state.workProblems.length;
+    return state.workProblems[index];
   }
   function recordAnswerReward({ eventId, correct, isDaily = false, date = '' }) {
     if (!state.careerConfig) return { points: 0, milestones: [] };
@@ -203,10 +208,17 @@
     practice.classList.remove('category-explanation', 'category-text');
     practice.classList.toggle('count-five', state.count === 5);
     practice.classList.toggle('count-ten', state.count === 10);
+    $('#start-description').textContent=state.collection==='everyday'?'身近な4行から。答えに合わせて、少しずつ手ごたえが変わります。':'仕事・ITの文章で、出来事や処理の順番を考えます。';
+    $$('[data-collection]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.collection===state.collection)));
+  }
+  function selectCollection(collection){
+    if(!views.quiz.hidden&&!state.finished)return;
+    state.collection=collection==='work'?'work':'everyday';adaptive.preferredCollection=state.collection;saveAdaptive();updateSetup();
   }
   function setCountControlsDisabled(disabled) {
     $('#start5-button').disabled = disabled;
     $('#start10-button').disabled = disabled;
+    $$('[data-collection]').forEach(button=>button.disabled=disabled);$('#menuWork').disabled=disabled;
   }
   function renderDailyChallenge() {
     $('#result-daily-button').hidden=true;
@@ -256,19 +268,19 @@
     $('#career-progress').setAttribute('aria-valuenow', String(progress));
     $('#career-next').textContent = next ? `次のキャリアまであと${next.points - career.points} pt` : 'これまでのキャリアがすべて開きました。ポイントはこれからも積み重なります。';
   }
-  function buildQuestionSet() {
-    const pool = state.problems;
-    const levels = [1, 2, 3].map(level => shuffle(pool.filter(p => (p.difficulty || 2) === level)));
-    const distribution = state.count === 5 ? [2, 2, 1] : [4, 4, 2];
-    const selected = levels.flatMap((items, index) => items.slice(0, distribution[index]));
-    if (selected.length < Math.min(state.count, pool.length)) {
-      const selectedIds = new Set(selected.map(question => question.id));
-      selected.push(...shuffle(pool.filter(question => !selectedIds.has(question.id))).slice(0, state.count - selected.length));
-    }
-    return shuffle(selected);
+  function appendNextQuestion(){
+    const pool=state.sessionCollection==='everyday'?state.everydayProblems:state.workProblems;
+    const question=JunbanAdaptive.pick(pool,adaptive,state.sessionCollection,state.questions.map(item=>item.id));
+    if(!question)return false;
+    state.questions.push(question);adaptive=JunbanAdaptive.noteQuestion(adaptive,state.sessionCollection,question);saveAdaptive();return true;
   }
   function startSession(existingQuestions, sessionType = 'practice', dailyDate = '') {
-    clearInterval(state.timerId); state.questions = existingQuestions || buildQuestionSet();
+    clearInterval(state.timerId);
+    state.selectionMode=sessionType==='daily'?'daily':existingQuestions?'replay':'adaptive';
+    state.sessionCollection=sessionType==='daily'?'work':existingQuestions?(existingQuestions[0]?.collection||'work'):state.collection;
+    state.targetCount=existingQuestions?existingQuestions.length:state.count;
+    state.questions=existingQuestions?[...existingQuestions]:[];
+    if(state.selectionMode==='adaptive')appendNextQuestion();
     if (!state.questions.length) { alert('この種類の問題がありません。'); return; }
     $('#setup-row').hidden = sessionType === 'daily';
     setCountControlsDisabled(true);
@@ -281,8 +293,11 @@
   }
   function renderQuestion() {
     state.answered=false;$('#next-question').hidden=true;
-    const q = state.questions[state.index]; state.order = shuffle(q.sentences.map((_, i) => i)); state.initialOrder=[...state.order]; state.dragIndex = null; state.questionStartedAt = Date.now();
-    $('#question-counter').textContent = `問題 ${state.index + 1} / ${state.questions.length}`; $('#progress-bar').style.width = `${state.index / state.questions.length * 100}%`;
+    const q = state.questions[state.index]; state.order = shuffle(q.sentences.map((_, i) => i));
+    if(state.order.every((value,index)=>value===index))[state.order[0],state.order[1]]=[state.order[1],state.order[0]];
+    state.initialOrder=[...state.order]; state.dragIndex = null; state.questionStartedAt = Date.now();
+    $('#question-counter').textContent = `問題 ${state.index + 1} / ${state.targetCount}`; $('#progress-bar').style.width = `${state.index / state.targetCount * 100}%`;
+    $('#task-prompt').textContent=state.sessionCollection==='everyday'?'出来事が起きた順に、4行を並べてください。':'次の文章を、伝わる順番に並べ替えてください。';
     $('#question-title').textContent = q.title; $('#feedback').hidden = true; $('#submit-answer').hidden = false; $('#submit-answer').disabled = false; $('#reset-order').hidden = false; $('#reset-order').disabled = false; $('#quiz-actions').hidden = false;
     state.hintUsed = false;
     $('#hint-button').disabled = false; $('#hint-button').setAttribute('aria-expanded', 'false'); $('#hint-button').title = 'ヒント（使用すると-1 pt）';
@@ -325,7 +340,10 @@
     const correct = state.order.every((sentenceIndex, position) => sentenceIndex === position);
     const duration = (Date.now() - state.questionStartedAt) / 1000;
     markAttendance();
-    state.answers.push({ id: q.id, title: q.title, category: q.category, correct, duration, hintUsed: state.hintUsed, submittedOrder: [...state.order], correctOrder: q.sentences.map((_, i) => i), explanation: q.explanation, sentences: q.sentences });
+    state.answers.push({ id: q.id, title: q.title, category: q.category, collection:state.sessionCollection,difficulty:q.difficulty||2,difficultyVersion:q.difficultyVersion||1, correct, duration, hintUsed: state.hintUsed, submittedOrder: [...state.order], correctOrder: q.sentences.map((_, i) => i), explanation: q.explanation, sentences: q.sentences });
+    if(state.selectionMode==='adaptive'){
+      adaptive=JunbanAdaptive.applyAnswer(adaptive,state.sessionCollection,{eventId:`${state.sessionId}:${state.index}`,correct,hintUsed:state.hintUsed});saveAdaptive();
+    }
     const reward = recordAnswerReward({
       eventId: state.sessionType === 'daily' ? `daily:${state.dailyDate}` : `${state.sessionId}:${state.index}`,
       correct, isDaily: state.sessionType === 'daily', date: state.dailyDate
@@ -336,18 +354,18 @@
     board.lock(correct);
     JunbanBoard.feedback($('#feedback'),{correct,sentences:q.sentences,explanation:q.explanation});
     $('#quiz-actions').hidden=true;$('#next-question').hidden=false;
-    $('#next-question').textContent=state.index+1===state.questions.length?'結果を見る →':'次の問題へ →';
+    $('#next-question').textContent=state.index+1===state.targetCount?'結果を見る →':'次の問題へ →';
     const heading=$('#feedback .outcome-copy b');heading.tabIndex=-1;heading.focus({preventScroll:true});
     heading.scrollIntoView({block:'start',behavior:'instant'});
   }
-  function nextQuestion(){if(!state.answered||state.finished||navigation?.isOpen())return;state.index++;if(state.index>=state.questions.length)finishSession();else{renderQuestion();$('#question-title').tabIndex=-1;$('#question-title').focus();}}
+  function nextQuestion(){if(!state.answered||state.finished||navigation?.isOpen())return;state.index++;if(state.index>=state.targetCount)finishSession();else{if(state.selectionMode==='adaptive'&&!appendNextQuestion()){finishSession();return;}renderQuestion();$('#question-title').tabIndex=-1;$('#question-title').focus();}}
   function resetHome(){clearInterval(state.timerId);state.finished=true;state.startedAt=0;state.pausedAt=0;setCountControlsDisabled(false);setView('start');renderDailyChallenge();renderCareer();$('#start5-button').focus();}
   function finishSession() {
     if(state.finished)return;
     clearInterval(state.timerId); state.finished = true; const total = state.answers.length; const correct = state.answers.filter(a => a.correct).length; const duration = Math.round(elapsed());
     const correctAnswers = state.answers.filter(answer => answer.correct);
     const averageCorrect = correctAnswers.length ? Math.round(correctAnswers.reduce((sum, answer) => sum + answer.duration, 0) / correctAnswers.length) : null;
-    const record = { date: new Date().toISOString(), category: '説明・文章の順番', count: total, correct, accuracy: Math.round(correct / total * 100), duration, average: averageCorrect, answers: state.answers.map(a => ({ id: a.id, correct: a.correct, duration: a.duration, hintUsed: a.hintUsed })) };
+    const record = { date: new Date().toISOString(), category: '説明・文章の順番',collection:state.sessionCollection,selectionMode:state.selectionMode, count: total, correct, accuracy: Math.round(correct / total * 100), duration, average: averageCorrect, answers: state.answers.map(a => ({ id: a.id, correct: a.correct, duration: a.duration, hintUsed: a.hintUsed,difficulty:a.difficulty,difficultyVersion:a.difficultyVersion })) };
     record.type=state.sessionType;record.timingVersion=2;record.answerDuration=state.answers.reduce((sum,answer)=>sum+answer.duration,0);
     saveHistory(record);
     if (state.sessionType === 'practice' && state.careerConfig) { const career = getCareer(); career.hasPlayed = true; saveCareer(career); }
@@ -357,6 +375,9 @@
     $('#again-button').hidden = false; $('#again10-button').hidden = false; $('#same-again-button').hidden = state.sessionType === 'daily';
     const papers=$('#finished-papers');papers.replaceChildren();state.answers.forEach((answer,index)=>{const paper=document.createElement('span');paper.className='result-paper';paper.style.setProperty('--i',index);paper.style.setProperty('--n',state.answers.length);paper.style.setProperty('--tilt',`${(index%3-1)*5}deg`);papers.append(paper);});
     $('#result-message').textContent = '繰り返すうちに、少しずつ見えてきます。';
+    $('#result-score').textContent=`正解 ${correct}/${total}問`;
+    const levelNames=state.sessionCollection==='everyday'?['','流れをつかむ','つながりを考える','少し立ち止まって読む']:['','入門','標準','応用'];
+    $('#result-difficulty').textContent='今回の問題：'+[1,2,3].map(level=>{const count=state.answers.filter(answer=>answer.difficulty===level).length;return count?`${levelNames[level]} ${count}問`:'';}).filter(Boolean).join('／');
     setCountControlsDisabled(false);
     $('#review-list').hidden = true; $('#review-list').innerHTML = ''; updateReviewToggle(); setView('result'); renderHistory(); $('#progress-bar').style.width = '100%';
   }
@@ -485,8 +506,13 @@
     renderChart(practice);
   }
   async function init() {
-    try { const response = await fetch('data/problems.json'); if (!response.ok) throw new Error('問題データを読み込めませんでした'); const data = await response.json(); state.problems = data.problems || []; }
-    catch (error) { $('#start-description').textContent = '問題データを読み込めませんでした。GitHub Pages の公開設定と data/problems.json を確認してください。'; $('#start5-button').disabled = true; $('#start10-button').disabled = true; console.error(error); return; }
+    try {
+      const [work,everyday]=await Promise.all(['data/problems.json','data/everyday.json'].map(async path=>{const response=await fetch(path);if(!response.ok)throw new Error('問題データを読み込めませんでした');return response.json();}));
+      if(!Array.isArray(work.problems)||!work.problems.length||!Array.isArray(everyday.problems)||everyday.problems.length!==50)throw new Error('問題データの件数が正しくありません');
+      const all=[...work.problems,...everyday.problems];
+      if(new Set(all.map(problem=>problem.id)).size!==all.length||all.some(problem=>!problem.id||!problem.title||!problem.explanation||![1,2,3].includes(problem.difficulty)||!Array.isArray(problem.sentences)||problem.sentences.length!==4||problem.sentences.some(sentence=>!sentence.text)))throw new Error('問題データの形式が正しくありません');
+      state.workProblems=work.problems;state.everydayProblems=everyday.problems;state.problems=all;
+    } catch (error) { $('#start-description').textContent = '問題データを読み込めませんでした。ページを再読み込みしてください。'; $('#start5-button').disabled = true; $('#start10-button').disabled = true; console.error(error); return; }
     try {
       const response = await fetch('data/career.json');
       if (!response.ok) throw new Error('キャリアデータを読み込めませんでした');
@@ -495,6 +521,8 @@
       state.careerConfig = data;
     } catch (error) { console.error(error); }
     $('#start5-button').addEventListener('click', () => { state.count = 5; startSession(); });
+    $$('[data-collection]').forEach(button=>button.addEventListener('click',()=>selectCollection(button.dataset.collection)));
+    $('#menuWork').addEventListener('click',()=>{if(!views.quiz.hidden&&!state.finished)return;selectCollection('work');$('#drillMenu').close();resumeClock();setView('start');$('#start5-button').focus();});
     $('#start10-button').addEventListener('click', () => { state.count = 10; startSession(); }); $('#submit-answer').addEventListener('click', submitAnswer); $('#hint-button').addEventListener('click', showHint);
     $('#next-question').addEventListener('click',nextQuestion);
     $('#daily-record-modal').addEventListener('cancel',event=>{event.preventDefault();closeDailyRecords();});
@@ -515,10 +543,11 @@
     $('#attendance-prev').addEventListener('click', () => shiftAttendanceMonth(-1));
     $('#attendance-next').addEventListener('click', () => shiftAttendanceMonth(1));
     $('#clear-history').addEventListener('click', () => {
-      const hasSavedData = [STORAGE_KEY, CAREER_STORAGE_KEY, ATTENDANCE_STORAGE_KEY].some(key => localStorage.getItem(key) !== null);
+      const hasSavedData = [STORAGE_KEY, CAREER_STORAGE_KEY, ATTENDANCE_STORAGE_KEY, ADAPTIVE_STORAGE_KEY].some(key => localStorage.getItem(key) !== null);
       if (!hasSavedData) return;
       if (confirm('全ての記録・ポイントを消去します。よろしいですか？')) {
-        [STORAGE_KEY, CAREER_STORAGE_KEY, ATTENDANCE_STORAGE_KEY].forEach(key => localStorage.removeItem(key));
+        [STORAGE_KEY, CAREER_STORAGE_KEY, ATTENDANCE_STORAGE_KEY, ADAPTIVE_STORAGE_KEY].forEach(key => localStorage.removeItem(key));
+        adaptive=JunbanAdaptive.normalize();state.collection='everyday';updateSetup();
         state.attendanceDays = [];
         renderDailyChallenge(); renderCareer(); renderHistory(); renderAttendanceCalendar();
       }

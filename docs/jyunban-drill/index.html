@@ -37,7 +37,7 @@
       <div id="start-view" class="start-view">
         <p class="eyebrow">PUT THE WORDS IN ORDER</p><h1 id="start-title">４行の文章を、<br>伝わる順番に。</h1>
         <img class="sorting-illustration" src="assets/order-desk.svg" width="640" height="220" alt="散らばった4枚の文章カードを、順番に並べ直すイラスト">
-        <p id="start-description">文章を並べ替え、正しい順番とその理由を確かめる練習です。</p>
+        <p id="start-description">身近な4行から。答えに合わせて、少しずつ手ごたえが変わります。</p><div class="collection-choices" role="group" aria-label="練習する文章"><button type="button" data-collection="everyday" aria-pressed="true">身近な小話</button><button type="button" data-collection="work" aria-pressed="false">仕事・ITの文章</button></div>
         <div class="start-options drill-start-actions" aria-label="問題数を選んで開始">
           <button id="start5-button" class="primary-button start-five drill-button drill-button-start">さらっと5問 <span aria-hidden="true">→</span></button>
           <button id="start10-button" class="primary-button start-ten drill-button drill-button-secondary">じっくり10問 <span aria-hidden="true">→</span></button>
@@ -54,7 +54,7 @@
       <div id="quiz-view" class="quiz-view" hidden>
         <div class="quiz-topline"><span id="question-counter">問題 1 / 10</span><span class="timer">経過 <span id="timer">00:00</span></span></div>
         <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
-        <div class="task-prompt-row"><p class="task-prompt">次の文章を、伝わる順番に並べ替えてください。</p><span id="answer-points" class="answer-points" aria-label="正解時の獲得ポイント">+2 pt</span></div>
+        <div class="task-prompt-row"><p class="task-prompt" id="task-prompt">次の文章を、伝わる順番に並べ替えてください。</p><span id="answer-points" class="answer-points" aria-label="正解時の獲得ポイント">+2 pt</span></div>
         <div class="question-heading"><p id="question-title" class="question-title"></p><div class="hint-control"><button id="hint-button" class="hint-button" type="button" aria-label="ヒントを見る。使用すると1ポイント減ります" aria-expanded="false" aria-controls="hint-content" title="ヒント（使用すると-1 pt）">ヒント（−1 pt）</button><span id="hint-penalty-flash" class="hint-penalty-flash" aria-hidden="true">-1 pt</span></div></div>
         <p class="operation-note">ドラッグか右の上下ボタンで並べ替え、「解答する」を押します。キーボードではAlt＋↑↓も使えます。</p>
         <p id="hint-content" class="hint-content" hidden></p>
@@ -70,7 +70,7 @@
         <div id="finished-papers" class="finished-papers" aria-hidden="true"></div>
         <div class="result-stats"><div><span>所要時間</span><strong id="result-time">—</strong></div><div><span>正解の平均解答時間</span><strong id="result-average">—</strong></div><div><span>正答率</span><strong id="result-accuracy">—</strong></div><div><span>獲得ポイント</span><strong id="result-points">—</strong></div></div>
         <p class="timing-note">所要時間は解説の閲覧を含み、メニュー・使い方・記録の閲覧中は停止します。平均解答時間は正解した問題の回答までの時間です。</p>
-        <p id="result-message" class="result-message">繰り返すうちに、少しずつ見えてきます。</p>
+        <p id="result-message" class="result-message">繰り返すうちに、少しずつ見えてきます。</p><p id="result-score" class="result-score"></p><p id="result-difficulty" class="timing-note"></p>
         <div class="result-actions result-actions-stack drill-result-actions">
           <button id="same-again-button" class="drill-button drill-button-primary primary-button result-again" type="button">同じ問題でもう一度</button>
           <div class="result-quick-actions">
@@ -115,7 +115,7 @@
         <div class="calendar-toolbar"><button id="attendance-prev" class="calendar-nav" type="button" aria-label="前の月">‹</button><h3 id="attendance-month" aria-live="polite"></h3><button id="attendance-next" class="calendar-nav" type="button" aria-label="次の月">›</button></div>
         <div id="attendance-calendar" class="attendance-calendar" role="grid" aria-labelledby="attendance-month"></div>
         <div class="calendar-footer"><span class="calendar-legend"><i aria-hidden="true"></i>回答した日</span><strong id="attendance-count">今月の回答日数 0日</strong></div>
-      </article>      <article class="record-card chart-card"><div class="chart-heading"><div><h3>最近の練習の正答率</h3><p class="muted">5問・10問の通常練習の直近10回。今日の1問はカレンダーに記録します。</p></div><div class="chart-keys"><span class="chart-key accuracy-key"><i></i> 正答率（左軸）</span><span class="chart-key time-key"><i></i> 正解した問題の平均回答時間（右軸）</span></div></div><div id="history-chart" class="history-chart"><p class="empty-state">5問・10問の練習を終えると推移が表示されます。</p></div></article>        </div>
+      </article>      <article class="record-card chart-card"><div class="chart-heading"><div><h3>最近の練習の正答率</h3><p class="muted">5問・10問の通常練習の直近10回。今日の1問はカレンダーに記録します。題材や難易度が変わるため、正答率だけでは上達を判断できません。</p></div><div class="chart-keys"><span class="chart-key accuracy-key"><i></i> 正答率（左軸）</span><span class="chart-key time-key"><i></i> 正解した問題の平均回答時間（右軸）</span></div></div><div id="history-chart" class="history-chart"><p class="empty-state">5問・10問の練習を終えると推移が表示されます。</p></div></article>        </div>
         <div class="record-summary"><span>通常練習の直近10回 <strong id="recent-accuracy"></strong> <span id="accuracy-trend"></span></span><button id="clear-history" class="text-button">記録を消去</button></div>
         <p class="timing-note">記録はこのブラウザに保存され、別の端末とは共有されません。「記録を消去」では履歴・ポイント・出席をまとめて消去します。</p>
       </section>
@@ -130,7 +130,7 @@
       <div id="daily-record-content" class="daily-record-content"></div>
     </section>
   </dialog>
-  <dialog id="drillMenu" class="drill-dialog menu-dialog" aria-labelledby="menuTitle"><div class="dialog-head"><h2 id="menuTitle" tabindex="-1">メニュー</h2><button class="secondary-button" data-close="drillMenu">閉じる</button></div><nav aria-label="ドリルのメニュー"><button id="menuHowto">このドリルについて・使い方</button><button id="menuRecords">学習の記録</button><button id="menuHome">← 練習の開始画面へ</button><a href="../town/?from=jyunban-drill">街へ戻る ↗</a></nav></dialog>
+  <dialog id="drillMenu" class="drill-dialog menu-dialog" aria-labelledby="menuTitle"><div class="dialog-head"><h2 id="menuTitle" tabindex="-1">メニュー</h2><button class="secondary-button" data-close="drillMenu">閉じる</button></div><nav aria-label="ドリルのメニュー"><button id="menuHowto">このドリルについて・使い方</button><button id="menuRecords">学習の記録</button><button id="menuWork">仕事・ITの文章で練習</button><button id="menuHome">← 練習の開始画面へ</button><a href="../town/?from=jyunban-drill">街へ戻る ↗</a></nav></dialog>
   <dialog id="howtoDialog" class="drill-dialog howto-dialog" aria-labelledby="howtoTitle"><div class="dialog-head"><h2 id="howtoTitle" tabindex="-1">順番のセンスの使い方</h2><button class="secondary-button" data-close="howtoDialog">閉じる</button></div><div id="howtoFallback" class="howto-fallback" role="status"><p id="howtoStatus">使い方を読み込んでいます。</p><button id="howtoRetry" class="secondary-button">再読み込み</button> <a href="howto.html" target="_blank" rel="noopener">別のページで読む ↗</a></div><iframe id="howtoFrame" title="順番のセンスの説明と例題" hidden></iframe></dialog>
   <dialog id="recordsDialog" class="drill-dialog records-dialog" aria-labelledby="recordsDialogTitle"><div class="dialog-head"><h2 id="recordsDialogTitle" tabindex="-1">学習の記録</h2><button class="secondary-button" data-close="recordsDialog">閉じる</button></div></dialog>
   <footer class="site-footer">
@@ -143,6 +143,6 @@
     </nav>
     
   </footer>
-  <script src="js/order-board.js" defer></script><script src="js/navigation.js" defer></script><script src="js/app.js" defer></script>
+  <script src="js/order-board.js" defer></script><script src="js/navigation.js" defer></script><script src="js/adaptive.js" defer></script><script src="js/app.js" defer></script>
 </body>
 </html>
