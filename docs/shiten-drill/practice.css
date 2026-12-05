@@ -1,23 +1,63 @@
 /* Perspective drill: one prompt, one task, then compare the two viewpoints. */
-body[data-drill=shiten] .hero-card{padding:20px 28px;margin-bottom:18px}
+body[data-drill=shiten] .hero-card{max-width:960px;margin:0 auto 18px;padding:20px 28px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
 body[data-drill=shiten] .hero-card h1{font-size:30px}
 body[data-drill=shiten] .hero-board{height:195px}
+body[data-drill=shiten] .hero-board .note-b{right:20px;top:30px;bottom:auto;width:35px;height:29px}
+body[data-drill=shiten] .hero-board .node-b{right:74px;top:122px;z-index:3}
+body[data-drill=shiten] .progress-strip{max-width:960px;margin-left:auto;margin-right:auto}
+.howto-preview{margin:24px 0 12px;padding:20px;background:#f1ede1;border:1px solid #d8d2c1;border-radius:18px}
+.howto-preview figcaption{font-size:13px;color:#617266;margin-bottom:14px}
+.viewpoint-scene{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:stretch}
+.viewpoint-scene article{padding:16px;border:1px solid #d1d5c6;border-radius:12px;background:#fffdf8;transition:background .25s,border-color .25s,box-shadow .25s}
+.viewpoint-scene article.is-current{background:#e4efdf;border-color:#799374;box-shadow:0 3px 0 #c6d6bc}
+.viewpoint-scene h2{font:700 14px/1.6 system-ui,sans-serif;margin:0 0 10px!important}
+.viewpoint-scene h2{display:flex;align-items:center;gap:8px}
+.viewpoint-symbol{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#355441}
+.preview-controls [data-switch-viewpoint]{display:inline-flex;align-items:center;gap:8px;padding:0;text-decoration:none}
+.viewpoint-switch-symbols{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:16px}
+.viewpoint-switch-symbols .viewpoint-symbol{width:20px;height:20px}
+.preview-switch-label{text-decoration:underline;text-underline-offset:4px}
+.viewpoint-scene p{font-size:16px;line-height:1.8;margin:0!important}.viewpoint-arrow{align-self:center;color:#6a8261;font-size:22px}
+.preview-controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:14px}.preview-controls button{border:0;background:transparent;text-decoration:underline;text-underline-offset:4px;color:#355441;font:500 13px/1.6 system-ui,sans-serif;min-height:44px;cursor:pointer}.preview-controls p{font-size:12px;color:#617266;margin:0!important}
+.howto-reveal{animation:howto-arrive .35s ease-out both}@keyframes howto-arrive{from{opacity:.75;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:1000px){body[data-drill=shiten] .hero-card{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}body[data-drill=shiten] .hero-board .node-a{left:24px}body[data-drill=shiten] .hero-board .node-b{right:24px}body[data-drill=shiten] .hero-board .note-b{top:30px;bottom:auto;right:8px;width:25px;height:20px}}
+@media(max-width:600px){body[data-drill=shiten] .hero-card{grid-template-columns:1fr}.viewpoint-scene{grid-template-columns:1fr;gap:8px}.viewpoint-arrow{justify-self:center;transform:rotate(90deg)}.howto-preview{padding:14px}.viewpoint-scene article{padding:12px}.preview-controls{gap:4px}}
+@media(prefers-reduced-motion:reduce){.howto-reveal{animation:none}.viewpoint-scene article{transition:none}}
 body[data-drill=shiten].practice-started .hero-card{display:none}
 body[data-drill=shiten] .progress-strip{margin-bottom:18px}
 body[data-drill=shiten] .challenge-section{max-width:960px;margin:0 auto 20px}
 body[data-drill=shiten] .mode-switch{background:#e7e8da;margin-bottom:18px}
+body[data-drill=shiten] .mode-switch{position:sticky;top:0;z-index:10;padding:6px;box-shadow:0 3px 10px #243b3210}
+body[data-drill=shiten] .mode-tab{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.mode-count{font-size:12px;font-weight:500;color:#617266;white-space:nowrap}
+body[data-drill=shiten] .mode-tab:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.practice-length{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:800px;margin:0 auto 18px}
+.practice-length p{font-size:13px;color:#617266;margin:0}
+body[data-drill=shiten] .practice-length .drill-start-actions{margin:0;gap:8px;max-width:none}
+body[data-drill=shiten] .practice-length .drill-start-actions{flex:0 0 auto}
+.practice-length .drill-button{flex:none;min-width:148px;min-height:48px;padding:10px 16px;white-space:nowrap}
+.practice-result{max-width:800px;margin:16px auto;padding:28px;border:1px solid #d7d9ca;border-radius:18px;background:#fffdf8;text-align:center}
+.practice-result h2{margin:10px 0;font-size:24px}.practice-result p{line-height:1.8}
 body[data-drill=shiten] .mode-tab{min-height:48px;font-size:14px}
 body[data-drill=shiten] .cl-mini-label{font-size:14px;letter-spacing:0;color:#355441}
 body[data-drill=shiten] .cl-card-topline{margin-bottom:20px}
 body[data-drill=shiten] .cl-question{font:700 20px/1.6 system-ui,sans-serif;margin:0 0 20px;color:#26333a}
-body[data-drill=shiten] .question-carousel .challenge-card{scroll-margin-top:18px;border-radius:18px}
+body[data-drill=shiten] .question-carousel .challenge-card{scroll-margin-top:88px;border-radius:18px}
 body[data-drill=shiten] .cl-sentences{display:grid;gap:12px}
 body[data-drill=shiten] .cl-sentence{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:64px;padding:14px 16px;transition:transform .15s,background .15s;border:1px solid #d8d5c8;box-shadow:0 3px 0 #ebe7da;font:500 16px/1.8 system-ui,sans-serif}
 body[data-drill=shiten] .cl-sentence:hover{transform:translateY(-2px);border-color:#829b7a;background:#f1f5e9}
 body[data-drill=shiten] .cl-sentence .sentence-num{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;font-size:13px}
 body[data-drill=shiten] .cl-sentence .sentence-mark{color:#617364;font-size:11px;letter-spacing:0;min-width:0}
+body[data-drill=shiten] .cl-sentence .sentence-mark{width:auto;max-width:none;height:auto;min-height:28px;display:inline-flex;align-items:center;gap:4px;border-radius:8px;background:transparent}
+body[data-drill=shiten] .cl-question>span:last-child{font:inherit;color:inherit}
 body[data-drill=shiten] .sentence-mark svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle;margin-right:4px}
 body[data-drill=shiten] .cl-sentence.correct{border-color:#79a389;background:#e7f0e4;box-shadow:inset 4px 0 #568168}
+body[data-drill=shiten] .cl-sentence.correct .sentence-mark{background:#355d44;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:700}
+body[data-drill=shiten] .cl-sentence.correct .sentence-mark svg{stroke:#fff;margin:0}
+body[data-drill=shiten] .cl-answer-status.correct{background:#deedde;border:2px solid #648d66;color:#24492d}
+body[data-drill=shiten] .cl-answer-status.wrong{background:#fae3d7;border:2px solid #b87553;color:#843f29}
+body[data-drill=shiten] .cl-answer-status strong{font-size:22px;line-height:1.5}
+body[data-drill=shiten] .cl-answer-status span{font-size:15px;line-height:1.8;margin-top:4px}
 body[data-drill=shiten] .cl-sentence.wrong{border-color:#c38b73;background:#fae9e0;box-shadow:inset 4px 0 #b5664c}
 body[data-drill=shiten] .cl-sentence.selected{outline:2px solid currentColor;outline-offset:2px}
 .perspective-caption{display:flex;align-items:center;gap:10px;font:700 15px/1.6 system-ui,sans-serif;color:#355441;margin:4px 0 10px}
@@ -37,8 +77,13 @@ body[data-drill=shiten] .answer .model,.your-answer p{white-space:pre-wrap;overf
 body[data-drill=shiten] .answer .label{font-size:12px;letter-spacing:0;color:#355441;background:#edf1e6}
 body[data-drill=shiten] .cl-explain{background:transparent;border:0;padding:0;margin-top:18px}
 body[data-drill=shiten] .before-after{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+body[data-drill=shiten] .before-after .before{grid-column:1;grid-row:1;background:#f3f1e8}
+body[data-drill=shiten] .before-after .after{grid-column:2;grid-row:1;background:#eaf0e3;border-color:#bbcbb0}
+body[data-drill=shiten] .before-after .ba-arrow{display:none}
 body[data-drill=shiten] .before-after .after:before{display:none}
 body[data-drill=shiten] .before-after .before,body[data-drill=shiten] .before-after .after{margin:0;padding:16px;border-radius:12px;border:1px solid #d7decd;background:#fffdf8}
+body[data-drill=shiten] .before-after .before{background:#f3f1e8}
+body[data-drill=shiten] .before-after .after{background:#eaf0e3;border-color:#bbcbb0}
 body[data-drill=shiten] .before-after span{font-size:12px;letter-spacing:0;color:#476b54}
 body[data-drill=shiten] .before-after p{font-size:15px;line-height:1.9;margin:8px 0 0}
 .chosen-sentence{padding:10px 14px;margin-bottom:12px;background:#fae9e0;border-radius:10px;font-size:14px;line-height:1.8}
@@ -50,7 +95,14 @@ body[data-drill=shiten] .question-carousel .side-q-label{display:inline}
 details.list-section>summary{font-weight:700;min-height:32px;cursor:pointer}#listModeLabel{font-weight:400;font-size:13px;color:#65737a;margin-left:12px}
 body[data-drill=shiten] .question-list{margin-top:18px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .review-card[aria-current=true]{outline:2px solid #507e78;outline-offset:2px}
+body[data-drill=shiten] .review-card.status-ok{background:#deeddb;border:1px solid #8fb58a}
+body[data-drill=shiten] .review-card.status-review{background:#f7dfd0;border:1px solid #d19a79}
+body[data-drill=shiten] .review-card.status-unanswered{background:#fffdf8;border:1px solid #d9d4c5}
+body[data-drill=shiten] .review-card .review-state{font:700 12px/1.5 system-ui,sans-serif!important;align-self:flex-start;padding:4px 8px;border:0;background:#ffffffa0;color:#304b34}
+body[data-drill=shiten] .review-card.status-review .review-state{color:#853c25}
 .perspective-enter{animation:perspective-arrive .2s ease-out}
 @keyframes perspective-arrive{from{opacity:.7;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:600px){body[data-drill=shiten] .mode-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}body[data-drill=shiten] .mode-tab{padding:8px 3px;font-size:13px}body[data-drill=shiten] .cl-question{font-size:18px}body[data-drill=shiten] .cl-sentence{grid-template-columns:26px minmax(0,1fr);gap:9px;padding:12px;font-size:15px}body[data-drill=shiten] .cl-sentence .sentence-mark{grid-column:2;justify-self:start}body[data-drill=shiten] .before-after,body[data-drill=shiten] .answer.open{grid-template-columns:1fr}body[data-drill=shiten] .given{font-size:16px}body[data-drill=shiten] .question-list{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-drill=shiten] .hero-card h1{font-size:26px}}
 @media(prefers-reduced-motion:reduce){.perspective-enter{animation:none}body[data-drill=shiten] .cl-sentence{transition:none}}
+@media(max-width:600px){body[data-drill=shiten] .before-after .before{grid-column:1;grid-row:1}body[data-drill=shiten] .before-after .after{grid-column:1;grid-row:2}.practice-length{display:block}.practice-length .drill-start-actions{margin-top:10px!important}.practice-length .drill-button{padding:10px;font-size:12px}.mode-count{font-size:11px}body[data-drill=shiten] .mode-tab{gap:2px;flex-direction:column}body[data-drill=shiten] .cl-answer-status strong{font-size:19px}body[data-drill=shiten] .cl-answer-status span{font-size:14px}}
+@media(max-width:600px){body[data-drill=shiten] .practice-length .drill-start-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.practice-length .drill-button{min-width:0;padding:10px 6px;font-size:12px;gap:4px}}

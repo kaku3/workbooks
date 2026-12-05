@@ -54,6 +54,22 @@
           <button type="button" class="mode-tab" id="listSys2UsrTab" data-list-tab="sys2usr" role="tab" aria-selected="false">利用者へ</button>
           <button type="button" class="mode-tab" id="listUsr2SysTab" data-list-tab="usr2sys" role="tab" aria-selected="false">システムへ</button>
         </div>
+        <div class="practice-length">
+          <p id="runLabel" role="status">全20題から練習できます。</p>
+          <div class="drill-start-actions">
+            <button type="button" id="shortPractice" class="drill-button drill-button-start">さっくり5問 →</button>
+            <button type="button" id="longPractice" class="drill-button drill-button-secondary">じっくり10問 →</button>
+          </div>
+          <button type="button" id="resumeRun" class="drill-help-link" hidden>途中の練習を再開</button>
+          <button type="button" id="pausePractice" class="drill-help-link" hidden>中断してモード選択へ</button>
+        </div>
+        <section id="practiceResult" class="practice-result" hidden aria-labelledby="practiceResultTitle">
+          <p class="eyebrow">SESSION COMPLETE</p>
+          <h2 id="practiceResultTitle" tabindex="-1">おつかれさまでした。</h2>
+          <p id="practiceResultSummary"></p>
+          <button type="button" id="repeatPractice" class="drill-button drill-button-primary">同じ問題でもう一度 →</button>
+          <p class="guide-quiet">上のボタンで次の5問・10問へ進めます。問題一覧からの復習もできます。</p>
+        </section>
 <div id="writeChallenge" class="challenge-panel">
 <div class="write-carousel question-carousel" id="writeCarousel">
             <button type="button" class="side-question side-question-prev" id="wrPrevPreview">
@@ -89,15 +105,14 @@
             </button>
             <div class="challenge-card cl-card" id="clCard">
               <div class="cl-card-topline"><span class="cl-mini-label"></span><span class="cl-progress-dots" id="clProgressDots"></span></div>
-              <h2 class="cl-question perspective-caption" id="classifyPrompt">利用者の説明に混ざった、内部処理はどれ？</h2>
+              <h2 class="cl-question perspective-caption" id="classifyPrompt">利用者目線の説明に混ざった、内部処理はどれ？</h2>
               <div class="cl-sentences" id="clSentences"></div>
               <div class="cl-answer-status" id="clAnswerStatus" role="status" hidden></div>
               <div class="cl-explain" id="clExplain">
                 <div id="chosenSentence" class="chosen-sentence" hidden></div>
                 <div class="before-after" id="clBeforeAfter">
-                  <div class="before"><span>システムの説明</span><p id="clBefore"></p></div>
-                  <div class="ba-arrow">→</div>
-                  <div class="after"><span>利用者に伝えるなら</span><p id="clAfter"></p></div>
+                  <div class="before"><span>システム目線</span><p id="clBefore"></p></div>
+                  <div class="after"><span>利用者目線</span><p id="clAfter"></p></div>
                 </div>
                 <details id="classifyWhy"><summary>なぜ？</summary><p id="clExplainText"></p></details>
               </div>
@@ -107,7 +122,7 @@
             </button>
           </div>
           <div class="section-complete-nav" id="classifyCompleteNav" hidden>
-            <button type="button" class="next-section-link" id="toSys2UsrFromClassify">ユーザー視点に書き換える →</button>
+            <button type="button" class="next-section-link" id="toSys2UsrFromClassify">利用者目線に書き換える →</button>
           </div>
         </div>
       </section>

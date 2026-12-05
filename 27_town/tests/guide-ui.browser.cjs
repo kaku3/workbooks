@@ -20,6 +20,8 @@ const {createServer}=require('../tools/serve.cjs');
    let frame=await(await page.$('#guideFrame')).contentFrame();
    const initial=await storage();
    if(name==='shiten'){
+    const beforePreview=await frame.$eval('[data-viewpoint].is-current',node=>node.dataset.viewpoint);
+    await frame.click('[data-switch-viewpoint]');assert.notEqual(await frame.$eval('[data-viewpoint].is-current',node=>node.dataset.viewpoint),beforePreview);
     await frame.click('[data-choice="user"]');assert.match(await frame.$eval('#guideFeedback h3',node=>node.textContent),/もう一歩/);
     await frame.click('#guideReset');await frame.click('[data-choice="system"]');
    }else{
@@ -32,6 +34,10 @@ const {createServer}=require('../tools/serve.cjs');
    await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#guideHowto').open);
    assert.equal(await page.$eval('[data-guide-open]',node=>node===document.activeElement),true);
    await page.screenshot({path:path.join(os.tmpdir(),`${name}-start-desktop.png`),fullPage:false});
+   if(name==='shiten'){
+    assert.equal(await page.$eval('.hero-card',node=>node.getBoundingClientRect().width<=960),true);
+    assert.equal(await page.evaluate(()=>{const a=document.querySelector('.hero-board .node-b').getBoundingClientRect(),b=document.querySelector('.hero-board .note-b').getBoundingClientRect();return a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top;}),true,'USER label is not covered by the blue note');
+   }
    // Opening a guide must not re-render input or selected answers.
    if(name==='shiten'){
     assert.equal(await page.$eval('#all',node=>node.open),false,'question list starts collapsed');
@@ -52,8 +58,8 @@ const {createServer}=require('../tools/serve.cjs');
    await frame.click('#guideReset');
    // Tab from the close button enters the iframe; Shift+Tab returns to close.
    await page.focus('#guideHowto [data-guide-close]');await page.keyboard.press('Tab');
-   await frame.waitForFunction(()=>document.activeElement===document.querySelector('[data-choice]'));
-   assert.equal(await frame.evaluate(()=>document.activeElement===document.querySelector('[data-choice]')),true);
+   await frame.waitForFunction(()=>document.activeElement===document.querySelector('[data-switch-viewpoint], [data-choice]'));
+   assert.equal(await frame.evaluate(()=>document.activeElement===document.querySelector('[data-switch-viewpoint], [data-choice]')),true);
    await page.keyboard.down('Shift');await page.keyboard.press('Tab');await page.keyboard.up('Shift');
    await page.waitForFunction(()=>document.activeElement===document.querySelector('#guideHowto [data-guide-close]'));
    assert.equal(await page.$eval('#guideHowto [data-guide-close]',node=>node===document.activeElement),true);
