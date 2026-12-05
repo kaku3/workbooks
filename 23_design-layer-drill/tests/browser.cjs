@@ -64,6 +64,7 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
         if(skip)await page.click('#skip');else await page.click(`#zones [data-level="${wrong?(problem.answer==='要求'?'要件':'要求'):problem.answer}"]`);
       };
       await solve();const progress=await page.$eval('#progressText',node=>node.textContent);await wait(950);
+      assert.equal(await page.$eval('#feedback .outcome-copy b',node=>{const r=node.getBoundingClientRect();return document.activeElement===node&&r.top>=0&&r.bottom<=innerHeight;}),true,'the result heading is visible and focused');
       assert.equal(await page.$eval('#progressText',node=>node.textContent),progress,'wait for explicit Next');
       assert.match(await page.$eval('#feedback',node=>node.textContent),/正解！/);
       assert.equal(await page.$$eval('#zones button:disabled',nodes=>nodes.length),4);

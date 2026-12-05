@@ -21,6 +21,7 @@ function renderContinuity() {
   $('#milestoneText').textContent = milestone ? `次の節目まで正解 ${milestone.correct - c.correctCount}問` : 'すべての正解数の節目に到達';
   $('#careerBar').style.width = next ? `${Math.max(0, Math.min(100, (c.points - stage.points) / (next.points - stage.points) * 100))}%` : '100%';
   $('#dailyStart').hidden = !c.hasPlayed;
+  $('#dailyChallenge').hidden = !c.hasPlayed;
   const completed = c.dailyDates.includes(today());
   $('#dailyStart').disabled = completed;
   const resultDaily = $('#resultDaily');
@@ -29,7 +30,7 @@ function renderContinuity() {
     resultDaily.parentElement.classList.toggle('has-daily', !resultDaily.hidden);
   }
   $('#dailyStart').textContent = completed ? '今日の1問は完了しました' : '今日の1問に挑戦 →';
-  $('#dailyStatus').textContent = completed ? '今日の挑戦は記録済みです。明日また挑戦できます。' : `正解1問につき${careerConfig.rewards.practiceCorrect}pt。今日の1問は正解で${careerConfig.rewards.dailyCorrect}pt。`;
+  $('#dailyStatus').textContent = completed ? '今日の1問は完了しました。明日また挑戦できます。' : `今日だけの問題です。正解すると${careerConfig.rewards.dailyCorrect}ptが加算されます。`;
 }
 function recordDay(record) {
   const date = new Date(record.date);
@@ -48,7 +49,7 @@ function renderRecords() {
   for (let day = 1; day <= days; day++) {
     const key = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`, sessions = sessionsByDay.get(key) || [];
     const button = document.createElement('button'); button.type = 'button'; button.className = `calendar-day${sessions.length ? ' attended' : ''}${key === todayKey ? ' today' : ''}${key === selectedCalendarDate ? ' selected' : ''}`;
-    button.textContent = day; button.disabled = sessions.length === 0; button.setAttribute('aria-label', `${key}${sessions.length ? `、${sessions.length}回挑戦` : ''}`);
+    const number=document.createElement('span');number.textContent=day;button.append(number);button.disabled = sessions.length === 0; button.setAttribute('aria-label', `${key}${sessions.length ? `、${sessions.length}回挑戦` : ''}`);
     if (sessions.length) button.addEventListener('click', () => { selectedCalendarDate = key; renderRecords(); });
     grid.append(button);
   }
@@ -112,7 +113,8 @@ function answerReady(selected, skipped = false) {
   });
   $('#scoreText').textContent = `正解 ${score}`; $('#skip').hidden = true; $('#next').hidden = false;
   $('#next').textContent = idx + 1 === questions.length ? '結果を見る →' : '次の問題へ →';
-  $('#next').focus({preventScroll:true});
+  const heading=$('#feedback .outcome-copy b');heading.tabIndex=-1;heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:'start',behavior:'instant'});
 }
 function place(level) { answerReady(level); }
 function skipQuestion() { answerReady('', true); }
@@ -202,7 +204,7 @@ function finish() {
     reviewRoot.insertBefore(reviewFilterBar, reviewList);
     renderReview(filter);
   }
-  $('#again').hidden = false;
+  $('#again').hidden = sessionType === 'daily';
   $('#bar').style.width = '100%'; renderContinuity(); renderRecords(); $('.game').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function resetHome() { startedAt = 0; questionStartedAt = 0; pausedAt = 0; pausedMs = 0; done = true; $('#resultView').hidden = true; $('#quizView').hidden = true; $('#startView').hidden = false; $('#inlineRecords').hidden = false; sessionType = 'practice'; renderContinuity(); $('#start5').focus(); $('.game').scrollIntoView({ behavior: 'smooth', block: 'start' }); }

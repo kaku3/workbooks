@@ -6,6 +6,8 @@
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
   const state = { problems: [], careerConfig: null, attendanceDays: [], calendarYear: new Date().getFullYear(), calendarMonth: new Date().getMonth(), category: 'すべて', count: 5, questions: [], index: 0, startedAt: 0, questionStartedAt: 0, timerId: null, order: [], answers: [], dragIndex: null, finished: false, sessionType: 'practice', sessionId: '', dailyDate: '', earnedPoints: 0, earnedMilestones: [], hintsUsed: 0, hintUsed: false };
+  let board, navigation;
+  state.pausedAt=0;state.pausedMs=0;state.answered=false;
   const views = { start: $('#start-view'), quiz: $('#quiz-view'), result: $('#result-view') };
   const descriptions = {
     '説明の順番': ['説明の順番を整える', '目的から詳細へ。読み手が迷わない説明の流れを考えます。'],
@@ -18,9 +20,9 @@
     return result;
   }
   function formatTime(seconds) { const s = Math.max(0, Math.floor(seconds)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
-  function elapsed() { return (Date.now() - state.startedAt) / 1000; }
+  function elapsed() { return ((state.pausedAt || Date.now()) - state.startedAt - state.pausedMs) / 1000; }
   function getHistory() { try { const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } }
-  function saveHistory(record) { const history = getHistory(); history.unshift(record); localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 100))); }
+  function saveHistory(record) { const history = getHistory(); history.unshift(record); try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 100))); } catch {} }
   function correctOnlyAverage(record) {
     if (Array.isArray(record.answers)) {
       const durations = record.answers.filter(answer => answer.correct && Number.isFinite(answer.duration)).map(answer => answer.duration);
@@ -146,10 +148,10 @@
       });
     }
     dailyRecordOpener = document.activeElement;
-    modal.hidden = false; $('#daily-record-close').focus();
+    modal.hidden = false; modal.showModal(); $('#daily-record-close').focus();
   }
   function closeDailyRecords() {
-    $('#daily-record-modal').hidden = true;
+    $('#daily-record-modal').close(); $('#daily-record-modal').hidden = true;
     if (dailyRecordOpener?.isConnected) dailyRecordOpener.focus();
   }
   function getDailyQuestion(dateKey = localDateKey()) {
@@ -195,7 +197,7 @@
     saveCareer(career);
     return { points, milestones: earnedMilestones };
   }
-  function setView(name) { Object.entries(views).forEach(([key, el]) => { el.hidden = key !== name; }); }
+  function setView(name) { $('#inlineRecords').hidden=name==='quiz'; Object.entries(views).forEach(([key, el]) => { el.hidden = key !== name; }); }
   function updateSetup() {
     const practice = $('.practice');
     practice.classList.remove('category-explanation', 'category-text');
@@ -207,6 +209,7 @@
     $('#start10-button').disabled = disabled;
   }
   function renderDailyChallenge() {
+    $('#result-daily-button').hidden=true;
     const section = $('#daily-challenge');
     if (!state.careerConfig) { section.hidden = true; return; }
     const career = getCareer();
@@ -214,6 +217,8 @@
     const date = localDateKey();
     const question = getDailyQuestion(date);
     const completed = career.dailyCompletedDates.includes(date);
+    $('#result-daily-button').hidden=completed;
+    $('#result-daily-button').parentElement.classList.toggle('has-daily',!completed);
     section.hidden = false;
     $('#daily-category').textContent = question ? question.category : '';
     $('#daily-description').textContent = completed ? '今日の1問は完了しました。明日また挑戦できます。' : `今日だけの問題です。正解すると${state.careerConfig.rewards.dailyCorrect}ptが加算されます。`;
@@ -245,6 +250,9 @@
     $('#career-room').textContent = stage.room;
     const progress = next ? Math.max(0, Math.min(100, Math.round((career.points - stage.points) / (next.points - stage.points) * 100))) : 100;
     $('#career-progress-fill').style.width = `${progress}%`;
+    $('#record-points').textContent=`${career.points} pt`;$('#record-stage').textContent=stage.title;
+    $('#record-progress').style.width=`${progress}%`;
+    $('#record-next').textContent=next?`次のキャリアまであと${next.points-career.points} pt`:'すべてのキャリアに到達';
     $('#career-progress').setAttribute('aria-valuenow', String(progress));
     $('#career-next').textContent = next ? `次のキャリアまであと${next.points - career.points} pt` : 'これまでのキャリアがすべて開きました。ポイントはこれからも積み重なります。';
   }
@@ -267,12 +275,13 @@
     state.sessionType = sessionType; state.dailyDate = dailyDate; state.sessionId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     state.earnedPoints = 0; state.earnedMilestones = []; state.hintsUsed = 0;
     $('#daily-start-button').disabled = true;
-    state.index = 0; state.answers = []; state.finished = false; state.startedAt = Date.now(); state.questionStartedAt = Date.now(); state.timerId = setInterval(() => { $('#timer').textContent = formatTime(elapsed()); }, 250);
+    state.index = 0; state.answers = []; state.finished = false; state.pausedAt=0;state.pausedMs=0;state.startedAt = Date.now(); state.questionStartedAt = Date.now(); state.timerId = setInterval(() => { $('#timer').textContent = formatTime(elapsed()); }, 250);
     setView('quiz'); renderQuestion();
-    if (sessionType === 'daily') $('.practice').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('.practice').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function renderQuestion() {
-    const q = state.questions[state.index]; state.order = shuffle(q.sentences.map((_, i) => i)); state.dragIndex = null; state.questionStartedAt = Date.now();
+    state.answered=false;$('#next-question').hidden=true;
+    const q = state.questions[state.index]; state.order = shuffle(q.sentences.map((_, i) => i)); state.initialOrder=[...state.order]; state.dragIndex = null; state.questionStartedAt = Date.now();
     $('#question-counter').textContent = `問題 ${state.index + 1} / ${state.questions.length}`; $('#progress-bar').style.width = `${state.index / state.questions.length * 100}%`;
     $('#question-title').textContent = q.title; $('#feedback').hidden = true; $('#submit-answer').hidden = false; $('#submit-answer').disabled = false; $('#reset-order').hidden = false; $('#reset-order').disabled = false; $('#quiz-actions').hidden = false;
     state.hintUsed = false;
@@ -294,7 +303,7 @@
     $('#answer-points').textContent = `${points > 0 ? '+' : ''}${points} pt`;
   }
   function showHint() {
-    if (state.hintUsed) return;
+    if (state.hintUsed || state.answered || state.finished || navigation?.isOpen()) return;
     state.hintUsed = true; state.hintsUsed++;
     const hint = $('#hint-content');
     hint.textContent = state.questions[state.index].explanation || 'この問題の解説はありません。';
@@ -307,24 +316,11 @@
       state.earnedPoints -= 1; renderCareer();
     }
   }
-  function renderOrder(animate = true) {
-    const q = state.questions[state.index]; const list = $('#sentence-list'); list.innerHTML = '';
-    state.order.forEach((sentenceIndex, position) => {
-      const sentence = q.sentences[sentenceIndex]; const li = document.createElement('li'); li.className = `sentence-card${animate ? ' note-arrive' : ''}`; li.style.setProperty('--note-index', position); li.draggable = true; li.dataset.position = String(position); li.tabIndex = 0;
-      li.innerHTML = `<span class="order-number">${position + 1}</span><span class="sentence-text"></span><span class="drag-handle" aria-hidden="true">⠿</span><span class="move-buttons"><button class="move-button" data-move="-1" aria-label="${position + 1}番目の文章を上へ移動" ${position === 0 ? 'disabled' : ''}>↑</button><button class="move-button" data-move="1" aria-label="${position + 1}番目の文章を下へ移動" ${position === state.order.length - 1 ? 'disabled' : ''}>↓</button></span>`;
-      li.querySelector('.sentence-text').textContent = sentence.text;
-      li.addEventListener('dragstart', event => { state.dragIndex = position; li.classList.add('dragging'); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', String(position)); });
-      li.addEventListener('dragend', () => { state.dragIndex = null; $$('.sentence-card').forEach(card => card.classList.remove('dragging', 'drop-target')); });
-      li.addEventListener('dragover', event => { event.preventDefault(); li.classList.add('drop-target'); });
-      li.addEventListener('dragleave', () => li.classList.remove('drop-target'));
-      li.addEventListener('drop', event => { event.preventDefault(); const from = state.dragIndex ?? Number(event.dataTransfer.getData('text/plain')); moveItem(from, position); });
-      li.querySelectorAll('.move-button').forEach(button => button.addEventListener('click', event => { event.stopPropagation(); moveItem(position, position + Number(button.dataset.move)); }));
-      li.addEventListener('keydown', event => { if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) { event.preventDefault(); const to = position + (event.key === 'ArrowUp' ? -1 : 1); if (to >= 0 && to < state.order.length) moveItem(position, to); } });
-      list.appendChild(li);
-    });
-  }
-  function moveItem(from, to) { if (from == null || to < 0 || to >= state.order.length || from === to) return; const next = [...state.order]; const [item] = next.splice(from, 1); next.splice(to, 0, item); state.order = next; renderOrder(false); }
+  function renderOrder(animate=true) { board.render(state.questions[state.index].sentences,state.order,animate); }
+  function pauseClock(){if(state.startedAt&&!state.finished&&!state.pausedAt)state.pausedAt=Date.now();}
+  function resumeClock(){if(!state.pausedAt)return;const gap=Date.now()-state.pausedAt;state.pausedMs+=gap;if(!state.answered)state.questionStartedAt+=gap;state.pausedAt=0;}
   function submitAnswer() {
+    if(state.answered||state.finished||navigation?.isOpen())return;state.answered=true;
     const q = state.questions[state.index];
     const correct = state.order.every((sentenceIndex, position) => sentenceIndex === position);
     const duration = (Date.now() - state.questionStartedAt) / 1000;
@@ -337,33 +333,29 @@
     state.earnedPoints += reward.points;
     state.earnedMilestones.push(...reward.milestones);
     $('#submit-answer').disabled = true; $('#reset-order').disabled = true; $('#hint-button').disabled = true;
-    const hintPenalty = state.hintUsed && state.careerConfig ? 1 : 0;
-    showAnswerFlash(correct, reward.points - hintPenalty);
-    $('#feedback').hidden = true;
-    setTimeout(() => { state.index++; if (state.index >= state.questions.length) finishSession(); else renderQuestion(); }, 850);
+    board.lock(correct);
+    JunbanBoard.feedback($('#feedback'),{correct,sentences:q.sentences,explanation:q.explanation});
+    $('#quiz-actions').hidden=true;$('#next-question').hidden=false;
+    $('#next-question').textContent=state.index+1===state.questions.length?'結果を見る →':'次の問題へ →';
+    const heading=$('#feedback .outcome-copy b');heading.tabIndex=-1;heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start',behavior:'instant'});
   }
-  function showAnswerFlash(correct, pointChange) {
-    const flash = $('#answer-flash');
-    clearTimeout(flash.hideTimer);
-    flash.classList.toggle('is-correct', correct);
-    flash.classList.toggle('is-incorrect', !correct);
-    flash.querySelector('.answer-flash-mark').textContent = correct ? '○' : '×';
-    flash.querySelector('.answer-flash-label').textContent = correct ? '正解' : '不正解';
-    flash.querySelector('.answer-flash-points').textContent = pointChange > 0 ? `+${pointChange} pt` : pointChange < 0 ? `${pointChange} pt` : '±0 pt';
-    flash.hidden = false;
-    flash.hideTimer = setTimeout(() => { flash.hidden = true; }, 850);
-  }
+  function nextQuestion(){if(!state.answered||state.finished||navigation?.isOpen())return;state.index++;if(state.index>=state.questions.length)finishSession();else{renderQuestion();$('#question-title').tabIndex=-1;$('#question-title').focus();}}
+  function resetHome(){clearInterval(state.timerId);state.finished=true;state.startedAt=0;state.pausedAt=0;setCountControlsDisabled(false);setView('start');renderDailyChallenge();renderCareer();$('#start5-button').focus();}
   function finishSession() {
+    if(state.finished)return;
     clearInterval(state.timerId); state.finished = true; const total = state.answers.length; const correct = state.answers.filter(a => a.correct).length; const duration = Math.round(elapsed());
     const correctAnswers = state.answers.filter(answer => answer.correct);
     const averageCorrect = correctAnswers.length ? Math.round(correctAnswers.reduce((sum, answer) => sum + answer.duration, 0) / correctAnswers.length) : null;
     const record = { date: new Date().toISOString(), category: '説明・文章の順番', count: total, correct, accuracy: Math.round(correct / total * 100), duration, average: averageCorrect, answers: state.answers.map(a => ({ id: a.id, correct: a.correct, duration: a.duration, hintUsed: a.hintUsed })) };
+    record.type=state.sessionType;record.timingVersion=2;record.answerDuration=state.answers.reduce((sum,answer)=>sum+answer.duration,0);
     saveHistory(record);
     if (state.sessionType === 'practice' && state.careerConfig) { const career = getCareer(); career.hasPlayed = true; saveCareer(career); }
     renderDailyChallenge(); renderCareer();
     $('#result-accuracy').textContent = `${record.accuracy}%`; $('#result-time').textContent = formatTime(duration); $('#result-average').textContent = averageCorrect == null ? '—' : `${averageCorrect}秒`;
     $('#result-points').textContent = `${state.earnedPoints > 0 ? '+' : ''}${state.earnedPoints} pt`;
     $('#again-button').hidden = false; $('#again10-button').hidden = false; $('#same-again-button').hidden = state.sessionType === 'daily';
+    const papers=$('#finished-papers');papers.replaceChildren();state.answers.forEach((answer,index)=>{const paper=document.createElement('span');paper.className='result-paper';paper.style.setProperty('--i',index);paper.style.setProperty('--n',state.answers.length);paper.style.setProperty('--tilt',`${(index%3-1)*5}deg`);papers.append(paper);});
     $('#result-message').textContent = '繰り返すうちに、少しずつ見えてきます。';
     setCountControlsDisabled(false);
     $('#review-list').hidden = true; $('#review-list').innerHTML = ''; updateReviewToggle(); setView('result'); renderHistory(); $('#progress-bar').style.width = '100%';
@@ -440,7 +432,7 @@
   }
   function renderChart(history) {
     const target = $('#history-chart'); const points = history.slice(0, 10).reverse();
-    if (!points.length) { target.innerHTML = '<p class="empty-state">まずは1回、ドリルに挑戦してみましょう。</p>'; return; }
+    if (!points.length) { target.innerHTML = '<p class="empty-state">5問・10問の練習を終えると、正答率の推移が表示されます。</p>'; return; }
     const width = 680, height = 190, left = 34, right = 38, top = 18, bottom = 30, chartW = width-left-right, chartH = height-top-bottom;
     const knownAverages = points.map(correctOnlyAverage).filter(Number.isFinite);
     const maxTime = Math.max(10, Math.ceil(Math.max(0, ...knownAverages) / 10) * 10);
@@ -473,9 +465,10 @@
     target.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="日付を横軸に、正答率を左軸、平均回答時間を右軸で示します。">${grid}<path d="${accuracyLine}" fill="none" stroke="#476b54" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="${timeLine}" fill="none" stroke="#c28b45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>${accuracyDots}${timeDots}${labels}</svg><p class="chart-axis-note">横軸：日付　左軸：正答率（%）　右軸：平均回答時間（秒）</p>`;
   }
   function renderHistory() {
-    const history = getHistory(); $('#total-sessions').innerHTML = `${history.length}<span>回</span>`; $('#total-questions').textContent = `回答した問題 ${history.reduce((sum, r) => sum + r.count, 0)}問`;
-    const recent = history.slice(0, 5); $('#recent-accuracy').innerHTML = `${recent.length ? Math.round(recent.reduce((sum, r) => sum + r.accuracy, 0)/recent.length) : '—'}<span>%</span>`;
-    const trend = $('#accuracy-trend'), previous = history.slice(5, 10);
+    const history = getHistory(); $('#total-sessions').textContent = `これまでの挑戦 ${history.length}回`; $('#total-questions').textContent = `回答した問題 ${history.reduce((sum, r) => sum + r.count, 0)}問`;
+    const practice=history.filter(record=>(record.type==='practice'||record.type==null)&&[5,10].includes(record.count));
+    const recent = practice.slice(0, 10); $('#recent-accuracy').innerHTML = `${recent.length ? Math.round(recent.reduce((sum, r) => sum + r.accuracy, 0)/recent.length) : '—'}<span>%</span>`;
+    const trend = $('#accuracy-trend'), previous = practice.slice(10, 20);
     if (!recent.length || !previous.length) {
       trend.textContent = '—'; trend.className = 'accuracy-trend'; trend.setAttribute('aria-label', '推移を比較する記録がありません');
     } else {
@@ -489,7 +482,7 @@
       trend.setAttribute('aria-label', `直近${recent.length}回の平均は、その前の${previous.length}回と比べて${description}です`);
       trend.title = `直近${recent.length}回と、その前の${previous.length}回を比較`;
     }
-    renderChart(history);
+    renderChart(practice);
   }
   async function init() {
     try { const response = await fetch('data/problems.json'); if (!response.ok) throw new Error('問題データを読み込めませんでした'); const data = await response.json(); state.problems = data.problems || []; }
@@ -503,18 +496,11 @@
     } catch (error) { console.error(error); }
     $('#start5-button').addEventListener('click', () => { state.count = 5; startSession(); });
     $('#start10-button').addEventListener('click', () => { state.count = 10; startSession(); }); $('#submit-answer').addEventListener('click', submitAnswer); $('#hint-button').addEventListener('click', showHint);
-    const helpModal = $('#help-modal');
-    const closeHelp = () => { helpModal.hidden = true; };
-    $('#help-button').addEventListener('click', () => { helpModal.hidden = false; $('#close-help-bottom').focus(); });
-    $('#close-help').addEventListener('click', closeHelp); $('#close-help-bottom').addEventListener('click', closeHelp);
-    helpModal.addEventListener('click', event => { if (event.target === helpModal) closeHelp(); });
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !$('#daily-record-modal').hidden) closeDailyRecords();
-      else if (event.key === 'Escape' && !helpModal.hidden) closeHelp();
-    });
+    $('#next-question').addEventListener('click',nextQuestion);
+    $('#daily-record-modal').addEventListener('cancel',event=>{event.preventDefault();closeDailyRecords();});
     $('#daily-record-close').addEventListener('click', closeDailyRecords);
     $('#daily-record-modal').addEventListener('click', event => { if (event.target === $('#daily-record-modal')) closeDailyRecords(); });
-    $('#reset-order').addEventListener('click', () => { state.order = state.order.sort((a,b)=>a-b); renderOrder(); });
+    $('#reset-order').addEventListener('click', () => { if(state.answered)return;state.order=[...state.initialOrder];renderOrder(false); });
     $('#same-again-button').addEventListener('click', () => startSession(state.questions)); $('#again-button').addEventListener('click', () => { state.count = 5; startSession(); }); $('#again10-button').addEventListener('click', () => { state.count = 10; startSession(); }); $('#result-daily-button').addEventListener('click', () => { const date = localDateKey(), question = getDailyQuestion(date); if (question && !getCareer().dailyCompletedDates.includes(date)) startSession([question], 'daily', date); else { setView('start'); renderDailyChallenge(); } }); $('#review-button').addEventListener('click', showReview);
     $('#daily-start-button').addEventListener('click', () => {
       const date = localDateKey(), question = getDailyQuestion(date);
@@ -537,7 +523,9 @@
         renderDailyChallenge(); renderCareer(); renderHistory(); renderAttendanceCalendar();
       }
     });
+    board=JunbanBoard.create({list:$('#sentence-list'),onChange:next=>state.order=next,isLocked:()=>state.answered||state.finished||navigation?.isOpen()});
     updateSetup(); renderCareer(); renderDailyChallenge(); renderHistory(); renderAttendanceCalendar();
+    navigation=createJunbanNavigation({pause:pauseClock,resume:resumeClock,home:resetHome,hasProgress:()=>!views.quiz.hidden&&!state.finished});
   }
   init();
 })();

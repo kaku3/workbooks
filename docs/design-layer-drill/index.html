@@ -23,6 +23,7 @@
   <meta name="twitter:image" content="https://kaku3.github.io/workbooks/design-layer-drill/assets/ogp.png">
   <link rel="icon" type="image/x-icon" href="../favicon.ico">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="records.css"><link rel="stylesheet" href="controls.css">
 <script data-goatcounter="https://kaku3.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
 </head>
@@ -40,13 +41,15 @@
       <p class="eyebrow">CLASSIFY THE SENTENCE</p><h1>なにげない文章を、<br>４つの箱に仕分ける。</h1>
       <img class="sorting-illustration" src="assets/sorting-desk.svg" width="640" height="220" alt="文章のカードを、要求・要件・外部仕様・詳細設計の4つの箱に仕分ける机の上のイラスト">
       <p class="start-description">要求・要件・外部仕様・詳細設計。1問ずつ分類し、理由を確かめながら進めます。</p>
-      <div class="start-options" aria-label="問題数を選んで挑戦を開始">
-        <button id="start5" class="primary">さらっと5問 <span>→</span></button>
-        <button id="start10" class="secondary">じっくり10問 <span>→</span></button>
+      <div class="start-options drill-start-actions" aria-label="問題数を選んで挑戦を開始">
+        <button id="start5" class="primary drill-button drill-button-start">さらっと5問 <span>→</span></button>
+        <button id="start10" class="secondary drill-button drill-button-secondary">じっくり10問 <span>→</span></button>
       </div>
-      <button id="dailyStart" class="daily-start" hidden>今日の1問に挑戦 →</button>
-      <p class="start-note" id="dailyStatus">正解を重ねてポイントをためよう。</p>
-      <button id="howtoOpen" class="text-button" type="button">このドリルについて・使い方</button>
+      <button id="howtoOpen" class="text-button drill-help-link" type="button">このドリルについて・使い方</button>
+      <section id="dailyChallenge" class="drill-daily" aria-labelledby="dailyTitle" hidden>
+        <div class="drill-daily-copy"><h2 id="dailyTitle" class="drill-daily-title">今日の1問</h2><p id="dailyStatus">今日だけの問題に挑戦できます。</p><small>要求・要件・外部仕様・詳細設計</small></div>
+        <button id="dailyStart" class="drill-button drill-button-daily" type="button" hidden>今日の1問に挑戦 →</button>
+      </section>
     </div>
     <div id="quizView" hidden>
       <div class="taskhead"><b id="qnum">QUESTION 01</b><span><small id="progressText">1 / 10 問</small>　<strong id="scoreText">正解 0</strong></span></div>
@@ -55,7 +58,7 @@
       <p class="operation-note">箱を押すか、カードをドラッグすると回答が確定します。</p>
       <div id="tray" class="tray"></div><div id="zones" class="zones"></div>
       <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
-      <div class="actions"><button id="skip" class="secondary">スキップして解説を見る</button><button id="next" class="primary" hidden>次の問題へ →</button></div>
+      <div class="actions"><button id="skip" class="secondary">スキップして解説を見る</button><button id="next" class="drill-button drill-button-primary primary" hidden>次の問題へ →</button></div>
     </div>
     <section id="resultView" class="result-view" hidden>
       <p class="eyebrow">SESSION COMPLETE</p><h2>おつかれさまでした。</h2>
@@ -63,9 +66,9 @@
       <div class="result-stats"><div><small>所要時間</small><strong id="resultTime">0:00</strong></div><div><small>平均解答時間</small><strong id="resultAverage">—</strong></div><div><small>正答率</small><strong id="resultAccuracy">0%</strong></div><div><small>獲得ポイント</small><strong id="resultPoints">0 pt</strong></div></div>
       <p class="timing-note">所要時間は解説を読む時間を含み、使い方・メニュー・記録の閲覧中は停止します。平均解答時間は、問題が出てから回答するまでの時間です。</p>
       <p id="resultMessage" class="result-message">繰り返すうちに、少しずつ見えてきます。</p>
-      <div class="result-actions result-actions-stack">
-        <button id="again" class="primary result-again">同じ問題でもう一度</button>
-        <div class="result-quick-actions"><button id="resultDaily" class="secondary" hidden>今日の1問</button><button id="result5" class="secondary">さらっと5問</button><button id="result10" class="secondary">じっくり10問</button></div>
+      <div class="result-actions result-actions-stack drill-result-actions">
+        <button id="again" class="drill-button drill-button-primary primary result-again">同じ問題でもう一度</button>
+        <div class="result-quick-actions"><button id="resultDaily" class="secondary drill-button drill-button-secondary" hidden>今日の1問</button><button id="result5" class="secondary drill-button drill-button-secondary">さらっと5問</button><button id="result10" class="secondary drill-button drill-button-secondary">じっくり10問</button></div>
         <div class="result-related-links">
           <a class="result-related-link" href="https://kaku3.github.io/workbooks/jyunban-drill/"><span class="related-mark">順</span><span>順番のセンス</span><span aria-hidden="true">↗</span></a>
           <a class="result-related-link organize-drill-link" href="https://kaku3.github.io/workbooks/organize-drill/"><span class="related-mark" aria-hidden="true">図</span><span>図で整理ドリル</span><span aria-hidden="true">↗</span></a>
@@ -87,7 +90,7 @@
 </dialog>
 <dialog id="recordsDialog" class="drill-dialog records-dialog" aria-labelledby="recordsDialogTitle">
   <div class="dialog-head"><h2 id="recordsDialogTitle" tabindex="-1">学習の記録</h2><button class="secondary" data-close="recordsDialog" type="button">閉じる</button></div>
-  <section id="recordsPanel" class="dialog-body" aria-labelledby="recordTitle">
+  <section id="recordsPanel" class="dialog-body records-layout" aria-labelledby="recordTitle">
     <h2 id="recordTitle">学習の記録</h2>
     <div class="continuity" id="continuity">
       <div><span class="eyebrow">YOUR PROGRESS</span><strong id="pointsTotal">0 pt</strong><small id="careerStage">はじめの一歩</small></div>
@@ -100,7 +103,7 @@
       <article class="record-card calendar-card">
         <div class="calendar-heading"><button id="monthPrev" aria-label="前の月">‹</button><h3 id="calendarMonth"></h3><button id="monthNext" aria-label="次の月">›</button></div>
         <div class="calendar-grid" id="calendarGrid" aria-label="学習カレンダー"></div>
-        <p class="calendar-note"><i></i> 挑戦した日</p><p id="calendarSummary" class="calendar-summary">挑戦した日がここに表示されます。</p>
+        <div class="calendar-footer"><span class="calendar-legend"><i></i> 回答した日</span></div><p id="calendarSummary" class="calendar-summary">挑戦した日がここに表示されます。</p>
       </article>
       <article class="record-card chart-card">
         <div class="chart-heading"><h3>最近の練習の正答率</h3><span>直近10回</span></div>

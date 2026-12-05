@@ -2,8 +2,13 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const root=path.dirname(fileURLToPath(import.meta.url));
-const files=['index.html','style.css','app.js','classification.js','navigation.js','howto.html','howto.js','data/problems.json','data/career.json','assets/ogp.png','assets/sorting-desk.svg'];
+const files=['controls.css','index.html','style.css','records.css','app.js','classification.js','navigation.js','howto.html','howto.js','data/problems.json','data/career.json','assets/ogp.png','assets/sorting-desk.svg'];
 const check=process.argv.includes('--check');
+const shared=await readFile(path.resolve(root,'../27_town/docs/drills/design-system/controls.css'));
+const localControls=path.join(root,'src','controls.css');
+if(check){if(!shared.equals(await readFile(localControls)))throw new Error('Shared controls differ from the design system');}
+else await writeFile(localControls,shared);
+
 for(const file of files){
   const source=await readFile(path.join(root,'src',file));
   const target=path.resolve(root,'../docs/design-layer-drill',file);
