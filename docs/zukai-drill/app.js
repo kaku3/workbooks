@@ -78,6 +78,9 @@ async function init() {
   }
 
   loadStateFromStorage();
+  if (Number.isInteger(state.resumeIndex)) {
+    refs.startFirstBtn.querySelector("span").textContent = "続きから再開 →";
+  }
 
   bindGlobalEvents();
   renderSidebar();
@@ -130,6 +133,7 @@ function bindGlobalEvents() {
 function openProblem(index, shouldScroll) {
   state.index = index;
   state.resumeIndex = index;
+  document.body.classList.add("exercise-started");
   refs.problemWrap.classList.remove("hidden");
   renderCurrentProblem();
   saveStateToStorage();
@@ -459,7 +463,9 @@ function renderReviewProblem(fragment, problem, progress) {
       }
       syncVisibility();
       if (progress.revealedReview) {
-        ui.reviewAnswerBlock.scrollIntoView({ behavior: "smooth", block: "start" });
+        ui.reviewAnswerBlock.tabIndex = -1;
+        ui.reviewAnswerBlock.focus({ preventScroll: true });
+        ui.reviewAnswerBlock.scrollIntoView({ behavior: "auto", block: "start" });
       }
       saveStateToStorage();
       renderSidebar();
@@ -477,7 +483,9 @@ function renderReviewProblem(fragment, problem, progress) {
       }
       syncVisibility();
       if (progress.revealedCreate) {
-        ui.createAnswerBlock.scrollIntoView({ behavior: "smooth", block: "start" });
+        ui.createAnswerBlock.tabIndex = -1;
+        ui.createAnswerBlock.focus({ preventScroll: true });
+        ui.createAnswerBlock.scrollIntoView({ behavior: "auto", block: "start" });
       }
       saveStateToStorage();
       renderSidebar();

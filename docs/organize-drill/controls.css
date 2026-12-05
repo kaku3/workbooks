@@ -1,4 +1,5 @@
-/* Canonical controls for drills 22 and 23. Generated copies are built per drill. */
+/* Canonical controls for drills. Generated copies are built per drill. */
+.drill-button{box-sizing:border-box}
 .drill-start-actions{display:flex;flex-direction:row;justify-content:center;align-items:stretch;gap:12px;margin:28px auto 16px;max-width:520px}
 .drill-button,:is(#start3,#start5,#start10,#start5-button,#start10-button).drill-button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:12px 20px;border:1px solid transparent;border-radius:999px;box-shadow:none;font:700 13px/1.5 system-ui,sans-serif;text-decoration:none;cursor:pointer;letter-spacing:normal;transition:background .15s,transform .15s}
 .drill-start-actions>.drill-button{flex:1;min-width:0;width:auto}

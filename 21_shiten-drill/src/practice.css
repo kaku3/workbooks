@@ -1,0 +1,56 @@
+/* Perspective drill: one prompt, one task, then compare the two viewpoints. */
+body[data-drill=shiten] .hero-card{padding:20px 28px;margin-bottom:18px}
+body[data-drill=shiten] .hero-card h1{font-size:30px}
+body[data-drill=shiten] .hero-board{height:195px}
+body[data-drill=shiten].practice-started .hero-card{display:none}
+body[data-drill=shiten] .progress-strip{margin-bottom:18px}
+body[data-drill=shiten] .challenge-section{max-width:960px;margin:0 auto 20px}
+body[data-drill=shiten] .mode-switch{background:#e7e8da;margin-bottom:18px}
+body[data-drill=shiten] .mode-tab{min-height:48px;font-size:14px}
+body[data-drill=shiten] .cl-mini-label{font-size:14px;letter-spacing:0;color:#355441}
+body[data-drill=shiten] .cl-card-topline{margin-bottom:20px}
+body[data-drill=shiten] .cl-question{font:700 20px/1.6 system-ui,sans-serif;margin:0 0 20px;color:#26333a}
+body[data-drill=shiten] .question-carousel .challenge-card{scroll-margin-top:18px;border-radius:18px}
+body[data-drill=shiten] .cl-sentences{display:grid;gap:12px}
+body[data-drill=shiten] .cl-sentence{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:64px;padding:14px 16px;transition:transform .15s,background .15s;border:1px solid #d8d5c8;box-shadow:0 3px 0 #ebe7da;font:500 16px/1.8 system-ui,sans-serif}
+body[data-drill=shiten] .cl-sentence:hover{transform:translateY(-2px);border-color:#829b7a;background:#f1f5e9}
+body[data-drill=shiten] .cl-sentence .sentence-num{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;font-size:13px}
+body[data-drill=shiten] .cl-sentence .sentence-mark{color:#617364;font-size:11px;letter-spacing:0;min-width:0}
+body[data-drill=shiten] .sentence-mark svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle;margin-right:4px}
+body[data-drill=shiten] .cl-sentence.correct{border-color:#79a389;background:#e7f0e4;box-shadow:inset 4px 0 #568168}
+body[data-drill=shiten] .cl-sentence.wrong{border-color:#c38b73;background:#fae9e0;box-shadow:inset 4px 0 #b5664c}
+body[data-drill=shiten] .cl-sentence.selected{outline:2px solid currentColor;outline-offset:2px}
+.perspective-caption{display:flex;align-items:center;gap:10px;font:700 15px/1.6 system-ui,sans-serif;color:#355441;margin:4px 0 10px}
+.perspective-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;background:#e9eddf;border-radius:12px;border:1px solid #cdd5c1}
+.perspective-icon svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body[data-drill=shiten] .given-wrap.perspective-source{border:1px solid #d8d5c8;border-radius:4px 16px 16px;padding:16px 18px;background:#f3f1e8;margin:0 0 12px}
+body[data-drill=shiten] .given{font:500 17px/1.9 system-ui,sans-serif;margin:0}
+.task-premise{font-size:13px;color:#627060;margin:8px 0 20px}.task-premise summary{min-height:36px;cursor:pointer}.task-premise p{margin:0 0 12px;line-height:1.8}
+body[data-drill=shiten] #answerInput{min-height:110px;border:1px solid #b8c9b5;border-radius:16px 4px 16px 16px;padding:16px;background:#fffdf8;font-size:16px}
+body[data-drill=shiten] #answerInput:focus{border-color:#507e78;box-shadow:0 0 0 3px #507e7822}
+body[data-drill=shiten] .guide-quiet{font-size:12px;margin:10px 0;color:#65737a}
+body[data-drill=shiten] .answer.open{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;margin-top:20px}
+body[data-drill=shiten] .answer-block+.answer-block{margin:0}
+body[data-drill=shiten] .answer-explain{grid-column:1/-1;font-size:14px}
+body[data-drill=shiten] #yourWrite[hidden]+.answer-example{grid-column:1/-1}
+body[data-drill=shiten] .answer .model,.your-answer p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font-size:15px}
+body[data-drill=shiten] .answer .label{font-size:12px;letter-spacing:0;color:#355441;background:#edf1e6}
+body[data-drill=shiten] .cl-explain{background:transparent;border:0;padding:0;margin-top:18px}
+body[data-drill=shiten] .before-after{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+body[data-drill=shiten] .before-after .after:before{display:none}
+body[data-drill=shiten] .before-after .before,body[data-drill=shiten] .before-after .after{margin:0;padding:16px;border-radius:12px;border:1px solid #d7decd;background:#fffdf8}
+body[data-drill=shiten] .before-after span{font-size:12px;letter-spacing:0;color:#476b54}
+body[data-drill=shiten] .before-after p{font-size:15px;line-height:1.9;margin:8px 0 0}
+.chosen-sentence{padding:10px 14px;margin-bottom:12px;background:#fae9e0;border-radius:10px;font-size:14px;line-height:1.8}
+#classifyWhy{margin-top:14px;font-size:14px}#classifyWhy summary,.answer-explain summary{cursor:pointer;min-height:32px;line-height:2}
+body[data-drill=shiten] .question-carousel .side-question-next.awaiting-answer{background:transparent!important;color:#65737a!important;border-color:#b7c8bd!important}
+body[data-drill=shiten] details.list-section{max-width:960px;margin:0 auto 24px;padding:18px 22px}
+body[data-drill=shiten] details.list-section:before,body[data-drill=shiten] details.list-section:after{display:none}
+body[data-drill=shiten] .question-carousel .side-q-label{display:inline}
+details.list-section>summary{font-weight:700;min-height:32px;cursor:pointer}#listModeLabel{font-weight:400;font-size:13px;color:#65737a;margin-left:12px}
+body[data-drill=shiten] .question-list{margin-top:18px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.review-card[aria-current=true]{outline:2px solid #507e78;outline-offset:2px}
+.perspective-enter{animation:perspective-arrive .2s ease-out}
+@keyframes perspective-arrive{from{opacity:.7;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){body[data-drill=shiten] .mode-switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}body[data-drill=shiten] .mode-tab{padding:8px 3px;font-size:13px}body[data-drill=shiten] .cl-question{font-size:18px}body[data-drill=shiten] .cl-sentence{grid-template-columns:26px minmax(0,1fr);gap:9px;padding:12px;font-size:15px}body[data-drill=shiten] .cl-sentence .sentence-mark{grid-column:2;justify-self:start}body[data-drill=shiten] .before-after,body[data-drill=shiten] .answer.open{grid-template-columns:1fr}body[data-drill=shiten] .given{font-size:16px}body[data-drill=shiten] .question-list{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-drill=shiten] .hero-card h1{font-size:26px}}
+@media(prefers-reduced-motion:reduce){.perspective-enter{animation:none}body[data-drill=shiten] .cl-sentence{transition:none}}

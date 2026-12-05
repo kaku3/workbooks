@@ -29,8 +29,10 @@
   <link rel="stylesheet" href="./styles.css" />
 <script data-goatcounter="https://kaku3.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
+<link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="guide.css">
 </head>
-<body>
+<body data-drill="zukai">
+<div id="drillNavigation"></div>
   <div class="bg-shape bg-shape-a" aria-hidden="true"></div>
   <div class="bg-shape bg-shape-b" aria-hidden="true"></div>
 
@@ -53,17 +55,14 @@
       <section id="landing-panel" class="panel panel-intro">
         <div class="intro-layout">
           <section class="intro-copy">
-
-<h2>考えて説明しているはずなのに…</h2>
-<p>自分では分かっているのに、うまく説明できない。説明するより、自分で作ったほうが早い。そんなことはありませんか?</p>
-<p>でも、判断をしてもらったり、合意をもらったりするときは、そうもいきません。相手が知りたいのは、あなたの頭の中のすべてではなく、<strong>何を決めるのか、そのために何が要るのかです</strong>。自分が分かっていることをそのまま出すのではなく、相手が決められる順番に組み直す必要があります。</p>
-<p>図なら、描きながら「この順番で通じるか」「どこが抜けているか」を確かめられます。やっていくうちに、自分の理解も固まります。</p>
-
+<h2>図を見直し、伝わる形に。</h2>
+<p>AIの図をレビューし、主題を選んで概要と図を組み直します。</p>
             <div class="intro-action">
-              <button id="start-first-btn" type="button" class="primary button-with-icon">
+              <button id="start-first-btn" type="button" class="drill-button drill-button-primary button-with-icon">
                 <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h10l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M15 3.5V8h4M8 12h8M8 16h5"/></svg>
                 <span>はじめる</span>
               </button>
+              <a href="howto.html" class="guide-link" data-guide-open>このドリルについて・使い方</a>
             </div>
           </section>
 
@@ -118,7 +117,7 @@
         <section class="review-subsection">
           <h3 class="step-title">分かりづらいと感じる点</h3>
           <p id="findings-hint" class="hint"></p>
-          <textarea id="findings-input" rows="4"></textarea>
+          <textarea id="findings-input" rows="4" aria-label="分かりづらいと感じる点"></textarea>
         </section>
 
         <section class="review-subsection">
@@ -178,7 +177,7 @@
           <p class="materials-label">主題として選んだもの</p>
           <ul id="copy-materials-list" class="chips"></ul>
         </div>
-        <textarea id="copy-input" rows="3"></textarea>
+        <textarea id="copy-input" rows="3" aria-label="図を説明する概要文"></textarea>
       </section>
 
       <div class="answer-cta-wrap review-cta">
@@ -230,5 +229,6 @@
   </template>
 
   <script src="./app.js" defer></script>
+<script src="guide-navigation.js" defer></script>
 </body>
 </html>

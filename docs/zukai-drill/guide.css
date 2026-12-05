@@ -1,0 +1,88 @@
+/* Shared page shell for the self-paced shiten/zukai drills. */
+:root{--guide-paper:#faf7ef;--guide-ink:#283b35;--guide-green:#365747;--guide-line:#d8d1c1}
+html{scroll-padding-top:88px}body{background:var(--guide-paper);color:var(--guide-ink)}
+[hidden]{display:none!important}
+.guide-topbar{position:relative;z-index:35;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1180px;margin:auto;padding:14px 24px;border-bottom:1px solid var(--guide-line);font:700 15px/1.5 system-ui,sans-serif}
+.guide-topbar a{color:var(--guide-green);text-decoration:none}.guide-topbar button,.guide-dialog button{font:inherit}
+.guide-menu-button,.guide-close{border:1px solid #ccd5c8;border-radius:12px;background:#eef1e8;color:var(--guide-green);min-height:44px;padding:10px 16px;cursor:pointer}
+.guide-link{display:inline-flex;align-items:center;min-height:44px;color:var(--guide-green);text-decoration:underline;text-underline-offset:4px;font:500 14px/1.6 system-ui,sans-serif}
+.guide-dialog{padding:0;border:1px solid var(--guide-line);border-radius:18px;background:var(--guide-paper);color:var(--guide-ink);box-shadow:0 24px 70px #172d3433;max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px)}
+.guide-dialog::backdrop{background:#24343c99;backdrop-filter:blur(5px)}
+.guide-dialog[open]{display:flex;flex-direction:column}.guide-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;border-bottom:1px solid var(--guide-line);flex:none}
+.guide-dialog-head h2{font:700 15px/1.6 system-ui,sans-serif;margin:0}.guide-howto-dialog{width:900px;height:calc(100dvh - 64px)}
+.guide-howto-dialog iframe{width:100%;flex:1;min-height:0;border:0;background:var(--guide-paper)}
+.guide-fallback{padding:24px;line-height:1.8}.guide-menu-dialog{width:380px}.guide-menu-items{display:grid;gap:8px;padding:20px}.guide-menu-items>*{text-align:left;display:block;padding:12px;min-height:44px;border:1px solid var(--guide-line);border-radius:10px;background:#fffdf6;color:var(--guide-green);text-decoration:none;cursor:pointer}
+body:has(.guide-dialog[open]){overflow:hidden}
+:focus-visible{outline:3px solid #9b742e;outline-offset:4px}
+.guide-page{margin:0;font:16px/1.9 system-ui,sans-serif;background:var(--guide-paper);color:var(--guide-ink)}
+.guide-content{max-width:800px;margin:auto;padding:42px 32px 56px}.guide-content h1,.guide-content h2{font-family:Georgia,'Yu Mincho',serif;line-height:1.6;letter-spacing:.025em}.guide-content h1{font-size:clamp(26px,4vw,38px);margin:8px 0 20px}.guide-content h2{font-size:23px;margin:8px 0 16px}.guide-content h3{font-size:16px;margin:16px 0 6px}.guide-content p{margin:12px 0}.guide-content section+section{border-top:1px solid var(--guide-line);margin-top:32px;padding-top:24px}.guide-content .eyebrow{font-size:12px;letter-spacing:.15em;color:#527362}.guide-example{padding:20px;border:1px solid var(--guide-line);border-radius:14px;background:#f1ede2}.guide-choices{display:grid;gap:10px;margin:16px 0}.guide-choice{padding:14px 16px;border:1px solid #bfcbbd;border-radius:12px;background:#fffdf6;color:var(--guide-ink);font:inherit;text-align:left;cursor:pointer}.guide-choice:disabled{opacity:1;cursor:default}.guide-choice[aria-pressed=true]{border:2px solid var(--guide-green);background:#e5eee2}
+.guide-feedback{margin:16px 0;padding:16px;border-left:4px solid var(--guide-green);background:#e7eee2}.guide-feedback.wrong{border-color:#b85138;background:#f9e6de}.guide-feedback h3{margin:0 0 6px}.guide-feedback p{margin:6px 0}.guide-flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0}.guide-flow span{border:1px solid #b7c6b0;border-radius:8px;padding:8px 12px;background:#fffdf5}.guide-flow .guide-extra{border-style:dashed;background:#f5dfd2}.guide-quiet{font-size:13px;color:#617367}.guide-example textarea{display:block;width:100%;box-sizing:border-box;min-height:85px;border:1px solid #bbc8b6;border-radius:10px;padding:12px;background:#fffdf6;color:inherit;font:inherit}.guide-example label{display:block}.guide-example-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.guide-page.is-embedded>.guide-topbar,.guide-page.is-embedded>.guide-footer{display:none}.guide-footer{max-width:800px;margin:auto;padding:0 32px 32px}
+.guide-page [data-guide-start]{min-width:160px;min-height:48px;white-space:nowrap}
+/* Keep the existing exercises, but reduce their landing-page decoration. */
+body[data-drill=shiten] .site-bg{background:var(--guide-paper);min-height:100vh}
+body[data-drill=shiten] .topbar{display:none}
+body[data-drill=shiten] .page-shell{padding-top:24px}
+body[data-drill=shiten] .hero-card{background:#f0eadc;color:var(--guide-ink);border:1px solid var(--guide-line);box-shadow:none;padding:24px 30px;gap:24px;margin-bottom:24px}
+body[data-drill=shiten] .hero-card h1{color:var(--guide-ink);font-family:Georgia,'Yu Mincho',serif;font-size:clamp(26px,4vw,38px)}
+body[data-drill=shiten] .hero-card h1 em{color:var(--guide-green)}
+body[data-drill=shiten] .hero-board{height:220px;transform:none;box-shadow:0 8px 20px #243c3218}
+body[data-drill=shiten] .hero-card{min-height:0;grid-template-columns:1.4fr 1fr}
+body[data-drill=shiten] .hero-card h1 em{display:block;font-size:.82em;margin-top:8px;line-height:1.5}
+body[data-drill=shiten] .hero-card .lead{color:#526254;font-size:14px;margin:12px 0}
+body[data-drill=shiten] .progress-strip{position:static;box-shadow:none;border:1px solid var(--guide-line);border-radius:14px;margin-bottom:24px}
+body[data-drill=shiten] .mode-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:#ececdf}
+body[data-drill=shiten] .mode-tab{white-space:normal;height:auto;min-height:52px;line-height:1.6;padding:10px;font-size:13px}
+body[data-drill=shiten] .mode-tab.active{color:var(--guide-green);background:#fffdf5}
+body[data-drill=shiten] .challenge-section,body[data-drill=shiten] .list-section{box-shadow:none;border-color:var(--guide-line);background:#fffdf7}
+body[data-drill=shiten] .btn.primary,body[data-drill=shiten] .btn.next{background:var(--guide-green);border-radius:999px;min-height:44px;box-shadow:none}
+body[data-drill=shiten] .cl-answer-status{scroll-margin-top:24px}
+body[data-drill=shiten] button.side-question{font:inherit;text-align:left;color:inherit;cursor:pointer}
+/* Match the other drills' quiet progress, task header and explicit navigation. */
+body[data-drill=shiten]{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;--ink:#26333a;--sub:#65737a;--navy-2:#355441;--line:#ded8c9;--blue-soft:#e7eee6;--yellow:#c6a15b}
+body[data-drill=shiten] .progress-strip{padding:16px 20px;background:#f3eee3;gap:20px}
+body[data-drill=shiten] .progress-label span{font-size:12px;letter-spacing:0;color:#65737a}
+body[data-drill=shiten] .progress-label strong{font-size:12px;color:#476b54}
+body[data-drill=shiten] .progress-track{height:6px;background:#e3ddcf}
+body[data-drill=shiten] .progress-fill{background:#507e78}
+body[data-drill=shiten] .progress-score strong{font-size:22px;color:#355441}
+body[data-drill=shiten] .challenge-section{background:#f3eee3;padding:24px}
+body[data-drill=shiten] .challenge-section:before{display:none}
+body[data-drill=shiten] .section-kicker,body[data-drill=shiten] .question-type,body[data-drill=shiten] .difficulty-row{display:none}
+body[data-drill=shiten] .mode-switch{margin:0 0 20px}
+body[data-drill=shiten] .challenge-head h2{font-size:20px;line-height:1.6;color:#26333a}
+body[data-drill=shiten] .challenge-intro{background:transparent;border:0;padding:0;margin:0 0 20px;font-size:14px;color:#65737a}
+body[data-drill=shiten] .challenge-intro strong{color:#355441}
+body[data-drill=shiten] .question-carousel{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0;max-width:800px;margin:0 auto}
+body[data-drill=shiten] .question-carousel .challenge-card{grid-column:1/-1;grid-row:1;width:100%;max-width:none;margin:0;background:#fffdf8;border:1px solid #ded8c9;box-shadow:none;padding:24px}
+body[data-drill=shiten] .question-carousel button.side-question{position:static;min-height:48px;width:auto;max-width:100%;margin:0;padding:12px 20px;display:inline-flex;align-items:center;justify-content:center;gap:8px;opacity:1;transform:none;border:1px solid #b7c8bd;border-radius:999px;box-shadow:none;background:transparent;color:#29352f;pointer-events:auto;font:700 13px/1.5 system-ui,sans-serif}
+body[data-drill=shiten] .question-carousel .side-question-prev{grid-column:1;grid-row:2;justify-self:start}
+body[data-drill=shiten] .question-carousel .side-question-next{grid-column:2;grid-row:2;justify-self:end;background:#355441!important;border-color:#355441!important;color:#fffdf8!important}
+body[data-drill=shiten] .side-question strong{display:none}
+body[data-drill=shiten] .side-q-label{color:inherit;font:inherit;letter-spacing:0}
+body[data-drill=shiten] .cl-card-topline{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 16px}
+body[data-drill=shiten] .cl-mini-label{font:700 11px/1.6 system-ui,sans-serif;letter-spacing:.12em;color:#507e78}
+body[data-drill=shiten] .cl-progress-dots{color:#65737a;font:400 13px/1.6 system-ui,sans-serif;gap:6px}
+body[data-drill=shiten] .cl-progress-dots .progress-current,body[data-drill=shiten] .cl-progress-dots .progress-slash{font:inherit;color:inherit}
+body[data-drill=shiten] .cl-sentence{background:#fffdf8;border-color:#d9d5c9;border-radius:12px;color:#26333a}
+body[data-drill=shiten] .cl-sentence .sentence-num{background:#edf0e6;color:#476b54}
+body[data-drill=shiten] .cl-explain,body[data-drill=shiten] .answer{background:#e7eee6;border-color:#cbd8c7;color:#26333a}
+body[data-drill=shiten] .before-after .before,body[data-drill=shiten] .before-after .after,body[data-drill=shiten] .answer-block{background:#fffdf8;border-color:#d8dfcf}
+body[data-drill=shiten] .cl-answer-status{padding:18px;align-items:center;gap:16px;font-size:14px}
+body[data-drill=shiten] .cl-answer-status strong{font-size:18px;display:block}
+body[data-drill=shiten] .cl-answer-status span{font-weight:400;display:block}
+.shiten-outcome-icon{flex:0 0 56px;display:grid;place-items:center;width:56px;height:56px;background:#fffdf8;border-radius:50%}.shiten-outcome-icon svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:3}
+@media(max-width:600px){body[data-drill=shiten] .challenge-section{padding:16px}body[data-drill=shiten] .question-carousel .challenge-card{padding:18px}body[data-drill=shiten] .question-carousel button.side-question{padding:12px;font-size:12px}body[data-drill=shiten] .cl-answer-status{padding:12px;gap:10px}body[data-drill=shiten] .cl-answer-status strong{font-size:16px}}
+body[data-drill=zukai] .hero{padding:22px 0 0;background:none}
+body[data-drill=zukai] .hero h1{font-size:clamp(26px,4vw,36px);color:var(--guide-ink);margin:8px 0}
+body[data-drill=zukai] .hero .lead{font-size:15px;margin:8px 0}
+body[data-drill=zukai] .bg-shape{display:none}
+body[data-drill=zukai] .panel{border-color:var(--guide-line);box-shadow:none;background:#fffdf7}
+body[data-drill=zukai] .panel-intro{padding:24px}
+body[data-drill=zukai] .intro-visual img{max-height:210px;object-fit:contain}
+body[data-drill=zukai] .intro-copy h2{font-size:24px;margin:0 0 12px}
+body[data-drill=zukai] .intro-action{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+body[data-drill=zukai] button.primary{background:var(--guide-green);color:#fff;border-radius:999px;min-height:44px;box-shadow:none}
+body[data-drill=zukai].exercise-started .hero,body[data-drill=zukai].exercise-started #landing-panel{display:none}
+@media(max-width:600px){.guide-topbar{padding:10px 16px}.guide-dialog{max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);border-radius:12px}.guide-howto-dialog{height:calc(100dvh - 16px);width:calc(100vw - 12px)}.guide-dialog-head{padding:10px 12px;gap:8px}.guide-content{padding:24px 18px 36px}.guide-content h2{font-size:21px}.guide-example{padding:14px}.guide-flow{gap:6px}.guide-flow span{padding:6px 8px}.guide-footer{padding:0 18px 24px}body[data-drill=shiten] .hero-card{padding:22px 18px;grid-template-columns:1fr}body[data-drill=shiten] .hero-board{display:none}body[data-drill=shiten] .mode-switch{grid-template-columns:1fr}body[data-drill=shiten] .mode-tab{min-height:44px;font-size:14px}body[data-drill=zukai] .panel-intro{padding:18px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}

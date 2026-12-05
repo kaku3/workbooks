@@ -17,28 +17,17 @@
   <link rel="stylesheet" href="style.css">
 <script data-goatcounter="https://kaku3.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
+<link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="guide.css"><link rel="stylesheet" href="practice.css">
 </head>
-<body>
+<body data-drill="shiten">
+<div id="drillNavigation"></div>
   <div class="site-bg">
-    <header class="topbar">
-      <a class="brand" href="./" aria-label="視点ドリル トップ">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>視点ドリル</span>
-      </a>
-      <div class="topbar-note">SPEC WRITING MINI DRILL</div>
-    </header>
-
-    <main class="wrap page-shell">
+<main class="wrap page-shell">
       <section class="hero-card">
         <div class="hero-copy">
-          <div class="eyebrow">仕様の「向き」を見抜く、反復ドリル。</div>
-          <h1>その仕様書、<em>どっちを向いていますか？</em></h1>
-          <p class="lead">概要の中に、ひとつだけ向きの違う文章が混ざると、急に読みづらくなる。見つけて、直して、「あ、なるほど」を積み重ねよう。</p>
-          <div class="hero-pills">
-            <span>🖥 システム目線</span>
-            <span>👤 ユーザー目線</span>
-            <span>↔ 向きを見抜く</span><span>✎ 書き換える</span>
-          </div>
+<h1>その仕様書、<em>どっちを向いていますか？</em></h1>
+          <p class="lead">文章の視点を見分けて、読み手に合わせて書き換える。</p>
+<a href="howto.html" class="guide-link" data-guide-open>このドリルについて・使い方</a>
         </div>
         <div class="hero-board" aria-hidden="true">
           <div class="board-note note-a"></div><div class="board-note note-b"></div>
@@ -52,8 +41,8 @@
 
       <section class="progress-strip" aria-label="進捗">
         <div class="progress-main">
-          <div class="progress-label"><span>YOUR PROGRESS</span><strong id="sidebarStatus">未着手</strong></div>
-          <div class="progress-track"><div class="progress-fill" id="overallFill"></div></div>
+          <div class="progress-label"><span>学習の進み具合</span><strong id="sidebarStatus">未着手</strong></div>
+          <div class="progress-track" id="overallProgress" role="progressbar" aria-label="学習全体の完了数" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><div class="progress-fill" id="overallFill"></div></div>
         </div>
         <div class="progress-score"><strong id="sidebarSolved">0</strong><span>/ <span id="sidebarTotal">60</span></span></div>
       </section>
@@ -61,37 +50,31 @@
       <section class="challenge-section" id="challenge">
         <div class="section-kicker"><span>CHALLENGE</span><span class="kicker-dot"></span></div>
         <div class="mode-switch" role="tablist" aria-label="問題モード">
-          <button type="button" class="mode-tab active" id="listClassifyTab" data-list-tab="classify" role="tab" aria-selected="true">視点を見分ける</button>
-          <button type="button" class="mode-tab" id="listSys2UsrTab" data-list-tab="sys2usr" role="tab" aria-selected="false">ユーザー視点に書き換える</button>
-          <button type="button" class="mode-tab" id="listUsr2SysTab" data-list-tab="usr2sys" role="tab" aria-selected="false">システム視点に書き換える</button>
+          <button type="button" class="mode-tab active" id="listClassifyTab" data-list-tab="classify" role="tab" aria-selected="true">見分ける</button>
+          <button type="button" class="mode-tab" id="listSys2UsrTab" data-list-tab="sys2usr" role="tab" aria-selected="false">利用者へ</button>
+          <button type="button" class="mode-tab" id="listUsr2SysTab" data-list-tab="usr2sys" role="tab" aria-selected="false">システムへ</button>
         </div>
-        <div class="challenge-intro" id="challengeIntro">
-          <strong>まずは分類から。</strong> 仕様を「システム目線」と「ユーザー目線」に分けると、文章の構造が見えやすくなります。
-        </div>
-
-        <div id="writeChallenge" class="challenge-panel">
-          <div class="challenge-head">
-            <div><span class="question-type">VIEW SWITCH</span><h2 id="writeTitle">システム視点の文章を、ユーザー視点の文章に書き換えよう</h2></div>
-            <span id="writeLevel" class="level-badge lv1">入門</span>
-          </div>
-          <div class="write-carousel question-carousel" id="writeCarousel">
-            <div class="side-question side-question-prev" id="wrPrevPreview" aria-hidden="true">
+<div id="writeChallenge" class="challenge-panel">
+<div class="write-carousel question-carousel" id="writeCarousel">
+            <button type="button" class="side-question side-question-prev" id="wrPrevPreview">
               <span class="side-q-label">← 前の問題</span><strong id="wrPrevPreviewNum"></strong>
-            </div>
+            </button>
             <div class="challenge-card card write-card" id="writeCard">
-            <div class="cl-card-topline"><span class="cl-mini-label">VIEW SWITCH</span><span class="cl-progress-dots" id="wrProgressDots" aria-hidden="true"></span></div>
-            <div class="challenge-direction" id="qtag">システム視点 → ユーザー視点</div>
-            <div class="given-wrap"><p class="given" id="given"></p></div>
+            <div class="cl-card-topline"><span class="cl-mini-label"></span><span class="cl-progress-dots" id="wrProgressDots"></span></div>
+            <div class="perspective-caption" id="qtag"></div>
+            <div class="given-wrap perspective-source"><p class="given" id="given"></p></div><details class="task-premise"><summary>この場面の前提</summary><p id="writePremise"></p></details>
+            <label class="perspective-caption" id="writePrompt" for="answerInput"></label>
             <textarea id="answerInput" placeholder="まず自分の言葉で書いてみよう…"></textarea>
-            <div class="card-actions"><button class="btn primary" id="checkBtn" type="button">答えを見る <span>→</span></button></div>
+            <p class="guide-quiet">書き換えは自動採点しません。解答例と見比べて確かめましょう。</p>
+            <div class="card-actions"><button class="drill-button drill-button-primary" id="checkBtn" type="button">解答例を見る →</button></div>
             <div class="answer" id="answerBox">
-              <div class="answer-block answer-example"><span class="label">解答例</span><p class="model" id="modelAnswer"></p></div>
-              <div class="answer-block answer-explain"><span class="label">POINT</span><p class="tip" id="tip"></p></div>
+              <div class="answer-block your-answer" id="yourWrite" hidden><span class="label">あなたの文章</span><p id="yourWriteText"></p></div><div class="answer-block answer-example"><span class="label">解答例</span><p class="model" id="modelAnswer"></p></div>
+              <details class="answer-block answer-explain"><summary>なぜこう書き換える？</summary><p class="tip" id="tip"></p></details>
             </div>
             </div>
-            <div class="side-question side-question-next" id="wrNextPreview" aria-hidden="true">
+            <button type="button" class="side-question side-question-next" id="wrNextPreview">
               <span class="side-q-label">次の問題 →</span><strong id="wrNextPreviewNum"></strong>
-            </div>
+            </button>
           </div>
           <div class="section-complete-nav" id="writeCompleteNav" hidden>
             <button type="button" class="next-section-link" id="toUsr2SysFromSys2Usr">次の向きへ →</button>
@@ -100,33 +83,28 @@
         </div>
 
         <div id="classifyChallenge" class="challenge-panel">
-          <div class="challenge-head">
-            <div><span class="question-type">FIND THE DIRECTION</span><h2>概要の中で、向きが違う文章を探そう</h2></div>
-            <span id="clLevel" class="level-badge lv1">入門</span>
-          </div>
-          <div class="difficulty-row"><span>難易度</span><span class="difficulty-note">まずは「違和感」を見つけるだけ。</span></div>
           <div class="question-carousel" id="classifyCarousel">
-            <div class="side-question side-question-prev" id="clPrevPreview" aria-hidden="true">
+            <button type="button" class="side-question side-question-prev" id="clPrevPreview">
               <span class="side-q-label">← 前の問題</span><strong id="clPrevPreviewNum"></strong>
-            </div>
+            </button>
             <div class="challenge-card cl-card" id="clCard">
-              <div class="cl-card-topline"><span class="cl-mini-label">FIND THE DIRECTION</span><span class="cl-progress-dots" id="clProgressDots" aria-hidden="true"></span></div>
-              <div class="cl-question"><strong>この概要には、3つの文章があります。</strong><br><span>そのうち1つだけ、システム側から書かれています。</span><em>システム視点なのは、どれ？</em></div>
+              <div class="cl-card-topline"><span class="cl-mini-label"></span><span class="cl-progress-dots" id="clProgressDots"></span></div>
+              <h2 class="cl-question perspective-caption" id="classifyPrompt">利用者の説明に混ざった、内部処理はどれ？</h2>
               <div class="cl-sentences" id="clSentences"></div>
-              <div class="cl-answer-status" id="clAnswerStatus" hidden></div>
+              <div class="cl-answer-status" id="clAnswerStatus" role="status" hidden></div>
               <div class="cl-explain" id="clExplain">
-                <div class="explain-heading">解説</div>
+                <div id="chosenSentence" class="chosen-sentence" hidden></div>
                 <div class="before-after" id="clBeforeAfter">
-                  <div class="before"><span>BEFORE</span><p id="clBefore"></p></div>
+                  <div class="before"><span>システムの説明</span><p id="clBefore"></p></div>
                   <div class="ba-arrow">→</div>
-                  <div class="after"><span>AFTER</span><p id="clAfter"></p></div>
+                  <div class="after"><span>利用者に伝えるなら</span><p id="clAfter"></p></div>
                 </div>
-                <p id="clExplainText"></p>
+                <details id="classifyWhy"><summary>なぜ？</summary><p id="clExplainText"></p></details>
               </div>
             </div>
-            <div class="side-question side-question-next" id="clNextPreview" aria-hidden="true">
+            <button type="button" class="side-question side-question-next" id="clNextPreview">
               <span class="side-q-label">次の問題 →</span><strong id="clNextPreviewNum"></strong>
-            </div>
+            </button>
           </div>
           <div class="section-complete-nav" id="classifyCompleteNav" hidden>
             <button type="button" class="next-section-link" id="toSys2UsrFromClassify">ユーザー視点に書き換える →</button>
@@ -134,31 +112,9 @@
         </div>
       </section>
 
-      <section id="all" class="list-section">
-        <div class="section-heading-row"><div><div class="section-kicker"><span>QUESTIONS</span><span class="kicker-dot"></span></div><h2>問題一覧</h2></div><p>気になる問題から、いつでも復習できます。</p></div>
-        <div id="allList" class="question-list" aria-live="polite"></div>
-      </section>
-
-      <section class="why-section" id="why">
-        <div class="section-kicker"><span>WHY THIS DRILL?</span><span class="kicker-dot"></span></div>
-        <h2>「向き」が揃うと、なぜ読みやすい？</h2>
-        <p class="why-lead"><strong>機能仕様書は、システムがどのように振る舞うかを定義する文書です。</strong> だから概要では、システムの振る舞いを中心に文章の向きを揃えておくと、読み手が「これは誰の操作で、システムが何をするのか」を頭の中で翻訳し直さずに追えます。ユーザーが見える結果を書く場合も、同じ流れの中で役割を揃えておくと、仕様の全体像がつかみやすくなります。</p>
-        <div class="why-grid">
-          <div><span class="why-icon sys-icon">🖥</span><strong>システム目線</strong><p>何を処理するか、どんな制約があるか。実装者が追える具体的な仕様。</p></div>
-          <div><span class="why-icon usr-icon">👤</span><strong>ユーザー目線</strong><p>何をすると、何が起きるか。利用者が体験する結果を中心にした説明。</p></div>
-          <div><span class="why-icon mix-icon">↔</span><strong>視点を切り替える</strong><p>概要の中で視点が混ざると、読み手は頭の中で翻訳し直す必要があります。向きを揃えると、流れがそのまま入ってきます。</p></div>
-        </div>
-      </section>
-
-      <section id="tips" class="tips-section">
-        <div class="section-kicker"><span>QUICK TIPS</span><span class="kicker-dot"></span></div>
-        <h2>迷ったら、この3つを見る。</h2>
-        <div class="tip-grid">
-          <div><b>01</b><strong>主語を見る</strong><p>「システムは」「処理は」ならシステム目線。「ユーザーは」「画面には」ならユーザー目線。</p></div>
-          <div><b>02</b><strong>読み手を見る</strong><p>実装者・テストが読む機能仕様はシステム寄り。UIや受け入れ条件はユーザー寄り。</p></div>
-          <div><b>03</b><strong>結果に翻訳する</strong><p>内部処理をそのまま書くのではなく、ユーザーにとって何が起きるかに置き換える。</p></div>
-        </div>
-      </section>
+      <details id="all" class="list-section"><summary>問題一覧・進捗 <span id="listModeLabel">見分ける</span></summary>
+<div id="allList" class="question-list" aria-live="polite"></div>
+      </details>
 
       <footer>
         <p>視点ドリル（shiten-drill） — <a href="https://kaku3.github.io/workbooks/zukai-drill/">図解ドリル</a>の姉妹編</p>
@@ -169,5 +125,6 @@
 
   <script src="data.js"></script>
   <script src="app.js"></script>
+<script src="guide-navigation.js" defer></script>
 </body>
 </html>
