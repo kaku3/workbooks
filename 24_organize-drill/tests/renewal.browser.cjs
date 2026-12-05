@@ -13,6 +13,10 @@ const historyKey='organize-drill-history-v1',careerKey='organize-drill-career-v1
   await page.waitForFunction(()=>document.querySelector('#howtoDialog').open&&!document.querySelector('#howtoFrame').hidden);
   assert.equal(await page.$$eval('.prompt-document-note',nodes=>nodes.length),0,'direct problem waits until the first guide closes');
   const frame=await(await page.$('#howtoFrame')).contentFrame();
+  await page.screenshot({path:path.join(os.tmpdir(),'organize-intro-desktop.png')});
+  assert.equal(await frame.$eval('[data-intro-demo]',node=>node.dataset.state),'before');
+  await frame.click('[data-demo-toggle]');assert.equal(await frame.$eval('[data-intro-demo]',node=>node.dataset.state),'after');
+  await page.keyboard.press('Enter');assert.equal(await frame.$eval('[data-intro-demo]',node=>node.dataset.state),'before');
   assert.deepEqual(await frame.$$eval('.tutorial-notes strong',nodes=>nodes.map(node=>node.textContent)),await frame.$$eval('.tutorial-node>span',nodes=>nodes.map(node=>node.textContent)),'note headings match the diagram cards');
   await frame.$eval('#tutorial',node=>node.scrollIntoView({block:'start',behavior:'instant'}));
   await page.screenshot({path:path.join(os.tmpdir(),'organize-tutorial-compact.png')});

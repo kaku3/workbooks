@@ -23,6 +23,10 @@ async function sortCards(frame,selector){
    await page.setRequestInterception(true);page.on('request',request=>new URL(request.url()).hostname==='127.0.0.1'?request.continue():request.abort());
    await page.goto(base,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.querySelector('#howtoDialog').open&&!document.querySelector('#howtoFrame').hidden);
    const initial=await page.evaluate(()=>JSON.stringify(localStorage)),frame=await(await page.$('#howtoFrame')).contentFrame();
+   await page.screenshot({path:path.join(os.tmpdir(),`junban-intro-${width}.png`)});
+   assert.equal(await frame.$eval('[data-intro-demo]',node=>node.dataset.state),'before');
+   await frame.click('[data-demo-toggle]');assert.deepEqual(await frame.$$eval('.mini-order [data-order]',nodes=>nodes.map(node=>Number(node.dataset.order))),[0,1,2,3]);
+   await page.keyboard.press('Enter');assert.deepEqual(await frame.$$eval('.mini-order [data-order]',nodes=>nodes.map(node=>Number(node.dataset.order))),[2,0,3,1]);
    assert.equal(await page.$eval('#howtoDialog',node=>getComputedStyle(node).display),'flex');
    assert(await page.$eval('#howtoFrame',node=>node.clientHeight>300));
    assert.equal(await frame.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);

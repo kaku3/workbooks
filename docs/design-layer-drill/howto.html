@@ -8,28 +8,17 @@
   <link rel="canonical" href="https://kaku3.github.io/workbooks/design-layer-drill/howto.html">
   <link rel="icon" href="../favicon.ico"><link rel="stylesheet" href="style.css">
   <script src="classification.js" defer></script><script src="howto.js" defer></script>
-<link rel="stylesheet" href="controls.css"></head>
+<link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="howto-intro.css"><script src="howto-intro.js" defer></script></head>
 <body class="howto-page">
 <header class="standalone-only"><a href="./" class="brand"><span class="brand-icon" aria-hidden="true">階</span><span class="brand-copy"><span class="brand-workbooks">WORKBOOKS</span><span class="brand-title">設計の階層ドリル</span></span></a><a href="../town/?from=design-layer-drill">街へ戻る ↗</a></header>
 <main class="howto-content">
   <div class="howto-top"><p class="eyebrow">ABOUT / HOW TO</p><a href="./" data-howto-action="close" class="text-button">あとで読む →</a></div>
-  <section class="howto-intro" aria-labelledby="howtoHeading">
-    <h1 id="howtoHeading">その文章、<br>どこに置く？</h1>
-    <p class="lead">要求・要件・外部仕様・詳細設計。<br>文章が「何を決めているのか」を見分ける練習です。</p>
-    <h2>話していることの、階層を揃える。</h2>
-    <p>「何を実現したいか」を話しているのに、いつの間にか画面やデータの話になっている。設計の会話では、決めたいことが混ざってしまうことがあります。</p>
-    <p>まずは短い文章を4つの箱に分けてみましょう。目的、必要な能力、利用者に見える振る舞い、内部の実現方法。その違いを1問ずつ確かめます。</p>
-  </section>
-  <section class="guide" aria-labelledby="boxesHeading">
-    <p class="eyebrow">01 / 考え方</p><h2 id="boxesHeading">同じ「予約」の話でも、決めることは違う。</h2>
-    <div class="guidegrid">
+<section class="howto-intro" aria-labelledby="howtoHeading"><p class="eyebrow">01 / このドリルについて</p><h1 id="howtoHeading">その文章、<br>どこに置く？</h1><p class="lead">文章が「何を決めているのか」を見分け、4つの箱に仕分ける練習です。</p><figure class="howto-mini-demo" data-intro-demo="layers" data-state="before"><figcaption>この文章が決めているのは、何でしょう。</figcaption><div class="mini-layer-statement"><span class="mini-token-home" data-token-home><span class="mini-card-token" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 12h8M8 16h5"/></svg></span></span><span>電話で予約を受け付ける負担を減らしたい。</span></div><div class="mini-layer-boxes"><div class="mini-layer-box" data-layer="goal"><span>要求</span><span class="mini-token-slot" data-token-destination></span></div><div class="mini-layer-box"><span>要件</span><span class="mini-token-slot"></span></div><div class="mini-layer-box"><span>外部仕様</span><span class="mini-token-slot"></span></div><div class="mini-layer-box"><span>詳細設計</span><span class="mini-token-slot"></span></div></div><div class="mini-demo-controls"><button type="button" data-demo-toggle data-start-label="仕分けを見る ↓" data-reset-label="仕分ける前に戻す">仕分けを見る ↓</button><p data-demo-status role="status" data-before="4つの箱の、どこに置く？" data-after="「要求」：業務上の目的を決めています。">4つの箱の、どこに置く？</p></div></figure><details class="howto-intro-notes"><summary id="boxesHeading">4つの箱は、何が違う？</summary><p>目的の話をしていたのに、いつの間にか画面やデータの話に。何を決めているかを分けると、設計の会話を整理できます。</p><div class="guidegrid">
       <article><em>要求</em><h3>何のために？</h3><p>電話で予約を受け付ける負担を減らしたい。</p><small>業務上の目的・利用者の希望</small></article>
       <article><em>要件</em><h3>何が必要？</h3><p>利用者がWebから予約を申し込めること。</p><small>システムに必要な能力・条件</small></article>
       <article><em>外部仕様</em><h3>どう見える？</h3><p>予約を確定すると、受付番号を画面に表示する。</p><small>画面・操作・振る舞い・ルール</small></article>
       <article><em>詳細設計</em><h3>内部でどう作る？</h3><p>予約情報を reservations テーブルへ保存する。</p><small>内部の処理・データ構造・方式</small></article>
-    </div>
-    <p class="caveat">工程名や文書の分け方は組織によって異なります。このドリルでは、練習のために4つの箱の意味を固定しています。</p>
-  </section>
+    </div><p class="caveat">工程名や文書の分け方は組織によって異なります。このドリルでは、練習のために4つの箱の意味を固定しています。</p></details></section>
   <section class="tutorial" aria-labelledby="tutorialHeading">
     <p class="eyebrow">02 / 試してみる</p><h2 id="tutorialHeading">この文章は、どの箱に入る？</h2>
     <p class="operation-note">箱を押すか、カードをドラッグすると回答が確定します。キーボードではTabで箱を選び、Enterで回答できます。</p>

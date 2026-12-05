@@ -1,0 +1,33 @@
+/* Small, non-recorded demonstrations for the first screen of a guide. */
+.howto-mini-demo{box-sizing:border-box;margin:22px 0 14px;padding:20px;border:1px solid #d8d2c1;border-radius:18px;background:#f1ede1;color:#293b32;font:14px/1.8 system-ui,sans-serif}
+.howto-mini-demo *{box-sizing:border-box}
+.howto-mini-demo figcaption{font:500 13px/1.7 system-ui,sans-serif;color:#617266;margin:0 0 14px}
+.mini-demo-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.mini-demo-controls button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#355441;font:600 13px/1.7 system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.mini-demo-controls button:focus-visible{outline:3px solid #b18a47;outline-offset:4px}
+.mini-demo-controls p{margin:0!important;font:400 12px/1.8 system-ui,sans-serif;color:#617266}
+.howto-intro-notes{margin:14px 0 0;font-size:14px;line-height:1.9}
+.howto-intro-notes>summary{cursor:pointer;min-height:44px;line-height:1.8;padding:8px 0;color:#355441}
+.howto-intro-notes p{line-height:1.9}
+.howto-mini-demo .mini-order{display:grid;gap:7px;list-style:none;margin:0;padding:0}
+.howto-mini-demo .mini-order li{display:flex;align-items:center;gap:12px;margin:0;padding:9px 12px;border:1px solid #d5d8c8;border-radius:10px;background:#fffdf8;color:inherit;font:500 14px/1.7 system-ui,sans-serif}
+.mini-order-number{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:7px;background:#e8edde;color:#476b54;font-size:12px}
+.howto-mini-demo[data-state=after] .mini-order li{background:#e5efdf;border-color:#a3b89a}
+.mini-layer-statement{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #cbd4bf;border-radius:12px;background:#fffdf8;font-size:15px}
+.mini-token-home,.mini-token-slot{display:grid;place-items:center;flex:none;width:28px;height:28px}
+.mini-card-token{display:grid;place-items:center;width:26px;height:26px;border:1px solid #9aac8e;border-radius:6px;background:#fffdf8;color:#476b54}
+.mini-card-token svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mini-layer-boxes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.mini-layer-box{display:grid;justify-items:center;gap:3px;padding:8px 4px;border:1px solid #d2d5c7;border-radius:10px;background:#fffdf8;font-size:13px;transition:background .25s,border-color .25s}
+.mini-layer-box>span:first-child{display:grid;place-items:center;min-height:34px;text-align:center;line-height:1.35}
+.howto-mini-demo[data-state=after] .mini-layer-box[data-layer=goal]{background:#e1edda;border-color:#819b72}
+.mini-flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:8px}
+.mini-flow-card{display:grid;place-items:center;min-height:65px;padding:12px 8px;background:#fff5c9;border:1px solid #d8cc9b;border-radius:6px;box-shadow:0 3px 0 #d9d3bb44;font-size:14px;transition:transform .3s,background .3s,border-color .3s}
+.mini-flow-card:nth-of-type(1){transform:rotate(-4deg)}.mini-flow-card:nth-of-type(2){transform:translateY(7px) rotate(3deg)}.mini-flow-card:nth-of-type(3){transform:rotate(-2deg)}
+.mini-flow-arrow{opacity:0;color:#507655;font-size:23px;transition:opacity .25s}
+.howto-mini-demo[data-state=after] .mini-flow-card{transform:none;background:#e5efdf;border-color:#a3b89a}
+.howto-mini-demo[data-state=after] .mini-flow-arrow{opacity:1}
+.howto-intro-enter{animation:howto-intro-arrive .35s ease-out}
+@keyframes howto-intro-arrive{from{opacity:.75;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){.howto-mini-demo{padding:14px;margin:18px 0 10px}.mini-demo-controls{gap:4px 12px}.mini-layer-boxes{gap:5px}.mini-layer-box{font-size:12px}.mini-layer-statement{font-size:14px;padding:10px}.mini-flow{grid-template-columns:1fr;gap:4px;padding:4px}.mini-flow-arrow{justify-self:center;transform:rotate(90deg);line-height:1}.mini-flow-card{min-height:46px;width:100%}}
+@media(prefers-reduced-motion:reduce){.howto-intro-enter{animation:none}.howto-mini-demo *{transition:none!important}}
