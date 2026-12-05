@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {Icon} from './Icon';
 
 interface HowToPlayProps {
   isOpen: boolean;
@@ -6,107 +7,76 @@ interface HowToPlayProps {
 }
 
 export function HowToPlay({ isOpen, onClose }: HowToPlayProps) {
-  const dialog=useRef<HTMLDialogElement>(null);
+  const dialog=useRef<HTMLDialogElement>(null),demo=useRef<HTMLElement>(null);
+  const observer=useRef<IntersectionObserver|null>(null),played=useRef(false);
+  const [fixed,setFixed]=useState(false);
+  const input=10,boundary=10;
+  const actual=fixed?input>=boundary:input>boundary;
   useEffect(()=>{
     const element=dialog.current;
     if(isOpen&&!element?.open)element?.showModal();
     else if(!isOpen&&element?.open)element.close();
   },[isOpen]);
-  const handleClose=onClose;
+  useEffect(()=>{
+    if(!isOpen||played.current||matchMedia('(prefers-reduced-motion: reduce)').matches||!('IntersectionObserver' in window))return;
+    observer.current=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){played.current=true;setFixed(true);observer.current?.disconnect();}
+    },{threshold:.7});
+    if(demo.current)observer.current.observe(demo.current);
+    return ()=>observer.current?.disconnect();
+  },[isOpen]);
+  function toggleExample(){played.current=true;observer.current?.disconnect();setFixed(value=>!value);}
 
-  return (
-    <dialog className="howto-dialog" ref={dialog} aria-labelledby="howto-title" onCancel={event=>{event.preventDefault();handleClose();}} onClick={event=>{if(event.target===event.currentTarget)handleClose();}}>
-      <div className="modal-content">
-        <div className="modal-header">
-          <div className="modal-header-title">
-            <h2 id="howto-title">ThinkLab from Buggy Code</h2>
-            <span className="modal-header-subtitle">バグコードで学ぶ論理的思考</span>
-          </div>
-          <button className="modal-close" onClick={handleClose} aria-label="プレイ方法を閉じる">×</button>
-        </div>
-
-        <div className="modal-body">
-          <section className="modal-section">
-            <p className="intro-text">
-              <strong>ThinkLab</strong> はバグのあるコードをデバッグすることで論理的思考を鍛えるアプリです。
-            </p>
-          </section>
-
-          <section className="modal-section">
-            <h3>バグコード解析で学ぶこと</h3>
-            <p>
-              バグコードの解析は、論理的思考を鍛える最適なトレーニングです。
-              以下のステップを通じて、問題解決能力が自然と向上します：
-            </p>
-            <div className="thinking-steps">
-              <div className="step-item">
-                <div className="step-number">1</div>
-                <div className="step-content">
-                  <strong>問題を読む</strong>
-                  <p>問題の要件を正確に理解し、期待される動作を把握します。</p>
-                </div>
-              </div>
-              <div className="step-item">
-                <div className="step-number">2</div>
-                <div className="step-content">
-                  <strong>起きている現象を見る</strong>
-                  <p>テスト結果から実際の動作を観察し、期待と現実のギャップを確認します。</p>
-                </div>
-              </div>
-              <div className="step-item">
-                <div className="step-number">3</div>
-                <div className="step-content">
-                  <strong>問題を突き止める</strong>
-                  <p>コードを読み解き、論理的に原因を特定して修正します。</p>
-                </div>
-              </div>
-            </div>
-            <p className="highlight-text">
-              この繰り返しが、デバッグスキルと論理的思考力を同時に磨きます。
-            </p>
-          </section>
-
-          <section className="modal-section">
-            <h3>プレイ方法</h3>
-            <ol className="how-to-list">
-              <li>
-                <strong>問題を選択</strong>
-                <p>左サイドバーから初級・中級・上級の問題を選びます。</p>
-              </li>
-              <li>
-                <strong>問題を理解</strong>
-                <p>「問題」タブで要件を読み、「テストケース」タブで期待される動作を確認します。</p>
-              </li>
-              <li>
-                <strong>コードを修正</strong>
-                <p>「コード」タブでバグを見つけて修正し、「実行 & テスト」ボタンで確認します。</p>
-              </li>
-              <li>
-                <strong>ヒント活用</strong>
-                <p>行き詰まったら「ヒント」タブを見てみましょう。</p>
-              </li>
-              <li>
-                <strong>解説で理解</strong>
-                <p>全テストクリア後、「解説」タブで正解の考え方を学びます。</p>
-              </li>
-            </ol>
-          </section>
-
-          <section className="modal-section">
-            <h3>進捗管理</h3>
-            <p>
-              各問題の✓マークがクリア状況を示します。
-              難易度ごとの達成率も確認できるので、自分のペースで学習を進めましょう。
-            </p>
-          </section>
-        </div>
-
-        <div className="modal-footer">
-          <button className="modal-button-primary" onClick={handleClose}>
-            はじめる
-          </button>
-        </div>
+  return <dialog className="howto-dialog" ref={dialog} aria-labelledby="howto-title"
+    onCancel={event=>{event.preventDefault();onClose();}} onClick={event=>{if(event.target===event.currentTarget)onClose();}}>
+    <div className="modal-content">
+      <div className="modal-header">
+        <div className="modal-header-title"><h2 id="howto-title">ThinkLabのプレイ方法</h2><span className="modal-header-subtitle">バグコードで学ぶ論理的思考</span></div>
+        <button className="modal-close" onClick={onClose} aria-label="プレイ方法を閉じる">×</button>
       </div>
-    </dialog>
-  );
+      <div className="modal-body">
+        <section className="howto-first-view">
+          <p className="howto-kicker">READ · FIX · TEST</p>
+          <h3>動くコードが、<br/>正しいとは限らない。</h3>
+          <p className="howto-lead">期待する結果と実際の結果を見比べ、コードを直して確かめる練習です。</p>
+          <figure className="bug-demo" ref={demo} data-fixed={fixed}>
+            <figcaption>「10以上なら true」のはずなのに、10を入れると？</figcaption>
+            <div className="bug-demo-code">
+              <div className={!fixed?'is-current':''}><span>修正前</span><code>n &gt; 10</code></div>
+              <span className="bug-demo-arrow" aria-hidden="true">→</span>
+              <div className={fixed?'is-current':''}><span>修正後</span><code>n &gt;= 10</code></div>
+            </div>
+            <div className="bug-demo-values">
+              <div><span>入力</span><strong>{input}</strong></div>
+              <div><span>期待する結果</span><strong>true</strong></div>
+              <div className={actual?'demo-pass':'demo-fail'}><span>実際の結果</span><strong><Icon name={actual?'check':'close'}/>{String(actual)}</strong></div>
+            </div>
+            <div className="bug-demo-controls"><button type="button" onClick={toggleExample}>{fixed?'修正前に戻す':'条件を直して確かめる'}<Icon name={fixed?'code':'play'}/></button>
+              <p role="status">{actual?'一致しました。10も条件に含まれます。':'不一致です。10が条件から外れています。'}</p>
+            </div>
+          </figure>
+          <ol className="howto-short-flow"><li>期待と実際を見る</li><li>コードを直す</li><li>もう一度テスト</li></ol>
+          <p className="howto-demo-note">この実演は試行回数やクリア記録に加算されません。</p>
+        </section>
+        <details className="howto-details"><summary>画面の見方・進め方</summary>
+          <ol className="how-to-list">
+            <li><strong>問題とテストケースを読む</strong><p>左の一覧から問題を選び、問題の内容と期待する結果を確かめます。最初のコードは自動で実行されます。</p></li>
+            <li><strong>コードを直して「実行・テスト」</strong><p>コードを編集するだけでは結果は更新されません。実行して、修正した内容を確かめます。</p></li>
+            <li><strong>テストと出力を確認</strong><p>「テスト」で失敗ケースを選び、期待する値・実際の値を見比べます。「出力」ではconsole.logと実行時のメッセージを確認できます。</p></li>
+            <li><strong>理由を確かめて次へ</strong><p>困ったら「ヒント」、考え方は「解説」で確認できます。全テスト成功後は「次の問題へ」進めます。</p></li>
+          </ol>
+        </details>
+        <details className="howto-details"><summary>成功・失敗・エラーの違い</summary>
+          <p>緑のテストタブは期待する結果との一致、橙は結果の不一致、赤は実行エラーを示します。コードを編集した後は「未検証」に戻ります。</p>
+          <p>出力タブは、正常に実行できれば青、エラーがあれば赤になります。出力の消去はテスト結果を変えません。</p>
+          <p>console.logの出力一致は自動判定していません。「出力要確認」の場合は、ケース詳細の期待する出力と実際の出力を見比べてください。</p>
+        </details>
+        <details className="howto-details"><summary>何を練習する？・学習記録</summary>
+          <p>期待と現象の違いから原因を考え、修正して確かめる流れを練習します。コードを闇雲に変えるのではなく、「なぜ直るか」を説明できることを目指しましょう。</p>
+          <p>問題一覧のチェックがクリア状況を示します。試行回数・ヒント利用などの学習記録は、このブラウザに保存します。</p>
+        </details>
+      </div>
+      <div className="modal-footer"><button className="modal-button-primary" onClick={onClose}>はじめる</button></div>
+    </div>
+  </dialog>;
 }

@@ -33,3 +33,21 @@
 .run-error p { margin-top: 10px; }
 .console-comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; margin: 16px 0 0 calc((100% + 20px) / 3); }
 .case-check-note { margin-top: 12px; color: var(--text-muted); font-size: 10px; line-height: 1.7; }
+.results-panel .tabs button[data-tone]{gap:8px;font-weight:600;min-width:0}
+.results-panel .tabs button[data-tone=success]{color:#205d3b;background:#e1f0e3;border-bottom-color:#4c8c5c}
+.results-panel .tabs button[data-tone=failure]{color:#844b17;background:#fff0d9;border-bottom-color:#ba7a31}
+.results-panel .tabs button[data-tone=error]{color:#963631;background:#fae3e0;border-bottom-color:#b84b43}
+.results-panel .tabs button[data-tone=info]{color:#265c87;background:#e5f0fa;border-bottom-color:#5b8db3}
+.results-panel .tabs button[data-tone=neutral]{color:#626970;background:#f0f1f3}
+.results-panel .tabs button[aria-selected=true]{box-shadow:inset 0 0 0 1px currentColor}
+.tab-result{display:inline-flex;align-items:center;gap:4px;font-size:10px;white-space:nowrap}.tab-result .ui-icon{width:13px;height:13px;flex-basis:13px}
+.run-outcome{display:flex;align-items:center;gap:8px;flex:1;min-width:0;margin:0 10px;padding:4px 8px;border-radius:4px;font-size:11px;color:#515b66;background:#edf0f3;animation:run-outcome-in .2s ease-out}
+.run-outcome strong{font-size:12px;font-weight:600;white-space:nowrap}.run-outcome>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.run-outcome[data-tone=success]{color:#205d3b;background:#e1f0e3}.run-outcome[data-tone=failure]{color:#844b17;background:#fff0d9}.run-outcome[data-tone=error]{color:#963631;background:#fae3e0}.run-outcome[data-tone=info]{color:#265c87;background:#e5f0fa}
+@keyframes run-outcome-in{from{opacity:.6}to{opacity:1}}
+@media(max-width:1366px){.run-outcome>span{display:none}.results-panel .tabs button[data-tone]{padding:0 12px}}
+.test-summary[data-tone=success]{background:#eff7ef;border-left:3px solid #4c8c5c}
+.test-summary[data-tone=failure]{background:#fff5e6;border-left:3px solid #ba7a31}
+.test-list button:has(.case-state.fail){background:#fff5e9}.test-list button:has(.case-state.pass){background:#f0f7ef}
+.test-list button[aria-pressed=true]:has(.case-state.fail){box-shadow:inset 3px 0 #ba7a31;background:#ffecd3}
+.test-list button[aria-pressed=true]:has(.case-state.pass){box-shadow:inset 3px 0 #4c8c5c;background:#e0efdf}

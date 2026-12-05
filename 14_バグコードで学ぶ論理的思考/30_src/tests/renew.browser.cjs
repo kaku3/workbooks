@@ -16,10 +16,10 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.evaluateOnNewDocument(()=>localStorage.setItem('thinklab-visited','true'));
   const base=`http://127.0.0.1:${server.address().port}${prefix}`;
-  async function edit(code){
+  async function edit(code,run=true){
     await page.click('#editor-tab-code');
     await page.$eval('#code-input',(element,value)=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}));},code);
-    await page.click('[data-run-button]');
+    if(run)await page.click('[data-run-button]');
   }
   async function shot(name){const dir=path.resolve(__dirname,'../../../artifacts/thinklab-renew');fs.mkdirSync(dir,{recursive:true});await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));await page.screenshot({path:path.join(dir,name+'.png')});}
   for(const viewport of [{width:1440,height:900},{width:1366,height:768},{width:1280,height:720},{width:1920,height:1080}]){
@@ -27,9 +27,11 @@ const server=http.createServer((req,res)=>{
     await page.waitForSelector('.splash-screen',{hidden:true});
     await page.waitForSelector('.run-error');
     assert((await page.$eval('.run-error',e=>e.textContent)).includes('実行できませんでした'));
+    assert.equal(await page.$eval('#verification-tab-tests',e=>e.dataset.tone),'error');assert.equal(await page.$eval('#verification-tab-output',e=>e.dataset.tone),'error');
     await page.click('.tree-problem-item[title="範囲外アクセス"]');
     await page.waitForSelector('.test-list [data-testcase="0"]');
     assert.equal(await page.$$eval('.test-list button',e=>e.length),2);
+    assert.equal(await page.$eval('#verification-tab-tests',e=>e.dataset.tone),'failure');assert.equal(await page.$eval('#verification-tab-output',e=>e.dataset.tone),'info');
     await page.click('[data-testcase="1"]');
     assert((await page.$eval('#case-details',e=>e.textContent)).includes('60'));
     const layout=await page.evaluate(()=>{
@@ -64,20 +66,30 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.$eval('.test-summary strong',e=>e.textContent),'2 / 2');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('bug_platform_learning_log')).off_by_one.cleared===true);
   assert.equal(await page.$eval('#editor-tab-explanation',e=>e.getAttribute('aria-selected')),'true');
+  assert.equal(await page.$eval('#verification-tab-tests',e=>e.dataset.tone),'success');assert.match(await page.$eval('.run-outcome',e=>e.textContent),/全テスト成功/);
   await page.click('.test-filters button:last-child');assert((await page.$eval('.test-list',e=>e.textContent)).includes('失敗したケースはありません'));
   await page.click('.test-filters button:first-child');await shot('success');
+  await edit('function testSumArray(arr) { return arr.reduce((sum,n) => sum+n,0); }\n',false);
+  assert.equal(await page.$eval('#verification-tab-tests',e=>e.dataset.tone),'neutral');assert.match(await page.$eval('.run-outcome',e=>e.textContent),/編集後/);assert.equal(await page.$('.next-button'),null);
   await edit('function testSumArray(arr) { throw new Error("sample runtime error"); }');
   assert((await page.$eval('.case-error',e=>e.textContent)).includes('sample runtime error'));assert.equal(await page.$('.run-error'),null);
+  assert.equal(await page.$eval('#verification-tab-output',e=>e.dataset.tone),'error');
   await edit('function testSumArray(arr) { return Array(120).fill(7); }');
   await page.waitForSelector('.case-details .value-field details');await page.click('.case-details .value-field details summary');
   assert.equal(await page.$eval('.case-details .value-field details',e=>e.open),true);
   await edit('function broken( {');assert(await page.$('.run-error'));assert.equal(await page.$$eval('.test-list button',e=>e.length),0);
   await edit('');assert.equal(await page.$eval('#code-input',e=>e.value),'');
-  await page.click('.how-to-play-button');await page.waitForSelector('.howto-dialog[open]');await page.keyboard.press('Escape');await page.waitForSelector('.howto-dialog[open]',{hidden:true});
+  const beforeGuide=await page.evaluate(()=>localStorage.getItem('bug_platform_learning_log'));
+  await page.click('.how-to-play-button');await page.waitForSelector('.howto-dialog[open]');await shot('guide-first-view');
+  const fixed=await page.$eval('.bug-demo',e=>e.dataset.fixed);await page.click('.bug-demo-controls button');assert.notEqual(await page.$eval('.bug-demo',e=>e.dataset.fixed),fixed);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('bug_platform_learning_log')),beforeGuide,'guide demo does not record attempts or completion');
+  assert.equal(await page.$eval('.howto-details',e=>e.open),false);await page.click('.howto-details summary');assert.equal(await page.$eval('.howto-details',e=>e.open),true);
+  await page.keyboard.press('Escape');await page.waitForSelector('.howto-dialog[open]',{hidden:true});
   assert.equal(await page.$eval('.town-link',e=>e.href),'https://kaku3.github.io/workbooks/town/?from=think-lab-from-buggy-code');
   await page.click('.tree-problem-item[title="構文エラー"]');
   await edit('function greet(name) { console.log("Hello, " + name); } function testGreet(name) { return greet(name); }');
   assert.equal(await page.$eval('.test-summary strong',e=>e.textContent),'2 / 2');
+  assert.equal(await page.$eval('#verification-tab-tests',e=>e.dataset.tone),'info');assert.match(await page.$eval('#verification-tab-tests',e=>e.textContent),/出力要確認/);
   assert.deepEqual(await page.$$eval('.console-value pre',elements=>elements.map(e=>e.textContent)),['Hello, Taro','Hello, Taro']);
   assert.equal((await page.$eval('#case-details',e=>e.textContent)).includes('undefined'),false);
   assert((await page.$eval('.case-check-note',e=>e.textContent)).includes('エラーなく実行できたこと'));

@@ -36,3 +36,16 @@
 .how-to-list li strong { font-size: 12px; font-weight: 500; }
 .how-to-list li p { color: var(--text-muted); font-size: 12px; }
 .modal-footer { padding: 14px 24px; border-top: 1px solid var(--border-color); text-align: right; }
+.howto-first-view{margin-bottom:18px}.howto-kicker{color:#527b68;font:600 11px/1.6 var(--font-ui);letter-spacing:.14em}
+.howto-first-view h3{font:600 28px/1.5 var(--font-ui);margin:8px 0 12px;color:#263a34}.howto-lead{font-size:14px;line-height:1.9;margin:0 0 16px}
+.bug-demo{margin:0;padding:16px 18px;border:1px solid #d2dacc;border-radius:12px;background:#f4f5ed}
+.bug-demo figcaption{font-size:12px;color:#515f53;margin:0 0 12px}
+.bug-demo-code{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px}
+.bug-demo-code>div{padding:10px 12px;border:1px solid #d8ddcf;border-radius:8px;background:#fffdf7;transition:background .25s,border-color .25s}
+.bug-demo-code>div.is-current{background:#e2eedb;border-color:#8ca77e}.bug-demo-code div>span{display:block;font-size:10px;color:#586754;margin-bottom:4px}.bug-demo-code code{font-size:15px}.bug-demo-arrow{color:#657d5c}
+.bug-demo-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}.bug-demo-values>div{padding:8px 12px;border:1px solid #d6ddcf;border-radius:8px;background:#fffdf7}.bug-demo-values span{font-size:11px;color:#586754;display:block}.bug-demo-values strong{display:flex;align-items:center;gap:6px;font:600 16px/1.8 var(--font-mono)}
+.bug-demo-values .demo-fail{background:#fae8dc;color:#9a4825;border-color:#c48c62}.bug-demo-values .demo-pass{background:#e2eedb;color:#28653c;border-color:#8ca77e}
+.bug-demo-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}.bug-demo-controls button{min-height:40px;padding:6px 10px;background:#fffdf7;font-size:12px}.bug-demo-controls p{font-size:12px;line-height:1.7;color:#52634c}
+.howto-short-flow{display:flex;gap:8px;list-style:none;counter-reset:howto;flex-wrap:wrap;margin-top:14px}.howto-short-flow li{counter-increment:howto;font-size:12px;color:#52634c}.howto-short-flow li:before{content:counter(howto);display:inline-grid;place-items:center;width:20px;height:20px;margin-right:5px;border-radius:50%;background:#e8eddf;color:#355441}
+.howto-demo-note{font-size:11px;color:#626970;margin-top:10px}.howto-details{border-top:1px solid #e1e3dd;padding:6px 0}.howto-details summary{padding:8px 0;min-height:40px;cursor:pointer;font-weight:500;font-size:13px;color:#355441}.howto-details>p{font-size:13px;line-height:1.9;margin:8px 0 14px}
+@media(max-width:600px){.bug-demo{padding:12px}.bug-demo-code{gap:8px}.bug-demo-values{gap:6px}.bug-demo-values>div{padding:8px}.howto-first-view h3{font-size:24px}}

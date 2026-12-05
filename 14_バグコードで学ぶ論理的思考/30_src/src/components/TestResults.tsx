@@ -20,7 +20,7 @@ export function TestResults({results,testCases,error}:Props) {
   if(error)return <div className="panel-empty run-error" role="status"><strong>実行できませんでした</strong><pre>{error}</pre><p>コードを確認して、もう一度実行してください。</p></div>;
   if(!results.length)return <div className="panel-empty">「実行・テスト」で結果を確認できます。</div>;
   return <div className="test-results">
-    <div className="test-summary">
+    <div className="test-summary" data-tone={passed===results.length?'success':'failure'}>
       <span role="status"><strong>{passed} / {results.length}</strong> 成功<span className="summary-detail">失敗 {results.length-passed}</span></span>
       <div className="test-filters" aria-label="テスト結果の絞り込み">
         <button aria-pressed={!onlyFailed} onClick={()=>setOnlyFailed(false)}>すべて</button>

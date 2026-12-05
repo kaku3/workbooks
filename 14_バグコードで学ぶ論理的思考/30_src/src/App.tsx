@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import Markdown from 'react-markdown';
 import {Tabs} from './components/Tabs';
 import {Icon} from './components/Icon';
+import {getRunFeedback} from './utils/runFeedback';
 
 // Types
 import type { Level } from './types';
@@ -40,6 +41,7 @@ function App() {
   const [panelOpen,setPanelOpen]=useState(true);
   const [panelTab,setPanelTab]=useState<'tests'|'output'>('tests');
   const [runRevision,setRunRevision]=useState(0);
+  const [lastRun,setLastRun]=useState<{problemId:string;code:string}|null>(null);
   const initialized=useRef(false);
   const isLoadingExiting=!loading&&showSplash&&problems.length>0;
 
@@ -77,6 +79,7 @@ function App() {
   const handleRun = () => {
     const problem = problems[currentProblemIndex];
     if (!problem) return;
+    setLastRun({problemId:problem.id,code:code??problem.initialCode});
 
     // 学習ログを更新（試行回数カウント）
     const currentLog = learningLog[problem.id] || {
@@ -114,6 +117,7 @@ function App() {
     setCurrentProblemIndex(index);
     setCode(problems[index].initialCode);
     resetResults();
+    setLastRun(null);
     setActiveCodeTab('code');
     initProblemLog(problems[index].id);
 
@@ -150,7 +154,9 @@ function App() {
   };
 
   const currentProblem = problems[currentProblemIndex];
-  const allTestsPassed = results.length > 0 && results.every(r => r.passed);
+  const stale=Boolean(lastRun&&(lastRun.problemId!==currentProblem?.id||lastRun.code!==(code??currentProblem?.initialCode)));
+  const feedback=getRunFeedback({hasRun:lastRun!==null,stale,executionError,results,needsConsoleReview:currentProblem?.testCases.some(test=>test.expectedConsoleOutput!==undefined)??false});
+  const allTestsPassed = !stale&&!executionError&&results.length > 0 && results.every(r => r.passed);
 
   // タブ切り替えハンドラー（ヒント使用を記録）
   const handleTabChange = (tab: 'code' | 'hint' | 'explanation') => {
@@ -205,7 +211,10 @@ function App() {
           </div>
           <section className={`results-panel ${panelOpen?'':'collapsed'}`} aria-label="検証パネル">
             <div className="panel-toolbar">
-              <Tabs id="verification" label="検証内容" items={[{value:'tests',label:`テスト${results.length?` ${results.filter(result=>result.passed).length}/${results.length}`:''}`},{value:'output',label:'出力'}]} value={panelTab} onChange={tab=>{setPanelTab(tab);setPanelOpen(true);}}/>
+              <Tabs id="verification" label="検証内容" items={[{value:'tests',label:`テスト${results.length?` ${results.filter(result=>result.passed).length}/${results.length}`:''}`,tone:feedback.tone,status:feedback.testStatus},{value:'output',label:'出力',tone:feedback.outputTone,status:feedback.outputStatus}]} value={panelTab} onChange={tab=>{setPanelTab(tab);setPanelOpen(true);}}/>
+              <div className="run-outcome" data-tone={feedback.tone} role="status" aria-atomic="true" key={runRevision} title={`${feedback.title}。${feedback.detail}`}>
+                <Icon name={feedback.tone==='success'?'check':feedback.tone==='failure'||feedback.tone==='error'?'close':'help'}/><strong>{feedback.title}</strong><span>{feedback.detail}</span>
+              </div>
               <button className="panel-close" onClick={()=>setPanelOpen(value=>!value)} title={panelOpen?'パネルを閉じる':'パネルを開く'} aria-label={panelOpen?'パネルを閉じる':'パネルを開く'} aria-expanded={panelOpen}><Icon name={panelOpen?'close':'panel'}/></button>
             </div>
             <div className="panel-content" id="verification-content" hidden={!panelOpen}>
