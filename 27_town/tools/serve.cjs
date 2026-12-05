@@ -13,7 +13,7 @@ function createServer({development=true}={}) {
     try {
       const pathname=decodeURIComponent(new URL(request.url,'http://localhost').pathname).replace(/^\/workbooks\//,'');
       let file=path.resolve(docs,pathname.replace(/^\//,''));
-      if(!within(docs,file)){response.writeHead(403).end();return;}
+      if(file!==docs&&!within(docs,file)){response.writeHead(403).end();return;}
       const town=path.join(docs,'town');
       if(development&&(file===town||within(town,file)))file=path.resolve(source,path.relative(town,file));
       if(fs.statSync(file).isDirectory())file=path.join(file,'index.html');

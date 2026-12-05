@@ -133,13 +133,30 @@ window.workbooksContent = {
   ],
   "readings": [
     {
-      "id": "together",
-      "title": "教える人も、教わる人も。",
-      "subtitle": "WHY WORKBOOKS?",
+      "id": "qiita-education",
+      "kind": "qiita",
+      "title": "学ぶ人も、教える人も。",
+      "subtitle": "学び方、伝え方、教え方に迷ったときのQiita記事集。",
       "pages": [
         {
           "id": "about",
-          "html": "<h2><small>WHY WORKBOOKS?</small><span class=\"type-target\">教える人も、教わる人も。</span></h2>\n        <p class=\"fade\">自分の仕事で手一杯。それでも、2年目・3年目になると後輩を見る。</p>\n        <p class=\"fade\">先輩は片手間。後輩は指示待ち。<strong>「言われたことをやる。終わったら、また指示を待つ。」</strong>それだけでは、仕事の中に学びが残りにくい。</p>\n        <p class=\"fade\">だから、教える側だけに「育成」を背負わせない。教わる側だけにも「勉強」を押しつけない。</p>\n        <div class=\"quote fade\"><strong>同じ問題を、一緒に考える。</strong><br>新人は新人なりに考える。先輩は「なぜそう考えるのか」を言葉にする。そこに、教える・教わるだけではない学びが生まれます。</div>"
+          "html": "<h2><small>QIITA READING GUIDE</small><span class=\"type-target\">学ぶ人も、教える人も。</span></h2><p>学び方、伝え方、教え方。仕事の中で「もう少し練習できたら」と思ったときに読む、13本の記事を集めました。</p><p>気になる記事を一つだけ。先輩や後輩と一緒に読むのもおすすめです。本文はQiitaで開きます。</p><details><summary>収録記事をすべて見る（Qiita）</summary><ul><li><a href=\"https://qiita.com/kaku3/items/9ef5ad3a4df0d7be9c32\" target=\"_blank\" rel=\"noopener noreferrer\">学習のモチベーションの上げ方は人によって違う</a></li><li><a href=\"https://qiita.com/kaku3/items/fb158d0e68ec69ac3140\" target=\"_blank\" rel=\"noopener noreferrer\">AIで最適化するプログラミング学習法</a></li><li><a href=\"https://qiita.com/kaku3/items/b1c94328f273c750286b\" target=\"_blank\" rel=\"noopener noreferrer\">異次元の教育効率なバグコード教育メソッド</a></li><li><a href=\"https://qiita.com/kaku3/items/c360da86be04ac119ed5\" target=\"_blank\" rel=\"noopener noreferrer\">2026年、エンジニアに必要なのは「動かないコード」と向き合う力かもしれない。 —— バグコードから始める論理的思考の旅</a></li><li><a href=\"https://qiita.com/kaku3/items/abe98001f74025cec422\" target=\"_blank\" rel=\"noopener noreferrer\">新人Web系職業プログラマーのための「丁度よいサイズの課題集」</a></li><li><a href=\"https://qiita.com/kaku3/items/fb949aa1a53f1f71c796\" target=\"_blank\" rel=\"noopener noreferrer\">新卒エンジニアが最初に学ぶとよいことは…</a></li><li><a href=\"https://qiita.com/kaku3/items/de785424ae86b6c79db6\" target=\"_blank\" rel=\"noopener noreferrer\">伝わらないのは構成が悪いから？写経メソッドのススメ</a></li><li><a href=\"https://qiita.com/kaku3/items/b4e038f5e91895aae163\" target=\"_blank\" rel=\"noopener noreferrer\">図で説明するのは難しい</a></li><li><a href=\"https://qiita.com/kaku3/items/71c389c0cc5e89463ce9\" target=\"_blank\" rel=\"noopener noreferrer\">レビューで跡形なく直されるのはなぜ</a></li><li><a href=\"https://qiita.com/kaku3/items/be52433ebcb19a4485f6\" target=\"_blank\" rel=\"noopener noreferrer\">アンリーダブルコード</a></li><li><a href=\"https://qiita.com/kaku3/items/656e8a144c98e7209ad9\" target=\"_blank\" rel=\"noopener noreferrer\">よきメンターになろう : 共感力とメンタライジング力</a></li><li><a href=\"https://qiita.com/kaku3/items/d1cf631e804b58ca2c62\" target=\"_blank\" rel=\"noopener noreferrer\">よきメンターになろう：ネタに困らない1on1</a></li><li><a href=\"https://qiita.com/kaku3/items/1d681bc16d7c09c55cab\" target=\"_blank\" rel=\"noopener noreferrer\">【脱・感情的レビュー】若手育成のストレスは「AIメンター」でショートカットできるという話＋プロンプトの作り方</a></li></ul></details>"
+        },
+        {
+          "id": "qiita-learning",
+          "html": "<h2>学び方を考える</h2><p>うまく続かない。何から始めればいいか分からない。まずは、自分に合う学び方から。</p>"
+        },
+        {
+          "id": "qiita-practice",
+          "html": "<h2>練習して身につける</h2><p>読んで分かった、の次へ。小さな課題や動かないコードを、練習のきっかけに。</p>"
+        },
+        {
+          "id": "qiita-explain",
+          "html": "<h2>整理して伝える</h2><p>文章も、図も、コードも。相手に伝わる形にするために、どこから練習するか。</p>"
+        },
+        {
+          "id": "qiita-together",
+          "html": "<h2>一緒に学ぶ・教える</h2><p>教える側だけで抱え込まない。相手を知り、一緒に考える時間をつくる。</p>"
         }
       ]
     },

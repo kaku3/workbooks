@@ -90,13 +90,29 @@ body[data-period="night"] .ribbon-panel.plate,body[data-period="deep"] .ribbon-p
 header,header p,.quick a,.quick button{transition:color .8s ease,background-color .8s ease}
 @media(max-width:650px){.town-title{gap:9px}.town-clock{font-size:10px}.town-clock time{font-size:12px}}
 @media(min-width:651px) and (max-width:1100px){nav{top:112px;left:24px;right:auto;flex-wrap:wrap;max-width:94vw}}
+/* Qiita reading guide: readable cards and compact controls inside the book. */
+#volume .qiita-nav{position:static;display:flex;visibility:visible;flex-wrap:wrap;gap:8px;max-width:none;padding:0;margin:0 0 24px;justify-content:flex-start}
+#volume .qiita-button{min-height:44px;padding:9px 14px;border:1px solid #b5b6a7;border-radius:4px;background:#ede8d8;color:#29455b;font:inherit;line-height:1.5;text-align:left;cursor:pointer}
+#volume .qiita-button:hover,#volume .qiita-button[aria-current="page"]{background:#dce5df;border-color:#59766a}
+#volume .qiita-card{padding:22px 0;border-top:1px solid #c9b99c}#volume .qiita-card h3{font:bold 19px/1.6 serif;margin:0 0 10px}#volume .qiita-card p{margin:9px 0}
+#volume .qiita-card a,#volume .qiita-route a,#volume .qiita-intro a{color:#294f64;text-decoration:underline;text-underline-offset:3px}
+#volume .qiita-card>a{display:inline-block;padding:8px 0;font-size:14px}#volume .qiita-tags{display:flex;flex-wrap:wrap;gap:5px}
+#volume .qiita-tag{font:11px/1.6 system-ui,sans-serif;background:#e5e8da;color:#3d574d;border-radius:3px;padding:3px 7px}
+#volume .qiita-date,#volume .qiita-note,#volume .qiita-source-tags{font:12px/1.8 system-ui,sans-serif;color:#596858}
+#volume .qiita-source-tags summary,#volume .qiita-intro summary{cursor:pointer;padding:8px 0}#volume .qiita-source-tags p{font-size:12px}
+#volume .qiita-search label{display:block;font-size:13px;margin:12px 0 5px}#volume .qiita-search input,#volume .qiita-search select{display:block;width:100%;min-width:0;min-height:44px;padding:9px;border:1px solid #8d9a91;border-radius:3px;background:#fffdf7;color:#29364a;font:16px/1.5 system-ui,sans-serif}
+#volume .qiita-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}#volume .qiita-search>.qiita-button{margin-top:16px}
+#volume .qiita-count{font-size:13px;margin:20px 0 12px}#volume .qiita-route{margin:20px 0;padding:15px 0;border-top:1px solid #c9b99c}#volume .qiita-route h4{margin:0;font:bold 18px serif}#volume .qiita-route ol{padding-left:24px}#volume .qiita-route li{margin:10px 0;font-size:14px}
+#volume .qiita-chapter-entry{margin:18px 0}#volume .qiita-chapter-entry p{margin:5px 0;font-size:13px}#volume .qiita-empty{padding:18px;background:#ede8d8}
+#volume :is(input,select,button,a,summary):focus-visible{outline:3px solid #a87328;outline-offset:3px}
+@media(max-width:360px){#volume .qiita-filters{grid-template-columns:1fr}}
 /* A fixed reader frame keeps the cover and every page the same size. */
-#book{width:min(560px,96vw);max-width:96vw;height:min(780px,94dvh);max-height:94dvh;padding:12px;overflow:hidden;background:#2c3543;border:1px solid #738078;border-radius:7px}
-#book[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+#book{position:fixed;width:min(680px,98vw);max-width:98vw;height:min(900px,96dvh);max-height:96dvh;padding:0;overflow:hidden;background:#faf3e3;border:1px solid #c6c0ac;border-radius:8px;color:#29364a;box-shadow:0 18px 80px #16232f50}
+#book[open]{display:block}
 #book .readerbar{min-width:0;margin:0;padding:0;min-height:38px}#book .readerbar>span{min-width:0;font-size:11px}#book .readerbar button{flex-shrink:0;min-height:38px}
 #book .readerbar:last-child button{width:94px}
-#volume{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;background:#faf3e3;border-left:7px solid var(--book-color,#29455b);border-radius:2px;box-shadow:3px 0 0 #d7cfbb,5px 0 0 #ece4d3}
-#volume>.cover,#volume>.leaf{width:100%;min-height:100%;margin:0;padding:clamp(20px,4vw,44px);overflow-wrap:anywhere;border-radius:0;box-sizing:border-box}
+#volume{height:100%;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;background:#faf3e3;border:0;border-radius:0;box-shadow:none}
+#volume>.cover,#volume>.leaf{width:100%;min-height:100%;margin:0;padding:68px 46px 28px;overflow-wrap:anywhere;border-radius:0;box-sizing:border-box}
 #volume>.cover{display:flex;gap:22px;border:0;background-image:linear-gradient(90deg,#0003,transparent 6%,transparent 96%,#ffffff16);box-shadow:inset 0 0 0 2px #ffffff26;color:#fff4dc}
 #volume .cover h2{font:bold clamp(26px,5vw,44px)/1.45 serif;margin:0;text-wrap:balance;letter-spacing:.04em}#volume .cover small{font-size:10px;letter-spacing:.16em}#volume .cover p{font-size:14px;line-height:1.8;margin:0;letter-spacing:.04em}
 #volume>.leaf{border:0;box-shadow:inset 12px 0 18px -18px #685536;background:linear-gradient(90deg,#e9dfcb55,transparent 7%),#faf3e3}#volume .reading-copy .use{grid-template-columns:1fr;gap:14px}#volume .reading-copy .use p{margin:5px 0}#volume .leaf.turn{animation:book-page-in .18s ease-out}
@@ -104,8 +120,45 @@ header,header p,.quick a,.quick button{transition:color .8s ease,background-colo
 .product>.booktile{position:relative;display:block;aspect-ratio:1.91/1;overflow:hidden;background:linear-gradient(135deg,#f0eadf,#ded9cb);padding:0}
 .booktile>.mini-cover{position:absolute;top:10%;left:35%;width:30%;height:80%;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:1px;padding:clamp(2px,.35vw,5px);border:0;border-left:clamp(1px,.2vw,3px) solid #0003;box-shadow:2px 1px 0 #e8e0cb,4px 2px 0 #a9a18f,6px 5px 7px #23334d25;transform:rotate(-5deg);text-align:left;overflow:hidden;container-type:size}
 .booktile .mini-cover b{font:bold clamp(2px,12cqw,9px)/1.45 serif;overflow-wrap:anywhere;letter-spacing:.03em}.booktile .mini-cover small{font:clamp(2px,6cqw,5px)/1.2 system-ui,sans-serif;letter-spacing:.06em}
-@media(max-width:600px){#book{padding:9px;gap:7px}#book .readerbar>span{font-size:9px}#book .readerbar button{font-size:11px;padding:8px 10px}#volume>.cover,#volume>.leaf{padding:22px 18px}#volume .leaf h2{font-size:25px;line-height:1.5}#volume .leaf p{font-size:14px;line-height:1.9}}
+@media(max-width:600px){#volume>.cover,#volume>.leaf{padding:60px 34px 24px}#volume .leaf h2{font-size:24px;line-height:1.5}#volume .leaf p{font-size:14px;line-height:1.8}}
 @media(prefers-reduced-motion:reduce){#volume .leaf.turn{animation:none}}
+/* Floating tools and side arrows leave the entire frame available for reading. */
+#book .reader-icon{position:absolute;z-index:5;display:grid;place-items:center;width:40px;height:40px;padding:8px;border:0;border-radius:50%;background:#faf3e3eb;color:#405c57;box-shadow:none}
+#book .reader-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#book-menu{top:8px;left:10px}#shut{top:8px;right:10px}#book .reader-folio{position:absolute;z-index:4;top:19px;left:50%;transform:translateX(-50%);font-size:10px;letter-spacing:.12em;color:#718078;pointer-events:none}
+#book .reader-edge{top:calc(50% - 30px);width:30px;height:60px;padding:4px;border-radius:0;background:#faf3e3d9;color:#668275}#prevPage{left:0}#flip{right:0}#book .reader-edge:disabled{visibility:hidden}
+#book .reader-icon:hover{background:#e7e9dc}#book .reader-icon:focus-visible{outline:3px solid #a87328;outline-offset:-3px}
+#book .reader-icon[hidden],#book-tools[hidden],#book-menu-scrim[hidden]{display:none}
+#book #book-menu{z-index:10}#book #shut{z-index:5}#book-menu-scrim{position:absolute;inset:0;z-index:6;padding:0;background:#243b3740;border:0;border-radius:0}
+#book-tools{position:absolute;z-index:8;top:0;right:0;width:min(360px,100%);height:100%;overflow:auto;padding:58px 25px 24px;background:#f7f4e9;box-shadow:-8px 0 40px #23334d20;text-align:left}
+#book-tools h2{margin:0 0 14px;font:bold 22px serif}#book-tools h3{font:bold 15px serif;margin:24px 0 10px}
+#book-tools .qiita-button{display:block;min-height:40px;padding:9px 12px;margin:8px 0;border:1px solid #b8c2b5;background:#edf0e4;color:#344f47;border-radius:4px;font-size:13px;text-align:left}
+#book-tools .qiita-search label{display:block;margin:14px 0 5px;font-size:12px}#book-tools .qiita-search input,#book-tools .qiita-search select{display:block;width:100%;min-height:44px;min-width:0;padding:9px;border:1px solid #8d9a91;border-radius:4px;background:#fffdf7;color:#29364a;font:16px system-ui,sans-serif}
+#book-tools .qiita-filters{display:grid;grid-template-columns:1fr;gap:0}#book-tools .qiita-show-results{width:100%;margin-top:18px;background:#405f54;color:#fffdf4;border-color:#405f54;text-align:center}
+#book-tools .qiita-filter-group{min-width:0;margin:18px 0 0;padding:0;border:0}#book-tools .qiita-filter-group legend{margin-bottom:8px;padding:0;font-size:12px}
+#book-tools .qiita-filter-tags{display:flex;flex-wrap:wrap;gap:7px}#book-tools .qiita-filter-tag{display:inline-flex;align-items:center;gap:5px;min-height:36px;margin:0;padding:6px 10px;border:1px solid #bdc8b7;border-radius:18px;background:#faf9f0;color:#506550;font-size:12px}
+#book-tools .qiita-filter-tag[aria-pressed="true"]{background:#405f54;color:#fffdf4;border-color:#405f54}#book-tools .qiita-filter-tag[aria-pressed="true"]::before{content:'✓';font-size:11px}
+#book-tools .qiita-clear{border:0;padding-left:0;background:transparent;text-decoration:underline}#book-tools .qiita-menu-links .qiita-button{border:0;border-radius:0;border-bottom:1px solid #d5d9ca;background:transparent;width:100%;padding-left:0}
+#book-tools .qiita-note{font-size:10px;color:#738174}#book-tools :is(input,select,button):focus-visible{outline:3px solid #a87328;outline-offset:2px}
+/* A compact, always visible set of tabs introduces the structure before any prose. */
+#volume .qiita-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0 0 26px;border-bottom:1px solid #c6c9b7}
+#volume .qiita-tabs button{min-width:0;min-height:38px;padding:5px 2px;border:0;border-radius:0;background:transparent;color:#7b8576;font:12px/1.5 system-ui,sans-serif;text-align:center;white-space:nowrap}
+#volume .qiita-tabs button[aria-selected="true"]{color:#314f45;border-bottom:2px solid #466f58;font-weight:700}
+#volume .qiita-home-panel h2{font:bold clamp(19px,3vw,29px)/1.5 serif;letter-spacing:.04em;margin:0 0 20px}
+#volume .qiita-map{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 20px;margin:12px 0}
+#volume .qiita-map::before{content:'';position:absolute;inset:15% 12%;border:2px dashed #bfc9a7;border-radius:45% 20% 45% 30%;transform:rotate(-12deg);pointer-events:none}
+#volume .qiita-map-stop{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 7px 18px;border:1px solid #b9c6a4;border-radius:48% 44% 42% 46% / 25% 24% 28% 26%;background:#edf0dc;color:#526c52;line-height:1.6;box-shadow:3px 4px 0 #c3caad35;cursor:pointer;transition:transform .15s}
+#volume .qiita-map-stop-1{border-color:#d4be8d;background:#f3ead1;color:#987040;transform:rotate(2deg)}#volume .qiita-map-stop-2{border-color:#a9c5c3;background:#e5eeea;color:#4e7778;transform:rotate(-2deg)}#volume .qiita-map-stop-3{border-color:#ccb1a3;background:#f2e4da;color:#996b55;transform:rotate(1deg)}
+#volume .qiita-map-stop:hover{transform:translateY(-3px)}#volume .qiita-map-number{position:absolute;top:9px;left:18px;font:italic 12px serif;opacity:.7;letter-spacing:.1em}
+#volume .qiita-map-art{width:100%;max-width:170px}#volume .qiita-map-art svg{width:100%;height:auto;display:block;filter:drop-shadow(1px 1px 0 #fff8)}
+#volume .qiita-map-stop strong{color:#394f40;font:bold clamp(13px,2.5vw,18px)/1.6 serif;text-align:center}#volume .qiita-map-stop>span{font:10px/1.6 system-ui,sans-serif;margin-top:5px;color:#6c7764}
+#volume .qiita-map-stop strong span{display:block;white-space:nowrap}
+#volume .qiita-route-description{color:#6a7766;font-size:13px;margin:0 0 22px}
+#volume .qiita-route-steps{list-style:none;padding:0;margin:0}#volume .qiita-route-steps>li{position:relative;padding-left:32px;border-left:1px dashed #b9c6ab;margin-left:10px}
+#volume .qiita-step-number{position:absolute;top:24px;left:-14px;display:grid;place-items:center;width:28px;height:28px;background:#e6ebda;border-radius:50%;font:italic 12px serif;color:#5b7457}
+#volume .qiita-route-steps .qiita-card{border-top:0;padding-top:20px}#volume .qiita-card h3{font-size:18px}#volume .qiita-card p{font-size:14px;line-height:1.8}
+@media(max-width:400px){#volume .qiita-tabs button{font-size:11px}#volume .qiita-map{gap:24px 12px}#volume .qiita-map-stop{padding:18px 5px 16px}#volume .qiita-map-stop strong{font-size:13px}#volume .qiita-map-stop>span{font-size:8px}#volume .qiita-map-number{left:12px;top:8px}#volume .qiita-home-panel h2{font-size:20px}}
+@media(prefers-reduced-motion:reduce){#volume .qiita-map-stop{transition:none}}
 #guide-speech small:not([hidden]){display:block;margin-top:8px;padding-top:7px;border-top:1px solid #d9dece;font-size:10px;color:#61705e;line-height:1.6}
 #guide-speech{position:fixed;z-index:4;pointer-events:none;background:#fffdf5f5;color:#23334d;border:1px solid #a7b4a5;border-radius:10px;box-shadow:0 3px 12px #17253620;padding:12px 15px;left:50%;top:50%;font-size:13px;line-height:1.7}#guide-speech p{margin:0}#guide-speech::after{content:'';position:absolute;bottom:-7px;left:calc(50% - 6px);width:12px;height:12px;background:#fffdf5;transform:rotate(45deg);border-bottom:1px solid #a7b4a5;border-right:1px solid #a7b4a5}#guide-talk{position:fixed;z-index:3;transform:translateX(-50%);padding:5px 9px;font-size:10px;background:#f8f6f0e8;color:#23334d;border:1px solid #a7b4a5;border-radius:12px}#guide-talk:focus-visible{outline:3px solid #b57a28;outline-offset:3px}#guide-speech[hidden],#guide-talk[hidden]{display:none}
 

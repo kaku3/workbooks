@@ -11,7 +11,7 @@
 <body class="town-loading">
 <header><div class="town-title"><b>WORKBOOKS TOWN</b><span class="town-clock"><time id="town-time" aria-label="現在時刻">--:--</time><span id="town-period"></span></span></div><p>仕事の「ちょっとうまくいかない」を、5分から。</p><div class="quick"><a href="../index.html">通常版</a><button id="all" type="button">教材一覧</button><button id="records-open" type="button">学習記録</button><button id="install" type="button" hidden>インストール</button><button id="quality" type="button" aria-pressed="false">省電力</button></div></header>
 <nav id="nav" aria-label="街の施設へ移動"></nav>
-<p id="town-status" role="status">街を準備しています。教材一覧もご利用いただけます。</p>
+<p id="town-status" role="status">まもなくWORKBOOKS TOWNに到着します</p>
 <p class="sr-only">左右にスワイプ・ドラッグ、ホイール、矢印キーで散策できます。気になる教材を選んで遊んでください。</p>
 <div id="walkHint">← SWIPE / SCROLL →</div>
 <div id="park-tools" hidden><button id="park-board-open" type="button">公園だより</button></div>
@@ -47,7 +47,16 @@
   <div id="records-list"></div>
   <p class="record-note">記録はこのブラウザ内に保存されています。別の端末とは自動同期しません。保存されていない日時やプレイ結果は未記録として表示しています。</p>
 </dialog>
-<dialog id="book" aria-label="うんちく書房"><div class="readerbar"><span>WORKBOOKS PRESS / うんちく書房</span><button id="shut" class="round-close" type="button" aria-label="閉じる" title="閉じる"><span aria-hidden="true"></span></button></div><div id="volume"></div><div class="readerbar"><button id="prevPage">← 前へ</button><span id="folio" aria-live="polite"></span><button id="flip">次へ →</button></div></dialog>
+<dialog id="book" aria-label="うんちく書房">
+  <button id="book-menu" class="reader-icon" type="button" aria-label="記事の検索・絞り込みを開く" aria-expanded="false" aria-controls="book-tools" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg></button>
+  <span id="folio" class="reader-folio" aria-live="polite"></span>
+  <button id="shut" class="reader-icon" type="button" aria-label="書房へ戻る" title="書房へ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5M9 3l6 3v12l-6 3V3m4 9h9m-3-3 3 3-3 3"/></svg></button>
+  <div id="volume"></div>
+  <button id="prevPage" class="reader-edge reader-icon" type="button" aria-label="前のページ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+  <button id="flip" class="reader-edge reader-icon" type="button" aria-label="次のページ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+  <button id="book-menu-scrim" type="button" aria-label="検索メニューを閉じる" hidden></button>
+  <div id="book-tools" role="region" aria-label="記事の検索・絞り込み" hidden></div>
+</dialog>
 
 
 <script src="../assets/content-data.js"></script>

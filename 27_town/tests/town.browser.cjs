@@ -111,9 +111,10 @@ async function run() {
       await page.click('#catalogItems button.product');
       await page.waitForFunction(()=>document.querySelector('#book').open);
       assert.equal(await page.$eval('#book', book => book.open), true);
+      await page.waitForSelector('.qiita-map');
+      assert.equal(await page.$$eval('.qiita-map-stop',nodes=>nodes.length),4);
       await page.click('#flip');
-      assert.equal(await page.$eval('.reading-copy', leaf => leaf.innerHTML),
-        await page.evaluate(() => window.workbooksContent.readings[0].pages[0].html));
+      assert.equal(await page.$$eval('.qiita-card',nodes=>nodes.length),2);
       await page.click('#shut');
 
       // Long-distance travel leaves the guide independent of the camera.

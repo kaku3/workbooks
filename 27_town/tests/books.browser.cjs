@@ -26,15 +26,23 @@ const server=http.createServer((request,response)=>{
       for(let index=0;index<bookData.length;index++){
         await page.click(`[data-shop="BOOKS"] button.product:nth-child(${index+1})`);await page.waitForFunction(()=>document.querySelector("#book").open);
         const initial=await frame();assert.equal(await page.$eval('#prevPage',node=>node.disabled),true);
+        const isQiita=bookData[index].kind==='qiita';
+        if(isQiita)await page.waitForSelector('.qiita-tabs');
         assert.equal(await page.$eval('#volume',node=>node.scrollWidth<=node.clientWidth+1),true);
-        assert.equal(await page.$eval('.cover',node=>node.scrollHeight<=node.clientHeight+1),true);
+        if(!isQiita)assert.equal(await page.$eval('.cover',node=>node.scrollHeight<=node.clientHeight+1),true);
         if(index===1)await page.screenshot({path:path.join(os.tmpdir(),`town-book-cover-${width}.png`)});
         for(let item=0;item<bookData[index].pages.length;item++){
-          await page.click('#flip');assert.deepEqual(await frame(),initial);
+          if(!isQiita||item>0)await page.click('#flip');assert.deepEqual(await frame(),initial);
+          if(isQiita)await page.waitForSelector('#volume .qiita-page');
           const overflow=await page.$eval('#volume',node=>({scroll:node.scrollWidth,width:node.clientWidth}));
           assert(overflow.scroll<=overflow.width+1,JSON.stringify({width,index,item,overflow}));
           const text=await page.$eval('.reading-copy',node=>node.textContent);
-          const expected=await page.evaluate(html=>{const node=document.createElement('div');node.innerHTML=html;return node.textContent;},bookData[index].pages[item].html);assert.equal(text,expected);
+          const expected=await page.evaluate(html=>{const node=document.createElement('div');node.innerHTML=html;return node.textContent;},bookData[index].pages[item].html);
+          if(bookData[index].kind==='qiita'){
+            const heading=await page.evaluate(html=>{const node=document.createElement('div');node.innerHTML=html;return node.querySelector('h2').textContent;},bookData[index].pages[item].html);
+            assert(text.includes(item===0?'仕事の、つまずき地図':heading));
+          }
+          else assert.equal(text,expected);
           await page.$eval('#volume',node=>{node.scrollTop=node.scrollHeight;});
           assert.equal(await page.$eval('#flip',node=>{const rect=node.getBoundingClientRect();return rect.bottom<=innerHeight;}),true);
           if(index===1&&item===0)await page.screenshot({path:path.join(os.tmpdir(),`town-book-page-${width}.png`)});
