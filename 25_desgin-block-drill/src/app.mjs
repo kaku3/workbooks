@@ -9,6 +9,7 @@ import { installStoryUI, stageURL } from './story-ui.mjs';
 import { installDashboardAmbient } from './dashboard-ambient.mjs';
 import { installSharing } from './sharing.mjs';
 import { installCanvasGestures } from './canvas-gestures.mjs';
+import { installTutorialGuide } from './tutorial-ui.mjs';
 const requestedDrill = new URLSearchParams(location.search).get('drill');
 const storyMode = new URLSearchParams(location.search).get('mode') === 'story';
 const titleMode = !requestedDrill && !storyMode;
@@ -47,6 +48,8 @@ let panningLogs = false;
 let stampedRun = null;
 let routePreview = null;
 let pendingRoutes = {};
+let tutorialVerified = false;
+const updateTutorial = installTutorialGuide(drill, { storyMode, titleMode, pendingClear: !!readProgress().pendingClear });
 function previewRoute(target, kind) {
   routePreview = target ? { target, kind } : null;
   drawEdges();
@@ -167,7 +170,7 @@ function renderPalette() {
   if (area.children.length === 1) area.append(el('span', 'すべて配置済み', 'rule'));
 }
 function reset() { pause(); clearProcessingEffects(); batchRun = null; run = test ? createRun(graph, test) : { tokens: [], logs: [], step: 0, status: 'ready' }; selectedToken = 0; render(); }
-function changed() { save(); reset(); renderEditor(); renderPalette(); }
+function changed() { tutorialVerified = false; save(); reset(); renderEditor(); renderPalette(); }
 function renderCases() {
   $('#batch').classList.toggle('batch-ready', !batchRun && needsBatchReview && tests.length > 0 && tests.every(t => results[t.id] === true));
   $('#caseFilters').hidden = !Object.keys(results).length && !batchRun;
@@ -674,9 +677,12 @@ function render() {
   renderResults(); renderCases(); renderNodes(); drawEdges(); renderTokens(); renderState(); renderLogs();
   for (const id of ['play', 'pause', 'step', 'reset']) $(`#${id}`).disabled = !test;
   $('#batch').disabled = !!batchRun;
+  updateTutorial({ graph, run, verified: tutorialVerified, busy: !!batchRun });
 }
 function showBatchResult() {
   const passed = Object.values(results).filter(Boolean).length, ratio = passed / tests.length;
+  tutorialVerified = passed === tests.length;
+  updateTutorial({ graph, run, verified: tutorialVerified, busy: false });
   const grade = passed === tests.length ? 'Excellent' : ratio >= .8 ? 'Almost!' : 'Try Again';
   const dialog = $('#batchResult'); dialog.dataset.grade = grade === 'Excellent' ? 'excellent' : 'retry';
   dialog.querySelector('.batch-result-actions')?.remove();
@@ -684,7 +690,7 @@ function showBatchResult() {
   $('#batchScore').textContent = `${passed} / ${tests.length} ケース成功`;
   $('#batchMessage').textContent = passed === tests.length ? 'すべてのテストをクリアしました！' : '失敗したケースの状態とログを確認し、設計を修正しましょう。';
   dialog.showModal();
-  if (passed === tests.length) storyUI.onClear();
+  if (passed === tests.length && !updateTutorial.deferClear(() => storyUI.onClear())) storyUI.onClear();
   clearTimeout(resultDismissTimer);
   resultDismissTimer = setTimeout(() => {
     if (!dialog.open) return;
@@ -735,6 +741,7 @@ $('#restore').onclick = () => {
   graph = clone(initialGraph); selected = graph.nodes[0].id; changed();
 };
 $('#batch').onclick = () => {
+  tutorialVerified = false;
   needsBatchReview = false;
   pause(); results = {}; test = tests[0]; reset();
   
@@ -829,6 +836,10 @@ const ruleItems = drill.chapter === 3 ? (drill.id === 'security-login' ? ['パ�
   '取消は出荷確定前のみ', '引当解除・返金後に取消を確定', '成功時だけ通知', '二重要求の在庫戻し・返金・通知は各1回',
 ];
 $('#assignmentRules').replaceChildren(...ruleItems.map(rule => el('li', rule)));
+if (drill.manual) {
+  $('#assignmentIntro').textContent = '案件が決まるまで、社内の練習環境で自習します。キャンバス上のマニュアルを読みながら進めてください。';
+  $('#assignmentRules').replaceChildren(...['在庫引当 → 決済 → 出荷指示の順に実行する', '練習環境のため、実際の決済や出荷は行わない'].map(rule => el('li', rule)));
+}
 $('#assignmentTask').textContent = 'ブロックを修正してすべてのテストが正しく動くようにしてください。';
 $('.canvas-heading>p').textContent = drill.allowMove ? 'ブロックを配置・移動し、接続と処理を編集' : '配置は固定です。ブロックをクリックして接続と処理を編集';
 document.body.classList.toggle('fixed-blocks', !drill.allowMove);
@@ -945,7 +956,7 @@ function showAssignment() {
 }
 $('#showAssignment').onclick = showAssignment;
 $('#closeAssignment').onclick = () => assignmentDialog.close();
-if (!titleMode) {
+if (!titleMode && !drill.manual) {
   if (!storyMode) { if (!assignmentSeen()) showAssignment(); }
   else if (stages.find(stage => stage.chapter === drill.chapter)?.drillId === drill.id) {
     const showAfterStory = () => setTimeout(() => {

@@ -1,4 +1,7 @@
+import { parseDialogueLine } from './dialogue-commands.mjs';
+
 export function dialogueParts(text) {
+  text = parseDialogueLine(text).text;
   // Only the Markdown table's line-break notation is recognized, never HTML.
   text = text.replace(/<br\s*\/?\s*>/gi, '\n');
   const parts = []; let start = 0;

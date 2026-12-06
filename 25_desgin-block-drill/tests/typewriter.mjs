@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { dialogueParts } from '../src/typewriter.mjs';
+import { parseDialogueLine } from '../src/dialogue-commands.mjs';
 assert.deepEqual(dialogueParts('早く、**今中に直せますか？！**'), [{ text: '早く、', strong: false }, { text: '今中に直せますか？！', strong: true }]);
 assert.deepEqual(dialogueParts('**一つ**と**二つ**'), [{ text: '一つ', strong: true }, { text: 'と', strong: false }, { text: '二つ', strong: true }]);
 assert.deepEqual(dialogueParts('<img onerror=alert(1)>'), [{ text: '<img onerror=alert(1)>', strong: false }]);
@@ -7,4 +8,7 @@ assert.deepEqual(dialogueParts('**閉じ忘れ'), [{ text: '**閉じ忘れ', str
 assert.deepEqual(dialogueParts('前半<br>後半<br />次の行'), [{ text: '前半\n後半\n次の行', strong: false }]);
 assert.deepEqual(dialogueParts('**大声で<br>話す**'), [{ text: '大声で\n話す', strong: true }]);
 assert.deepEqual(dialogueParts('<br><img onerror=alert(1)>'), [{ text: '\n<img onerror=alert(1)>', strong: false }]);
+assert.deepEqual(parseDialogueLine('では！{hide:sales}'), { text: 'では！', commands: [{ type: 'hide', speaker: 'sales' }] });
+assert.deepEqual(parseDialogueLine('{hide:sales}また。{hide:lead}'), { text: 'また。', commands: [{ type: 'hide', speaker: 'sales' }, { type: 'hide', speaker: 'lead' }] });
+assert.deepEqual(dialogueParts('**よろしく！**{hide:sales}<br>また。'), [{ text: 'よろしく！', strong: true }, { text: '\nまた。', strong: false }]);
 console.log('PASS: dialogue emphasis, multiple segments, literal HTML and unmatched markers');

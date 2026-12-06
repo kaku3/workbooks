@@ -51,12 +51,12 @@ export async function buildPlicy() {
   });
   if (result.metafile.outputs && Object.values(result.metafile.outputs).some(output => output.imports.length)) throw new Error('Bundle still has runtime imports');
   const javascript = result.outputFiles[0].text;
-  const [original, style, hud] = await Promise.all(['index.html', 'style.css', 'hud.css'].map(name => readFile(join(source, name), 'utf8')));
+  const [original, style, hud, manual] = await Promise.all(['index.html', 'style.css', 'hud.css', 'manual.css'].map(name => readFile(join(source, name), 'utf8')));
   const entry = /<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["']app\.mjs["'][^>]*>\s*<\/script>/gi;
   if ((original.match(entry) || []).length !== 1) throw new Error('Expected exactly one app.mjs entry script');
   let html = original.replace(entry, '').replaceAll('new URLSearchParams(location.search)', 'new URLSearchParams(window.__designBlockPlicyRouteSearch)');
   html = html.replace('<script>', `<script data-bundle="route-bootstrap">(${initializeRoute.toString()})(window);</script><script>`);
-  for (const [name, css] of [['style.css', style], ['hud.css', hud]]) {
+  for (const [name, css] of [['style.css', style], ['hud.css', hud], ['manual.css', manual]]) {
     const link = new RegExp(`<link\\b[^>]*\\bhref=["']${name.replace('.', '\\.')}["'][^>]*>`, 'i');
     if (!link.test(html)) throw new Error(`Missing stylesheet: ${name}`);
     html = html.replace(link, () => `<style data-bundle="${name}">\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>`);
@@ -70,6 +70,7 @@ export async function buildPlicy() {
     writeFile(join(outputDirectory, 'app.js'), javascript),
     writeFile(join(outputDirectory, 'style.css'), style),
     writeFile(join(outputDirectory, 'hud.css'), hud),
+    writeFile(join(outputDirectory, 'manual.css'), manual),
     cp(join(source, 'assets'), join(outputDirectory, 'assets'), { recursive: true }),
   ]);
   const files = {};

@@ -1,0 +1,52 @@
+/* A paper manual in a non-modal floating window. Canvas layout stays unchanged. */
+.game-overlays>.manual-window{position:absolute;z-index:50;left:12px;top:72px;width:min(440px,calc(100% - 24px));height:min(640px,calc(100% - 96px));max-height:calc(100% - 24px);display:flex;flex-direction:column;min-height:0;overflow:hidden;border:1px solid #a6c7b8;border-radius:9px;background:#faf9ef;color:#293f36;box-shadow:0 16px 48px #0007;pointer-events:auto;color-scheme:light}
+.manual-titlebar{display:flex;align-items:center;gap:6px;padding:8px 10px;background:linear-gradient(110deg,#243e39,#1b333d);color:#eff9f3;cursor:move;touch-action:none;user-select:none;flex:none}
+.manual-titlebar h2{flex:1;min-width:0;margin:0;font-size:13px;line-height:1.5;color:inherit;overflow-wrap:anywhere}
+.manual-titlebar button{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border-color:#c3e6d94d;background:#ffffff0d;color:#f2fff7;font-size:20px}
+.manual-titlebar button:hover{background:#ffffff26}
+.manual-navigation{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:9px 14px;border-bottom:1px solid #c5d3c5;background:#eef1e7;flex:none}
+.manual-navigation label{font-size:12px;font-weight:700}
+.manual-navigation select{flex:1;min-width:0;width:0;background:#fffef7;color:#293f36;border-color:#b7c9ba;font-size:12px;padding:7px}
+.manual-navigation #manualCurrentPage{flex:1 0 100%;font-size:12px;padding:5px 8px}
+.manual-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#8eac98 #eceee4;padding:18px 20px}
+.tutorial-manual{font-size:13px;line-height:1.85}
+.tutorial-manual .manual-label{margin:0 0 8px;color:#526c5e;font-size:10px;letter-spacing:.04em}
+.tutorial-manual h3{margin:0 0 14px;font-size:20px;color:#254c3c;line-height:1.5}
+.tutorial-manual p{margin:8px 0 12px}
+.tutorial-manual .manual-context{padding:8px 10px;background:#e9eee1;border-left:3px solid #7b9978;font-size:11px}
+.tutorial-manual ol{margin:20px 0;padding-left:23px}
+.tutorial-manual li{margin:0 0 20px;padding:8px 10px;border-left:3px solid #c6d2bc}
+.tutorial-manual li::marker{color:#56765a;font-weight:700}
+.tutorial-manual li[aria-current=step]{border-color:#37856b;background:#e9f0df}
+.tutorial-manual .manual-done{border-color:#73a482}
+.tutorial-manual h4{margin:0 0 6px;font-size:14px;color:#294d3e}
+.tutorial-manual li button{font-size:12px;max-width:100%;white-space:normal}
+.manual-step-actions{display:flex;align-items:center;gap:10px}
+.manual-check{display:inline-block;width:1em;visibility:hidden;color:#37856b;font-size:19px;font-weight:700;line-height:1}
+.manual-done .manual-check{visibility:visible}
+.tutorial-manual .manual-takeaway{margin-bottom:0}
+.manual-pagination{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:9px 12px;background:#eef1e7;border-top:1px solid #c5d3c5;flex:none}
+.manual-pagination button{font-size:12px;padding:7px 12px}
+.manual-pagination span{font-size:11px;color:#526c5e}
+.game-overlays>.manual-launcher{position:absolute;z-index:50;bottom:64px;left:12px;pointer-events:auto;padding:10px 16px;border-color:#a6c7b8;background:#243e39;color:#eff9f3;box-shadow:0 4px 18px #0005}
+.manual-window :focus-visible{outline:2px solid #37856b;outline-offset:2px}
+.manual-titlebar :focus-visible{outline-color:#b4f1d5}
+.tutorial-guide-target{position:relative;z-index:2!important}
+.game-overlays>.tutorial-guide-frame{position:absolute;z-index:64;border:3px solid #ffe39b;border-radius:9px;box-shadow:0 0 0 4px #ffe39b22;pointer-events:none;animation:tutorial-guide-pulse 1.4s ease-in-out infinite}
+@keyframes tutorial-guide-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.game-overlays>.tutorial-guide-cue{transition:opacity .18s ease-out}
+@media(prefers-reduced-motion:reduce){.game-overlays>.tutorial-guide-frame{animation:none}.game-overlays>.tutorial-guide-cue{transition:none}}
+.game-overlays>.tutorial-guide-cue{position:absolute;z-index:65;width:max-content;max-width:min(360px,calc(100% - 24px));padding:12px 14px;background:#fff3cf;color:#493b21;border:1px solid #ecd391;border-radius:8px;box-shadow:0 6px 24px #0005;pointer-events:none;font-size:13px;line-height:1.7}
+.game-overlays>.tutorial-guide-dock{position:absolute;z-index:60;left:12px;bottom:12px;width:min(560px,calc(100% - 24px));padding:12px 14px;border:1px solid #a6c7b8;border-radius:9px;background:#203b36fa;color:#eff9f3;box-shadow:0 8px 30px #0006;pointer-events:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tutorial-guide-dock strong{flex:1 0 100%;font-size:13px}
+.tutorial-guide-dock p{flex:1 0 100%;margin:0;font-size:12px;line-height:1.6}
+.tutorial-guide-dock button{font-size:12px}
+.tutorial-guide-dock #confirmManual{margin-left:auto}
+@media(max-width:800px){.game-overlays:has(.tutorial-guide-dock:not([hidden]))>.block-drawer.inspector.open{bottom:calc(var(--manual-guide-dock-height,140px) + 20px);max-height:calc(100% - var(--manual-guide-dock-height,140px) - 32px)}}
+@media(max-width:800px){
+  .game-overlays>.manual-window{left:12px;top:auto;bottom:64px;width:calc(100% - 24px);height:min(480px,55%);max-height:calc(100% - 88px)}
+  .manual-titlebar{cursor:default;touch-action:pan-y}
+  .manual-titlebar button{width:36px;height:36px}
+  .manual-body{padding:14px 16px}
+  .tutorial-manual h3{font-size:18px}
+}

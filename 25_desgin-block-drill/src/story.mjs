@@ -1,5 +1,10 @@
-export const stages = ['order-basics', 'cancel-consistency', 'shared-stock', 'order-system', 'approval-basics', 'approval-return', 'approval-retry', 'approval-system', 'security-login', 'security-lock', 'security-session', 'security-system'].map((drillId, i) => ({ drillId, id: `${String(Math.floor(i / 4) + 1).padStart(2, '0')}-0${i % 4 + 1}`, chapter: Math.floor(i / 4) + 1 }));
-export const chapterNames = { 1: '注文システム', 2: '経費精算・承認', 3: '認証・セッション・権限' };
+export const stages = [
+  { drillId: 'tutorial-system', id: '00-01', chapter: 0 },
+  { drillId: 'tutorial-transition', id: '00-02', chapter: 0 },
+  { drillId: 'tutorial-processing', id: '00-03', chapter: 0 },
+  ...['order-basics', 'cancel-consistency', 'shared-stock', 'order-system', 'approval-basics', 'approval-return', 'approval-retry', 'approval-system', 'security-login', 'security-lock', 'security-session', 'security-system'].map((drillId, i) => ({ drillId, id: `${String(Math.floor(i / 4) + 1).padStart(2, '0')}-0${i % 4 + 1}`, chapter: Math.floor(i / 4) + 1 })),
+];
+export const chapterNames = { 0: '株式会社コウカンゲンへようこそ', 1: '注文システム', 2: '経費精算・承認', 3: '認証・セッション・権限' };
 import { scenes } from './story-data.mjs';
 const clearStages = stages.filter(stage => scenes[`${stage.id}.clear`]?.length).map(stage => stage.id);
 export const STORY_KEY = 'design-block-drill.story.v1';
@@ -15,14 +20,15 @@ export function cleanProgress(value) {
 }
 export function readProgress() { let saved; try { saved = localStorage.getItem(STORY_KEY); } catch {} if (!saved) { try { saved = sessionStorage.getItem(STORY_KEY); } catch {} } if (saved) { try { memory = cleanProgress(JSON.parse(saved)); } catch {} } return cleanProgress(memory); }
 export function saveProgress(value) { memory = cleanProgress(value); try { localStorage.setItem(STORY_KEY, JSON.stringify(memory)); } catch { try { sessionStorage.setItem(STORY_KEY, JSON.stringify(memory)); } catch {} } return memory; }
-export function storyAllowed(stage, progress = readProgress()) { const index = stages.indexOf(stage); return index === 0 || (index > 0 && progress.completedStages.includes(stages[index - 1].id)); }
+// Chapter 1 remains directly accessible for saves created before the manual existed.
+export function storyAllowed(stage, progress = readProgress()) { const index = stages.indexOf(stage); return index === 0 || stage?.id === '01-01' || (index > 0 && progress.completedStages.includes(stages[index - 1].id)); }
 export function resolveStoryDrill(id, progress = readProgress()) {
   if (!id && progress.pendingClear) return stages.find(s => s.id === progress.pendingClear).drillId;
   const stage = stages.find(s => s.drillId === id);
   if (stage && storyAllowed(stage, progress)) return id;
   return stages.find(s => s.id === progress.currentStage && storyAllowed(s, progress))?.drillId || stages.find(s => !progress.completedStages.includes(s.id) && storyAllowed(s, progress))?.drillId || stages[0].drillId;
 }
-export function chapterUnlocked(chapter, progress = readProgress()) { return chapter === 1 || progress.completedStages.includes(stages.filter(s => s.chapter === chapter).at(-1)?.id); }
+export function chapterUnlocked(chapter, progress = readProgress()) { return chapter === 0 || chapter === 1 || progress.completedStages.includes(stages.filter(s => s.chapter === chapter).at(-1)?.id); }
 export function startStory(fromBeginning = false) {
   const p = readProgress(); p.started = true;
   if (fromBeginning) { p.currentStage = stages[0].id; p.pendingClear = null; }

@@ -1,5 +1,6 @@
 import { scenes, sceneVersions } from './story-data.mjs';
 import { typeDialogue, dialogueParts } from './typewriter.mjs';
+import { parseDialogueLine } from './dialogue-commands.mjs';
 import { stages, chapterNames, readProgress, saveProgress, startStory, chapterUnlocked, completeStage } from './story.mjs';
 const element = (tag, text, className) => { const e = document.createElement(tag); if (text) e.textContent = text; if (className) e.className = className; return e; };
 const names = { player: 'あなた', sales: '営業・折原', lead: '先輩・真壁', client: '担当・佐伯', accountant: '経理・三田' };
@@ -113,7 +114,7 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
   let active = false;
   async function dialogue(key, force = false, done = () => {}, extraLines) {
     if (active) return;
-    const eventId = `${key}.v${sceneVersions[key] || 1}`, lines = extraLines || scenes[key];
+    const eventId = `${key}.v${sceneVersions[key] || 1}`, lines = (extraLines || scenes[key])?.map(line => ({ ...line, ...parseDialogueLine(line.text) }));
     if (!lines?.length || (!force && readProgress().seenEvents.includes(eventId))) { done(); return; }
     const dialog = document.querySelector('#storyDialog'); let index = 0, writer; active = true;
     const text = document.querySelector('#storyText');
@@ -157,6 +158,7 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
     const seatRows = [['player', 'lead', 'sales'], ['accountant', 'client']]
       .map(row => row.filter(id => lines.some(line => line.speaker === id)));
     const participants = seatRows.flat();
+    const hiddenSpeakers = new Set();
     let lastCameraRow = null, cameraTrail;
     const clearCameraTrail = () => {
       cameraTrail?.getAnimations().forEach(animation => animation.cancel());
@@ -165,7 +167,7 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
     cast.replaceChildren();
     cast.style.setProperty('--cast-count', String(participants.length));
     for (const id of participants) {
-      const portrait = preparePortrait(id).image; portrait.className = 'story-portrait'; portrait.dataset.speaker = id;
+      const portrait = preparePortrait(id).image; portrait.className = 'story-portrait'; portrait.dataset.speaker = id; portrait.hidden = false;
       const { width } = portraits[id];
       portrait.alt = names[id]; portrait.width = width; portrait.height = 1536;
       portrait.style.aspectRatio = `${width} / 1536`;
@@ -186,7 +188,9 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
     };
     const render = () => {
       clearCameraTrail();
-      const cameraRow = seatRows.findIndex(row => row.includes(lines[index].speaker));
+      hiddenSpeakers.delete(lines[index].speaker);
+      const visibleRows = seatRows.map(row => row.filter(id => !hiddenSpeakers.has(id)));
+      const cameraRow = visibleRows.findIndex(row => row.includes(lines[index].speaker));
       const turning = lastCameraRow !== null && cameraRow !== lastCameraRow;
       const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
       const turnDirection = cameraRow === 1 ? 1 : -1;
@@ -218,14 +222,18 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
       cast.querySelectorAll('.story-portrait').forEach(portrait=>portrait.getAnimations().forEach(animation=>animation.cancel()));
       writer?.destroy(); const line = lines[index], button = document.querySelector('#storyAdvance');
       document.querySelector('#storySpeaker').textContent = names[line.speaker] || line.speaker;
-      const speakerRow = seatRows[cameraRow] || [];
+      const speakerRow = visibleRows[cameraRow] || [];
       const speakerSeat = speakerRow.indexOf(line.speaker) - (speakerRow.length - 1) / 2;
       cast.style.setProperty('--seat-span', String(Math.max(1, ...speakerRow.map((_, seat) => Math.abs(seat - speakerRow.indexOf(line.speaker))))));
       const direction = cameraRow === 1 ? -1 : 1;
       cast.dataset.cameraSide = cameraRow === 1 ? 'client' : 'supplier';
       cast.querySelectorAll('.story-portrait').forEach(portrait => {
-        const rowIndex = seatRows.findIndex(row => row.includes(portrait.dataset.speaker));
-        const row = seatRows[rowIndex];
+        portrait.hidden = hiddenSpeakers.has(portrait.dataset.speaker);
+        if (portrait.hidden) {
+          portrait.classList.add('across-table'); portrait.classList.remove('speaking'); portrait.removeAttribute('id'); return;
+        }
+        const rowIndex = visibleRows.findIndex(row => row.includes(portrait.dataset.speaker));
+        const row = visibleRows[rowIndex];
         const seat = row.indexOf(portrait.dataset.speaker) - (row.length - 1) / 2;
         const across = rowIndex !== cameraRow;
         // A camera at the table's center sees only the row it is facing.
@@ -259,7 +267,18 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
       button.setAttribute('aria-label', index + 1 === lines.length ? '会話を閉じる' : '次へ');
       button.hidden = true;
       sizeText();
-      writer = typeDialogue(text, line.text, { onComplete: () => { button.hidden = false; positionNext(); } });
+      writer = typeDialogue(text, line.text, { onComplete: () => {
+        for (const command of line.commands) {
+          if (command.type !== 'hide') continue;
+          hiddenSpeakers.add(command.speaker);
+          const portrait = [...cast.querySelectorAll('.story-portrait')].find(image => image.dataset.speaker === command.speaker);
+          if (portrait) {
+            portrait.getAnimations().forEach(animation => animation.cancel());
+            portrait.hidden = true; portrait.classList.add('across-table'); portrait.classList.remove('speaking'); portrait.removeAttribute('id');
+          }
+        }
+        button.hidden = false; positionNext();
+      } });
     };
     document.querySelector('#storyAdvance').onclick = () => { if (writer?.typing) { writer.finish(); return; } if (index + 1 < lines.length) { index++; render(); } else finish(); };
     dialog.onclick = event => {
@@ -281,7 +300,8 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
     if (new URLSearchParams(location.search).has('replay')) { const url = new URL(location.href); url.searchParams.delete('replay'); history.replaceState(null, '', url.href); }
   }
   let clearPending = false;
-  document.querySelector('#batchResult').addEventListener('close', () => { if (clearPending) { clearPending = false; if (hasClearScene) dialogue(`${stage.id}.clear`, true, proceed); else proceed(); } });
+  const finishClear = () => { if (clearPending) { clearPending = false; if (hasClearScene) dialogue(`${stage.id}.clear`, true, proceed); else proceed(); } };
+  document.querySelector('#batchResult').addEventListener('close', finishClear);
   document.documentElement.classList.remove('booting');
-  return { onClear() { if (!storyMode) return; completeStage(drill.id); clearPending = true; } };
+  return { onClear() { if (!storyMode) return; completeStage(drill.id); clearPending = true; if (!document.querySelector('#batchResult').open) finishClear(); } };
 }

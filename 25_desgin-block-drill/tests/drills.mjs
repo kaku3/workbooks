@@ -13,7 +13,14 @@ for (const [i, drill] of drills.filter(d => d.chapter === 1).entries()) {
     for (const test of drill.tests) assert.equal(finish(createRun(repair, test)).pass, true, `${drill.id}: alternative ${test.id}`);
   }
 }
-assert.equal(new Set(drills.map(d => d.id)).size, 12);
+assert.equal(new Set(drills.map(d => d.id)).size, 15);
+for (const drill of drills.filter(d => d.chapter === 0)) {
+  assert.equal(finish(createRun(drill.initialGraph, drill.tests[0])).pass, drill.id === 'tutorial-system', `${drill.id}: orientation works; repair exercises start with an observable failure`);
+  const repair = clone(drill.initialGraph);
+  if (drill.id === 'tutorial-transition') repair.nodes[0].success = 'payment';
+  else if (drill.id === 'tutorial-processing') repair.nodes[0].operations = ['reserve', 'pay', 'ship'];
+  assert.equal(finish(createRun(repair, drill.tests[0])).pass, true, `${drill.id}: manual instructions repair the exercise`);
+}
 // 後処理と失敗通知だけ直しても、重複確認なしの受付では二重要求が失敗する。
 const medium = drills.find(d => d.id === 'cancel-consistency');
 const partial = clone(medium.initialGraph);
