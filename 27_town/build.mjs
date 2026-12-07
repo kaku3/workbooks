@@ -39,6 +39,10 @@ const names=(await files(source)).filter(name=>!excluded.has(name)&&
   (['index.html','town.css','manifest.webmanifest','sw.js','assets/ogp.png'].includes(name)||/^icons\/[^/]+\.(svg|png)$/.test(name)||/^data\/[^/]+\.json$/.test(name)||/^scripts\/.*\.js$/.test(name)));
 const expected=new Map();
 for(const name of names)expected.set(name,name.endsWith('.png')?await readFile(path.join(source,name)):production(await readFile(path.join(source,name),'utf8'),name));
+// Older cached data modules expect this global before the module graph runs.
+// Keep this publication-only path out of the direct Live Server layout.
+expected.set('index.html',expected.get('index.html').replace('<script type="module" src="scripts/main.js"></script>',
+  '<script src="../assets/content-data.js"></script>\n<script type="module" src="scripts/main.js"></script>'));
 const hash=createHash('sha256');
 for(const [name,contents] of expected)hash.update(name).update(contents);
 hash.update(await readFile(path.resolve(output,'../assets/content-data.js')));

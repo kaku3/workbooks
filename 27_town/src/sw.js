@@ -26,9 +26,9 @@ self.addEventListener('fetch',event=>{
     const cache=await caches.open(CACHE);
     // Queries identify a return animation, not a separate offline document.
     const key=request.mode==='navigate'?new URL('./index.html',scope).href:request;
-    if(request.mode!=='navigate') {
-      const cached=await cache.match(key);if(cached)return cached;
-    }
+    // HTML and scripts must come from the same installed publication.
+    // A waiting worker brings the next complete version after old tabs close.
+    const installed=await cache.match(key);if(installed)return installed;
     try {
       const response=await fetch(request);
       if(response.ok)await cache.put(key,response.clone());
