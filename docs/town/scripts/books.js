@@ -121,7 +121,7 @@ function renderVolume(focus=false) {
       leaf.innerHTML = book.pages[page - 1].html;
       leaf.querySelectorAll('[href]').forEach(link => {
         const href = link.getAttribute('href');
-        link.href = href.startsWith('#') ? new URL('../index.html' + href, location.href).href : contentURL(href);
+        link.href = contentURL(href.startsWith('#') ? 'index.html' + href : href);
       });
     }
     volume.append(leaf);

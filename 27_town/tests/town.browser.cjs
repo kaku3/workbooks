@@ -138,7 +138,7 @@ async function run() {
       });
       assert(centered < 2);
       assert.equal(await page.$eval('#quality', button => button.getAttribute('aria-pressed')), 'false');
-      await page.click('#quality');
+      await page.click('#settings-open');await page.click('#quality');await page.click('#settings-close');
       assert.equal(await page.evaluate(() => window.workbooksTownDebug.state().lowPower), true);
 
       await page.evaluate(() => dispatchEvent(new WheelEvent('wheel', {deltaY: -500, cancelable: true})));

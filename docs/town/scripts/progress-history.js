@@ -1,11 +1,12 @@
 import {storedDate} from './progress-adapters.js';
+import {dayKey,parseDay} from './calendar.js';
 
 export const RECENT_KEY = 'workbooks-town:recent-v1';
 
 export function recentOpens(storage, knownIds) {
   try {
-    const value = JSON.parse(storage.getItem(RECENT_KEY));
-    if (!Array.isArray(value)) return [];
+    const saved = JSON.parse(storage.getItem(RECENT_KEY));
+    const value = Array.isArray(saved) ? saved : saved&&typeof saved==='object'?[saved]:[];
     const seen = new Set();
     return value.filter(record => record && knownIds.includes(record.id) &&
       typeof record.openedAt === 'number' && storedDate(record.openedAt))
@@ -13,6 +14,24 @@ export function recentOpens(storage, knownIds) {
       .filter(record => { if (seen.has(record.id)) return false; seen.add(record.id); return true; })
       .slice(0, 5).map(({id,openedAt}) => ({id,openedAt}));
   } catch { return []; }
+}
+
+export function recentWorkbooks(records,opens,limit=3) {
+  const byId=new Map(opens.map(open=>[open.id,open]));
+  return records.filter(record=>byId.has(record.id)||record.lastPlayed)
+    .map(record=>{
+      const open=byId.get(record.id),played=record.lastPlayed;
+      return {record,openedAt:open?.openedAt??played.time,
+        date:played||{time:open.openedAt,precision:'time'},label:played?'最終プレイ':'前回開いた日時'};
+    }).sort((a,b)=>b.openedAt-a.openedAt).slice(0,limit);
+}
+
+export function compactDate(date,now=new Date()) {
+  const value=date.precision==='day'&&date.day?parseDay(date.day):new Date(date.time);
+  const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);
+  const day=dayKey(value),prefix=day===dayKey(now)?'今日':day===dayKey(yesterday)?'昨日':
+    `${value.getFullYear()===now.getFullYear()?'':value.getFullYear()+'/'}${value.getMonth()+1}/${value.getDate()}`;
+  return prefix+(date.precision==='time'?` ${String(value.getHours()).padStart(2,'0')}:${String(value.getMinutes()).padStart(2,'0')}`:'');
 }
 
 // This is an opening event, not evidence that a problem was answered.

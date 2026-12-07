@@ -1,3 +1,4 @@
+import {directSource} from './content-base.js';
 const install=document.querySelector('#install');
 let pending;
 addEventListener('beforeinstallprompt',event=>{
@@ -9,7 +10,7 @@ install.addEventListener('click',async()=>{
   await prompt.prompt();
 });
 addEventListener('appinstalled',()=>{pending=null;install.hidden=true;});
-if('serviceWorker' in navigator&&isSecureContext) {
+if(!directSource&&'serviceWorker' in navigator&&isSecureContext) {
   navigator.serviceWorker.register(new URL('../sw.js',import.meta.url),{updateViaCache:'none'})
     .catch(error=>console.warn('TOWN offline support:',error));
 }

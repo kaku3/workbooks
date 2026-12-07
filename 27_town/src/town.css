@@ -231,6 +231,45 @@ header,header p,.quick a,.quick button{transition:color .8s ease,background-colo
 #park-board .calendar-kind{display:block;font-size:9px;letter-spacing:.05em;color:#6f775f}#park-board .calendar-entry h4{font:bold 17px/1.6 serif;margin:4px 0;color:#3f503f}#park-board .calendar-entry p{font-size:12px;line-height:1.9;margin:6px 0}#park-board .calendar-entry .calendar-when{font-size:10px;color:#7c7057}
 #park-board .calendar-empty{margin:8px 0 0;font-size:12px;color:#757560}.notice-news{margin-top:24px;background:#f3edce}#park-board .notice-news>h3{font-size:16px}
 .notice-directory{margin-top:19px;text-align:right}#park-board #park-catalog-open{min-height:44px;margin:0;padding:8px 16px;border:0;border-radius:0;background:#eee7cd;color:#43553e;font-size:12px;text-decoration:underline;text-underline-offset:5px;box-shadow:1px 2px 2px #4e402530}
+
+/* The board is available before the 3D scene and remembers the departure view. */
+[hidden]{display:none!important}
+.town-loading header .quick{visibility:visible}
+.quick{display:flex;align-items:center;gap:7px;pointer-events:auto}
+/* Header actions and facility navigation share layout, rather than independent fixed rows. */
+#town-hud{position:fixed;top:20px;left:24px;right:15px;z-index:5;display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 24px;pointer-events:none}
+#town-hud>header{position:static;flex:1 1 440px;min-width:0;max-width:100%;pointer-events:none}
+#town-hud .town-title{flex-wrap:wrap;row-gap:3px}
+#town-hud .quick{flex-wrap:wrap}
+#town-hud>#nav{position:static;flex:0 1 auto;flex-wrap:wrap;max-width:100%;min-width:0;pointer-events:auto}
+#town-hud>#nav button{min-height:34px}
+@media(max-width:650px){#town-hud{top:12px;left:12px;right:12px;gap:12px}#town-hud>#nav button{min-height:36px}}
+#settings-open{display:grid;place-items:center;min-width:36px;min-height:36px}
+#town-settings{width:min(340px,94vw);padding:20px;border-radius:8px}
+#town-settings::backdrop{background:#17253699}
+.settings-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+.settings-head h2{font-size:20px;margin:0}
+#town-settings>button,#town-settings>a{display:block;width:100%;text-align:left;margin:10px 0;padding:12px;background:#e8ece5;color:#23334d;border:1px solid #bcc7bd;border-radius:4px;text-decoration:none}
+#town-settings #quality[aria-checked="true"]{background:#23334d;color:#fff}
+#catalog .catalog-section{display:block;height:auto;padding:20px 0;border-bottom:1px solid #c6cbbd}
+#catalog .catalog-section h3{margin:0 0 13px;font-size:17px;line-height:1.5}
+#catalog .catalog-section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+#catalog .catalog-section-head h3{margin:0}
+#catalog #records-open{font-size:12px;padding:8px 12px;background:#e4e8da;color:#304744;border:1px solid #aebba9}
+.catalog-all>label{display:block;font-size:13px;font-weight:600;margin-bottom:7px}
+#catalog-search{display:block;width:100%;padding:12px;font:inherit;font-size:15px;border:1px solid #9faf9f;border-radius:4px;background:#fffef8;color:#23334d}
+#catalog-search:focus-visible{outline:3px solid #ba714e;outline-offset:2px}
+#catalog-search-status,#catalog-empty{font-size:13px;line-height:1.7}
+.catalog-recent-lead{padding:16px;background:#e9eddf;border-left:4px solid #62766c}
+.catalog-recent-lead h4{font-size:20px;line-height:1.5;margin:0}
+.catalog-recent-date{font-size:12px;line-height:1.6;margin:7px 0;color:#526655}
+.catalog-recent-lead .record-continue{display:inline-block;margin-top:7px;padding:9px 15px;background:#425f50;color:#fffdf2;text-decoration:none;border-radius:4px}
+.catalog-recent-link{display:block;padding:12px 0;border-bottom:1px solid #d5dacb;text-decoration:none}
+.catalog-recent-link strong{font-size:15px;line-height:1.5}
+.catalog-recent-link:last-child{padding-bottom:0;border-bottom:0}
+#catalog-park-open{width:100%;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;background:#e6eadc;color:#304744;font-size:14px;padding:12px}
+#catalog .catalog-stop .product>strong{font-size:14px;line-height:1.6}
+@media(max-width:650px){.catalog-head{padding:14px 12px}.catalog-head h2{font-size:18px}#catalog .catalog-section{padding:16px 0}#catalog .catalog-stop .product>strong{font-size:12px}.catalog-recent-lead h4{font-size:18px}.quick #all,.quick #park-menu-open{min-height:36px;padding:8px 10px;font-size:12px}}
 #park-board #calendar-status:not([hidden]){margin:0 0 18px;padding:12px;background:#f8edcc;border:1px solid #e8d7ae;color:#685c3e}#park-board #calendar-retry{margin-bottom:18px;background:#f8edcc;border-color:#c6b58d}
 @media(max-width:650px){#park-board{border-width:7px}.park-board-head{padding:10px 12px}.park-board-head h2{font-size:20px;padding:6px 22px;letter-spacing:.1em}.park-notices{padding:22px 13px 16px}.notice-layout{grid-template-columns:minmax(0,1fr);gap:24px}.notice-paper{padding:23px 15px 17px}#park-board .calendar-toolbar h3{font-size:22px}#park-board .calendar-overview{gap:24px}.notice-news{margin-top:24px}}
 

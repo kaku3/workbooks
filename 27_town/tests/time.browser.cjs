@@ -37,8 +37,17 @@ const server=http.createServer((request,response)=>{
         assert(Math.abs(clock.hour+(hours%12+minutes/60)*Math.PI/6)<1e-8);
         assert(Math.abs(clock.minute+minutes*Math.PI/30)<1e-8);
       }
-      if(period==='night'||period==='deep'){assert(current.lighting.windowGlow>.8);assert(current.lighting.lampGlow>1.7);}
-      else if(period==='day'){assert.equal(current.lighting.windowGlow,0);}
+      if(period==='night'||period==='deep'){
+        assert(current.lighting.windowGlow>.8);assert(current.lighting.lampGlow>1.7);
+        assert(current.traffic.lights.headlights>2);assert(current.traffic.lights.taillights>1);
+        assert(current.traffic.lights.windows>.8);assert(current.traffic.lights.groundGlow>.2);
+        assert(current.traffic.lights.glows>1);
+      }
+      else if(period==='day'){
+        assert.equal(current.lighting.windowGlow,0);assert.equal(current.traffic.lights.headlights,0);
+        assert.equal(current.traffic.lights.taillights,0);assert.equal(current.traffic.lights.windows,0);
+        assert.equal(current.traffic.lights.glows,0);
+      }
       console.log('PASS:',period,'clock faces, time label, lighting and bounded real-time lights');
     }
     assert(samples[4].population.cars<samples[1].population.cars);
@@ -58,6 +67,7 @@ const server=http.createServer((request,response)=>{
 
     for(const viewport of [{width:1440,height:900},{width:390,height:844,isMobile:true,hasTouch:true}]){
       await page.setViewport(viewport);await open('20:30');
+      await page.click('[data-destination="STATION"]');await settle(0);
       assert((await state()).guide.instructionCorners.every(corner=>Math.abs(corner[0])<1&&Math.abs(corner[1])<1));
       await page.screenshot({path:path.join(require('os').tmpdir(),`workbooks-sign-night-${viewport.width}.png`)});
       assert.equal(await page.$$eval('[data-shop="PARK"] .product',products=>products.length),0);
@@ -84,7 +94,7 @@ const server=http.createServer((request,response)=>{
       const board=await page.$eval('[data-shop="WORKSHOP"]',panel=>({background:getComputedStyle(panel).backgroundColor,
         text:getComputedStyle(panel.querySelector('h2')).color,overflow:panel.scrollWidth>panel.clientWidth+1}));
       assert(board.background.includes('0.92'));assert.equal(board.text,'rgb(36, 51, 77)');assert.equal(board.overflow,false);
-      await page.click('#records-open');assert.equal(await page.$$eval('.record-card',cards=>cards.length),11);await page.click('#records-close');
+      await page.click('#all');await page.click('#records-open');assert.equal(await page.$$eval('.record-card',cards=>cards.length),11);await page.click('#records-close');await page.click('#catalogClose');
       await page.screenshot({path:path.join(require('os').tmpdir(),`workbooks-workshop-night-${viewport.width}.png`)});
       console.log('PASS:',viewport.width,'park navigation, 3D bulletin board, keyboard access, workbook access and night readability');
     }

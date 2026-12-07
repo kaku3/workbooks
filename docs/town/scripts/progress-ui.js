@@ -1,5 +1,5 @@
 import {collectProgress, workbookId} from './progress-adapters.js';
-import {recentOpens, rememberOpen, resumeSuggestion} from './progress-history.js';
+import {recentOpens, resumeSuggestion, recentWorkbooks, compactDate} from './progress-history.js';
 
 const statuses = {recorded: '記録あり', partial: '一部の記録を読み取れません', unreadable: '記録を読み取れません',
   empty: '未記録', unrecorded: '未記録', unavailable: '記録を読み取れません'};
@@ -35,6 +35,18 @@ export function createProgressPortal(content, contentURL) {
   function refresh() {
     try { storage = localStorage; storage.getItem('workbooks-town:instructions-seen'); } catch { storage = null; }
     records = collectProgress(items, storage);
+    const recent=document.querySelector('#catalog-recent'),recentItems=document.querySelector('#catalog-recent-items');
+    const opened=recentWorkbooks(records,recentOpens(storage,knownIds));
+    recent.hidden=opened.length===0;recentItems.replaceChildren();
+    opened.forEach(({record,date,label,openedAt},index)=>{
+      const card=element(index===0?'article':'a',index===0?'catalog-recent-lead':'catalog-recent-link');
+      card.dataset.recentId=record.id;card.dataset.openedAt=String(openedAt);
+      const name=element(index===0?'h4':'strong','',record.title);
+      const when=element('p','catalog-recent-date',`${label}：${compactDate(date)}`);
+      if(index===0){const link=linkFor(record,'record-continue');link.textContent='もう一度開く';card.append(name,when,link);}
+      else{card.href=contentURL(record.resumeHref||record.href);card.dataset.workbookId=record.id;card.append(name,when);}
+      recentItems.append(card);
+    });
     summary.textContent = storage ? 'このブラウザに保存されている記録です。記録のない教材も、いつでも遊べます。' :
       'このブラウザでは保存記録を読み取れません。教材はそのまま利用できます。';
     list.replaceChildren(); resume.replaceChildren();
@@ -67,7 +79,7 @@ export function createProgressPortal(content, contentURL) {
         values.append(pair);
       }
       if (record.metrics.length) card.append(values);
-      card.append(element('p', 'record-date', `最終記録：${dateLabel(record.lastPlayed)}`));
+      card.append(element('p', 'record-date', record.lastPlayed?`最終プレイ：${dateLabel(record.lastPlayed)}`:'プレイ日時：未記録'));
       if (record.note) card.append(element('p', 'record-note', record.note));
       card.append(linkFor(record, 'record-open'));
       groups.get(record.category).append(card);
@@ -86,17 +98,10 @@ export function createProgressPortal(content, contentURL) {
   document.querySelector('#records-open').onclick = () => { refresh(); dialog.showModal(); };
   document.querySelector('#records-close').onclick = () => dialog.close();
   document.querySelector('#records-refresh').onclick = refresh;
-  function opened(event) {
-    if (event.defaultPrevented || (event.type === 'auxclick' && event.button !== 1)) return;
-    const link = event.target instanceof Element ? event.target.closest('a[data-workbook-id]') : null;
-    if (link) rememberOpen(storage, knownIds, link.dataset.workbookId);
-  }
-  document.addEventListener('click', opened);
-  document.addEventListener('auxclick', opened);
   window.addEventListener('storage', refresh);
   window.addEventListener('focus', refresh);
   window.addEventListener('pageshow', refresh);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   refresh();
-  return {refresh};
+  return {refresh,getRecords:()=>records};
 }

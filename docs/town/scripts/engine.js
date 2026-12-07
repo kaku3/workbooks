@@ -9,7 +9,7 @@ import {createEventDecorations} from './event-decorations.js';
 import {createGuideSpeech} from './guide-speech.js';
 import {createStreetLife} from './street-life.js';
 
-export function startTown(shops, ui, time, calendar, returnIndex=-1) {
+export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosition=null) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new T.Scene();
   scene.background = new T.Color(0xe8e5dd);
@@ -31,7 +31,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1) {
   const lighting = createLighting(T, scene, hemisphere, sun, resources, town, shops, time.read().lighting);
   const guide = createGuide(T, scene, resources, town, camera, reduced);
   const ray = new T.Raycaster();
-  let lowPower = new URLSearchParams(location.search).get('quality') === 'low';
+  let lowPower = document.querySelector('#quality').getAttribute('aria-pressed')==='true';
   let width = innerWidth, height = document.documentElement.clientHeight;
   let dirty = true, last = 0, lastRender = -Infinity, request = null;
   const decorations=createEventDecorations(T,town.parks.find(park=>park.group.name==='town-square'),calendar,()=>{dirty=true;});
@@ -103,8 +103,9 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1) {
     quality.setAttribute('aria-pressed', String(lowPower));
     resize();
   }
-  quality.onclick = () => { lowPower = !lowPower; updateQuality(); };
+  addEventListener('town-quality',event=>{lowPower=event.detail;updateQuality();});
   updateQuality();
+  if(Number.isFinite(initialPosition))movement.jumpTo(initialPosition/12);
   if(returnIndex>=0&&town.entrances[returnIndex]) {
     movement.jumpTo(returnIndex);
     if(!reduced.matches) {
@@ -213,5 +214,6 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1) {
     if (!document.hidden) request = requestAnimationFrame(frame);
   });
   request = requestAnimationFrame(frame);
-  return {goTo:index=>{if(!entry)movement.goTo(index);},enter};
+  return {goTo:index=>{if(!entry)movement.goTo(index);},enter,
+    getPosition:()=>movement.position,restorePosition:position=>{resetEntry();movement.jumpTo(position/12);}};
 }

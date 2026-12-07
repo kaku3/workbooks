@@ -42,21 +42,21 @@ const {createServer}=require('../tools/serve.cjs');
       await page.setViewport({width,height:844});await open();
       const entrances=await page.evaluate(()=>window.workbooksTownDebug.state().entrances);
       assert.equal(entrances.filter(Boolean).length,7);
-      // Catalog selection starts at the station, and approaches the correct remote building.
-      await page.click('#all');
-      const selector='#catalogItems a.product';await instrument(selector);
+      // Street selections keep the existing entrance animation; the catalog now opens directly.
+      await page.click('[data-destination="WORKSHOP"]');
+      await page.waitForFunction(()=>Math.abs(window.workbooksTownDebug.state().position-12)<.01&&!document.querySelector('#fixedPlate').classList.contains('is-travelling'));
+      const selector='#fixedPlate [data-shop="WORKSHOP"] a.product';await instrument(selector);
       await page.click(selector);
       assert.equal(await page.$eval('#catalog',dialog=>dialog.open),false);
       assert((await page.evaluate(()=>window.workbooksTownDebug.state().entry.door))>0);
       await page.waitForFunction(()=>window.workbooksTownDebug.state().entry?.phase==='zoom');
       await page.waitForFunction(()=>window.workbooksTownDebug.state().entry?.progress>.6);
-      await page.screenshot({path:path.join(os.tmpdir(),`town-entering-guide-${width}.png`)});
       await page.keyboard.press('Escape');
       assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().entry),null);
       assert.equal(await page.$eval('body',body=>body.classList.contains('is-entering')),false);
       assert.equal(await page.$eval('#town-fade',fade=>fade.hidden),true);
       assert((await page.evaluate(()=>window.workbooksTownDebug.state().doors)).filter(value=>value!==null).every(value=>value===0));
-      await page.click('#all');
+      await page.screenshot({path:path.join(os.tmpdir(),`town-entering-cancelled-${width}.png`)});
       // Native modified clicks do not start a zoom.
       await page.$eval(selector,link=>{
         document.addEventListener('click',event=>event.preventDefault(),{once:true});

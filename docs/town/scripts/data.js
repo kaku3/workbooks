@@ -1,5 +1,7 @@
+import {contentBase} from './content-base.js';
+// Wait for the shared data before constructing shops, in either source or publication layouts.
+await import(new URL('assets/content-data.js',contentBase).href);
 const content = window.workbooksContent;
-const contentBase = new URL('../../', import.meta.url);
 const contentURL = path => new URL(path, contentBase).href;
 const shops=[
 {model:0,name:'駅',en:'STATION',desc:'街の入口',color:0xc9bca3,roof:0x587b89,kind:'station'},

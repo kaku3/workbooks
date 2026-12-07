@@ -65,7 +65,9 @@ export function createCalendarPortal(time,content,contentURL){
     selection.replaceChildren();
     const day=days.find(day=>day.key===selected);
     if(day){
-      selection.append(node('h3','',dateLabel(day.date)),...day.events.map(item=>eventCard(item,snapshot.date)),...day.updates.map(item=>updateCard(item,snapshot.date)));
+      const events=day.key===today?day.events.filter(item=>!snapshot.active.some(active=>active.id===item.id&&+active.start===+item.start)):day.events;
+      selection.append(node('h3','',dateLabel(day.date)),...events.map(item=>eventCard(item,snapshot.date)),...day.updates.map(item=>updateCard(item,snapshot.date)));
+      if(day.key===today&&events.length<day.events.length)selection.append(node('p','calendar-empty','開催中の催しは「いまの広場」に掲載しています。'));
       if(!day.events.length&&!day.updates.length)selection.append(node('p','calendar-empty','この日の予定はありません。'));
     }
     const published=data.updates.filter(update=>update.date<=today).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
@@ -73,6 +75,10 @@ export function createCalendarPortal(time,content,contentURL){
     fill(document.querySelector('#calendar-updates'),[...published,...future].map(item=>updateCard(item,snapshot.date)),snapshot.status==='ready'?'現在、教材のお知らせはありません。':'');
     const boardButton=document.querySelector('#park-board-open');
     boardButton.setAttribute('aria-label',snapshot.active.length?`公園だより、開催中：${snapshot.active.map(item=>item.event.title).join('、')}`:'公園だより');
+    const headline=document.querySelector('#catalog-park-open'),headlineSection=document.querySelector('#catalog-park');
+    const news=data.updates.find(update=>update.date===today);
+    headlineSection.hidden=snapshot.active.length===0&&!news;
+    headline.textContent=snapshot.active.length?`${snapshot.active.map(item=>item.event.title).join('・')} 開催中`:news?.title||'';
     if(focused)grid.querySelector(`[data-date="${focused}"]`)?.focus({preventScroll:true});
   }
   function changeMonth(amount){

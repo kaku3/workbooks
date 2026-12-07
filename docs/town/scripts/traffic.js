@@ -12,6 +12,39 @@ export function createTraffic(T,scene,resources,town){
 const {mesh,box}=resources;
 const {bend,R,roadStart,roadEnd,roadLength,crossings}=town;
 const actors=[],vehicleCount=5,pedestrianCount=12;
+const headlamp=new T.MeshStandardMaterial({color:0xffedac,emissive:0xffedac,emissiveIntensity:0});
+const taillamp=new T.MeshStandardMaterial({color:0xd85b52,emissive:0xff3824,emissiveIntensity:0});
+const cabinWindow=new T.MeshStandardMaterial({color:0x83a9b5,emissive:0xffd98b,emissiveIntensity:0});
+const dayWindow=new T.Color(0x83a9b5),nightWindow=new T.Color(0xffd98b);
+// Soft light spreads from each headlamp and fades toward the road.
+const canvas=document.createElement('canvas');canvas.width=128;canvas.height=64;
+const context=canvas.getContext('2d'),pixels=context.createImageData(128,64);
+for(let x=0;x<128;x++)for(let y=0;y<64;y++){
+  const distance=x/127,width=.32+.4*distance,edge=Math.abs(y-31.5)/32;
+  const spread=Math.exp(-3*Math.pow(edge/width,2))*Math.pow(1-edge*edge,2);
+  const fade=(.25+.75*(1-Math.exp(-distance/ .07)))*Math.pow(1-distance,2);
+  const index=(y*128+x)*4;
+  pixels.data[index]=255;pixels.data[index+1]=225;pixels.data[index+2]=150;
+  pixels.data[index+3]=Math.round(255*fade*spread);
+}
+context.putImageData(pixels,0,0);
+const glowTexture=new T.CanvasTexture(canvas);
+const glowMaterial=new T.MeshBasicMaterial({map:glowTexture,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
+const glows=[];
+function headlightBeams(group,front,height,spacing,length,width,ground){
+  const drop=height-ground;
+  for(const side of [-1,1]){
+    const glow=mesh(new T.PlaneGeometry(1,1),glowMaterial,front+length/2,(height+ground)/2,side*spacing,group);
+    glow.rotation.set(-Math.PI/2,Math.atan2(drop,length),0);
+    glow.scale.set(Math.hypot(length,drop),width*1.8,1);
+    glow.visible=false;glows.push(glow);
+  }
+}
+function updateLights(night){
+  headlamp.emissiveIntensity=night*2.4;taillamp.emissiveIntensity=night*1.5;
+  cabinWindow.color.copy(dayWindow).lerp(nightWindow,night);cabinWindow.emissiveIntensity=night*.9;
+  glowMaterial.opacity=night*.22;for(const glow of glows)glow.visible=night>.001;
+}
 function actor(kind,i){
   const g=new T.Group();
   scene.add(g);
@@ -23,13 +56,14 @@ function actor(kind,i){
     B(4.72,.28,1.32,0,.65,0,0x587b89);
     B(4.5,.12,1.26,0,1.8,0,0x587b89);
     for(const side of [-1,1]){
-      for(let n=0;n<5;n++)B(.53,.55,.025,-1.7+n*.7,1.34,side*.66,0x83a9b5);
+      for(let n=0;n<5;n++)B(.53,.55,.025,-1.7+n*.7,1.34,side*.66,cabinWindow);
       B(.56,1.12,.03,1.85,1.03,side*.666,0x23334d);
-      B(.42,.5,.04,1.85,1.3,side*.687,0x83a9b5);
+      B(.42,.5,.04,1.85,1.3,side*.687,cabinWindow);
       for(const x of [-1.5,1.45]){
         const wheel=mesh(new T.CylinderGeometry(.29,.29,.16,12),0x23334d,x,.31,side*.63,g);wheel.rotation.x=Math.PI/2;
       }
-      B(.03,.18,.2,2.36,.66,side*.43,0xffedac);
+      B(.03,.18,.2,2.36,.66,side*.43,headlamp);
+      B(.03,.18,.2,-2.36,.66,side*.43,taillamp);
     }
     B(.03,.65,1.08,2.36,1.26,0,0x83a9b5);
     B(.035,.2,.65,2.38,1.68,0,0xe3b45c);
@@ -39,6 +73,7 @@ function actor(kind,i){
       const instance=new T.InstancedMesh(items[0].geometry,items[0].material,items.length);
       items.forEach((item,index)=>{item.updateMatrix();instance.setMatrixAt(index,item.matrix);g.remove(item);});g.add(instance);
     }
+    headlightBeams(g,2.375,.66,.43,4,1.35,-.055);
   }else if(kind==='car'){
     const truck=i===1||i===4;
     g.userData.vehicleType=truck?'kei-truck':'car';
@@ -55,18 +90,23 @@ function actor(kind,i){
       B(.07,.28,1.05,-1.01,.73,0,body);
       B(.42,.32,.55,-.42,.76,0,0xb59165);
       for(const z of [-.36,.36]){
-        B(.03,.15,.2,1.065,.56,z,0xffedac);
-        B(.03,.12,.15,-1.065,.44,z,0xd85b52);
+        B(.03,.15,.2,1.065,.56,z,headlamp);
+        B(.03,.12,.15,-1.065,.44,z,taillamp);
       }
     }else{
       B(2.1,.45,1.05,0,.45,0,c);
       B(1.15,.43,.95,-.15,.85,0,0xf3eee2);
       B(.12,.29,.85,.43,.85,0,0x83a9b5);
+      for(const z of [-.36,.36]){
+        B(.03,.15,.2,1.065,.48,z,headlamp);
+        B(.03,.12,.15,-1.065,.48,z,taillamp);
+      }
     }
     for(const x of [-.68,.68])for(const z of [-.49,.49]){
       const wheel=mesh(new T.CylinderGeometry(.22,.22,.16,12),0x23334d,x,.25,z,g);
       wheel.rotation.x=Math.PI/2;
     }
+    headlightBeams(g,1.08,truck?.56:.48,.36,3,1.1,-.055);
   }else{
     B(.31,.48,.23,0,.64,0,c);
     mesh(new T.SphereGeometry(.16,10,8),0xd8b49a,0,1.02,0,g);
@@ -79,6 +119,7 @@ for(let i=0;i<vehicleCount;i++)actor('car',i);for(let i=0;i<pedestrianCount;i++)
 actor('bus',5);
 let lastActorTime=null;
 function moveActors(now,population={cars:1,people:1},onScreen=()=>false){
+  updateLights(population.night??0);
   const t=now/1000;
   const dt=lastActorTime===null?0:Math.max(0,Math.min((now-lastActorTime)/1000,.1));
   lastActorTime=now;
@@ -115,9 +156,26 @@ function moveActors(now,population={cars:1,people:1},onScreen=()=>false){
     if(!car)g.userData.legs.forEach((l,j)=>l.rotation.x=Math.sin(t*8+j*Math.PI+i)*.45);
   }
 }
-const train=[];for(let i=0;i<3;i++){let g=new T.Group();scene.add(g);let B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,g);B(4.4,1.55,1.5,0,1.02,0,0xf3eee2);B(4.45,.28,1.53,0,1.9,0,0x587b89);B(4.4,.24,1.53,0,.65,0,0x77a5a2);for(let x of [-1.5,-.5,.5,1.5])for(let z of [-.76,.76])B(.72,.65,.035,x,1.35,z,0x23334d);for(let x of [-1.4,1.4])B(.6,.28,1.25,x,.26,0,0x23334d);if(i===0){B(.04,.65,1.1,2.22,1.35,0,0x23334d);for(let z of [-.48,.48])B(.05,.14,.17,2.24,.85,z,0xe3b45c)}train.push(g)}function moveTrain(now){let x=roadStart-15+(now/1000*4.2)%(roadLength+30);train.forEach((g,i)=>{let q=x-i*4.65,a=(q-30)/R,p=bend(q),z=-7.5;g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);g.rotation.y=-a;g.visible=true})}
+const train=[];
+for(let i=0;i<3;i++){
+  const g=new T.Group();scene.add(g);g.name='town-train-'+i;
+  const B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,g);
+  B(4.4,1.55,1.5,0,1.02,0,0xf3eee2);
+  B(4.45,.28,1.53,0,1.9,0,0x587b89);
+  B(4.4,.24,1.53,0,.65,0,0x77a5a2);
+  for(const x of [-1.5,-.5,.5,1.5])for(const z of [-.76,.76])B(.72,.65,.035,x,1.35,z,cabinWindow);
+  for(const x of [-1.4,1.4])B(.6,.28,1.25,x,.26,0,0x23334d);
+  if(i===0){
+    B(.04,.65,1.1,2.22,1.35,0,0x23334d);
+    for(const z of [-.48,.48])B(.05,.14,.17,2.24,.85,z,headlamp);
+    headlightBeams(g,2.265,.85,.48,6,1.5,.1);
+  }
+  if(i===2)for(const z of [-.48,.48])B(.05,.14,.17,-2.24,.85,z,taillamp);
+  train.push(g);
+}
+function moveTrain(now){let x=roadStart-15+(now/1000*4.2)%(roadLength+30);train.forEach((g,i)=>{let q=x-i*4.65,a=(q-30)/R,p=bend(q),z=-7.5;g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);g.rotation.y=-a;g.visible=true})}
 
-return {moveActors,moveTrain,actors,snapshot:()=>({signal:signalLight(lastActorTime??0),vehicles:actors.filter(actor=>actor.kind!=='person').map(actor=>({type:actor.kind,x:actor.x,direction:actor.i%2?1:-1,halfLength:actor.halfLength,visible:actor.g.visible}))}),
+return {moveActors,moveTrain,actors,snapshot:()=>({lights:{headlights:headlamp.emissiveIntensity,taillights:taillamp.emissiveIntensity,windows:cabinWindow.emissiveIntensity,groundGlow:glowMaterial.opacity,glows:glows.filter(glow=>glow.visible&&glow.parent.visible).length},signal:signalLight(lastActorTime??0),vehicles:actors.filter(actor=>actor.kind!=='person').map(actor=>({type:actor.kind,x:actor.x,direction:actor.i%2?1:-1,halfLength:actor.halfLength,visible:actor.g.visible}))}),
   population:()=>({cars:actors.filter(actor=>actor.kind==='car'&&actor.g.visible).length,buses:actors.filter(actor=>actor.kind==='bus'&&actor.g.visible).length,
   people:actors.filter(actor=>actor.kind==='person'&&actor.g.visible).length})};
 }

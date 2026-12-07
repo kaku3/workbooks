@@ -3,6 +3,7 @@ import {workbookId} from './progress-adapters.js';
 export function createUI(content,contentURL,shops,goTo,onParkOpen=()=>{},onSelect=(index,open)=>open()){
 const books=createBooks(content,contentURL);
 const catalogItems=document.querySelector('#catalogItems');
+const catalogGroups=document.querySelector('#catalog-groups');
 const catalogClose=document.querySelector('#catalogClose');
 let lastCategory=-1,lastMoving=null,lastStation=null,lastPark=null,lastParkTools=null;
 const park=shops.find(shop=>shop.kind==='park');
@@ -10,6 +11,8 @@ const parkTools=document.querySelector('#park-tools');
 const parkBoard=document.querySelector('#park-board');
 function openParkBoard(){onParkOpen();parkBoard.showModal();}
 document.querySelector('#park-board-open').onclick=openParkBoard;
+document.querySelector('#park-menu-open').onclick=openParkBoard;
+document.querySelector('#catalog-park-open').onclick=openParkBoard;
 document.querySelector('#park-board-close').onclick=()=>parkBoard.close();
 document.querySelector('#park-catalog-open').onclick=()=>{parkBoard.close();document.querySelector('#catalog').showModal();};
 function thumb(i,j){const c=['#d9ae62','#d78e76','#78aaa8','#aaa1c8','#e2a85b','#9db78a'][i], ink='#23334d';let shapes='';if(i===0||i===1){for(let k=0;k<3;k++){let x=28+k*50,y=j===0?20+k*8:24+(k%2)*12;shapes+=`<rect x="${x}" y="${y}" width="38" height="25" rx="2" fill="${k===1?c:'#f8f6f0'}" stroke="${ink}"/><path d="M${x+7} ${y+8}h24m-24 6h17" stroke="${ink}" stroke-width="2"/>`;if(k<2)shapes+=`<path d="M${x+39} ${y+12}h10" stroke="${ink}" stroke-width="2"/>`}}else if(i===2||i===4){shapes=`<rect x="45" y="10" width="110" height="53" rx="4" fill="${ink}"/><rect x="52" y="17" width="96" height="38" fill="${c}"/><path d="M66 28h40m-40 8h60m-60 8h28" stroke="${ink}" stroke-width="3"/><path d="M88 64h24l8 7H80z" fill="${ink}"/>`}else{shapes=`<path d="M100 22Q68 7 39 19v42q32-10 61 3 29-13 61-3V19q-29-12-61 3z" fill="#f8f6f0" stroke="${ink}" stroke-width="2"/><path d="M100 22v42M50 30h36m-36 9h36m-36 9h25m28-18h36m-36 9h36m-36 9h25" stroke="${ink}" stroke-width="2"/>`};return `<svg viewBox="0 0 200 76" aria-hidden="true"><rect width="200" height="76" fill="${c}"/><circle cx="174" cy="12" r="35" fill="#fff" opacity=".15"/>${shapes}</svg>`}
@@ -78,6 +81,7 @@ function moveRibbon(p){
 }
 measureRibbon();
 const catalog=document.querySelector('#catalog');
+function openCatalog(){if(!catalog.open)catalog.showModal();}
 shops.forEach((shop,index)=>{
   if(!shop.items.length)return;
   const stop=document.createElement('div');stop.className='catalog-stop';stop.setAttribute('role','group');
@@ -88,9 +92,41 @@ shops.forEach((shop,index)=>{
   const grid=document.createElement('div');grid.className='products';
   if(shop.kind==='books')grid.append(makeBookshopEntry(index));
   else shop.items.forEach((_,item)=>grid.append(makeProduct(index,item)));
-  stop.append(heading,grid);catalogItems.append(stop);
+  stop.append(heading,grid);catalogGroups.append(stop);
 });
-document.querySelector('#all').onclick=()=>catalog.showModal();catalogClose.onclick=()=>catalog.close();return {fixedPlate,measureRibbon,moveRibbon,openParkBoard,
+const search=document.querySelector('#catalog-search');
+function filterCatalog(){
+  const query=search.value.normalize('NFKC').toLocaleLowerCase().trim();
+  let matches=0;
+  for(const group of catalogGroups.children){
+    const cards=[...group.querySelectorAll('.product,.bookshop-entrance')];
+    let visible=0;
+    for(const card of cards){
+      const title=card.querySelector('strong')?.textContent||card.textContent;
+      const bookText=card.classList.contains('bookshop-entrance')?shops.find(shop=>shop.kind==='books').items.map(item=>item.title).join(' '):'';
+      card.hidden=!!query&&!`${title} ${bookText}`.normalize('NFKC').toLocaleLowerCase().includes(query);
+      if(!card.hidden)visible++;
+    }
+    group.hidden=visible===0;matches+=visible;
+  }
+  document.querySelector('#catalog-empty').hidden=matches>0;
+  const status=document.querySelector('#catalog-search-status');status.hidden=!query;status.textContent=`${matches}件見つかりました`;
+}
+search.addEventListener('input',()=>{filterCatalog();catalogItems.scrollTop=Math.max(0,document.querySelector('.catalog-all').offsetTop-20);});
+filterCatalog();
+document.querySelector('#all').onclick=openCatalog;catalogClose.onclick=()=>catalog.close();return {fixedPlate,measureRibbon,moveRibbon,openParkBoard,openCatalog,
+ snapshot(focusId=null){return {version:1,position:lastRibbon<0?0:lastRibbon,
+   screen:document.querySelector('#records').open?'records':parkBoard.open?'park-board':catalog.open?'catalog':'street',
+   catalogOpen:catalog.open,query:document.querySelector('#catalog-search')?.value||'',scroll:catalogItems.scrollTop,focusId};},
+ restore(state){
+   if(state.catalogOpen||state.screen==='catalog')openCatalog();
+   const search=document.querySelector('#catalog-search');
+   if(search){search.value=state.query;search.dispatchEvent(new Event('input'));}
+   if(state.screen==='park-board')openParkBoard();
+   if(state.screen==='records'&&!document.querySelector('#records').open)document.querySelector('#records').showModal();
+   const restoreScroll=()=>{if(state.focusId&&catalog.open)[...catalogItems.querySelectorAll('[data-workbook-id]')].find(link=>link.dataset.workbookId===state.focusId&&!link.closest('[hidden]'))?.focus({preventScroll:true});catalogItems.scrollTop=state.scroll;};
+   restoreScroll();requestAnimationFrame(restoreScroll);
+ },
  update(position,moving){
   moveRibbon(position);
   if(moving!==lastMoving){fixedPlate.classList.toggle('is-travelling',moving);lastMoving=moving;}

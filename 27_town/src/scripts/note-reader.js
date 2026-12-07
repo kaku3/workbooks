@@ -1,7 +1,8 @@
 import {createArticleReader} from './article-reader.js';
+import {contentBase} from './content-base.js';
 
 export async function createNoteReader(book) {
-  const url=new URL(book.dataURL,new URL('../../',import.meta.url));
+  const url=new URL(book.dataURL,contentBase);
   const response=await fetch(url);
   if(!response.ok)throw new Error(`note catalog: ${response.status}`);
   const data=await response.json();

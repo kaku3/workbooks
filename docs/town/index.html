@@ -28,8 +28,11 @@
 <link rel="stylesheet" href="town.css">
 </head>
 <body class="town-loading">
-<header><div class="town-title"><b>WORKBOOKS TOWN</b><span class="town-clock"><time id="town-time" aria-label="現在時刻">--:--</time><span id="town-period"></span></span></div><p>仕事の「ちょっとうまくいかない」を、5分から。</p><div class="quick"><a href="../index.html">通常版</a><button id="all" type="button">教材一覧</button><button id="records-open" type="button">学習記録</button><button id="install" type="button" hidden>インストール</button><button id="quality" type="button" aria-pressed="false">省電力</button></div></header>
+<div id="town-hud">
+<header><div class="town-title"><b>WORKBOOKS TOWN</b><span class="town-clock"><time id="town-time" aria-label="現在時刻">--:--</time><span id="town-period"></span></span></div><p>仕事の「ちょっとうまくいかない」を、5分から。</p><div class="quick"><button id="all" type="button">教材一覧</button><button id="park-menu-open" type="button">公園だより</button><button id="settings-open" type="button" aria-label="設定" aria-haspopup="dialog" aria-controls="town-settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 3-1 3-3 1-2 4 2 2v4l4 2 3-1 3 1 4-2v-4l2-2-2-4-3-1-1-3Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></header>
 <nav id="nav" aria-label="街の施設へ移動"></nav>
+</div>
+<dialog id="town-settings" aria-labelledby="settings-title"><div class="settings-head"><h2 id="settings-title">設定</h2><button id="settings-close" type="button" aria-label="設定を閉じる">×</button></div><button id="quality" type="button" role="switch" aria-checked="false" aria-pressed="false">省電力：オフ</button><button id="install" type="button" hidden>インストール</button><a href="../index.html">通常版で開く</a></dialog>
 <p id="town-status" role="status">まもなくWORKBOOKS TOWNに到着します</p>
 <p class="sr-only">左右にスワイプ・ドラッグ、ホイール、矢印キーで散策できます。気になる教材を選んで遊んでください。</p>
 <div id="walkHint">← SWIPE / SCROLL →</div>
@@ -56,8 +59,12 @@
 </dialog>
 <noscript><p class="fallback">街の散策にはJavaScriptが必要です。<a href="../index.html">通常版を開く</a></p></noscript>
 <dialog id="catalog" aria-labelledby="catalog-title">
-  <div class="catalog-head"><div><p>WORKBOOKS TOWN / 商店街案内</p><h2 id="catalog-title">商店街の案内板</h2></div><button id="catalogClose" class="round-close" type="button" aria-label="閉じる" title="閉じる"><span aria-hidden="true"></span></button></div>
-  <div id="catalogItems"></div>
+  <div class="catalog-head"><div><p>WORKBOOKS TOWN / 商店街案内</p><h2 id="catalog-title">商店街の案内板</h2></div><button id="catalogClose" class="round-close" type="button" aria-label="街に出る" title="街に出る"><span aria-hidden="true"></span></button></div>
+  <div id="catalogItems">
+    <section id="catalog-recent" class="catalog-section" aria-labelledby="catalog-recent-title" hidden><h3 id="catalog-recent-title">最近開いた教材</h3><div id="catalog-recent-items"></div></section>
+    <section id="catalog-park" class="catalog-section" hidden><h3>今日の公園だより</h3><button id="catalog-park-open" type="button"></button></section>
+    <section class="catalog-section catalog-all" aria-labelledby="catalog-all-title"><div class="catalog-section-head"><h3 id="catalog-all-title">すべての教材</h3><button id="records-open" type="button">学習記録</button></div><label for="catalog-search">教材名で探す</label><input id="catalog-search" type="search" placeholder="教材名の一部を入力" autocomplete="off"><p id="catalog-search-status" role="status" hidden></p><div id="catalog-groups"></div><p id="catalog-empty" hidden>該当する教材が見つかりません。別の言葉で探してみてください。</p></section>
+  </div>
 </dialog>
 <dialog id="records" aria-labelledby="records-title">
   <div class="records-head"><h2 id="records-title">学習記録</h2><div><button id="records-refresh" type="button">更新</button><button id="records-close" class="round-close" type="button" aria-label="閉じる" title="閉じる"><span aria-hidden="true"></span></button></div></div>
@@ -82,7 +89,6 @@
 </dialog>
 
 
-<script src="../assets/content-data.js"></script>
 <script type="module" src="scripts/main.js"></script>
 </body>
 </html>

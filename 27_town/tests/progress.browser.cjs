@@ -55,7 +55,7 @@ const seed = {
       await page.goto(base+'town/index.html?debug=1',{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>window.workbooksTownDebug?.metrics.readyMs>0);
       assert.equal(await page.$$eval('.progress-badge',badges=>badges.length),20); // Two representations of ten recorded drills.
-      await page.click('#records-open');
+      await page.click('#all');await page.click('#records-open');
       assert.equal(await page.$$eval('.record-card',cards=>cards.length),11);
       assert.equal(await page.$eval('#records',dialog=>dialog.open),true);
       assert((await page.$eval('[data-record-id="design-layer-drill"]',card=>card.textContent)).includes('420 pt'));
@@ -94,6 +94,7 @@ const seed = {
       assert((await page.$eval('[data-record-id="design-layer-drill"] .record-status',e=>e.textContent)).includes('一部'));
       assert.equal(await page.evaluate(()=>localStorage.getItem('design-layer-drill-history-v1')),'{broken');
       await page.click('#records-close');
+      await page.click('#catalogClose');
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction(()=>window.workbooksTownDebug.state().goal>0);
       console.log(`PASS ${viewport.width}: all records, metrics, resume routes, badges, no save changes, real navigation/back, cross-tab refresh, malformed saves, responsive layout`);
@@ -107,7 +108,7 @@ const seed = {
     await denied.evaluateOnNewDocument(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError');}}));
     await denied.goto(base+'town/index.html',{waitUntil:'domcontentloaded'});
     await denied.waitForSelector('#records-list .record-card');
-    await denied.click('#records-open');
+    await denied.click('#all');await denied.click('#records-open');
     assert((await denied.$eval('#records-summary',p=>p.textContent)).includes('読み取れません'));
     assert.equal(await denied.$$('.progress-badge').then(badges=>badges.length),0);
     assert.deepEqual(errors,[]);

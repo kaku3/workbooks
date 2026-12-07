@@ -4,25 +4,61 @@ import {createProgressPortal} from './progress-ui.js';
 import {createTownTime} from './time.js';
 import {createCalendarPortal} from './calendar-ui.js';
 import {workbookId} from './progress-adapters.js';
-import {returningShop} from './return-source.js';
+import {returningShop,returningWorkbook} from './return-source.js';
+import {rememberOpen} from './progress-history.js';
+import {browserStorage,beginVisit,readView,saveView,saveDeparture,takeDeparture,VIEW_KEY} from './visit-state.js';
+import {createSettings} from './settings.js';
 import './pwa.js';
 
 let navigate = () => {};
 let enter = (index,open) => open();
 let prepareParkBoard = () => {};
+document.querySelectorAll('a[href="../index.html"]').forEach(link=>{link.href=contentURL('index.html');});
+createSettings();
+const local=browserStorage('localStorage'),session=browserStorage('sessionStorage');
+const knownIds=shops.flatMap(shop=>shop.items.filter(item=>item.kind!=='book').map(item=>workbookId(item.href)));
+const explicitReturn=new URL(location.href).searchParams.has('from');
+const source=returningWorkbook(),returnIndex=returningShop(shops,source);
+const back=performance.getEntriesByType('navigation')[0]?.type==='back_forward';
+const departure=takeDeparture(session,explicitReturn?(source||'unknown'):returnIndex>=0?source:null,back,knownIds,shops.length);
+const visit=beginVisit(local,new Date(),!!departure||returnIndex>=0);
+const previousView=readView(session,VIEW_KEY,knownIds,shops.length);
+const restored=departure||(!explicitReturn&&returnIndex<0&&!visit.autoCatalog&&previousView?.day===visit.today?previousView:null);
+let engine=null,leavingView=null;
 const ui = createUI(content, contentURL, shops, index => navigate(index), () => prepareParkBoard(), (index,open) => enter(index,open));
-ui.update(0, false);
-createProgressPortal(content, contentURL);
+ui.update(restored?.position??(returnIndex>=0?shops[returnIndex].x:0), false);
+const progress=createProgressPortal(content, contentURL);
+if(restored)ui.restore(restored);
+else if(visit.autoCatalog)ui.openCatalog();
+function snapshot(id=null){return {...ui.snapshot(id),position:engine?.getPosition()??ui.snapshot().position,day:visit.today};}
 // Leave modified clicks, downloads and links to other tabs to the browser.
-document.addEventListener('click',event=>{
-  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+function openWorkbook(event){
+  if(event.defaultPrevented||(event.type==='auxclick'?event.button!==1:event.button!==0))return;
   const link=event.target instanceof Element?event.target.closest('a[data-workbook-id]'):null;
-  if(!link||link.hasAttribute('download')||(link.target&&link.target!=='_self'))return;
+  if(!link||link.hasAttribute('download')||!knownIds.includes(link.dataset.workbookId))return;
+  if(event.type==='auxclick'||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||(link.target&&link.target!=='_self')){
+    rememberOpen(local,knownIds,link.dataset.workbookId);return;
+  }
   const index=shops.findIndex(shop=>shop.items.some(item=>item.kind!=='book'&&workbookId(item.href)===link.dataset.workbookId));
   if(index<0)return;
   event.preventDefault();
-  const href=link.href;
-  enter(index,()=>location.assign(href));
+  const href=link.href,id=link.dataset.workbookId,state=snapshot(id);
+  const open=()=>{
+    leavingView=state;saveDeparture(session,state,id,knownIds,shops.length);
+    rememberOpen(local,knownIds,id);location.assign(href);
+  };
+  // The board is a direct entrance, even while the 3D engine is still loading.
+  if(state.catalogOpen||state.screen==='catalog')open();else enter(index,open);
+}
+document.addEventListener('click',openWorkbook);
+document.addEventListener('auxclick',openWorkbook);
+addEventListener('pagehide',()=>saveView(session,VIEW_KEY,leavingView||snapshot()));
+addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  leavingView=null;
+  const state=takeDeparture(session,null,true,knownIds,shops.length);
+  progress.refresh();
+  if(state){engine?.restorePosition(state.position);ui.update(state.position,false);ui.restore(state);}
 });
 const time = createTownTime();
 const calendar = createCalendarPortal(time, content, contentURL);
@@ -30,7 +66,8 @@ prepareParkBoard = calendar.prepareOpen;
 const status = document.querySelector('#town-status');
 try {
   const {startTown} = await import('./engine.js');
-  const engine = startTown(shops, ui, time, calendar.service, returningShop(shops));
+  const arrival=departure?.screen==='street'?returningShop(shops,departure.id):restored?-1:returnIndex;
+  engine = startTown(shops, ui, time, calendar.service, arrival, restored?.position??null);
   navigate = engine.goTo;
   enter = engine.enter;
   // Keep the loading screen until the engine has painted its first frame.
@@ -39,7 +76,6 @@ try {
 } catch (error) {
   status.textContent = '街の3D表示を読み込めませんでした。教材一覧、または通常版からご利用ください。';
   document.body.classList.add('town-unavailable');
-  document.querySelector('#quality').hidden = true;
   document.querySelector('#park-tools').hidden = false;
   console.error('WORKBOOKS TOWN:', error);
 } finally {

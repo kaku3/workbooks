@@ -155,21 +155,22 @@ function report(read) {
 const blockDrills = ['order-basics','cancel-consistency','shared-stock','order-system',
   'approval-basics','approval-return','approval-retry','approval-system',
   'security-login','security-lock','security-session','security-system'];
-const blockStages = blockDrills.map((_,index) => `${String(Math.floor(index/4)+1).padStart(2,'0')}-0${index%4+1}`);
+const blockStages = ['00-01','00-02','00-03',...blockDrills.map((_,index) => `${String(Math.floor(index/4)+1).padStart(2,'0')}-0${index%4+1}`)];
+const allBlockDrills=[...blockDrills,'tutorial-system','tutorial-transition','tutorial-processing'];
 function blocks(read) {
   const story = read.object('design-block-drill.story.v1');
   const cleared = new Set((Array.isArray(story.completedStages) ? story.completedStages : []).filter(id => blockStages.includes(id)));
   const started = story.started === true || cleared.size > 0;
   // Match the game's read-only normalization for saves from the old two-chapter ending.
   const currentStage = story.currentStage === '02-04' && cleared.has('02-04') && !story.pendingClear ? '03-01' : story.currentStage;
-  const drafts = blockDrills.filter(id => {
+  const drafts = allBlockDrills.filter(id => {
     const graph = read.object(`design-block-drill.v2.${id}`);
     return Array.isArray(graph.nodes) && graph.nodes.length > 0 && object(graph.entries) &&
       graph.nodes.every(node => object(node) && text(node.id) && Number.isFinite(node.x) && Number.isFinite(node.y) && Array.isArray(node.operations));
   });
   return {recorded: started || drafts.length > 0, badge: started ? `${cleared.size}ステージクリア` : `設計図 ${drafts.length}件`,
     resumeHref: started ? 'design-block-drill/?mode=story' : null,
-    metrics: [metric('ストーリーのクリア', cleared.size, ' / 12ステージ'),
+    metrics: [metric('ストーリーのクリア', cleared.size, ` / ${blockStages.length}ステージ`),
       metric('現在のステージ', started && blockStages.includes(currentStage) ? currentStage : null),
       metric('保存した設計図', drafts.length, '件')],
     note: '設計図の保存件数はクリア数ではありません。プレイ日時は保存されていません。'};
