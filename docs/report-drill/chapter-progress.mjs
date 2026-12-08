@@ -1,3 +1,4 @@
+import {rewardClearedChapters} from './town-coins.mjs';
 const progressKey='report-drill.cleared-chapters.v1';
 export const chapterSaveKey=id=>id==='watermark'?'report-drill.pdf-incident.v1':`report-drill.${id}.v1`;
 
@@ -25,9 +26,11 @@ export function unlockedChapters(storage,ids){
 }
 
 export function recordChapterClear(storage,ids,id){
+  if(!ids.includes(id))return;
   const cleared=clearedChapters(storage,ids);
   cleared.add(id);
   storage.setItem(progressKey,JSON.stringify([...cleared]));
+  rewardClearedChapters(cleared);
 }
 
 export function eraseChapterClear(storage,ids,id){

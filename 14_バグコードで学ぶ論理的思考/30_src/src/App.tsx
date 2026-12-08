@@ -3,6 +3,7 @@ import Markdown from 'react-markdown';
 import {Tabs} from './components/Tabs';
 import {Icon} from './components/Icon';
 import {getRunFeedback} from './utils/runFeedback';
+import {rewardTownCoin} from './utils/townCoins';
 
 // Types
 import type { Level } from './types';
@@ -99,7 +100,7 @@ function App() {
 
     setPanelOpen(true);setPanelTab('tests');setRunRevision(value=>value+1);
     // コード実行
-    runCode(code??problem.initialCode, problem, () => {
+    const testResults=runCode(code??problem.initialCode, problem, () => {
       // 全テストクリア時のコールバック
       updatedLog.cleared = true;
       if (!currentLog.cleared) {
@@ -109,6 +110,9 @@ function App() {
     });
 
     // 学習ログを更新
+    if(code!==null&&code!==problem.initialCode){
+      rewardTownCoin(testResults.filter(result=>result.passed).length,testResults.length);
+    }
     updateLog(problem.id, updatedLog);
   };
 
@@ -155,7 +159,7 @@ function App() {
 
   const currentProblem = problems[currentProblemIndex];
   const stale=Boolean(lastRun&&(lastRun.problemId!==currentProblem?.id||lastRun.code!==(code??currentProblem?.initialCode)));
-  const feedback=getRunFeedback({hasRun:lastRun!==null,stale,executionError,results,needsConsoleReview:currentProblem?.testCases.some(test=>test.expectedConsoleOutput!==undefined)??false});
+  const feedback=getRunFeedback({hasRun:lastRun!==null,stale,executionError,results});
   const allTestsPassed = !stale&&!executionError&&results.length > 0 && results.every(r => r.passed);
 
   // タブ切り替えハンドラー（ヒント使用を記録）

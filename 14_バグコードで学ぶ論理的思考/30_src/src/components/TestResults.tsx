@@ -50,7 +50,7 @@ export function TestResults({results,testCases,error}:Props) {
             {checksReturn?(active.result.error?<div className="value-field"><span className="value-label">実際の戻り値</span><p className="muted">エラーのため取得できません</p></div>:<ValueField label="実際の戻り値" value={active.result.actual}/>):checksConsole?<ConsoleField label="実際の出力" value={active.result.consoleOutput}/>:<div className="value-field"><span className="value-label">実際の結果</span><p>{active.result.error?'実行時エラー':'エラーなし'}</p></div>}
           </div>
           {checksConsole&&checksReturn&&<div className="console-comparison"><ConsoleField label="期待する出力" value={activeCase?.expectedConsoleOutput}/><ConsoleField label="実際の出力" value={active.result.consoleOutput}/></div>}
-          {checksConsole&&<p className="case-check-note">{checksReturn?'PASS は戻り値の一致を示します。':'PASS はエラーなく実行できたことを示します。'}出力の一致は、期待する出力と見比べて確認してください。</p>}
+          {checksConsole&&<p className="case-check-note">{checksReturn?'PASS は戻り値と出力の一致を示します。':'PASS は期待する出力との一致を示します。'}</p>}
         </>:<p className="panel-empty">ケースを選択すると詳細を確認できます。</p>}
       </section>
     </div>

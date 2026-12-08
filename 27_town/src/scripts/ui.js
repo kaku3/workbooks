@@ -1,5 +1,6 @@
 import {createBooks} from './books.js';
 import {workbookId} from './progress-adapters.js';
+import {REWARD_RULES,REWARD_COINS,REWARD_CHAPTERS,workbookRewardInfo} from './gacha-state.js';
 export function createUI(content,contentURL,shops,goTo,onParkOpen=()=>{},onSelect=(index,open)=>open()){
 const books=createBooks(content,contentURL);
 const catalogItems=document.querySelector('#catalogItems');
@@ -35,6 +36,15 @@ function makeProduct(i,j) {
     product.append(image);
     product.href = contentURL(item.href);
     product.dataset.workbookId = workbookId(item.href);
+    const rule=REWARD_RULES[product.dataset.workbookId];
+    if(rule){
+      const badge=document.createElement('span');badge.className='coin-reward-badge';
+      const amount=REWARD_COINS[product.dataset.workbookId];
+      badge.title=workbookRewardInfo(null,product.dataset.workbookId).title;badge.setAttribute('role','img');badge.setAttribute('aria-label',badge.title);
+      const received=document.createElement('span');received.className='coin-reward-received';received.textContent='✓ 済';received.hidden=true;received.setAttribute('aria-hidden','true');
+      badge.append(document.querySelector('#town-coins svg').cloneNode(true),received);product.append(badge);
+      if(amount>1){const bonus=document.createElement('span');bonus.className='coin-reward-amount';bonus.textContent=`+${amount}`;bonus.setAttribute('aria-hidden','true');badge.append(bonus);badge.classList.add('has-bonus');}
+    }
   }
   const title = document.createElement('strong');
   title.textContent = item.title;
@@ -127,6 +137,17 @@ function filterCatalog(){
 search.addEventListener('input',()=>{filterCatalog();catalogItems.scrollTop=Math.max(0,document.querySelector('.catalog-all').offsetTop-20);});
 filterCatalog();
 document.querySelector('#all').onclick=openCatalog;catalogClose.onclick=()=>catalog.close();return {fixedPlate,measureRibbon,moveRibbon,openParkBoard,openCatalog,
+ refreshCoinRewards(state){
+  const date=new Date();
+  document.querySelectorAll('.product .coin-reward-badge').forEach(badge=>{
+   const id=badge.parentElement.dataset.workbookId,info=workbookRewardInfo(state,id,date),received=info.received;
+   badge.classList.toggle('is-received',received);badge.querySelector('.coin-reward-received').hidden=!received;
+   badge.querySelector('.coin-reward-received').textContent=REWARD_CHAPTERS[id]?'✓ 全章済':'✓ 済';
+   const bonus=badge.querySelector('.coin-reward-amount');if(bonus)bonus.hidden=received;
+   badge.title=info.title;
+   badge.setAttribute('aria-label',badge.title);
+  });
+ },
  snapshot(focusId=null){return {version:1,position:lastRibbon<0?0:lastRibbon,
    screen:document.querySelector('#records').open?'records':parkBoard.open?'park-board':catalog.open?'catalog':'street',
    catalogOpen:catalog.open,query:document.querySelector('#catalog-search')?.value||'',scroll:catalogItems.scrollTop,focusId};},

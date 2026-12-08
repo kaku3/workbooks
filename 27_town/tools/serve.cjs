@@ -4,7 +4,7 @@ const path=require('node:path');
 const docs=path.resolve(__dirname,'../../docs');
 const source=path.resolve(__dirname,'../src');
 const within=(root,file)=>file.startsWith(root+path.sep);
-const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8',
+const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.mjs':'application/javascript; charset=utf-8',
   '.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8',
   '.png':'image/png','.ico':'image/x-icon','.mp4':'video/mp4','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
 

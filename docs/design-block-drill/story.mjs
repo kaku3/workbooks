@@ -1,3 +1,4 @@
+import {rewardCompletedChapters} from './town-coins.mjs';
 export const stages = [
   { drillId: 'tutorial-system', id: '00-01', chapter: 0 },
   { drillId: 'tutorial-transition', id: '00-02', chapter: 0 },
@@ -40,5 +41,6 @@ export function completeStage(drillId) {
   if (!p.completedStages.includes(stage.id)) p.completedStages.push(stage.id);
   p.pendingClear = clearStages.includes(stage.id) ? stage.id : null;
   p.currentStage = stages[Math.min(stages.indexOf(stage) + 1, stages.length - 1)].id; p.started = true;
-  return saveProgress(p);
+  const saved=saveProgress(p);rewardCompletedChapters(saved,stages);return saved;
 }
+rewardCompletedChapters(readProgress(),stages);

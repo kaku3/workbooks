@@ -1,3 +1,5 @@
+const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then(module=>module?.rewardWorkbook('shiten-drill',{correct,count},date)).catch(()=>{});}
 const drillData=window.SHITEN_DRILL_DATA;
 const DRILL_ITEMS=drillData.DATA,DRILL_CLASSIFY=drillData.CLASSIFY_DATA;
 const $=id=>document.getElementById(id);
@@ -68,7 +70,12 @@ function updateRunUI(){
 function moveQuestion(delta){
  const run=activeRun();
  if(run){
-  if(delta>0&&run.position===run.ids.length-1){run.complete=true;updateRunUI();storeSession();focusFeedback($('practiceResultTitle'));return;}
+  if(delta>0&&run.position===run.ids.length-1){
+   if(!run.complete&&activeListTab==='classify'&&run.ids.every(id=>Object.hasOwn(run.answers,id))){
+    rewardTownCoin(run.ids.filter(id=>run.answers[id]==='correct').length,run.ids.length);
+   }
+   run.complete=true;updateRunUI();storeSession();focusFeedback($('practiceResultTitle'));return;
+  }
   const next=run.position+delta;if(next<0||next>=run.ids.length)return;
   run.position=next;setModeIndex(run.ids[next]);
  }else{const next=currentIndex()+delta;if(!validIndex(next))return;setModeIndex(next);}

@@ -54,6 +54,18 @@ body.town-loading{background:#000}
 
 /* Saved progress sits on the thumbnail without adding a row to the street boards. */
 .product{position:relative}
+.coin-reward-badge{position:absolute;left:6px;top:6px;display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#fff8df;box-shadow:0 1px 5px #23334d50;pointer-events:auto}
+.coin-reward-badge>svg{display:block;width:23px;height:23px;aspect-ratio:1}
+.coin-reward-badge.has-bonus{display:flex;gap:3px;width:auto;padding:2px 5px 2px 2px;color:#725213}
+.coin-reward-amount{font-size:11px;font-weight:800;line-height:1}
+.product:has(.coin-reward-badge.has-bonus)>.progress-badge{max-width:calc(100% - 76px)}
+.coin-reward-badge.is-received{display:flex;gap:3px;width:auto;padding:2px 5px 2px 2px;background:#e6f1e9;color:#275d40;border:1px solid #7b9e88}
+.coin-reward-received{font-size:10px;font-weight:800;white-space:nowrap;line-height:1}
+.product:has(.coin-reward-badge.is-received)>.progress-badge{max-width:calc(100% - 76px)}
+.gacha-reward-status{display:inline-block;margin-left:8px;font-size:10px;color:#716143;text-decoration:none}
+.gacha-workbook.is-received .gacha-reward-status{color:#275d40;font-weight:700}
+.product:has(.coin-reward-badge)>.progress-badge{max-width:calc(100% - 43px)}
+.gacha-workbook small{display:block;margin-top:4px;font-size:11px;line-height:1.5;font-weight:400}
 .progress-badge{position:absolute;top:6px;right:6px;max-width:calc(100% - 12px);padding:3px 6px;border:1px solid #b2bdbd;border-radius:4px;background:#f8f6f0ed;color:#23334d;font-size:10px;line-height:1.4;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;box-shadow:0 1px 4px #23334d18}
 #records{width:min(940px,94vw);max-height:88dvh;overflow:auto;padding:20px 24px;background:#f8f6f0;color:#23334d;border:1px solid #bbc4ca;border-radius:8px}
 #records::backdrop{background:#172536a8;backdrop-filter:blur(3px)}

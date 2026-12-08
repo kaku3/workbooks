@@ -2,17 +2,50 @@
 export const GACHA_KEY='workbooks-town:gacha-v1';
 import {PRIZES} from './prize-catalog.js';
 export {PRIZES} from './prize-catalog.js';
-export const REWARD_WORKBOOKS=['design-layer-drill','jyunban-drill','organize-drill'];
+export const REWARD_RULES={
+  'design-layer-drill':'練習を完了し、正答率60%以上',
+  'jyunban-drill':'練習を完了し、正答率60%以上',
+  'organize-drill':'練習を完了し、正答率60%以上',
+  'shiten-drill':'「見分ける」の5問・10問練習を完了し、正答率60%以上',
+  'think-lab-from-buggy-code':'コードを修正して実行し、テスト成功率60%以上',
+  'it-business-mail-typing':'メールを最後まで入力し、正確率60%以上',
+  'design-block-drill':'各章の全ステージをストーリーモードで初回クリア（第0章を含む）',
+  'report-drill':'各章を初回クリア',
+};
+export const REWARD_CHAPTERS={
+  'design-block-drill':['0','1','2','3'],
+  'report-drill':['watermark','approval-button','bulk-import'],
+};
+export const REWARD_WORKBOOKS=Object.keys(REWARD_RULES);
+export const REWARD_COINS=Object.fromEntries(REWARD_WORKBOOKS.map(id=>[id,REWARD_CHAPTERS[id]?10:id==='it-business-mail-typing'?3:1]));
+export function chapterRewardCount(state,id){return (REWARD_CHAPTERS[id]||[]).filter(chapter=>state?.chapterRewards?.[id]?.includes(chapter)).length;}
 export function qualifiesForCoin({correct,count}={}){
   return Number.isSafeInteger(count)&&count>0&&Number.isSafeInteger(correct)&&correct>=0&&correct<=count&&correct/count>=.6;
 }
 export function localDay(date=new Date()){
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
+export function workbookRewardedToday(state,id,date=new Date()){
+  return state?.grants?.[localDay(date)]?.workbooks?.includes(id)===true;
+}
+export function workbookRewardInfo(state,id,date=new Date()){
+  const chapters=REWARD_CHAPTERS[id],amount=REWARD_COINS[id];
+  if(chapters){
+    const count=chapterRewardCount(state,id),received=count===chapters.length;
+    return {received,status:received?'✓ 全章獲得済み':`${count}/${chapters.length}章受取済み・各${amount}枚`,
+      title:`${REWARD_RULES[id]}で各${amount}枚（${count}/${chapters.length}章受取済み・各章初回のみ）`,
+      detail:received?'全章の初回報酬を受け取りました。':`${REWARD_RULES[id]}で${amount}枚。各章につき一度だけ獲得できます。`};
+  }
+  const received=workbookRewardedToday(state,id,date);
+  return {received,status:received?'✓ 本日獲得済み':`コイン${amount}枚・未獲得`,
+    title:received?'本日のコイン獲得済み。明日また獲得できます。':`コイン対象：${REWARD_RULES[id]}で${amount}枚（1日1回）`,
+    detail:received?'明日また獲得できます。':REWARD_RULES[id]};
+}
 export function readGacha(storage){
   const raw=storage.getItem(GACHA_KEY);
   if(raw===null)return null;
   const state=JSON.parse(raw);
+  if(state?.chapterRewards!==undefined&&(!state.chapterRewards||typeof state.chapterRewards!=='object'||Array.isArray(state.chapterRewards)||Object.values(state.chapterRewards).some(chapters=>!Array.isArray(chapters)||chapters.some(chapter=>typeof chapter!=='string'))))throw new Error('章報酬の保存データを読み取れません。');
   if(state?.version!==1||!Number.isSafeInteger(state.coins)||state.coins<0||
     !/^\d{4}-\d{2}-\d{2}$/.test(state.firstDay)||!state.grants||!state.owned||!Array.isArray(state.history)||
     Object.values(state.owned).some(n=>!Number.isSafeInteger(n)||n<0))throw new Error('保存データを読み取れません。');
@@ -26,8 +59,12 @@ export function changeGacha(state,action,date=new Date(),random=Math.random){
   const grants=next.grants[day]??={workbooks:[]};
   let result=null;
   if(action.type==='visit'&&day>next.firstDay&&!grants.login){next.coins++;grants.login=true;}
-  if(action.type==='reward'&&qualifiesForCoin(action)&&REWARD_WORKBOOKS.includes(action.id)&&!grants.workbooks.includes(action.id)){
-    grants.workbooks.push(action.id);next.coins++;
+  if(action.type==='reward'&&qualifiesForCoin(action)&&REWARD_WORKBOOKS.includes(action.id)&&!REWARD_CHAPTERS[action.id]&&!grants.workbooks.includes(action.id)){
+    grants.workbooks.push(action.id);next.coins+=REWARD_COINS[action.id];
+  }
+  if(action.type==='chapter-reward'&&action.completed===true&&REWARD_CHAPTERS[action.id]?.includes(action.chapter)){
+    const rewards=next.chapterRewards??={},chapters=rewards[action.id]??=[];
+    if(!chapters.includes(action.chapter)){chapters.push(action.chapter);next.coins+=REWARD_COINS[action.id];}
   }
   if(action.type==='open'){
     result={intro:!next.introSeen,bonus:!!grants.login&&next.bonusLineDay!==day};
@@ -56,6 +93,7 @@ export async function transactGacha(action,{storage=globalThis.localStorage,lock
 export function rewardWorkbook(id,score,date=new Date()){
   return transactGacha({type:'reward',id,correct:score?.correct,count:score?.count},{date});
 }
+export function rewardChapter(id,chapter){return transactGacha({type:'chapter-reward',id,chapter:String(chapter),completed:true});}
 
 // @development-start
 // A one-off local gift requested for testing. Stripped from the publication.

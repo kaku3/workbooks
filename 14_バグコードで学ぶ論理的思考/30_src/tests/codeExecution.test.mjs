@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runTestCase} from '../src/utils/codeExecution.ts';
 
+test('missing or incorrect console output cannot pass a console-output problem',()=>{
+  const testCase={input:['Taro'],expectedOutput:null,expectedConsoleOutput:'Hello, Taro'};
+  assert.equal(runTestCase(()=>0,testCase,'',0).result.passed,false);
+  assert.equal(runTestCase(()=>console.log('wrong greeting'),testCase,'',0).result.passed,false);
+});
+
 test('console output belongs to its case, without changing return-value judgment', () => {
   const originalLog=console.log;
   const greet=name=>console.log('Hello, '+name);

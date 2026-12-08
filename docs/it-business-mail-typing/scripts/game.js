@@ -1,3 +1,15 @@
+const townCoinModule=import(new URL(location.pathname.includes('/30_src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then(module=>module?.rewardWorkbook('it-business-mail-typing',{correct,count},date)).catch(()=>{});}
+// Count committed input across the entire email, including mistakes that are later corrected.
+let sessionCorrect=0,sessionTyped=0,scoredLine=-1,scoredText='';
+function scoreCommittedInput(text,line){
+    if(scoredLine!==currentLineIndex){scoredLine=currentLineIndex;scoredText='';}
+    let start=0;while(start<text.length&&start<scoredText.length&&text[start]===scoredText[start])start++;
+    let end=text.length,previousEnd=scoredText.length;
+    while(end>start&&previousEnd>start&&text[end-1]===scoredText[previousEnd-1]){end--;previousEnd--;}
+    for(let i=start;i<end;i++){sessionTyped++;if(text[i]===line[i])sessionCorrect++;}
+    scoredText=text;
+}
 // --- GameKeyboard エフェクト用変数 ---
 let lastPhysicalKey = null; // 最後に押された物理キー
 window.lastPhysicalKey = lastPhysicalKey;
@@ -309,6 +321,7 @@ function stopGame() {
 
 function resetGameStats() {
     stopGame();
+    sessionCorrect=0;sessionTyped=0;scoredLine=-1;scoredText='';
     gameStartTime = null;
     typedChars = 0;
     correctChars = 0;
@@ -406,8 +419,7 @@ function updateTimeProgressBar(elapsedTime) {
 
 
 function calculateAccuracy() {
-    const totalTyped = correctChars + incorrectChars;
-    const accuracy = totalTyped > 0 ? Math.round((correctChars / totalTyped) * 100) : 100;
+    const accuracy = sessionTyped > 0 ? Math.round((sessionCorrect / sessionTyped) * 100) : 100;
     if(accuracyEl.textContent!==String(accuracy))accuracyEl.textContent = accuracy;
     return accuracy;
 }
@@ -431,6 +443,7 @@ window.handleTyping = function(e) {
     window.lines = lines;
     window.currentLineIndex = currentLineIndex;
     const typedText = (window.inputArea && window.inputArea.value !== undefined) ? window.inputArea.value : inputArea.value;
+    if(!e?.isComposing&&!window.isComposing&&!isComposingText)scoreCommittedInput(typedText,currentLine);
     const view=gameLineViews[currentLineIndex];
     if(!view)return false;
     const currentDiv=view.div;
@@ -583,6 +596,7 @@ function finishGame() {
 
     // 必要に応じてコメントも保存や表示に利用可能
     saveHistory(elapsedTime, finalAccuracy, finalRank, elapsedTime);
+    rewardTownCoin(sessionCorrect,sessionTyped);
     // 例: コメントを画面に表示したい場合はここでDOM操作を追加
 }
 

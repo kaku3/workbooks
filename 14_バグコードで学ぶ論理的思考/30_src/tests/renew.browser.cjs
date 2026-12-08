@@ -89,10 +89,10 @@ const server=http.createServer((req,res)=>{
   await page.click('.tree-problem-item[title="構文エラー"]');
   await edit('function greet(name) { console.log("Hello, " + name); } function testGreet(name) { return greet(name); }');
   assert.equal(await page.$eval('.test-summary strong',e=>e.textContent),'2 / 2');
-  assert.equal(await page.$eval('#verification-tab-tests',e=>e.dataset.tone),'info');assert.match(await page.$eval('#verification-tab-tests',e=>e.textContent),/出力要確認/);
+  assert.equal(await page.$eval('#verification-tab-tests',e=>e.dataset.tone),'success');assert.match(await page.$eval('#verification-tab-tests',e=>e.textContent),/成功/);
   assert.deepEqual(await page.$$eval('.console-value pre',elements=>elements.map(e=>e.textContent)),['Hello, Taro','Hello, Taro']);
   assert.equal((await page.$eval('#case-details',e=>e.textContent)).includes('undefined'),false);
-  assert((await page.$eval('.case-check-note',e=>e.textContent)).includes('エラーなく実行できたこと'));
+  assert((await page.$eval('.case-check-note',e=>e.textContent)).includes('期待する出力との一致'));
   const detailLayout=await page.$eval('#case-details',e=>({height:e.clientHeight,content:e.scrollHeight}));
   assert(detailLayout.content<=detailLayout.height+1,'console comparison fits without scrolling');
   await page.click('#editor-tab-code');await shot('console-case-details');

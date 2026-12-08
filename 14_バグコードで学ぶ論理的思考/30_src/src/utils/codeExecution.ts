@@ -70,8 +70,8 @@ export function runTestCase(
     // console.log出力の比較（期待値が設定されている場合）
     let consoleOutputPassed = true;
     if (testCase.expectedConsoleOutput !== undefined) {
-      // TODO: 個別のテストケースごとのconsole出力比較は現在未対応
-      consoleOutputPassed = true;
+      const normalize=(value:string)=>value.replace(/\r\n/g,'\n').replace(/\n$/,'');
+      consoleOutputPassed = normalize(consoleOutput) === normalize(testCase.expectedConsoleOutput);
     }
 
     const passed = returnValuePassed && consoleOutputPassed;

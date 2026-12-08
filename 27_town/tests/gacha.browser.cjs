@@ -28,6 +28,29 @@ async function run(){
   async function town(source=true){await page.goto(base+(source?'/27_town/src/index.html?debug=1&debugCoins=0':'/docs/town/'),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!document.body.classList.contains('town-loading'));await closeDialogs();await page.waitForFunction(()=>document.querySelector('#town-coins').textContent.includes('枚')&&!document.querySelector('#town-coins').textContent.includes('—'));}
   await page.setViewport({width:1440,height:900});await town();
   await page.waitForFunction(()=>!!window.workbooksTownDebug);
+  const marked=await page.$$eval('.product .coin-reward-badge',nodes=>nodes.map(node=>node.parentElement.dataset.workbookId));
+  for(const id of ['design-layer-drill','jyunban-drill','organize-drill','shiten-drill','think-lab-from-buggy-code','it-business-mail-typing','design-block-drill','report-drill'])assert(marked.includes(id),`Missing coin badge: ${id}`);
+  assert.equal(new Set(marked).size,8);
+  assert.equal(await page.$eval('.product[data-workbook-id="it-business-mail-typing"] .coin-reward-amount',node=>node.textContent),'+3');
+  assert.equal(await page.$eval('.product[data-workbook-id="report-drill"] .coin-reward-amount',node=>node.textContent),'+10');
+  assert.equal(await page.$$eval('.coin-reward-badge.is-received',nodes=>nodes.length),0);
+  const previousSave=await page.evaluate(key=>localStorage.getItem(key),KEY),other=await browser.newPage();
+  await other.setRequestInterception(true);other.on('request',request=>request.url().startsWith(base)?request.continue():request.abort());
+  await other.goto(base+'/docs/shiten-drill/',{waitUntil:'domcontentloaded'});
+  await other.evaluate(async()=>{const {rewardWorkbook,rewardChapter}=await import('/27_town/src/scripts/gacha-state.js');await rewardChapter('report-drill','watermark');await rewardWorkbook('shiten-drill',{correct:3,count:5});});
+  await page.bringToFront();
+  await page.waitForSelector('.product[data-workbook-id="shiten-drill"] .coin-reward-badge.is-received');
+  assert.equal(await page.$$eval('.product[data-workbook-id="organize-drill"] .coin-reward-badge.is-received',nodes=>nodes.length),0);
+  assert.match(await page.$eval('.coin-reward-badge.is-received',node=>node.getAttribute('aria-label')),/本日のコイン獲得済み/);
+  assert.match(await page.$eval('.product[data-workbook-id="report-drill"] .coin-reward-badge',node=>node.title),/1\/3章受取済み/);
+  await openGacha();
+  assert.match(await page.$eval('.gacha-workbook[data-workbook-id="shiten-drill"] .gacha-reward-status',node=>node.textContent),/本日獲得済み/);
+  assert.match(await page.$eval('.gacha-workbook[data-workbook-id="report-drill"] .gacha-reward-status',node=>node.textContent),/1\/3章受取済み・各10枚/);
+  await closeDialogs();
+  await other.evaluate((key,value)=>localStorage.setItem(key,value),KEY,previousSave);
+  await page.waitForFunction(()=>document.querySelectorAll('.coin-reward-badge.is-received').length===0);
+  await other.close();
+  if(process.argv.includes('--coins-only')){console.log('PASS: coin badges and gacha list show today\'s rewards, synchronize across tabs and clear when reset.');return;}
   const trafficResult=await page.evaluate(async()=>{
     const T=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
     const {createResources}=await import('/27_town/src/scripts/resources.js');
@@ -80,7 +103,7 @@ async function run(){
   assert.equal((await state()).coins,2);
   await openGacha();await page.waitForSelector('.gacha-content>button');
   assert(await page.$eval('.gacha-content>button',b=>b.disabled));
-  assert.equal(await page.$$eval('.gacha-workbook',nodes=>nodes.length),3);
+  assert.equal(await page.$$eval('.gacha-workbook',nodes=>nodes.length),8);
   await closeDialogs();
   // Complete a session: 40% gives nothing; reaching 60% on replay gives one coin.
   await page.goto(base+'/docs/design-layer-drill/',{waitUntil:'domcontentloaded'});

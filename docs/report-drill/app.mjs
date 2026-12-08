@@ -1,11 +1,13 @@
 import {dialogueHTML,dialogueLength,plainDialogue,setDialogue} from './dialogue-text.mjs';
 import { cases } from './data/content.mjs';
-import {chapterSaveKey,unlockedChapters,recordChapterClear,eraseChapterClear} from './chapter-progress.mjs';
+import {chapterSaveKey,clearedChapters,unlockedChapters,recordChapterClear,eraseChapterClear} from './chapter-progress.mjs';
+import {rewardClearedChapters} from './town-coins.mjs';
 const caseIds=Object.keys(cases);
 // Access to localStorage itself can be denied by browser settings.
 let chapterStorage;
 try{chapterStorage=localStorage;}catch{}
 const availableCases=unlockedChapters(chapterStorage,caseIds);
+rewardClearedChapters(clearedChapters(chapterStorage,caseIds));
 const requestedCase=new URLSearchParams(location.search).get('case');
 const caseId=availableCases.includes(requestedCase)?requestedCase:caseIds[0];
 if(requestedCase&&!availableCases.includes(requestedCase)){

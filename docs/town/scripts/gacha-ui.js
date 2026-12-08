@@ -1,6 +1,6 @@
 import {PRIZE_CATEGORIES} from './prize-catalog.js';
 import {prizeIcon} from './prize-icons.js';
-import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,readGacha,transactGacha} from './gacha-state.js';
+import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,localDay,workbookRewardInfo,readGacha,transactGacha} from './gacha-state.js';
 
 export function createGacha(ui,shops,goTo,contentURL){
   const dialog=document.createElement('dialog');dialog.id='gacha';dialog.dataset.noPan='true';
@@ -26,6 +26,7 @@ export function createGacha(ui,shops,goTo,contentURL){
   const subscribers=new Set();
   function accept(value){
     state=value;
+    ui.refreshCoinRewards(state);
     coin.querySelector('#town-coin-count').textContent=String(state.coins);
     coin.setAttribute('aria-label',`コイン残高 ${state.coins}枚。ガチャを開く`);
     panelCount.textContent=String(state.coins);
@@ -149,11 +150,15 @@ export function createGacha(ui,shops,goTo,contentURL){
         finally{busy=false;render();}
       });draw.disabled=busy||opening||state.coins<3;draw.className='gacha-draw';
       if(busy){paragraph('ハンドルを回すと、どれかひとつ出てきます。');return;}
-      if(state.coins<3)paragraph(`あと${3-state.coins}枚。教材を最後まで遊び、正答率60%以上でコインがもらえます。`);
+      if(state.coins<3)paragraph(`あと${3-state.coins}枚。教材の練習や章のクリアでコインがもらえます。`);
       button('教材一覧',()=>{dialog.close();ui.openCatalog();});
-      paragraph('コイン対応教材：最後まで遊んでスコア（正答率）60%以上で１枚。１教材につき１日１枚です。');
+      paragraph('コインマークの教材でスコア60%以上を目指しましょう。１教材につき１日１回、通常１枚・香ばしビジメは３枚です。');
+      paragraph('設計ブロックドリル・確認して、回答します。は、各章の初回クリアで10枚。既存のクリア記録も対象です。教材を開くと未受取の章報酬を受け取れます。');
       for(const id of REWARD_WORKBOOKS){const item=shops.flatMap(s=>s.items).find(item=>item.href?.replace(/\/$/,'')===id);if(!item)continue;
-        const link=document.createElement('a');link.textContent=item.title;link.href=contentURL(item.href);link.dataset.workbookId=id;link.className='gacha-workbook';body.append(link);
+        const link=document.createElement('a');link.textContent=item.title;link.href=contentURL(item.href);link.dataset.workbookId=id;link.className='gacha-workbook';
+        const info=workbookRewardInfo(state,id);
+        const status=document.createElement('span');status.className='gacha-reward-status';status.textContent=info.status;link.classList.toggle('is-received',info.received);
+        const rule=document.createElement('small');rule.textContent=info.detail;link.append(status,rule);body.append(link);
       }
       paragraph('記録はこのブラウザ内に保存されます。');
     }
@@ -174,7 +179,10 @@ export function createGacha(ui,shops,goTo,contentURL){
   dialog.querySelectorAll('[data-tab]').forEach(node=>node.onclick=()=>{tab=node.dataset.tab;line.textContent='';paper.scrollTop=0;render();});
   addEventListener('storage',event=>{if(event.key===GACHA_KEY||event.key===null)refresh();});
   addEventListener('pageshow',()=>refresh());
+  addEventListener('focus',()=>refresh());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+  let displayedDay=localDay();
+  setInterval(()=>{const day=localDay();if(day!==displayedDay){displayedDay=day;refresh();}},1000);
   refresh();
   return {open,setPresentation(value){presentation=value;},presentationSnapshot:()=>stage?.snapshot()??null,subscribe(fn){subscribers.add(fn);if(state)fn(state);return()=>subscribers.delete(fn);},read:()=>state};
 }

@@ -1,10 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GACHA_KEY,PRIZES,initialGacha,changeGacha,readGacha,transactGacha,grantDebugCoins} from '../src/scripts/gacha-state.js';
+import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,REWARD_RULES,REWARD_CHAPTERS,workbookRewardInfo,workbookRewardedToday,initialGacha,changeGacha,readGacha,transactGacha,grantDebugCoins} from '../src/scripts/gacha-state.js';
 const first=new Date(2026,11,8,23,59),tomorrow=new Date(2026,11,9,0,1);
 const step=(state,type,date=first,extra={},random=()=>0)=>changeGacha(state,{type,...extra},date,random);
 function memory(){const map=new Map();return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value)};}
 function serialLock(){let pending=Promise.resolve();return {request(key,fn){const result=pending.then(fn);pending=result.catch(()=>{});return result;}};}
+
+test('received badges reflect each workbook on the local day, independent of spending',()=>{
+  assert.equal(workbookRewardedToday(null,'shiten-drill',first),false);
+  let state=step(initialGacha(first),'reward',first,{id:'shiten-drill',correct:3,count:5}).state;
+  assert.equal(workbookRewardedToday(state,'shiten-drill',first),true);
+  assert.equal(workbookRewardedToday(state,'organize-drill',first),false);
+  state=step(state,'draw').state;
+  assert.equal(state.coins,0);assert.equal(workbookRewardedToday(state,'shiten-drill',first),true);
+  assert.equal(workbookRewardedToday(state,'shiten-drill',tomorrow),false);
+});
 
 test('30 permanent prize IDs preserve existing ownership and carry category/model/placement metadata',()=>{
   assert.equal(PRIZES.length,30);assert.equal(new Set(PRIZES.map(prize=>prize.id)).size,30);
@@ -55,14 +65,53 @@ test('first day starts with two; return and reload do not grant login coins',()=
   assert.equal(draw.state.coins,0);assert.equal(draw.result.id,'construction');assert.equal(draw.result.first,true);
   assert.equal(draw.state.owned.construction,1);
 });
-test('three independent workbook rewards; daily deduplication and local midnight',()=>{
+test('six independent workbook rewards; daily deduplication and local midnight',()=>{
   let state=initialGacha(first);
-  for(const id of ['design-layer-drill','jyunban-drill','organize-drill'])for(let i=0;i<2;i++)state=step(state,'reward',first,{id,correct:3,count:5}).state;
-  assert.equal(state.coins,5);
+  assert.equal(REWARD_WORKBOOKS.length,8);
+  for(const id of REWARD_WORKBOOKS.filter(id=>!REWARD_CHAPTERS[id])){
+    assert(REWARD_RULES[id]);
+    state=step(state,'reward',first,{id,correct:119,count:200}).state;
+    for(let i=0;i<2;i++)state=step(state,'reward',first,{id,correct:3,count:5}).state;
+  }
+  assert.equal(state.coins,10);
   state=step(state,'reward',tomorrow,{id:'organize-drill',correct:3,count:5}).state;
-  assert.equal(state.coins,6);
-  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,7);
-  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,7);
+  assert.equal(state.coins,11);
+  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,12);
+  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,12);
+  state=step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:3,count:5}).state;
+  assert.equal(state.coins,15);
+  assert.equal(step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:5,count:5}).state.coins,15);
+});
+
+test('chapter rewards grant ten once per chapter across days, retaining legacy saves and daily rewards',()=>{
+  let state=initialGacha(first);
+  for(const id of Object.keys(REWARD_CHAPTERS)){
+    state=step(state,'reward',first,{id,correct:5,count:5}).state;
+    state=step(state,'chapter-reward',first,{id,chapter:'unknown',completed:true}).state;
+    state=step(state,'chapter-reward',first,{id,chapter:REWARD_CHAPTERS[id][0],completed:false}).state;
+  }
+  assert.equal(state.coins,2);
+  for(const [id,chapters] of Object.entries(REWARD_CHAPTERS)){
+    for(const chapter of chapters){
+      state=step(state,'chapter-reward',first,{id,chapter,completed:true}).state;
+      state=step(state,'chapter-reward',tomorrow,{id,chapter,completed:true}).state;
+    }
+    const info=workbookRewardInfo(state,id,tomorrow);assert(info.received);assert.match(info.status,/全章獲得済み/);assert.doesNotMatch(info.detail,/明日/);
+  }
+  assert.equal(state.coins,72);
+  state=step(state,'reward',first,{id:'shiten-drill',correct:3,count:5}).state;assert.equal(state.coins,73);
+});
+
+test('concurrent chapter claims serialize; failed saves leave rewards available',async()=>{
+  const storage=memory(),locks=serialLock(),options={storage,locks,date:first};
+  const action={type:'chapter-reward',id:'report-drill',chapter:'watermark',completed:true};
+  await Promise.all(Array.from({length:8},()=>transactGacha(action,options)));
+  assert.equal(readGacha(storage).coins,12);
+  const previous=storage.getItem(GACHA_KEY),write=storage.setItem;
+  storage.setItem=()=>{throw Error('quota');};
+  await assert.rejects(transactGacha({...action,chapter:'approval-button'},options));assert.equal(storage.getItem(GACHA_KEY),previous);
+  storage.setItem=write;await transactGacha({...action,chapter:'approval-button'},options);assert.equal(readGacha(storage).coins,22);
+  const info=workbookRewardInfo(readGacha(storage),'report-drill',tomorrow);assert.equal(info.received,false);assert.match(info.status,/2\/3章/);
 });
 test('carryover, login line once per day, no unviewed line carried forward',()=>{
   let state=step(initialGacha(first),'open').state;
