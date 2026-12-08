@@ -1,5 +1,9 @@
 (() => {
   'use strict';
+// The town module owns its own save; workbook progress stays independent.
+const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then(module=>module?.rewardWorkbook('jyunban-drill',{correct,count},date)).catch(()=>{/* A storage failure must not interrupt a lesson. */});}
+
   const STORAGE_KEY = 'junban-drill-history-v1';
   const CAREER_STORAGE_KEY = 'junban-drill-career-v1';
   const ATTENDANCE_STORAGE_KEY = 'junban-drill-attendance-v1';
@@ -368,6 +372,7 @@
     const record = { date: new Date().toISOString(), category: '説明・文章の順番',collection:state.sessionCollection,selectionMode:state.selectionMode, count: total, correct, accuracy: Math.round(correct / total * 100), duration, average: averageCorrect, answers: state.answers.map(a => ({ id: a.id, correct: a.correct, duration: a.duration, hintUsed: a.hintUsed,difficulty:a.difficulty,difficultyVersion:a.difficultyVersion })) };
     record.type=state.sessionType;record.timingVersion=2;record.answerDuration=state.answers.reduce((sum,answer)=>sum+answer.duration,0);
     saveHistory(record);
+    rewardTownCoin(correct,total);
     if (state.sessionType === 'practice' && state.careerConfig) { const career = getCareer(); career.hasPlayed = true; saveCareer(career); }
     renderDailyChallenge(); renderCareer();
     $('#result-accuracy').textContent = `${record.accuracy}%`; $('#result-time').textContent = formatTime(duration); $('#result-average').textContent = averageCorrect == null ? '—' : `${averageCorrect}秒`;

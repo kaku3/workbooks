@@ -100,10 +100,12 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
   root.traverse(object => { if (object.isMesh) targets.push(object); });
   let x = 1.6, lastMoving = true, idleSince = 0, waveUntil = 0, step = 0;
   let lastSpeed = 0, lastFocus = 0, dashing = false;
-  let entryWalk=null;
+  let entryWalk=null,idleDestination=null;
 
   return {
-    targets,
+    targets,model:root,
+    setIdleDestination(value){idleDestination=value;},
+    idleArrived(){return idleDestination!==null&&Math.abs(x-idleDestination)<.08;},
     readyForEntry(focus) { return Math.abs(x-focus-1.6)<.15; },
     enter(destination) {
       const floor=destination.userData.floor;
@@ -149,11 +151,11 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
         root.visible=entryWalk.exiting||p<1;
         return;
       }
-      const target = focus + 1.6;
+      const target = idleDestination??(focus + 1.6);
       const distance = target - x;
       const gap = Math.abs(distance), focusSpeed = Math.abs(focus-lastFocus)/Math.max(dt,.001);
       lastFocus = focus;
-      dashing = !reduced.matches && (dashing ? gap>.45 : gap>3 || (focusSpeed>12 && gap>.4));
+      dashing = idleDestination===null && !reduced.matches && (dashing ? gap>.45 : gap>3 || (focusSpeed>12 && gap>.4));
       const speed = dashing ? Math.min(32,Math.max(9,gap*3,focusSpeed*1.1)) : 2.1;
       const travel = Math.sign(distance) * Math.min(Math.abs(distance), dt * speed);
       x = reduced.matches ? target : x + travel;

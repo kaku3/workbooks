@@ -1,3 +1,4 @@
+import {createGachaWorld} from './gacha-world.js';
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {createResources} from './resources.js';
 import {createTown} from './town.js';
@@ -9,7 +10,7 @@ import {createEventDecorations} from './event-decorations.js';
 import {createGuideSpeech} from './guide-speech.js';
 import {createStreetLife} from './street-life.js';
 
-export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosition=null) {
+export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosition=null, gacha=null) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new T.Scene();
   scene.background = new T.Color(0xe8e5dd);
@@ -26,7 +27,8 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   scene.add(sun);
   const resources = createResources(T, scene);
   const town = createTown(T, scene, sun, shops, resources);
-  const traffic = createTraffic(T, scene, resources, town);
+  const traffic = createTraffic(T, scene, resources, town,()=>gacha?.read()?.owned||{});
+  const gachaWorld=gacha?createGachaWorld(T,scene,resources,town,gacha):{targets:[],snapshot:()=>({})};
   const streetLife=createStreetLife(T,scene,resources,town,shops);
   const lighting = createLighting(T, scene, hemisphere, sun, resources, town, shops, time.read().lighting);
   const guide = createGuide(T, scene, resources, town, camera, reduced);
@@ -34,8 +36,63 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   let lowPower = document.querySelector('#quality').getAttribute('aria-pressed')==='true';
   let width = innerWidth, height = document.documentElement.clientHeight;
   let dirty = true, last = 0, lastRender = -Infinity, request = null;
+  gacha?.subscribe(()=>{dirty=true;});
   const decorations=createEventDecorations(T,town.parks.find(park=>park.group.name==='town-square'),calendar,()=>{dirty=true;});
   const speech=createGuideSpeech(time,calendar,()=>{dirty=true;});
+  let gachaCamera=null;
+  function approachGacha(){
+    if(entry||(gachaCamera&&gachaCamera.phase!=='out'))return Promise.resolve(false);
+    cancelIdle();speech.hide();movement.jumpTo(movement.position/12);
+    const machine=gachaWorld.machine;
+    const to=machine.localToWorld(new T.Vector3(.6,1.55,4));
+    const target=machine.localToWorld(new T.Vector3(0,1.3,0));
+    const quaternion=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(to,target,camera.up));
+    document.body.classList.add('is-entering');dirty=true;
+    return new Promise(resolve=>{gachaCamera={phase:'in',start:performance.now(),from:camera.position.clone(),rotation:camera.quaternion.clone(),zoom:camera.zoom,to,quaternion,resolve};});
+  }
+  function leaveGacha(){
+    if(!gachaCamera)return;
+    gachaCamera.resolve?.(false);
+    gachaCamera={phase:'out',start:performance.now(),from:camera.position.clone(),rotation:camera.quaternion.clone(),zoom:camera.zoom};
+    document.body.classList.add('is-entering');dirty=true;
+  }
+  function getGachaModel(id){
+    const source=id==='guide'?guide.model:traffic.modelForPrize(id)||gachaWorld.modelForPrize(id);
+    const model=source?.clone(true),effects=[];
+    // Road headlight beams belong to the street, rather than the miniature.
+    model?.traverse(object=>{if(object.isMesh&&object.material?.blending===T.AdditiveBlending)effects.push(object);});
+    for(const effect of effects)effect.removeFromParent();
+    return model;
+  }
+
+  // Milliseconds; also adjustable by the development diagnostics.
+  const idleGuide={delay:30000,target:null,lastChoice:null,spokenAt:null};
+  let lastActivity=performance.now();
+  function cancelIdle(){if(idleGuide.target!==null){guide.setIdleDestination(null);speech.hide();idleGuide.target=null;idleGuide.spokenAt=null;}lastActivity=performance.now();dirty=true;}
+  for(const event of ['pointerdown','pointermove','wheel','keydown','click'])addEventListener(event,cancelIdle,{passive:true});
+  document.addEventListener('visibilitychange',cancelIdle);
+  function updateIdle(now,moving){
+    if(document.hidden||moving||entry||gachaCamera||document.querySelector('dialog[open]')||document.querySelector('#nav.map-open')){cancelIdle();return;}
+    if(idleGuide.target!==null){
+      if(guide.idleArrived()&&idleGuide.spokenAt===null){
+        const shop=shops[idleGuide.target];
+        const lines={STATION:'あのガチャ、前からありましたっけ。いつの間に置いたんでしょうね',CAFE:'ここ、メニューにドリルが載ってるんですよ。コーヒーはどこで頼むんでしょうね',PARK:'公園だより、たまに貼り替わるんですよ。わたしも通りがかりに見てます',WORKSHOP:'一問だけでも、頭の体操になりますね。わたしも寄ってみようかな',LAB:'コードのバグから考え方を学べるそうです。虫眼鏡は要りますかね',HALL:'仕事の土台って、建物の土台みたいに大事なんですね',ARCADE:'ここでは仕事もゲームになるんですね。ちょっと気になります',BOOKS:'本をパラパラ。気づくと時間が過ぎているんですよね'};
+        let text=lines[shop.en];
+        if(shop.en==='STATION'&&gacha?.read()?.owned.construction)text='駅の脇で工事が始まりましたね。何ができるんでしょう';
+        if(gacha?.read()?.owned['yellow-bus']&&Math.random()<.3)text='あれ、黄色いバスなんて走ってましたっけ';
+        speech.sayLine(text);idleGuide.spokenAt=now;dirty=true;
+      }
+      if(idleGuide.spokenAt!==null&&now-idleGuide.spokenAt>7000)cancelIdle();
+      return;
+    }
+    if(now-lastActivity<idleGuide.delay)return;
+    const candidates=shops.map((shop,index)=>({shop,index,point:town.groups[index].localToWorld(new T.Vector3(0,1.5,3)).project(camera)}))
+      .filter(({point})=>point.z>=-1&&point.z<=1&&Math.abs(point.x)<.9&&point.y>-.8&&point.y<.6);
+    const chosen=candidates.find(candidate=>candidate.index!==idleGuide.lastChoice)||candidates[0];
+    if(!chosen)return;
+    idleGuide.target=idleGuide.lastChoice=chosen.index;idleGuide.spokenAt=null;
+    speech.hide();guide.setIdleDestination(chosen.shop.x);dirty=true;
+  }
   let lastMinute = '', lastTimeSource = '';
   let currentTime=time.read();
   const frustum = new T.Frustum(), projection = new T.Matrix4();
@@ -56,9 +113,10 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     const rect = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2((event.clientX - rect.left) / rect.width * 2 - 1,
       1 - (event.clientY - rect.top) / rect.height * 2), camera);
-    const hit = ray.intersectObjects([...guide.targets, ...town.targets])[0];
+    const hit = ray.intersectObjects([...gachaWorld.targets,...guide.targets, ...town.targets])[0];
     if (!hit) return;
-    if (hit.object.userData.action === 'park-board') ui.openParkBoard();
+    if(hit.object.userData.action==='gacha')ui.openGacha();
+    else if (hit.object.userData.action === 'park-board') ui.openParkBoard();
     else if (hit.object.userData.shop !== undefined) movement.goTo(hit.object.userData.shop);
     else { guide.wave(performance.now()); speech.talk(); dirty = true; }
   }
@@ -75,7 +133,9 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     dirty=true;
   }
   function enter(index,open) {
+    cancelIdle();
     if(entry)return;
+    gachaCamera?.resolve?.(false);gachaCamera=null;document.body.classList.remove('is-entering');
     if(!town.entrances[index]){open();return;}
     for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
     if(reduced.matches){open();return;}
@@ -89,6 +149,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   addEventListener('pageshow',event=>{if(event.persisted)resetEntry();});
   addEventListener('keydown',event=>{
     if(entry&&event.key==='Escape'){event.preventDefault();resetEntry();}
+    if(gachaCamera?.phase==='in'&&event.key==='Escape'){event.preventDefault();leaveGacha();}
   });
 
   function resize() {
@@ -127,9 +188,11 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     last = now;
     const moving = movement.update(dt, now);
     ui.update(movement.position, moving);
+    updateIdle(now,moving);
+    if(gachaCamera?.phase==='hold'&&document.querySelector('#gacha[open]'))return;
     if(entry&&reduced.matches){const open=entry.open;resetEntry();open?.();}
-    if (reduced.matches && !dirty && !moving) return;
-    const fps = lowPower ? 15 : moving || entry ? 60 : 30;
+    if (reduced.matches && !dirty && !moving && idleGuide.target===null&&!gachaCamera) return;
+    const fps = lowPower ? 15 : moving || entry || gachaCamera ? 60 : 30;
     if (!dirty && now - lastRender < 1000 / fps - 1) return;
     const renderDt = Math.min(.15, (now - lastRender) / 1000 || .016);
     lastRender = now;
@@ -175,6 +238,19 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
         camera.zoom=1+(targetZoom-1)*blend;
       }
     }
+
+    if(gachaCamera){
+      const state=gachaCamera,leaving=state.phase==='out';
+      const raw=state.phase==='hold'||reduced.matches?1:Math.min(1,(now-state.start)/(leaving?500:900));
+      const blend=raw*raw*(3-2*raw),to=leaving?camera.position.clone():state.to,rotation=leaving?camera.quaternion.clone():state.quaternion;
+      const zoom=leaving?1:Math.min(2*half/3.2,2*half*aspect/2.2);
+      camera.position.lerpVectors(state.from,to,blend);camera.quaternion.slerpQuaternions(state.rotation,rotation,blend);camera.zoom=state.zoom+(zoom-state.zoom)*blend;
+      if(raw===1&&state.phase!=='hold'){
+        document.body.classList.remove('is-entering');
+        if(leaving)gachaCamera=null;
+        else{state.phase='hold';state.resolve(true);state.resolve=null;}
+      }
+    }
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -183,7 +259,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     decorations.update({night:atmosphere.night});
     const animationTime = reduced.matches ? 0 : now;
     town.updateSignals(animationTime);
-    traffic.moveActors(animationTime,atmosphere,visible);
+    traffic.moveActors(animationTime,atmosphere,visible,{focus,reduced:reduced.matches});
     traffic.moveTrain(reduced.matches ? 8500 : now);
     guide.update(renderDt, now, focus, moving, speech.snapshot().visible);
     if(entry?.phase==='exit'&&entry.elapsed>=2100)resetEntry();
@@ -193,7 +269,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
       fade.style.opacity=String(Math.min(1,entry.fadeElapsed/350));
     }
     const guidePoint=guide.project();
-    speech.update({travelling:moving||!!entry,events:decorations.snapshot().active.map(id=>id.split(':')[0]),
+    speech.update({travelling:moving||!!entry||!!gachaCamera,events:decorations.snapshot().active.map(id=>id.split(':')[0]),
       point:{x:(guidePoint.x+1)*width/2,y:(1-guidePoint.y)*height/2,z:guidePoint.z},width,height});
     for (const park of town.parks) park.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
     streetLife.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
@@ -214,6 +290,6 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     if (!document.hidden) request = requestAnimationFrame(frame);
   });
   request = requestAnimationFrame(frame);
-  return {goTo:index=>{if(!entry)movement.goTo(index);},enter,
+  return {approachGacha,leaveGacha,getGachaModel,visitVehicle:id=>{cancelIdle();traffic.requestAppearance(id);dirty=true;},goTo:index=>{cancelIdle();if(!entry)movement.goTo(index);},enter,
     getPosition:()=>movement.position,restorePosition:position=>{resetEntry();movement.jumpTo(position/12);}};
 }

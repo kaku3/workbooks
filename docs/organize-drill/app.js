@@ -1,3 +1,6 @@
+// The town module owns its own save; workbook progress stays independent.
+const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then(module=>module?.rewardWorkbook('organize-drill',{correct,count},date)).catch(()=>{/* A storage failure must not interrupt a lesson. */});}
 const DATA_URL = 'data/problems.json';
 const CAREER_URL = 'data/career.json';
 const HISTORY_KEY = 'organize-drill-history-v1';
@@ -132,6 +135,7 @@ function awardAndRecord() {
   c.points += points; writeStore(CAREER_KEY, c);
   const duration = Math.max(0, Math.round((Date.now() - startedAt - pausedMs) / 1000)), accuracy = Math.round(correct / session.length * 100);
   const history = readStore(HISTORY_KEY, []); history.unshift({ date: new Date().toISOString(), day: date, type: sessionType, count: session.length, correct, accuracy, duration, timingVersion:2, answerDuration:Math.round(answerMs/1000), basePoints, compositionPoints: artPoints, bonusPoints, pointsEarned: points }); writeStore(HISTORY_KEY, history.slice(0,100));
+  rewardTownCoin(correct,session.length);
   $('#resultAccuracy').textContent = `${accuracy}%`; $('#resultTime').textContent = `${Math.floor(duration/60)}:${String(duration%60).padStart(2,'0')}`; $('#resultPoints').textContent = `+${points} pt`;
   $('#resultPointBreakdown').textContent = `基礎点 ${basePoints}pt ＋ 芸術点 ${artPoints}pt${bonusPoints ? ` ＋ 節目ボーナス ${bonusPoints}pt` : ''}`;
   renderContinuity(); renderRecords();

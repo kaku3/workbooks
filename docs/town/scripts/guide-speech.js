@@ -45,6 +45,8 @@ export function createGuideSpeech(time,calendar,onChange){
     .catch(()=>{/* The two built-in lines keep conversation available. */})
     .finally(()=>{loaded=true;if(!disposed&&!interacted&&!moving)say();});
   return {
+    hide,
+    sayLine(value){if(document.hidden||document.querySelector('dialog[open]'))return;current=null;text.textContent=value;hint.hidden=true;bubble.hidden=false;button.setAttribute('aria-expanded','true');clearTimeout(timer);timer=setTimeout(hide,6500);onChange();},
     talk(){interacted=true;return say();},
     update({travelling,events,point,width,height}){
       eventIds=events;revalidate();

@@ -67,6 +67,10 @@ async function run() {
       await page.goto(base + 'town/index.html?debug=1', {waitUntil: 'domcontentloaded'});
       await page.waitForFunction(() => window.workbooksTownDebug?.metrics.readyMs > 0, {timeout: 30000});
     }
+    async function clickFacility(selector){
+      if(await page.$eval('#map-open',node=>getComputedStyle(node).display!=='none')&&await page.$eval('#map-open',node=>node.getAttribute('aria-expanded')!=='true'))await page.click('#map-open');
+      await page.click(selector);
+    }
     async function settle(position) {
       await page.waitForFunction(position => {
         return Math.abs(window.workbooksTownDebug.state().position - position) < .01 &&
@@ -87,7 +91,7 @@ async function run() {
       assert((await page.evaluate(() => window.workbooksTownDebug.state().guide.instructionCorners))
         .every(corner => Math.abs(corner[0]) < 1 && Math.abs(corner[1]) < 1));
 
-      await page.click('#nav button:nth-child(2)');
+      await clickFacility('#nav button:nth-child(2)');
       await page.waitForFunction(() => document.querySelector('#fixedPlate').classList.contains('is-travelling'));
       await settle(12);
       const boards = await page.evaluate(() => [...document.querySelectorAll('.ribbon-panel:not(.is-scenic)')]
@@ -122,8 +126,8 @@ async function run() {
       await page.click('#bookshop-exit');
 
       // Long-distance travel leaves the guide independent of the camera.
-      await page.click('#nav button:nth-child(2)');await settle(12);
-      await page.click('#nav button:last-child');
+      await clickFacility('#nav button:nth-child(2)');await settle(12);
+      await clickFacility('#nav button:last-child');
       await page.waitForFunction(() => window.workbooksTownDebug.state().position > 65);
       const travel = await page.evaluate(() => window.workbooksTownDebug.state());
       assert(travel.guide.x < travel.position - 10);
@@ -143,7 +147,7 @@ async function run() {
 
       await page.evaluate(() => dispatchEvent(new WheelEvent('wheel', {deltaY: -500, cancelable: true})));
       await page.waitForFunction(() => window.workbooksTownDebug.state().goal < 84);
-      await page.click('#nav button:first-child'); await settle(0);
+      await clickFacility('#nav button:first-child'); await settle(0);
       // Pointer events exercise the same path used by mouse drags and touch swipes.
       await page.evaluate(() => {
         const canvas = document.querySelector('canvas');
@@ -155,7 +159,7 @@ async function run() {
       await page.keyboard.press('ArrowRight');
       assert((await page.evaluate(() => window.workbooksTownDebug.state().goal)) >= 12);
       if (viewport.hasTouch) {
-        await page.click('#nav button:first-child'); await settle(0);
+        await clickFacility('#nav button:first-child'); await settle(0);
         const session = await page.target().createCDPSession();
         await session.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: 300,y: 400}]});
         await session.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: 220,y: 400}]});

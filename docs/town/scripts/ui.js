@@ -53,8 +53,20 @@ function makeBookshopEntry(index) {
   const entry=document.createElement('div');entry.className='bookshop-entrance';hint.className='bookshop-entry-caption';entry.append(entrance,hint);
   return entry;
 }
-const nav=document.querySelector('#nav');
-shops.forEach((shop,index)=>{const button=document.createElement('button');button.type='button';button.textContent=shop.en;button.dataset.destination=shop.en;button.setAttribute('aria-label',shop.name);button.onclick=()=>goTo(index);nav.append(button);});
+const nav=document.querySelector('#nav'),mapToggle=document.querySelector('#map-open');
+mapToggle.onclick=()=>{const open=mapToggle.getAttribute('aria-expanded')!=='true';mapToggle.setAttribute('aria-expanded',String(open));nav.classList.toggle('map-open',open);};
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&nav.classList.contains('map-open')){nav.classList.remove('map-open');mapToggle.setAttribute('aria-expanded','false');mapToggle.focus();}});
+const mapLabels={STATION:['駅'],WORKSHOP:['学びの','アトリエ'],CAFE:['喫茶','じっくり'],LAB:['町の','研究所'],PARK:['まちの','広場'],HALL:['市民会館'],ARCADE:['ゲーム','センター'],BOOKS:['うんちく','書房']};
+shops.forEach((shop,index)=>{
+  const button=document.createElement('button');button.type='button';
+  const lines=mapLabels[shop.en]||[shop.name];
+  for(const text of lines){const line=document.createElement('span');line.className='map-label-line';line.textContent=text;line.setAttribute('aria-hidden','true');button.append(line);}
+  button.title=shop.name;
+  button.style.setProperty('--label-length',Math.max(...lines.map(line=>line.length)));
+  button.style.setProperty('--block-width',([9.5,8,6.8,8.2,10.6,9.6,7.8,7][index]*7)+'px');
+  button.dataset.destination=shop.en;button.setAttribute('aria-label',shop.name);
+  button.onclick=()=>{goTo(index);mapToggle.setAttribute('aria-expanded','false');nav.classList.remove('map-open');};nav.append(button);
+});
 const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';document.body.append(fixedPlate);const ribbon=document.createElement('div');ribbon.className='ribbon';fixedPlate.append(ribbon);const panels=shops.map((s,i)=>{
   const panel=document.createElement('div');panel.dataset.shop=s.en;
   panel.className='plate ribbon-panel'+(s.items.length===3?' has-three-items':s.items.length===2?' has-two-items':'');

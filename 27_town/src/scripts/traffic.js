@@ -1,3 +1,5 @@
+import {VEHICLE_PRIZES,PRIZES} from './prize-catalog.js';
+import {createVehiclePrize} from './prize-models.js';
 import {advanceVehicle} from './vehicle-motion.js';
 import {walkingLane} from './life.js';
 function signalLight(now){const phase=(now/1000)%15;return phase<7?0:phase<9?1:2;}
@@ -8,7 +10,7 @@ const signals=[];for(let x of crossings)for(let side of [-1,1]){let g=new T.Grou
 
 return updateSignals;
 }
-export function createTraffic(T,scene,resources,town){
+export function createTraffic(T,scene,resources,town,readOwned=()=>({})){
 const {mesh,box}=resources;
 const {bend,R,roadStart,roadEnd,roadLength,crossings}=town;
 const actors=[],vehicleCount=5,pedestrianCount=12;
@@ -51,9 +53,9 @@ function actor(kind,i){
   const c=[0xe38e75,0x77b6b2,0xe3b45c,0x23334d][i%4];
   const B=(w,h,d,x,y,z,col)=>box(w,h,d,x,y,z,col,g);
   if(kind==='bus'){
-    g.name='town-bus';g.userData.vehicleType='bus';
-    B(4.7,1.45,1.3,0,1.02,0,0xf3eee2);
-    B(4.72,.28,1.32,0,.65,0,0x587b89);
+    g.name=i===4?'town-yellow-bus':'town-bus';g.userData.vehicleType=i===4?'yellow-bus':'bus';
+    B(4.7,1.45,1.3,0,1.02,0,i===4?0xeac24d:0xf3eee2);
+    B(4.72,.28,1.32,0,.65,0,i===4?0xba8335:0x587b89);
     B(4.5,.12,1.26,0,1.8,0,0x587b89);
     for(const side of [-1,1]){
       for(let n=0;n<5;n++)B(.53,.55,.025,-1.7+n*.7,1.34,side*.66,cabinWindow);
@@ -117,15 +119,73 @@ function actor(kind,i){
 }
 for(let i=0;i<vehicleCount;i++)actor('car',i);for(let i=0;i<pedestrianCount;i++)actor('person',i);
 actor('bus',5);
+// The normal bus keeps its own slot; prize variants share the existing five cars.
+const templates=new Map([['bus',actors.find(a=>a.kind==='bus').g],['kei-truck',actors.find(a=>a.g.userData.vehicleType==='kei-truck').g],['car',actors.find(a=>a.g.userData.vehicleType==='car').g]]);
+for(const actor of actors.filter(a=>a.kind==='car'))actor.base={g:actor.g,kind:actor.kind,halfLength:actor.halfLength};
+const variantModels=new Map(),known=new Set(),requests=[];
+let lastCycle=0,variantCursor=0;
+function ownedIds(){const value=readOwned(),owned=typeof value==='boolean'?(value?{'yellow-bus':1}:{}):value||{};return PRIZES.filter(p=>p.category==='vehicles'&&owned[p.id]>0).map(p=>p.id);}
+function variantModel(id){
+  if(!variantModels.has(id)){
+    const prize=PRIZES.find(p=>p.id===id);if(!prize)return null;
+    const group=createVehiclePrize(T,resources,prize,templates);group.visible=false;scene.add(group);
+    group.traverse(object=>{if(object.material===glowMaterial)glows.push(object);});variantModels.set(id,group);
+  }
+  return variantModels.get(id);
+}
+function roadPoint(x,i){const dir=i%2?1:-1,z=dir>0?6:8.2,a=(x-30)/R,p=bend(x);return new T.Vector3(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);}
+function entryPoint(actor,id,onScreen,focus,reduced){
+  if(!Number.isFinite(focus))return actor.x;
+  if(reduced)return Math.max(roadStart+3,Math.min(roadEnd-3,focus+(actor.i%2?5:-5)));
+  const half=PRIZES.find(p=>p.id===id)?.model==='bus'?2.35:1.35,dir=actor.i%2?1:-1;
+  for(let distance=12;distance<=100;distance+=4){
+    const x=focus-dir*distance;
+    if(x<roadStart+half||x>roadEnd-half||onScreen(roadPoint(x,actor.i)))continue;
+    if(actors.filter(a=>a!==actor&&a.kind!=='person'&&a.i%2===actor.i%2).some(a=>Math.min(Math.abs(a.x-x),roadLength-Math.abs(a.x-x))<a.halfLength+half+1.5))continue;
+    return x;
+  }
+  return null;
+}
+function assignVariant(actor,id,now,x=null){
+  actor.g.visible=false;
+  if(id){const prize=PRIZES.find(p=>p.id===id);Object.assign(actor,{g:variantModel(id),kind:prize.model==='bus'?'bus':'car',halfLength:prize.model==='bus'?2.35:prize.model==='kei-truck'?1.05:1.35});}
+  else Object.assign(actor,actor.base);
+  actor.prize=id;actor.lastVariantAt=now;actor.densityInitialized=false;actor.pendingEntrance=!!id;
+  if(x!==null)actor.x=x;
+}
+function requestAppearance(id){if(!ownedIds().includes(id))return false;const index=requests.indexOf(id);if(index>=0)requests.splice(index,1);requests.unshift(id);return true;}
+function syncVariants(now,onScreen,{focus=null,reduced=false}={}){
+  const ids=ownedIds();
+  for(const id of ids)if(!known.has(id)){known.add(id);requests.push(id);}
+  for(const actor of actors.filter(a=>a.base))if(actor.pendingEntrance&&onScreen(roadPoint(actor.x,actor.i)))actor.pendingEntrance=false;
+  const changed=new Set();
+  for(let attempts=requests.length;attempts>0&&requests.length;attempts--){
+    const id=requests[0];if(!ids.includes(id)){requests.shift();continue;}
+    const existing=actors.find(a=>a.prize===id);
+    if(existing&&onScreen(roadPoint(existing.x,existing.i))){requests.shift();continue;}
+    const candidates=actors.filter(a=>a.base&&!changed.has(a)&&(!a.pendingEntrance||a===existing)&&(reduced||!onScreen(roadPoint(a.x,a.i)))).sort((a,b)=>(a===existing?-1:b===existing?1:0)||((a.prize?1:0)-(b.prize?1:0))||a.i-b.i);
+    let selected=null,entry=null;
+    for(const candidate of candidates){const x=entryPoint(candidate,id,onScreen,focus,reduced);if(x!==null){selected=candidate;entry=x;break;}}
+    if(!selected)break;
+    if(existing&&existing!==selected)assignVariant(existing,null,now);
+    assignVariant(selected,id,now,entry);changed.add(selected);requests.shift();
+  }
+  if(!requests.length&&now-lastCycle>14000&&ids.length){
+    const actor=actors.find(a=>a.base&&!a.pendingEntrance&&now-(a.lastVariantAt||0)>12000&&!onScreen(roadPoint(a.x,a.i)));
+    if(actor){const palette=[...ids,null];for(let n=0;n<palette.length;n++){const id=palette[variantCursor++%palette.length];if(id===actor.prize||id&&actors.some(a=>a.prize===id))continue;assignVariant(actor,id,now);break;}lastCycle=now;}
+  }
+  for(const actor of actors.filter(a=>a.base))if(actor.prize&&!ids.includes(actor.prize)&&!onScreen(roadPoint(actor.x,actor.i)))assignVariant(actor,null,now);
+}
 let lastActorTime=null;
-function moveActors(now,population={cars:1,people:1},onScreen=()=>false){
+function moveActors(now,population={cars:1,people:1},onScreen=()=>false,options={}){
+  syncVariants(now,onScreen,options);
   updateLights(population.night??0);
   const t=now/1000;
-  const dt=lastActorTime===null?0:Math.max(0,Math.min((now-lastActorTime)/1000,.1));
+  const dt=lastActorTime===null?0:Math.max(0,Math.min((now-lastActorTime)/1000,.5));
   lastActorTime=now;
   const cars=actors.filter(actor=>actor.kind!=='person'&&actor.g.visible);
   for(const actor of actors){
-    const {g,kind,i}=actor,car=kind!=='person',dir=i%2?1:-1;
+    let {g,kind,i}=actor;const car=kind!=='person',dir=i%2?1:-1;
     let x;
     if(car){
       let leaderGap=Infinity,leaderHalfLength=1.05;
@@ -144,11 +204,12 @@ function moveActors(now,population={cars:1,people:1},onScreen=()=>false){
       if(actor.x<roadStart)actor.x+=roadLength;
       x=actor.x;
     }
+    g=actor.g;kind=actor.kind;
     // Pass on the building side of the cafe terrace instead of through its chairs.
     const z=car?(dir>0?6:8.2):walkingLane(x,i%3===0?4.15:3.05);
     const a=(x-30)/R,p=bend(x);
     g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);
-    const desired=kind==='bus'||(car?i<Math.max(1,Math.ceil(vehicleCount*population.cars)):i<Math.max(1,Math.ceil(pedestrianCount*population.people)));
+    const desired=!!actor.prize||(kind==='bus'&&i===5)||(car?i<Math.max(1,Math.ceil(vehicleCount*population.cars)):i<Math.max(1,Math.ceil(pedestrianCount*population.people)));
     // Density changes take effect offscreen, so people and cars do not pop into view.
     g.visible=actorVisibility(g.visible,desired,!!actor.densityInitialized,onScreen(g.position));
     actor.densityInitialized=true;
@@ -175,7 +236,7 @@ for(let i=0;i<3;i++){
 }
 function moveTrain(now){let x=roadStart-15+(now/1000*4.2)%(roadLength+30);train.forEach((g,i)=>{let q=x-i*4.65,a=(q-30)/R,p=bend(q),z=-7.5;g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);g.rotation.y=-a;g.visible=true})}
 
-return {moveActors,moveTrain,actors,snapshot:()=>({lights:{headlights:headlamp.emissiveIntensity,taillights:taillamp.emissiveIntensity,windows:cabinWindow.emissiveIntensity,groundGlow:glowMaterial.opacity,glows:glows.filter(glow=>glow.visible&&glow.parent.visible).length},signal:signalLight(lastActorTime??0),vehicles:actors.filter(actor=>actor.kind!=='person').map(actor=>({type:actor.kind,x:actor.x,direction:actor.i%2?1:-1,halfLength:actor.halfLength,visible:actor.g.visible}))}),
+return {moveActors,moveTrain,actors,requestAppearance,modelForPrize:id=>id==='mob-a'?actors.find(a=>a.kind==='person').g:id==='kei-truck'?templates.get('kei-truck'):VEHICLE_PRIZES.some(p=>p.id===id)?variantModel(id):undefined,snapshot:()=>({lights:{headlights:headlamp.emissiveIntensity,taillights:taillamp.emissiveIntensity,windows:cabinWindow.emissiveIntensity,groundGlow:glowMaterial.opacity,glows:glows.filter(glow=>glow.visible&&glow.parent.visible).length},signal:signalLight(lastActorTime??0),vehicles:actors.filter(actor=>actor.kind!=='person').map(actor=>({type:actor.kind,variant:actor.g.userData.vehicleType,x:actor.x,direction:actor.i%2?1:-1,halfLength:actor.halfLength,visible:actor.g.visible}))}),
   population:()=>({cars:actors.filter(actor=>actor.kind==='car'&&actor.g.visible).length,buses:actors.filter(actor=>actor.kind==='bus'&&actor.g.visible).length,
   people:actors.filter(actor=>actor.kind==='person'&&actor.g.visible).length})};
 }

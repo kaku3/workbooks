@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {GACHA_KEY,PRIZES,initialGacha,changeGacha,readGacha,transactGacha,grantDebugCoins} from '../src/scripts/gacha-state.js';
+const first=new Date(2026,11,8,23,59),tomorrow=new Date(2026,11,9,0,1);
+const step=(state,type,date=first,extra={},random=()=>0)=>changeGacha(state,{type,...extra},date,random);
+function memory(){const map=new Map();return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value)};}
+function serialLock(){let pending=Promise.resolve();return {request(key,fn){const result=pending.then(fn);pending=result.catch(()=>{});return result;}};}
+
+test('30 permanent prize IDs preserve existing ownership and carry category/model/placement metadata',()=>{
+  assert.equal(PRIZES.length,30);assert.equal(new Set(PRIZES.map(prize=>prize.id)).size,30);
+  assert.deepEqual(PRIZES.slice(0,5).map(prize=>prize.id),['construction','mob-a','guide','kei-truck','yellow-bus']);
+  for(const prize of PRIZES){assert(prize.name&&prize.description&&prize.place&&prize.model);assert(['vehicles','people','objects'].includes(prize.category));if(prize.added&&prize.category!=='vehicles'){assert(Number.isFinite(prize.position));assert(Number.isInteger(prize.shop));}}
+  const state=initialGacha(first);state.coins=30;state.owned={'yellow-bus':2,'guide':1};
+  const restored=step(state,'visit').state;assert.deepEqual(restored.owned,state.owned);assert.equal(restored.coins,30);
+});
+
+test('only completed scores at or above 60 percent qualify; low scores do not consume a daily reward',()=>{
+  let state=initialGacha(first);
+  for(const score of [{},{correct:0,count:0},{correct:2,count:5},{correct:59,count:100},{correct:119,count:200},{correct:-1,count:5},{correct:6,count:5}]){
+    state=step(state,'reward',first,{id:'design-layer-drill',...score}).state;
+    assert.equal(state.coins,2);assert.deepEqual(state.grants['2026-12-08'].workbooks,[]);
+  }
+  state=step(state,'reward',first,{id:'design-layer-drill',correct:3,count:5}).state;
+  assert.equal(state.coins,3);
+  assert.equal(step(state,'reward',first,{id:'design-layer-drill',correct:5,count:5}).state.coins,3);
+});
+
+test('debug gift adds 100 once across reloads and concurrent tabs, preserving existing records',async()=>{
+  const storage=memory(),locks=serialLock(),options={storage,locks,date:first};
+  await transactGacha({type:'reward',id:'design-layer-drill',correct:3,count:5},options);
+  await transactGacha({type:'draw'},options);
+  const previous=readGacha(storage);
+  const results=await Promise.all(Array.from({length:5},()=>grantDebugCoins(options)));
+  const state=readGacha(storage);
+  assert.equal(results.filter(result=>result.granted).length,1);
+  assert.equal(state.coins,previous.coins+100);
+  assert.deepEqual(state.history,previous.history);assert.deepEqual(state.owned,previous.owned);assert.deepEqual(state.grants,previous.grants);
+  assert.equal((await grantDebugCoins(options)).granted,false);
+});
+test('failed debug gift does not mark the gift as received or change the balance',async()=>{
+  const storage=memory(),locks=serialLock(),options={storage,locks,date:first};
+  await transactGacha({type:'visit'},options);const previous=storage.getItem(GACHA_KEY),write=storage.setItem;
+  storage.setItem=()=>{throw Error('quota');};await assert.rejects(grantDebugCoins(options));
+  assert.equal(storage.getItem(GACHA_KEY),previous);
+  storage.setItem=write;assert.equal((await grantDebugCoins(options)).state.coins,102);
+});
+
+test('first day starts with two; return and reload do not grant login coins',()=>{
+  let state=initialGacha(first);
+  for(let i=0;i<3;i++)state=step(state,'visit').state;
+  assert.equal(state.coins,2);
+  assert.throws(()=>step(state,'draw'));
+  state=step(state,'reward',first,{id:'design-layer-drill',correct:3,count:5}).state;
+  const draw=step(state,'draw');
+  assert.equal(draw.state.coins,0);assert.equal(draw.result.id,'construction');assert.equal(draw.result.first,true);
+  assert.equal(draw.state.owned.construction,1);
+});
+test('three independent workbook rewards; daily deduplication and local midnight',()=>{
+  let state=initialGacha(first);
+  for(const id of ['design-layer-drill','jyunban-drill','organize-drill'])for(let i=0;i<2;i++)state=step(state,'reward',first,{id,correct:3,count:5}).state;
+  assert.equal(state.coins,5);
+  state=step(state,'reward',tomorrow,{id:'organize-drill',correct:3,count:5}).state;
+  assert.equal(state.coins,6);
+  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,7);
+  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,7);
+});
+test('carryover, login line once per day, no unviewed line carried forward',()=>{
+  let state=step(initialGacha(first),'open').state;
+  state=step(state,'visit',tomorrow).state;
+  assert.equal(state.coins,3);
+  const open=step(state,'open',tomorrow);assert.equal(open.result.bonus,true);
+  assert.equal(step(open.state,'open',tomorrow).result.bonus,false);
+  const later=new Date(2026,11,10);
+  assert.equal(step(state,'open',later).result.bonus,false);
+  state.coins=101;assert.equal(step(state,'open',tomorrow).result.bonus,true);
+});
+test('duplicates, equal intervals, completion and continuing after completion',()=>{
+  let state=initialGacha(first);state.coins=(PRIZES.length+5)*3;
+  state=step(state,'draw').state;
+  const duplicate=step(state,'draw');assert.equal(duplicate.result.first,false);assert.equal(duplicate.state.owned.construction,2);
+  state=duplicate.state;
+  for(let index=0;index<PRIZES.length;index++)state=step(state,'draw',first,{},()=> (index+.5)/PRIZES.length).state;
+  assert.equal(Object.keys(state.owned).length,PRIZES.length);
+  assert.equal(step(state,'draw').state.history.length,PRIZES.length+3);
+});
+test('failed persistence leaves coins, collection and history unchanged',async()=>{
+  const storage=memory(),locks=serialLock();
+  await transactGacha({type:'reward',id:'design-layer-drill',correct:3,count:5},{storage,locks,date:first});
+  const before=storage.getItem(GACHA_KEY);
+  storage.setItem=()=>{throw Error('quota');};
+  await assert.rejects(transactGacha({type:'draw'},{storage,locks,date:first}));
+  assert.equal(storage.getItem(GACHA_KEY),before);
+});
+test('concurrent tabs serialize rewards, login, spending and persisted restore',async()=>{
+  const storage=memory(),locks=serialLock(),options={storage,locks,date:first};
+  await Promise.all(Array.from({length:10},()=>transactGacha({type:'reward',id:'design-layer-drill',correct:3,count:5},options)));
+  assert.equal(readGacha(storage).coins,3);
+  const draws=await Promise.allSettled(Array.from({length:10},()=>transactGacha({type:'draw'},options)));
+  assert.equal(draws.filter(result=>result.status==='fulfilled').length,1);
+  assert.equal(readGacha(storage).coins,0);assert.equal(readGacha(storage).history.length,1);
+  await Promise.all(Array.from({length:5},()=>transactGacha({type:'visit'},{...options,date:tomorrow})));
+  assert.equal(readGacha(storage).coins,1);
+  assert.equal(readGacha(storage).owned.construction,1);
+});
+test('corrupted saves and missing lock support never overwrite a saved balance',async()=>{
+  const storage=memory();storage.setItem(GACHA_KEY,'broken');
+  await assert.rejects(transactGacha({type:'visit'},{storage,locks:serialLock()}));
+  assert.equal(storage.getItem(GACHA_KEY),'broken');
+  await assert.rejects(transactGacha({type:'draw'},{storage,locks:{}}));
+});

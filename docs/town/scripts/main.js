@@ -1,3 +1,4 @@
+import {createGacha} from './gacha-ui.js';
 import {content, contentURL, shops} from './data.js';
 import {createUI} from './ui.js';
 import {createProgressPortal} from './progress-ui.js';
@@ -10,7 +11,7 @@ import {browserStorage,beginVisit,readView,saveView,saveDeparture,takeDeparture,
 import {createSettings} from './settings.js';
 import './pwa.js';
 
-let navigate = () => {};
+let navigate = index => ui.update(shops[index].x,false);
 let enter = (index,open) => open();
 let prepareParkBoard = () => {};
 document.querySelectorAll('a[href="../index.html"]').forEach(link=>{link.href=contentURL('index.html');});
@@ -27,6 +28,8 @@ const restored=departure||(!explicitReturn&&returnIndex<0&&!visit.autoCatalog&&p
 let engine=null,leavingView=null;
 const ui = createUI(content, contentURL, shops, index => navigate(index), () => prepareParkBoard(), (index,open) => enter(index,open));
 ui.update(restored?.position??(returnIndex>=0?shops[returnIndex].x:0), false);
+const gacha=createGacha(ui,shops,(index,position)=>engine&&Number.isFinite(position)?engine.goTo(position/12):navigate(index),contentURL);
+ui.openGacha=gacha.open;
 const progress=createProgressPortal(content, contentURL);
 if(restored)ui.restore(restored);
 else if(visit.autoCatalog)ui.openCatalog();
@@ -67,7 +70,8 @@ const status = document.querySelector('#town-status');
 try {
   const {startTown} = await import('./engine.js');
   const arrival=departure?.screen==='street'?returningShop(shops,departure.id):restored?-1:returnIndex;
-  engine = startTown(shops, ui, time, calendar.service, arrival, restored?.position??null);
+  engine = startTown(shops, ui, time, calendar.service, arrival, restored?.position??null, gacha);
+  gacha.setPresentation({approach:engine.approachGacha,leave:engine.leaveGacha,model:engine.getGachaModel,visitVehicle:engine.visitVehicle});
   navigate = engine.goTo;
   enter = engine.enter;
   // Keep the loading screen until the engine has painted its first frame.
@@ -76,6 +80,7 @@ try {
 } catch (error) {
   status.textContent = '街の3D表示を読み込めませんでした。教材一覧、または通常版からご利用ください。';
   document.body.classList.add('town-unavailable');
+  navigate=index=>{ui.update(shops[index].x,false);if(shops[index].kind==='station')gacha.open();else if(shops[index].kind==='park')ui.openParkBoard();else{ui.openCatalog();document.querySelector(`#catalog-stop-${index}`)?.scrollIntoView({block:'start'});}};
   document.querySelector('#park-tools').hidden = false;
   console.error('WORKBOOKS TOWN:', error);
 } finally {

@@ -1,3 +1,6 @@
+// The town module owns its own save; workbook progress stays independent.
+const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then(module=>module?.rewardWorkbook('design-layer-drill',{correct,count},date)).catch(()=>{/* A storage failure must not interrupt a lesson. */});}
 const DATA = 'data/problems.json';
 const CAREER_DATA = 'data/career.json';
 const HISTORY_KEY = 'design-layer-drill-history-v1';
@@ -150,6 +153,7 @@ function finish() {
     paper.style.setProperty('--paper-tilt',`${(index%3-1)*5}deg`);papers.append(paper);
   });
   earnedPoints = rewardSession(); const duration = Math.max(0, Math.round((Date.now() - startedAt - pausedMs) / 1000));
+  rewardTownCoin(score,questions.length);
   const accuracy = questions.length ? Math.round(score / questions.length * 100) : 0;
   const record = { date: new Date().toISOString(), type: sessionType, count: questions.length, correct: score, accuracy, duration, answerDuration: Math.round(answerMs / 1000), timingVersion: 2, answers: answers.map(answer => ({ id: answer.id, correct: answer.correct, selected: answer.selected, skipped: answer.skipped })) };
   if (answers.length) { const history = readJSON(HISTORY_KEY, []); history.unshift(record); writeJSON(HISTORY_KEY, history.slice(0, 100)); }
