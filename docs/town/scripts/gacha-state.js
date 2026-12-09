@@ -1,13 +1,15 @@
 // A single browser-owned record. Every writer uses the same origin-wide Web Lock.
 export const GACHA_KEY='workbooks-town:gacha-v1';
 import {PRIZES} from './prize-catalog.js';
+import {THINKLAB_REWARDS} from './thinklab-rewards.js';
+export {THINKLAB_REWARDS} from './thinklab-rewards.js';
 export {PRIZES} from './prize-catalog.js';
 export const REWARD_RULES={
   'design-layer-drill':'練習を完了し、正答率60%以上',
   'jyunban-drill':'練習を完了し、正答率60%以上',
   'organize-drill':'練習を完了し、正答率60%以上',
   'shiten-drill':'「見分ける」の5問・10問練習を完了し、正答率60%以上',
-  'think-lab-from-buggy-code':'コードを修正して実行し、テスト成功率60%以上',
+  'think-lab-from-buggy-code':'全テスト成功で問題を初回クリア。初級1枚・中級2枚・上級3枚',
   'it-business-mail-typing':'メールを最後まで入力し、正確率60%以上',
   'design-block-drill':'各章の全ステージをストーリーモードで初回クリア（第0章を含む）',
   'report-drill':'各章を初回クリア',
@@ -28,23 +30,37 @@ export function localDay(date=new Date()){
 export function workbookRewardedToday(state,id,date=new Date()){
   return state?.grants?.[localDay(date)]?.workbooks?.includes(id)===true;
 }
+export function dailyRewardCoins(state,id,date=new Date()){
+  const grants=state?.grants?.[localDay(date)];
+  return grants?.workbookCoins?.[id]??(grants?.workbooks?.includes(id)?REWARD_COINS[id]:0);
+}
 export function workbookRewardInfo(state,id,date=new Date()){
   const chapters=REWARD_CHAPTERS[id],amount=REWARD_COINS[id];
+  if(id==='think-lab-from-buggy-code'){
+    const count=Object.keys(THINKLAB_REWARDS).filter(problem=>state?.thinkLabRewards?.includes(problem)).length,total=Object.keys(THINKLAB_REWARDS).length,received=count===total;
+    return {received,status:received?'✓ 全問獲得済み':`${count}/${total}問受取済み・1〜3枚`,
+      title:`${REWARD_RULES[id]}（${count}/${total}問受取済み・各問初回のみ）`,
+      detail:`${REWARD_RULES[id]}。問題ごとに一度だけ獲得できます。クリア済みの記録も対象です。`};
+  }
   if(chapters){
     const count=chapterRewardCount(state,id),received=count===chapters.length;
     return {received,status:received?'✓ 全章獲得済み':`${count}/${chapters.length}章受取済み・各${amount}枚`,
       title:`${REWARD_RULES[id]}で各${amount}枚（${count}/${chapters.length}章受取済み・各章初回のみ）`,
-      detail:received?'全章の初回報酬を受け取りました。':`${REWARD_RULES[id]}で${amount}枚。各章につき一度だけ獲得できます。`};
+      detail:`${REWARD_RULES[id]}で${amount}枚。各章につき一度だけ獲得できます。クリア済みの記録も対象です。${received?'全章の初回報酬を受け取りました。':''}`};
   }
   const received=workbookRewardedToday(state,id,date);
-  return {received,status:received?'✓ 本日獲得済み':`コイン${amount}枚・未獲得`,
-    title:received?'本日のコイン獲得済み。明日また獲得できます。':`コイン対象：${REWARD_RULES[id]}で${amount}枚（1日1回）`,
-    detail:received?'明日また獲得できます。':REWARD_RULES[id]};
+  const earned=dailyRewardCoins(state,id,date),maximum=amount*2;
+  const detail=`${REWARD_RULES[id]}で${amount}枚、100%なら${maximum}枚。その日の最高成績に応じて1日最大${maximum}枚。先に${amount}枚を受け取っても、満点で差額の${amount}枚を獲得できます。`;
+  return {received,status:received?(earned>=maximum?`✓ 本日${earned}枚獲得済み`:`本日${earned}枚獲得・満点で＋${maximum-earned}枚`):`コイン${amount}〜${maximum}枚・未獲得`,
+    title:received?`本日のコイン獲得済み（${earned}/${maximum}枚）。${earned>=maximum?'明日また獲得できます。':`満点であと${maximum-earned}枚獲得できます。`}`:detail,
+    detail};
 }
 export function readGacha(storage){
   const raw=storage.getItem(GACHA_KEY);
   if(raw===null)return null;
   const state=JSON.parse(raw);
+  if(state?.thinkLabRewards!==undefined&&(!Array.isArray(state.thinkLabRewards)||state.thinkLabRewards.some(id=>typeof id!=='string')))throw new Error('問題報酬の保存データを読み取れません。');
+  if(state?.grants&&Object.values(state.grants).some(grants=>grants.workbookCoins!==undefined&&(!grants.workbookCoins||typeof grants.workbookCoins!=='object'||Array.isArray(grants.workbookCoins)||Object.values(grants.workbookCoins).some(amount=>!Number.isSafeInteger(amount)||amount<0))))throw new Error('日次報酬の保存データを読み取れません。');
   if(state?.chapterRewards!==undefined&&(!state.chapterRewards||typeof state.chapterRewards!=='object'||Array.isArray(state.chapterRewards)||Object.values(state.chapterRewards).some(chapters=>!Array.isArray(chapters)||chapters.some(chapter=>typeof chapter!=='string'))))throw new Error('章報酬の保存データを読み取れません。');
   if(state?.version!==1||!Number.isSafeInteger(state.coins)||state.coins<0||
     !/^\d{4}-\d{2}-\d{2}$/.test(state.firstDay)||!state.grants||!state.owned||!Array.isArray(state.history)||
@@ -59,8 +75,16 @@ export function changeGacha(state,action,date=new Date(),random=Math.random){
   const grants=next.grants[day]??={workbooks:[]};
   let result=null;
   if(action.type==='visit'&&day>next.firstDay&&!grants.login){next.coins++;grants.login=true;}
-  if(action.type==='reward'&&qualifiesForCoin(action)&&REWARD_WORKBOOKS.includes(action.id)&&!REWARD_CHAPTERS[action.id]&&!grants.workbooks.includes(action.id)){
-    grants.workbooks.push(action.id);next.coins+=REWARD_COINS[action.id];
+  if(action.type==='reward'&&qualifiesForCoin(action)&&REWARD_WORKBOOKS.includes(action.id)&&!REWARD_CHAPTERS[action.id]&&action.id!=='think-lab-from-buggy-code'){
+    const desired=REWARD_COINS[action.id]*(action.correct===action.count?2:1),previous=dailyRewardCoins(next,action.id,date);
+    if(desired>previous){
+      if(!grants.workbooks.includes(action.id))grants.workbooks.push(action.id);
+      (grants.workbookCoins??={})[action.id]=desired;next.coins+=desired-previous;
+    }
+  }
+  if(action.type==='problem-reward'&&action.id==='think-lab-from-buggy-code'&&action.completed===true&&Object.hasOwn(THINKLAB_REWARDS,action.problem)){
+    const problems=next.thinkLabRewards??=[];
+    if(!problems.includes(action.problem)){problems.push(action.problem);next.coins+=THINKLAB_REWARDS[action.problem];}
   }
   if(action.type==='chapter-reward'&&action.completed===true&&REWARD_CHAPTERS[action.id]?.includes(action.chapter)){
     const rewards=next.chapterRewards??={},chapters=rewards[action.id]??=[];
@@ -94,4 +118,5 @@ export function rewardWorkbook(id,score,date=new Date()){
   return transactGacha({type:'reward',id,correct:score?.correct,count:score?.count},{date});
 }
 export function rewardChapter(id,chapter){return transactGacha({type:'chapter-reward',id,chapter:String(chapter),completed:true});}
+export function rewardThinkLabProblem(problem){return transactGacha({type:'problem-reward',id:'think-lab-from-buggy-code',problem,completed:true});}
 

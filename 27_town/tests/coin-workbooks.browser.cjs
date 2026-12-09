@@ -22,18 +22,19 @@ const KEY='workbooks-town:gacha-v1';
    await page.click('#shortPractice');
    for(let i=0;i<5;i++){
     const answer=await page.evaluate(()=>DRILL_CLASSIFY[clCurrent].wrong);
-    await page.click(`#clSentences [data-index="${i<correctCount?answer:(answer+1)%3}"]`);
-    await page.click('#clNextPreview');
+    await page.$eval(`#clSentences [data-index="${i<correctCount?answer:(answer+1)%3}"]`,button=>button.click());
+    await page.$eval('#clNextPreview',button=>button.click());
    }
   }
   await classify(2);assert.equal(await coins(),2,'40 percent gives no reward');
   await classify(3);await waitCoins(3);
   await page.reload({waitUntil:'domcontentloaded'});assert.equal(await coins(),3,'restoring results never rewards again');
-  await classify(5);assert.equal(await coins(),3,'same workbook once per day');
+  await classify(5);await waitCoins(4);
+  await classify(5);assert.equal(await coins(),4,'a repeated perfect score cannot exceed the daily maximum');
   await page.goto(base+'think-lab-from-buggy-code/',{waitUntil:'domcontentloaded'});
   await page.waitForSelector('#code-input').catch(async error=>{console.error(errors,await page.evaluate(()=>document.body.innerText));throw error;});await page.waitForSelector('.run-error');
   await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close()));
-  assert.equal(await coins(),3,'automatic initial execution gives no coin');
+  assert.equal(await coins(),4,'automatic initial execution gives no coin');
   async function code(value){
    await page.click('#editor-tab-code');
    await page.$eval('#code-input',(node,text)=>{
@@ -42,9 +43,10 @@ const KEY='workbooks-town:gacha-v1';
    },value);
    await page.click('[data-run-button]');
   }
-  await code('function calculateTotal(price, quantity) { return 0; }');assert.equal(await coins(),3);
-  await code('function greet(name) { console.log("Hello, " + name); }');await waitCoins(4);
-  await page.click('[data-run-button]');assert.equal(await coins(),4);
+  await code('function calculateTotal(price, quantity) { return 0; }');assert.equal(await coins(),4);
+  await code('function greet(name) { console.log("Hello, " + name); }');await waitCoins(5);
+  await page.click('[data-run-button]');assert.equal(await coins(),5);
+  await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('#code-input');assert.equal(await coins(),5,'restored clears are not rewarded twice');
   await page.goto(base+'it-business-mail-typing/',{waitUntil:'domcontentloaded'});
   await page.waitForSelector('.timecard-close',{visible:true});await page.click('.timecard-close');await page.click('#reply-btn');
   await page.waitForFunction(()=>document.activeElement.id==='input-area');
@@ -57,13 +59,15 @@ const KEY='workbooks-town:gacha-v1';
     type('x'.repeat(wrong));type('');type('abc');enter();type('def');enter();
    },wrong);
   }
-  await finishEmail(5);assert.equal(await coins(),4,'6/11 typed correctly gives no reward');
-  assert.equal(await page.evaluate(()=>calculateAccuracy()),55,'accuracy includes corrected mistakes from earlier lines');
+  await finishEmail(5);assert.equal(await coins(),5,'6/11 typed correctly gives no reward');
+  assert.equal(await page.evaluate(()=>calculateAccuracy()),54,'accuracy includes corrected mistakes and does not round up across reward thresholds');
   await page.evaluate(()=>prepareGame());
-  await finishEmail(4);await waitCoins(7);
+  await finishEmail(4);await waitCoins(8);
   assert.equal(await page.evaluate(()=>calculateAccuracy()),60);
-  await page.evaluate(()=>prepareGame());await finishEmail(0);assert.equal(await coins(),7,'typing grants three coins only once per day');
-  assert.deepEqual((await state()).grants[Object.keys((await state()).grants)[0]].workbooks.sort(),['shiten-drill','think-lab-from-buggy-code','it-business-mail-typing'].sort());
+  await page.evaluate(()=>prepareGame());await finishEmail(0);await waitCoins(11);
+  await page.evaluate(()=>prepareGame());await finishEmail(0);assert.equal(await coins(),11,'typing caps the perfect-score reward at six coins per day');
+  assert.deepEqual((await state()).grants[Object.keys((await state()).grants)[0]].workbooks.sort(),['shiten-drill','it-business-mail-typing'].sort());
+  assert.deepEqual((await state()).thinkLabRewards,['syntax_error']);
   assert.deepEqual(errors,[]);await page.goto('about:blank');await page.setRequestInterception(false);
   console.log('PASS: three new workbook completions, score boundary, daily limit, restored results and automatic runs.');
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

@@ -44,7 +44,12 @@ function App() {
   const [runRevision,setRunRevision]=useState(0);
   const [lastRun,setLastRun]=useState<{problemId:string;code:string}|null>(null);
   const initialized=useRef(false);
+  const initialCoinClaims=useRef(false);
   const isLoadingExiting=!loading&&showSplash&&problems.length>0;
+  useEffect(()=>{
+    if(initialCoinClaims.current)return;initialCoinClaims.current=true;
+    for(const log of Object.values(learningLog))if(log.cleared)rewardTownCoin(log.problemId);
+  },[learningLog]);
 
   // 画面幅の監視
   useEffect(() => {
@@ -110,8 +115,8 @@ function App() {
     });
 
     // 学習ログを更新
-    if(code!==null&&code!==problem.initialCode){
-      rewardTownCoin(testResults.filter(result=>result.passed).length,testResults.length);
+    if(code!==null&&code!==problem.initialCode&&testResults.length===problem.testCases.length&&testResults.length>0&&testResults.every(result=>result.passed)){
+      rewardTownCoin(problem.id);
     }
     updateLog(problem.id, updatedLog);
   };

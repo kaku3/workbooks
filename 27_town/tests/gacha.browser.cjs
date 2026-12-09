@@ -31,7 +31,8 @@ async function run(){
   const marked=await page.$$eval('.product .coin-reward-badge',nodes=>nodes.map(node=>node.parentElement.dataset.workbookId));
   for(const id of ['design-layer-drill','jyunban-drill','organize-drill','shiten-drill','think-lab-from-buggy-code','it-business-mail-typing','design-block-drill','report-drill'])assert(marked.includes(id),`Missing coin badge: ${id}`);
   assert.equal(new Set(marked).size,8);
-  assert.equal(await page.$eval('.product[data-workbook-id="it-business-mail-typing"] .coin-reward-amount',node=>node.textContent),'+3');
+  assert.equal(await page.$eval('.product[data-workbook-id="it-business-mail-typing"] .coin-reward-amount',node=>node.textContent),'+3〜6');
+  assert.equal(await page.$eval('.product[data-workbook-id="think-lab-from-buggy-code"] .coin-reward-amount',node=>node.textContent),'+1〜3');
   assert.equal(await page.$eval('.product[data-workbook-id="report-drill"] .coin-reward-amount',node=>node.textContent),'+10');
   assert.equal(await page.$$eval('.coin-reward-badge.is-received',nodes=>nodes.length),0);
   const previousSave=await page.evaluate(key=>localStorage.getItem(key),KEY),other=await browser.newPage();
@@ -44,13 +45,52 @@ async function run(){
   assert.match(await page.$eval('.coin-reward-badge.is-received',node=>node.getAttribute('aria-label')),/本日のコイン獲得済み/);
   assert.match(await page.$eval('.product[data-workbook-id="report-drill"] .coin-reward-badge',node=>node.title),/1\/3章受取済み/);
   await openGacha();
-  assert.match(await page.$eval('.gacha-workbook[data-workbook-id="shiten-drill"] .gacha-reward-status',node=>node.textContent),/本日獲得済み/);
+  assert.match(await page.$eval('.gacha-workbook[data-workbook-id="shiten-drill"] .gacha-reward-status',node=>node.textContent),/本日1枚獲得・満点で/);
   assert.match(await page.$eval('.gacha-workbook[data-workbook-id="report-drill"] .gacha-reward-status',node=>node.textContent),/1\/3章受取済み・各10枚/);
+  assert.equal(await page.$$eval('.gacha-workbooks>.gacha-workbook-row',nodes=>nodes.length),8);
+  assert.equal(await page.$$eval('.gacha-workbook small',nodes=>nodes.length),0,'conditions are shown only in the help bubble');
+  assert.equal(await page.$$eval('.gacha-reward-help-button',nodes=>nodes.length),8);
+  for(const size of [{width:1440,height:900},{width:1366,height:768},{width:1280,height:640}]){
+    await page.setViewport(size);
+    const geometry=await page.evaluate(()=>{
+      const dialog=document.querySelector('#gacha').getBoundingClientRect(),stage=document.querySelector('.gacha-viewport').getBoundingClientRect(),list=document.querySelector('.gacha-workbooks');
+      const before=stage.height;list.scrollTop=list.scrollHeight;
+      return {dialogFits:dialog.top>=0&&dialog.bottom<=innerHeight,stageFits:stage.height<=580&&stage.bottom<=innerHeight,listScrolls:list.scrollHeight>list.clientHeight&&list.scrollTop>0,listHeight:list.clientHeight,stableStage:document.querySelector('.gacha-viewport').getBoundingClientRect().height===before};
+    });
+    assert(geometry.dialogFits&&geometry.stageFits&&geometry.listScrolls&&geometry.listHeight<=340&&geometry.stableStage,JSON.stringify({size,...geometry}));
+    await page.$eval('.gacha-workbooks',list=>list.scrollTop=0);
+  }
+  await page.setViewport({width:1440,height:900});
+  await page.screenshot({path:path.join(require('os').tmpdir(),'town-gacha-scroll-desktop.png')});
+  assert.doesNotMatch(await page.$eval('.gacha-line',node=>node.textContent),/教材を最後まで|もらえるようだ/);
+  await page.click('[popovertarget="gacha-reward-help-design-layer-drill"]');
+  await page.waitForFunction(()=>document.querySelector('#gacha-reward-help-design-layer-drill').matches(':popover-open'));
+  assert.match(await page.$eval('#gacha-reward-help-design-layer-drill',node=>node.textContent),/100%なら2枚/);
+  await page.click('[popovertarget="gacha-reward-help-think-lab-from-buggy-code"]');
+  await page.waitForFunction(()=>document.querySelector('#gacha-reward-help-think-lab-from-buggy-code').matches(':popover-open'));
+  assert.equal(await page.$$eval('.gacha-reward-help:popover-open',nodes=>nodes.length),1);
+  assert.match(await page.$eval('#gacha-reward-help-think-lab-from-buggy-code',node=>node.textContent),/初級1枚・中級2枚・上級3枚/);
+  await page.keyboard.press('Escape');assert(await page.$eval('#gacha',node=>node.open));
+  assert.equal(await page.$$eval('.gacha-reward-help:popover-open',nodes=>nodes.length),0);
+  await page.setViewport({width:390,height:844});
+  await page.click('[popovertarget="gacha-reward-help-it-business-mail-typing"]');
+  await page.waitForFunction(()=>document.querySelector('#gacha-reward-help-it-business-mail-typing').matches(':popover-open'));
+  const bubbleBounds=await page.$eval('#gacha-reward-help-it-business-mail-typing',node=>{const r=node.getBoundingClientRect();return {inside:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,text:node.textContent};});
+  assert(bubbleBounds.inside);assert.match(bubbleBounds.text,/100%なら6枚/);
+  await page.screenshot({path:path.join(require('os').tmpdir(),'town-reward-help-mobile.png')});
+  await page.keyboard.press('Escape');await page.setViewport({width:1440,height:900});
   await closeDialogs();
   await other.evaluate((key,value)=>localStorage.setItem(key,value),KEY,previousSave);
   await page.waitForFunction(()=>document.querySelectorAll('.coin-reward-badge.is-received').length===0);
   await other.close();
-  if(process.argv.includes('--coins-only')){console.log('PASS: coin badges and gacha list show today\'s rewards, synchronize across tabs and clear when reset.');return;}
+  if(process.argv.includes('--coins-only')){
+    await openGacha();
+    await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.click('.gacha-workbook[data-workbook-id="think-lab-from-buggy-code"]')]);
+    assert.match(new URL(page.url()).pathname,/think-lab-from-buggy-code\/$/);
+    await page.waitForSelector('#code-input');
+    await page.goto('about:blank');await page.setRequestInterception(false);
+    console.log('PASS: list links navigate directly, help bubbles work on desktop/mobile, reward status synchronizes across tabs.');return;
+  }
   const trafficResult=await page.evaluate(async()=>{
     const T=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
     const {createResources}=await import('/27_town/src/scripts/resources.js');
@@ -152,24 +192,26 @@ async function run(){
   await page.goto(base+'/docs/jyunban-drill/',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>!!document.querySelector('[class*=calendar-day],[class*=attendance-day]'));
   await page.$eval('#start5-button',button=>button.click());
-  for(let i=0;i<5;i++)await page.evaluate(()=>{
+  for(let i=0;i<5;i++)await page.evaluate(index=>{
     const list=document.querySelector('#sentence-list');
     for(let target=0;target<list.children.length;target++){
       let card=list.querySelector(`[data-sentence="${target}"]`);
       while([...list.children].indexOf(card)>target){card.querySelector('[data-move="-1"]').click();card=list.querySelector(`[data-sentence="${target}"]`);}
     }
+    if(index>=3)list.firstElementChild.querySelector('[data-move="1"]').click();
     document.querySelector('#submit-answer').click();document.querySelector('#next-question').click();
-  });
+  },i);
   await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).coins===1,{},KEY);
   await page.goto(base+'/docs/organize-drill/',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>!!document.querySelector('[class*=calendar-day]'));
   await page.$eval('#start3',button=>button.click());
-  for(let i=0;i<3;i++)await page.evaluate(()=>{
+  for(let i=0;i<3;i++)await page.evaluate(index=>{
     document.querySelector('#clearLinks').click();
     for(const item of current.items){if(item.kind==='extra'&&placed.has(item.id))removeNode(item.id);if(item.kind==='required'&&!placed.has(item.id))addNode(item.id);}
     for(const [from,to] of current.connections){if(linkStart)selectConnectionNode(linkStart);selectConnectionNode(from);selectConnectionNode(to);}
+    if(index===2){const required=current.items.find(item=>item.kind==='required');if(required)removeNode(required.id);}
     document.querySelector('#submitButton').click();document.querySelector('#nextButton').click();
-  });
+  },i);
   await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).coins===2,{},KEY);
   assert.equal((await state()).coins,2);
   // Two real pages contend for the same three coins using Web Locks.

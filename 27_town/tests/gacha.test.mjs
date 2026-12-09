@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,REWARD_RULES,REWARD_CHAPTERS,workbookRewardInfo,workbookRewardedToday,initialGacha,changeGacha,readGacha,transactGacha,grantDebugCoins} from '../src/scripts/gacha-state.js';
+import {readFile} from 'node:fs/promises';
+import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,REWARD_RULES,REWARD_CHAPTERS,REWARD_COINS,THINKLAB_REWARDS,dailyRewardCoins,workbookRewardInfo,workbookRewardedToday,initialGacha,changeGacha,readGacha,transactGacha,grantDebugCoins} from '../src/scripts/gacha-state.js';
 const first=new Date(2026,11,8,23,59),tomorrow=new Date(2026,11,9,0,1);
 const step=(state,type,date=first,extra={},random=()=>0)=>changeGacha(state,{type,...extra},date,random);
 function memory(){const map=new Map();return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value)};}
@@ -32,7 +33,7 @@ test('only completed scores at or above 60 percent qualify; low scores do not co
   }
   state=step(state,'reward',first,{id:'design-layer-drill',correct:3,count:5}).state;
   assert.equal(state.coins,3);
-  assert.equal(step(state,'reward',first,{id:'design-layer-drill',correct:5,count:5}).state.coins,3);
+  assert.equal(step(state,'reward',first,{id:'design-layer-drill',correct:5,count:5}).state.coins,4);
 });
 
 test('debug gift adds 100 once across reloads and concurrent tabs, preserving existing records',async()=>{
@@ -65,22 +66,66 @@ test('first day starts with two; return and reload do not grant login coins',()=
   assert.equal(draw.state.coins,0);assert.equal(draw.result.id,'construction');assert.equal(draw.result.first,true);
   assert.equal(draw.state.owned.construction,1);
 });
-test('six independent workbook rewards; daily deduplication and local midnight',()=>{
+test('five daily workbook rewards; deduplication, full-score upgrade and local midnight',()=>{
   let state=initialGacha(first);
   assert.equal(REWARD_WORKBOOKS.length,8);
-  for(const id of REWARD_WORKBOOKS.filter(id=>!REWARD_CHAPTERS[id])){
+  for(const id of REWARD_WORKBOOKS.filter(id=>!REWARD_CHAPTERS[id]&&id!=='think-lab-from-buggy-code')){
     assert(REWARD_RULES[id]);
     state=step(state,'reward',first,{id,correct:119,count:200}).state;
     for(let i=0;i<2;i++)state=step(state,'reward',first,{id,correct:3,count:5}).state;
   }
-  assert.equal(state.coins,10);
+  assert.equal(state.coins,9);
   state=step(state,'reward',tomorrow,{id:'organize-drill',correct:3,count:5}).state;
-  assert.equal(state.coins,11);
-  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,12);
-  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,12);
+  assert.equal(state.coins,10);
+  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,11);
+  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,11);
   state=step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:3,count:5}).state;
-  assert.equal(state.coins,15);
-  assert.equal(step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:5,count:5}).state.coins,15);
+  assert.equal(state.coins,14);
+  state=step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:5,count:5}).state;
+  assert.equal(state.coins,17);
+  assert.equal(step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:5,count:5}).state.coins,17);
+});
+
+test('100 percent doubles daily rewards; lower scores, replay and legacy saves cannot overpay',()=>{
+  for(const id of REWARD_WORKBOOKS.filter(id=>!REWARD_CHAPTERS[id]&&id!=='think-lab-from-buggy-code')){
+    const amount=REWARD_COINS[id];let state=initialGacha(first);
+    state=step(state,'reward',first,{id,correct:5,count:5}).state;assert.equal(state.coins,2+amount*2);
+    state=step(state,'reward',first,{id,correct:3,count:5}).state;assert.equal(state.coins,2+amount*2);
+    state=step(state,'reward',first,{id,correct:5,count:5}).state;assert.equal(state.coins,2+amount*2);
+    assert.equal(dailyRewardCoins(state,id,first),amount*2);
+    const legacy=initialGacha(first);legacy.coins+=amount;legacy.grants['2026-12-08']={workbooks:[id]};
+    const upgrade=step(legacy,'reward',first,{id,correct:5,count:5}).state;
+    assert.equal(upgrade.coins,2+amount*2);assert.equal(upgrade.grants['2026-12-08'].workbooks.length,1);
+    assert.match(workbookRewardInfo(legacy,id,first).status,/満点で/);
+  }
+});
+
+test('simultaneous low and perfect daily scores serialize to twice the base reward',async()=>{
+  const storage=memory(),locks=serialLock(),options={storage,locks,date:first};
+  await Promise.all([3,5,3,5,5].map(correct=>transactGacha({type:'reward',id:'it-business-mail-typing',correct,count:5},options)));
+  assert.equal(readGacha(storage).coins,8);
+});
+
+test('ThinkLab catalog matches all published problem levels',async()=>{
+  const constants=await readFile(new URL('../../14_バグコードで学ぶ論理的思考/30_src/src/constants/index.ts',import.meta.url),'utf8');
+  const files=[...constants.matchAll(/'problems\/([^']+)\.json'/g)].map(match=>match[1]);
+  assert.equal(files.length,Object.keys(THINKLAB_REWARDS).length);
+  for(const file of files){
+    const problem=JSON.parse(await readFile(new URL(`../../14_バグコードで学ぶ論理的思考/30_src/public/problems/${file}.json`,import.meta.url),'utf8'));
+    assert.equal(THINKLAB_REWARDS[problem.id],{beginner:1,intermediate:2,advanced:3}[problem.level]);
+  }
+});
+
+test('ThinkLab pays only the first complete clear of each known problem, across days',()=>{
+  let state=initialGacha(first);
+  for(const action of [{type:'reward',id:'think-lab-from-buggy-code',correct:5,count:5},{type:'problem-reward',id:'think-lab-from-buggy-code',problem:'unknown',completed:true},{type:'problem-reward',id:'think-lab-from-buggy-code',problem:'syntax_error',completed:false}])state=changeGacha(state,action,first).state;
+  assert.equal(state.coins,2);
+  for(const problem of ['syntax_error','callback_bug','chained_errors']){
+    state=step(state,'problem-reward',first,{id:'think-lab-from-buggy-code',problem,completed:true}).state;
+    state=step(state,'problem-reward',tomorrow,{id:'think-lab-from-buggy-code',problem,completed:true}).state;
+  }
+  assert.equal(state.coins,8);assert.equal(state.thinkLabRewards.length,3);
+  assert.match(workbookRewardInfo(state,'think-lab-from-buggy-code',tomorrow).status,/3\/31問/);
 });
 
 test('chapter rewards grant ten once per chapter across days, retaining legacy saves and daily rewards',()=>{

@@ -419,7 +419,8 @@ function updateTimeProgressBar(elapsedTime) {
 
 
 function calculateAccuracy() {
-    const accuracy = sessionTyped > 0 ? Math.round((sessionCorrect / sessionTyped) * 100) : 100;
+    // Keep displayed 60% and 100% consistent with the exact reward thresholds.
+    const accuracy = sessionTyped > 0 ? Math.floor((sessionCorrect * 100) / sessionTyped) : 100;
     if(accuracyEl.textContent!==String(accuracy))accuracyEl.textContent = accuracy;
     return accuracy;
 }
