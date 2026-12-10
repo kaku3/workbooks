@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#355441">
+  <title>もっと伝わる説明ドリル | WORKBOOKS</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="controls.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header><a href="index.html" class="brand"><span class="brand-icon" aria-hidden="true">Aa</span><span><small>WORKBOOKS</small><strong>もっと伝わる説明ドリル</strong></span></a><span class="edition">おためし・4問</span></header>
+  <main id="main">
+    <section id="home" aria-labelledby="home-title">
+      <p class="eyebrow">もっと伝わる説明ドリル</p>
+      <h1 id="home-title">いつもの書き方から、<br>ちょっとよい書き方へ。</h1>
+      <p class="lead">チャットで相談を受けて、デスクで整理。伝わる返信を選ぶ。</p>
+      <div id="cast" class="cast"></div>
+      <div class="drill-start-actions"><button id="start" class="drill-button drill-button-start" disabled>4問を試す →</button></div>
+      <details class="howto"><summary>このドリルについて・使い方</summary><p>チャットで相談を受けたら、今回の練習の目的を読み、整理デスクを開きます。相手の疑問に合わせた分類先があるので、まずは置いてある1枚の例と理由を見てみましょう。</p><p>残りのカードはドラッグするか、カードを選んで移動先の「ここに置く」を押して分けられます。迷ったらカードのヒントや全部の整理例を確認できます。仕分けは採点しません。</p><p>チャットとデスクは何度でも行き来でき、配置と選びかけの返信を保ちます。チャットに戻ったら、練習の目的に沿って3つの返信候補を比べ、「この内容で返信する」を押してください。</p></details>
+      <p id="load-status" role="status" class="muted">問題を読み込んでいます。</p>
+    </section>
+    <section id="practice" hidden aria-labelledby="question-title">
+      <div class="session-head"><span id="position"></span><button id="quit" class="drill-help-link">最初に戻る</button></div>
+      <div class="track" aria-hidden="true"><span id="progress"></span></div>
+      <div class="taskhead"><span id="category" class="tag"></span><span>整理してから、返信する</span></div>
+      <h1 id="question-title" tabindex="-1"></h1>
+      <nav class="work-switcher" aria-label="作業画面を切り替える"><button id="chat-tab" type="button" aria-controls="chat-panel" aria-pressed="true"><span aria-hidden="true">▤</span> チャット</button><button id="desk-tab" type="button" aria-controls="desk-panel" aria-pressed="false"><span aria-hidden="true">▦</span> 整理デスク</button></nav>
+      <section id="desk-panel" class="workspace-panel" aria-labelledby="desk-title" hidden>
+      <div class="window-bar"><span class="window-dots" aria-hidden="true">● ● ●</span><h2 id="desk-title" tabindex="-1">整理デスク</h2><span class="window-subtitle">返信の前に、伝えることをまとめる</span></div>
+      <aside class="desk-brief"><h3>届いている相談</h3><p id="desk-request"></p><p id="desk-task" class="task-copy"></p></aside>
+      <dl class="context"><div><dt>読者</dt><dd id="reader"></dd></div><div><dt>目的</dt><dd id="purpose"></dd></div></dl>
+      <section class="sorting" aria-labelledby="sorting-title">
+        <div class="sorting-intro"><div><p class="eyebrow">情報のメモ</p><h2 id="sorting-title">相手の疑問に答える情報を集める。</h2></div><button id="sort-reset" class="drill-help-link">最初の配置に戻す</button></div>
+        <p class="sorting-help">まず1枚、例として置いてあります。残りのカードも「相手のどの疑問に答えるか」で分けてみましょう。</p>
+        <aside class="sorting-coach"><strong id="coach-label">1枚目の整理例</strong><p id="sort-explanation" role="status" aria-live="polite"></p></aside>
+        <div class="sorting-tools"><button id="sort-hint" type="button" class="drill-help-link" disabled>選んだカードのヒント</button><button id="sort-model" type="button" class="drill-help-link">全部の整理例を見る</button></div>
+        <p class="sorting-help">カードを選んで移動先の「ここに置く」を押すか、ドラッグで動かせます。</p>
+        <div class="sorting-board">
+          <section class="sort-zone source-zone" data-zone="source" aria-labelledby="source-label"><div class="zone-head"><div><h3 id="source-label">確認できたこと <span class="zone-count"></span></h3><p>ここから整理する</p></div><button type="button" class="place-card" disabled>ここに戻す</button></div><div id="facts" class="fact-cards"></div></section>
+          <div class="sort-groups">
+            <section class="sort-zone current-zone" data-zone="current" aria-labelledby="current-label"><div class="zone-head"><div><h3 id="current-label">現状・分かったこと <span class="zone-count"></span></h3><p>何の件で、今どうなっている？</p></div><button type="button" class="place-card" disabled>ここに置く</button></div><div class="fact-cards"></div></section>
+            <section class="sort-zone next-zone" data-zone="next" aria-labelledby="next-label"><div class="zone-head"><div><h3 id="next-label">次の動き <span class="zone-count"></span></h3><p>これから何をする・してもらう？</p></div><button type="button" class="place-card" disabled>ここに置く</button></div><div class="fact-cards"></div></section>
+            <section class="sort-zone extra-zone" data-zone="extra" aria-labelledby="extra-label"><div class="zone-head"><div><h3 id="extra-label">補足・経緯 <span class="zone-count"></span></h3><p>必要なときに添える背景・詳細は？</p></div><button type="button" class="place-card" disabled>ここに置く</button></div><div class="fact-cards"></div></section>
+          </div>
+        </div>
+        <p id="sort-status" class="sort-status" role="status" aria-live="polite"></p>
+        <p class="sorting-help">置くと理由のヒントが出ます。迷ったら整理例を見て大丈夫です。仕分けの点数は付けません。</p>
+      </section>
+      <div class="desk-actions"><button id="return-chat" type="button" class="drill-button drill-button-primary">チャットに戻って返信を選ぶ →</button><p class="muted">配置はそのまま。相談内容はチャットで読み返せます。</p></div>
+      </section>
+      <section id="chat-panel" class="workspace-panel" aria-labelledby="chat-title">
+      <div class="window-bar chat-window-bar"><span class="chat-indicator" aria-hidden="true"></span><div><h2 id="chat-title" tabindex="-1"></h2><p id="chat-role"></p></div><span class="window-subtitle">仕事のチャット</span></div>
+      <div class="chat-thread">
+        <p class="thread-label">今回の相談</p>
+        <div id="request" class="conversation"></div>
+        <div id="sent-message" class="outgoing-message" hidden><div class="sent-message"><p id="sent-title" class="speaker" tabindex="-1">あなた</p><p id="sent-text"></p><span class="message-state">送信済み</span></div><div id="player-portrait"></div></div>
+        <div id="reaction" class="conversation reply" hidden></div>
+        <div id="desk-bridge" class="desk-bridge"><p id="chat-task" class="task-copy"></p><p id="desk-bridge-copy">手元の情報を整理してから、返信を考えましょう。</p><button id="open-desk" type="button" class="drill-button drill-button-primary">整理デスクを開く →</button></div>
+      </div>
+      <form id="answer-form" class="reply-composer" hidden><p class="eyebrow">返信の候補</p><p id="reply-task" class="task-copy"></p><fieldset><legend id="prompt" tabindex="-1"></legend><div id="options" class="options"></div></fieldset><div class="answer-actions"><button id="submit" type="submit" class="drill-button drill-button-primary" disabled>この内容で返信する</button><span id="selection-note" class="muted">文章を1つ選んでください</span></div></form>
+      <section id="feedback" class="feedback" hidden aria-labelledby="outcome">
+        <h2 id="outcome" tabindex="-1"></h2>
+        <div id="comparison" class="comparison"><div id="chosen-panel"><h3>あなたが選んだ文章</h3><p id="chosen"></p></div><div class="recommended"><h3 id="recommended-label">この場面のおすすめ</h3><p id="recommended"></p></div></div>
+        <div class="advice"><h3 id="reason-label">どこが違う？</h3><p id="difference"></p><h3 id="effect-label">どう直す？</h3><p id="improvement"></p></div>
+        <aside class="takeaway"><h3>次に使うコツ</h3><p id="takeaway"></p></aside>
+        <button id="next" class="drill-button drill-button-primary">次の問題へ →</button>
+      </section>
+      </section>
+    </section>
+    <section id="result" hidden aria-labelledby="result-title"><p class="eyebrow">4人への説明を振り返る</p><h1 id="result-title" tabindex="-1">おつかれさまでした。</h1><p id="score" class="lead"></p><p class="muted">次に文章を書くとき、使ってみたいコツはありましたか？</p><div id="recap"></div><div class="drill-result-actions"><button id="retry" class="drill-button drill-button-primary">同じ4問でもう一度 →</button><button id="back" class="drill-button drill-button-secondary">最初に戻る</button></div><p class="muted">今回の回答は、この画面を閉じるまで確認できます。学習記録の保存はありません。</p></section>
+  </main>
+  <footer>WORKBOOKS · もっと伝わる説明ドリル</footer>
+  <noscript>このドリルを使うには、JavaScriptを有効にしてください。</noscript>
+</body>
+</html>
