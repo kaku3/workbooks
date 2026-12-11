@@ -7,7 +7,7 @@ const source = path.join(project, 'src');
 const output = path.resolve(project, '../docs/clearer-explanation-drill');
 const check = process.argv.includes('--check');
 const data = JSON.parse(await readFile(path.join(source, 'data/reception.json'), 'utf8'));
-const names = new Set(['index.html', 'reception.js', 'reception.css', 'title.css', 'controls.css', 'data/reception.json']);
+const names = new Set(['index.html', 'dashboard.js', 'reception.js', 'reception.css', 'title.css', 'controls.css', 'data/reception.json']);
 for (const name of await readdir(path.join(source, 'assets'))) {
   if (/\.(png|svg|ico)$/.test(name)) names.add(`assets/${name}`);
 }

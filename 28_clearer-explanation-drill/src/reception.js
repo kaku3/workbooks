@@ -1,9 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let data, problem, current = 0, states = [];
-let course = null, browseLevel = '', browseCharacter = '';
-const HISTORY_KEY = 'clearer-explanation-drill.played.v1';
-let played = new Set();
+let course = null;
+let courseId = null;
 let currentRoom='title', roomAnimations=[];
 function transitionRoom(target, animate=true) {
   if(currentRoom===target) return 0;
@@ -41,20 +40,6 @@ function setWindowOpen(kind, open, focus=true) {
     const title=panel.querySelector('h2');title.tabIndex=-1;title.focus({preventScroll:true});
   } else icon.focus({preventScroll:true});
 }
-function loadHistory() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-    const codes = new Set(data.problems.map(q => q.code));
-    played = new Set(Array.isArray(saved) ? saved.filter(code => codes.has(code)) : []);
-  } catch { played = new Set(); }
-}
-function markPlayed() {
-  played.add(problem.code);
-  try { localStorage.setItem(HISTORY_KEY, JSON.stringify([...played])); } catch { /* Keep this session usable when storage is unavailable. */ }
-}
-function canReview(q) { return played.has(q.code); }
-function matchesCharacter(q) { return !browseCharacter || q.character === browseCharacter; }
-const openThemes = new Set();
 const REPLY_TIMING = { typing: 350, reaction: 1800, arrival: 2700, ai: 3100 };
 const OPENING_TIMING = { source: 80, chat: 540, typing: 1040, request: 2240, options: 2600, optionStep: 180, ready: 3200 };
 const NEXT_TIMING = { source: 80, typing: 440, request: 1340, options: 1640, optionStep: 180, ready: 2240 };
@@ -137,55 +122,21 @@ function navigateToProblem(index) {
 }
 let playbackTimer = null, playbackGeneration = 0, visiblePhase = -1;
 const state = () => states[current];
-function renderFolders() {
-  const folders = [...new Set(data.problems.map(q => q.theme))].map(theme => {
-    const matches = data.problems.map((q,i) => ({q,i})).filter(({q}) => q.theme === theme && (!browseLevel || q.level === browseLevel) && matchesCharacter(q));
-    if (!matches.length) return null;
-    const folder = el('details','theme-folder'), summary = el('summary');
-    folder.dataset.theme = theme; folder.open = openThemes.has(theme);
-    const icon = el('span','folder-icon'); icon.setAttribute('aria-hidden','true');
-    const available = matches.filter(({q}) => canReview(q)).length;
-    summary.append(icon,el('span','folder-name',theme),el('span','folder-count',`${available} / ${matches.length}問`),el('span','folder-chevron','›'));
-    const files = el('div','folder-files');
-    for (const {q,i} of matches) {
-      const button = el('button','question-file'); button.type = 'button'; button.dataset.question = i;
-      button.disabled = !canReview(q);
-      button.append(el('span','file-code',q.code),el('span','file-topic',q.topic),el('span',`level-tag level-${q.code[0]}`,q.level),el('span','file-person',q.recipient.name));
-      if(button.disabled) button.append(el('span','unplayed-label','未プレイ'));
-      files.append(button);
-    }
-    folder.addEventListener('toggle',()=>{ if(folder.open) openThemes.add(theme); else openThemes.delete(theme); });
-    folder.append(summary,files); return folder;
-  }).filter(Boolean);
-  $('theme-folders').replaceChildren(...folders);
-  const locked = played.size === 0;
-  $('review-panel').inert = locked;
-  $('review-panel').setAttribute('aria-disabled', String(locked));
-  $('review-panel').classList.toggle('is-locked', locked);
-  for(const button of $('difficulty-badges').children) button.setAttribute('aria-pressed',String(button.dataset.level===browseLevel));
-  for(const button of $('character-filters').children) button.setAttribute('aria-pressed',String(button.dataset.filterCharacter===browseCharacter));
-}
 function showTitle(focus = true) {
   stopOpening();
   stopPlayback();
   if(problem) {state().detailsOpen=$('robot-details').open;state().scroll=$('chat-thread').scrollTop;}
   course=null;
-  $('exercise').hidden=true; $('exercise-heading').hidden=true; $('desktop-dock').hidden=true; $('course-result').hidden=true; $('title-screen').hidden=false;
+  $('exercise').hidden=true; $('desktop-dock').hidden=true; $('course-result').hidden=true; $('title-screen').hidden=false;
   $('course-progress').hidden=true;
   transitionRoom('title',focus);
-  document.title='もっと伝わる説明ドリル'; renderFolders();
+  document.title='もっと伝わる説明ドリル';
+  DrillDashboard.show();
   if(focus) {window.scrollTo(0,0);$('title-heading').focus({preventScroll:true});}
 }
-function startPractice(index) {
-  if(!data.problems[index] || !canReview(data.problems[index]) || !matchesCharacter(data.problems[index])) return;
-  if(problem) {state().detailsOpen=$('robot-details').open;state().scroll=$('chat-thread').scrollTop;}
-  problem=null; states[index]={};
-  course=null;
-  $('level-filter').value=browseLevel; $('theme-filter').value=data.problems[index].theme;
-  openExercise(index);
-}
-function startCourse(count) {
-  const pool=data.problems.map((_,i)=>i);
+function startCourse(count, exclude=[]) {
+  courseId=crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`;
+  const pool=data.problems.map((_,i)=>i).filter(i=>!exclude.includes(i));
   for(let i=pool.length-1;i>0;i--) {const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
   if(problem) {state().detailsOpen=$('robot-details').open;state().scroll=$('chat-thread').scrollTop;}
   problem=null; course=pool.slice(0,count);
@@ -193,17 +144,25 @@ function startCourse(count) {
   openExercise(course[0]);
 }
 function openExercise(index) {
-  $('title-screen').hidden=true; $('course-result').hidden=true; $('exercise-heading').hidden=false; $('exercise').hidden=false;
+  DrillDashboard.hide();
+  $('title-screen').hidden=true; $('course-result').hidden=true; $('exercise').hidden=false;
   $('desktop-dock').hidden=false;
-  $('problem-nav').hidden=!!course; $('course-progress').hidden=!course;
+  $('attendance-icon').hidden=true;$('attendance-icon').setAttribute('aria-expanded','false');
+  $('course-progress').hidden=!course;
   renderProblem(index);startOpening(transitionRoom('game'));window.scrollTo(0,0);$('chat-title').tabIndex=-1;$('back-title').focus({preventScroll:true});
 }
 function showCourseResult() {
   stopOpening();
-  stopPlayback();$('exercise').hidden=true;$('exercise-heading').hidden=true;$('desktop-dock').hidden=true;$('course-result').hidden=false;
+  stopPlayback();
+  setWindowOpen('source',false,false);setWindowOpen('chat',false,false);
+  $('exercise').hidden=true;$('desktop-dock').hidden=false;$('course-result').hidden=false;
+  $('attendance-icon').hidden=false;$('attendance-icon').setAttribute('aria-expanded','true');
   $('course-progress').hidden=true;
   const correct=course.filter(i=>states[i].chosen===data.problems[i].answer).length;
-  $('result-heading').textContent=`${course.length}問の練習が終わりました`;
+  DrillDashboard.record(courseId,course.length,correct);
+  $('result-heading').textContent='業務終了';
+  const now=new Date();$('attendance-time').dateTime=now.toISOString();
+  $('attendance-time').textContent=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(now);
   $('result-score').textContent=`${course.length}問中 ${correct}問、伝わったようです。`;
   $('result-list').replaceChildren(...course.map(i=>{
     const q=data.problems[i], row=el('div','result-row');
@@ -211,28 +170,7 @@ function showCourseResult() {
   }));
   document.title='練習の結果 | もっと伝わる説明ドリル';window.scrollTo(0,0);$('result-heading').focus({preventScroll:true});
 }
-function filteredIndices() {
-  if(course) return course;
-  return data.problems.map((q, i) => ({ q, i })).filter(({ q }) => canReview(q) && matchesCharacter(q) &&
-    (!$('level-filter').value || q.level === $('level-filter').value) &&
-    (!$('theme-filter').value || q.theme === $('theme-filter').value)).map(({ i }) => i);
-}
-function updateCatalog() {
-  if(!course) {
-    for(const option of $('level-filter').options) option.disabled = !!option.value && !data.problems.some(q => canReview(q) && matchesCharacter(q) && q.level === option.value);
-    if($('level-filter').selectedOptions[0]?.disabled) $('level-filter').value='';
-  }
-  for (const option of $('theme-filter').options) option.disabled = !!option.value && !data.problems.some(q =>
-    (course || canReview(q)) && matchesCharacter(q) && q.theme === option.value && (!$('level-filter').value || q.level === $('level-filter').value));
-  if (!filteredIndices().length) $('theme-filter').value = '';
-  const indices = filteredIndices();
-  $('problem-select').replaceChildren(...indices.map(i => {
-    const q = data.problems[i], option = el('option', '', `${q.code} ${q.topic} · ${q.recipient.name}`);
-    option.value = i; return option;
-  }));
-  $('problem-select').value = current;
-  $('question-count').textContent = `${indices.indexOf(current) + 1} / ${indices.length}問`;
-}
+function filteredIndices() { return course || data.problems.map((_, i) => i); }
 function el(tag, cls, text) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
@@ -268,7 +206,13 @@ function conversation(id, text, timestamp = '09:40', dateTime = timestamp) {
 }
 function renderReport(now = new Date()) {
   const { today, yesterday, tomorrow } = datesInTokyo(now);
-  $('memo-title').textContent = `日報_${yesterday.replaceAll('-', '')}.md`;
+  const sourceDocument=problem.document||{label:'日報',fileName:'日報_{{dateCompact}}.md',caption:'あなたの日報'};
+  const fileName=sourceDocument.fileName.replaceAll('{{dateCompact}}',yesterday.replaceAll('-','')).replaceAll('{{date}}',yesterday);
+  $('memo-title').textContent=fileName;$('memo-title').title=fileName;
+  $('source-caption').textContent=sourceDocument.caption;
+  const launcher=document.querySelector('[data-open-window="source"]'), close=document.querySelector('[data-close-window="source"]');
+  launcher.setAttribute('aria-label',`${sourceDocument.label}を開く`);launcher.title=`${sourceDocument.label}を開く`;
+  close.setAttribute('aria-label',`${sourceDocument.label}を閉じる`);close.title=`${sourceDocument.label}を閉じる`;
   const source = problem.markdown.replaceAll('{{date}}', yesterday).replaceAll('{{today}}', today).replaceAll('{{tomorrow}}', tomorrow);
   $('report-source').replaceChildren(...source.trimEnd().split('\n').map(line => {
     const cls = line.startsWith('#') ? 'md-heading' : line.startsWith('- ') ? 'md-item' : 'md-line';
@@ -344,6 +288,13 @@ function renderProblem(index) {
   if (problem) { state().detailsOpen = $('robot-details').open; state().scroll = $('chat-thread').scrollTop; }
   current = index; problem = data.problems[index];
   const selected = state();
+  if(!selected.optionOrder) {
+    selected.optionOrder=problem.options.map(option=>option.id);
+    for(let i=selected.optionOrder.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [selected.optionOrder[i],selected.optionOrder[j]]=[selected.optionOrder[j],selected.optionOrder[i]];
+    }
+  }
   document.title = `${problem.topic} | もっと伝わる説明ドリル`;
   $('chat-title').textContent = `${problem.recipient.name}とのチャット`;
   $('chat-role').textContent = problem.recipient.role;
@@ -357,14 +308,14 @@ function renderProblem(index) {
   for (const id of ['sent', 'reaction', 'feedback', 'robot-entry', 'typing-indicator']) $(id).hidden = true;
   $('robot-details').open = false;
   for (const id of ['sent-time', 'ai-time']) { $(id).textContent = ''; $(id).removeAttribute('datetime'); }
-  $('options').replaceChildren(...problem.options.map(option => {
+  $('options').replaceChildren(...selected.optionOrder.map(id => {
+    const option=problem.options.find(item=>item.id===id);
     const label = el('label', 'option'), input = document.createElement('input');
     input.type = 'radio'; input.name = 'reply'; input.value = option.id; input.required = true; input.checked = selected.chosen === option.id;
     label.append(input, el('span', 'option-text', option.text));
     return label;
   }));
   $('submit').disabled = !selected.chosen;
-  updateCatalog();
   if(course) $('course-progress').textContent=`${course.length===5?'さっくり':'じっくり'}${course.length}問 · ${course.indexOf(current)+1} / ${course.length}問`;
   if (selected.sentAt) showFeedback(false);
   $('chat-thread').scrollTop = selected.scroll || 0;
@@ -376,7 +327,6 @@ $('answer-form').addEventListener('change', event => {
 $('answer-form').addEventListener('submit', event => {
   event.preventDefault(); if (openingActive || !state().chosen || state().sentAt) return;
   state().sentAt = new Date().toISOString();
-  if(course) markPlayed();
   showFeedback();
 });
 $('retry').addEventListener('click', () => {
@@ -393,25 +343,22 @@ $('next-problem').addEventListener('click', () => {
   if(course && current===course.at(-1)) {showCourseResult();return;}
   navigateToProblem(indices[(indices.indexOf(current) + 1) % indices.length]);
 });
-$('difficulty-badges').addEventListener('click',event=>{
-  const button=event.target.closest('[data-level]');if(!button)return;
-  browseLevel=button.dataset.level;renderFolders();
-});
-$('theme-folders').addEventListener('click',event=>{
-  const button=event.target.closest('[data-question]');if(button)startPractice(Number(button.dataset.question));
-});
-$('character-filters').addEventListener('click',event=>{
-  const button=event.target.closest('[data-filter-character]');if(!button)return;
-  browseCharacter=browseCharacter===button.dataset.filterCharacter?'':button.dataset.filterCharacter;renderFolders();
-});
 document.querySelectorAll('[data-course]').forEach(button=>button.addEventListener('click',()=>startCourse(Number(button.dataset.course))));
 $('back-title').addEventListener('click',()=>showTitle());
 $('desktop-dock').addEventListener('click',event=>{
-  const icon=event.target.closest('[data-open-window]');if(icon)setWindowOpen(icon.dataset.openWindow,true);
+  const icon=event.target.closest('[data-open-window]');
+  if(icon) {
+    if(!$('course-result').hidden) {
+      $('course-result').hidden=true;$('exercise').hidden=false;
+      $('attendance-icon').setAttribute('aria-expanded','false');
+    }
+    setWindowOpen(icon.dataset.openWindow,true);
+  }
 });
+$('attendance-icon').addEventListener('click',showCourseResult);
 document.querySelectorAll('[data-close-window]').forEach(button=>button.addEventListener('click',()=>setWindowOpen(button.dataset.closeWindow,false)));
 $('result-title').addEventListener('click',()=>showTitle());
-$('another-course').addEventListener('click',()=>startCourse(course.length));
+$('another-course').addEventListener('click',()=>startCourse(course.length,course));
 $('robot-details').querySelector('summary').addEventListener('click', () => {
   const selected = state();
   requestAnimationFrame(() => {
@@ -421,12 +368,6 @@ $('robot-details').querySelector('summary').addEventListener('click', () => {
     thread.scrollTo({ top: thread.scrollTop + summary.getBoundingClientRect().top - thread.getBoundingClientRect().top - 12,
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
-});
-$('problem-select').addEventListener('change', event => renderProblem(Number(event.target.value)));
-for (const id of ['level-filter', 'theme-filter']) $(id).addEventListener('change', () => {
-  updateCatalog();
-  const indices = filteredIndices();
-  renderProblem(indices.includes(current) ? current : indices[0]);
 });
 function openProfile(character) {
   const profile = data.characters[character]; if (!profile) return;
@@ -460,18 +401,7 @@ fetch('data/reception.json').then(response => {
     if (!response.ok) throw new Error('Failed to load report'); return response.text();
   }));
   data = value;
-  loadHistory();
   for (let i = 0; i < reports.length; i++) data.problems[i].markdown = reports[i];
   states = data.problems.map(() => ({}));
-  for(const character of ['saeki','mita','orihara','makabe']) {
-    const person=data.characters[character], button=el('button','character-filter'), img=document.createElement('img');
-    button.type='button';button.dataset.filterCharacter=character;button.setAttribute('aria-pressed','false');
-    button.setAttribute('aria-label',`${person.name}の問題で絞り込む`);button.title=`${person.name}（もう一度押すと解除）`;
-    img.src=`assets/${person.image}-portrait-176.png`;img.alt='';img.width=50;img.height=50;
-    button.append(img,el('span','character-filter-name',person.name));$('character-filters').append(button);
-  }
-  for (const theme of new Set(data.problems.map(q => q.theme))) {
-    const option = el('option', '', theme); option.value = theme; $('theme-filter').append(option);
-  }
   $('load-status').hidden = true; showTitle(false);
 }).catch(() => { $('load-status').textContent = '問題を読み込めませんでした。Webサーバー経由で開き、再読み込みしてください。'; });

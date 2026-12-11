@@ -7,13 +7,13 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <title>もっと伝わる説明ドリル | WORKBOOKS</title>
-  <meta name="description" content="なにをどう伝えたらいい？ 昨日の日報を頼りに、相手に伝わるチャットの返信を選ぶドリル。初級から上級まで全42問。">
+  <meta name="description" content="なにをどう伝えたらいい？ 日報・議事録・仕様書・運用手順書を読み、相手に伝わるチャットの返信を選ぶドリル。初級から上級まで全42問。">
   <link rel="canonical" href="https://kaku3.github.io/workbooks/clearer-explanation-drill/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:site_name" content="WORKBOOKS">
   <meta property="og:title" content="もっと伝わる説明ドリル">
-  <meta property="og:description" content="なにをどう伝えたらいい？ 昨日の日報を頼りに、チャットのメッセージに返信しよう。全42問。">
+  <meta property="og:description" content="なにをどう伝えたらいい？ 手元の資料を頼りに、チャットのメッセージに返信しよう。全42問。">
   <meta property="og:url" content="https://kaku3.github.io/workbooks/clearer-explanation-drill/">
   <meta property="og:image" content="https://kaku3.github.io/workbooks/clearer-explanation-drill/assets/ogp.png">
   <meta property="og:image:secure_url" content="https://kaku3.github.io/workbooks/clearer-explanation-drill/assets/ogp.png">
@@ -23,11 +23,11 @@
   <meta property="og:image:alt" content="もっと伝わる説明ドリル。日報と業務チャット、佐伯・三田・真壁・折原の4人。全42問。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="もっと伝わる説明ドリル">
-  <meta name="twitter:description" content="なにをどう伝えたらいい？ 昨日の日報を頼りに、チャットのメッセージに返信しよう。全42問。">
+  <meta name="twitter:description" content="なにをどう伝えたらいい？ 手元の資料を頼りに、チャットのメッセージに返信しよう。全42問。">
   <meta name="twitter:image" content="https://kaku3.github.io/workbooks/clearer-explanation-drill/assets/ogp.png">
   <meta name="twitter:image:alt" content="もっと伝わる説明ドリル。日報と業務チャット、4人の登場人物。全42問。">
   <link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="reception.css"><link rel="stylesheet" href="title.css">
-  <script src="reception.js" defer></script>
+  <script src="dashboard.js" defer></script><script src="reception.js" defer></script>
 </head>
 <body>
   <div id="scene-background" aria-hidden="true"><div id="title-room" class="room-layer is-current"></div><div id="game-room" class="room-layer"></div></div>
@@ -37,25 +37,48 @@
     <section id="title-screen" class="title-screen" aria-labelledby="title-heading" hidden>
       <div class="title-intro"><p class="eyebrow">なにをどう伝えたらいい？</p><h1 id="title-heading" tabindex="-1">もっと伝わる説明ドリル</h1></div>
       <div id="title-modes" class="mode-columns">
+        <div class="dashboard-left">
         <section class="mode-panel course-panel" aria-labelledby="course-heading"><h2 id="course-heading">業務を開始</h2>
           <button class="course-card" type="button" data-course="5"><span class="course-number">05</span><span><strong>さっくり5問</strong></span><svg class="time-clock-icon" viewBox="0 0 32 36" fill="none" aria-hidden="true"><path d="M10 13V2h12v11" stroke="currentColor" stroke-width="1.5"/><path d="M13 6h6M13 9h6" stroke="currentColor" stroke-width="1.5"/><path d="M4 13h24v20H4zM8 17h16M9 23h9M9 27h9" stroke="currentColor" stroke-width="1.5"/><path d="M22 23h2v4h-2z" fill="currentColor"/></svg></button>
           <button class="course-card" type="button" data-course="10"><span class="course-number">10</span><span><strong>じっくり10問</strong></span><svg class="time-clock-icon" viewBox="0 0 32 36" fill="none" aria-hidden="true"><path d="M10 13V2h12v11" stroke="currentColor" stroke-width="1.5"/><path d="M13 6h6M13 9h6" stroke="currentColor" stroke-width="1.5"/><path d="M4 13h24v20H4zM8 17h16M9 23h9M9 27h9" stroke="currentColor" stroke-width="1.5"/><path d="M22 23h2v4h-2z" fill="currentColor"/></svg></button>
-          <div class="title-note"><p>昨日の日報を頼りに<br>チャットのメッセージに返信しよう。</p></div>
+          <div class="title-note"><p>手元の資料を頼りに<br>チャットのメッセージに返信しよう。</p></div>
         </section>
-        <section id="review-panel" class="mode-panel browse-panel is-locked" aria-labelledby="browse-heading" aria-disabled="true" inert><h2 id="browse-heading">振り返り</h2><div class="difficulty-row"><div class="difficulty-control"><span>難易度</span><div id="difficulty-badges" class="difficulty-badges" role="group" aria-label="問題の難易度"><button type="button" data-level="" aria-pressed="true">すべて</button><button type="button" data-level="初級" aria-pressed="false">初級</button><button type="button" data-level="中級" aria-pressed="false">中級</button><button type="button" data-level="上級" aria-pressed="false">上級</button></div></div><div id="character-filters" class="character-filters" role="group" aria-label="報告する相手で絞り込む"></div></div><div id="theme-folders" class="theme-folders"></div></section>
+        <section id="play-history" class="history-panel" aria-labelledby="history-heading">
+          <div class="history-heading"><h2 id="history-heading">業務記録</h2><span id="history-count">まだ記録がありません</span></div>
+          <div class="history-summary"><span>正答率 · 最近10回</span><span id="history-latest"></span></div>
+          <div class="history-plot"><svg id="history-chart" role="img" aria-label="業務記録の正答率グラフ"></svg><p id="history-empty">業務を終えると、ここに記録が表示されます。</p></div>
+        </section>
+        </div>
+        <section id="tutorial-chat" class="mode-panel tutorial-panel" aria-labelledby="tutorial-title">
+          <div class="panel-bar"><span class="chat-app-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 4h16v12H9l-5 4V4Z" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h8M8 12h5" stroke="currentColor" stroke-width="1.6"/></svg></span><h2 id="tutorial-title">チャットAI</h2><span>遊び方</span></div>
+          <div class="tutorial-thread">
+            <div class="conversation"><span class="portrait tutorial-avatar" aria-hidden="true">AI</span><div class="message-body"><div class="message-meta"><span class="speaker">チャットAI</span></div><div class="speech"><p>日報や議事録、仕様書、手順書を読み、相手のメッセージに返信しましょう。<br>返信を3つの文章から選んで、紙ヒコーキで送信してください。</p></div></div></div>
+            <div class="outgoing-message"><div class="message-body"><div class="message-meta"><span class="speaker">あなた</span></div><div class="speech outgoing-speech"><p>資料の内容を、全部伝えればいい？</p></div></div><span class="portrait"><img src="assets/player-portrait-176.png" width="36" height="36" alt=""></span></div>
+            <div class="conversation"><span class="portrait tutorial-avatar" aria-hidden="true">AI</span><div class="message-body"><div class="message-meta"><span class="speaker">チャットAI</span></div><div class="speech"><p>相手が知りたいことを考えて、伝える内容と順番を選んでみてください。<br>送信後は相手の反応に続いて、私が少し補足します。</p></div></div></div>
+            <p class="tutorial-hint">人物アイコンで、役割や伝え方のヒントも確認できます。</p>
+          </div>
+        </section>
       </div>
     </section>
     <nav id="desktop-dock" class="desktop-dock" aria-label="デスクトップ" hidden>
       <button id="back-title" class="desktop-icon" type="button" aria-label="ホームに戻る"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>ホーム</span></button>
-      <button class="desktop-icon" type="button" data-open-window="source" aria-controls="source-panel" aria-expanded="true" aria-label="日報を開く"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>日報</span></button>
+      <button class="desktop-icon" type="button" data-open-window="source" aria-controls="source-panel" aria-expanded="true" aria-label="資料を開く"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>資料</span></button>
       <button class="desktop-icon" type="button" data-open-window="chat" aria-controls="chat-panel" aria-expanded="true" aria-label="チャットを開く"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 4h18v13H9l-6 4V4ZM7 9h10M7 13h7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>チャット</span></button>
+      <button id="attendance-icon" class="desktop-icon" type="button" aria-controls="course-result" aria-expanded="false" aria-label="退勤打刻を開く" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 9V2h8v7M3 9h18v13H3zM6 12h12M7 16h6M7 19h6" stroke="currentColor" stroke-width="1.5"/></svg><span>勤怠</span></button>
     </nav>
-    <div id="exercise-heading" class="exercise-heading" hidden><nav id="problem-nav" class="problem-nav" aria-label="問題を選ぶ"><label>難易度<select id="level-filter"><option value="">すべて</option><option>初級</option><option>中級</option><option>上級</option></select></label><label>テーマ<select id="theme-filter"><option value="">すべてのテーマ</option></select></label><label class="question-picker">問題 <span id="question-count"></span><select id="problem-select"></select></label></nav></div>
-    <section id="course-result" class="course-result" aria-labelledby="result-heading" hidden><p class="eyebrow">おつかれさまでした</p><h1 id="result-heading" tabindex="-1"></h1><p id="result-score"></p><div id="result-list" class="result-list"></div><div class="result-actions"><button id="another-course" type="button" class="drill-button drill-button-primary">別の問題でもう一度</button><button id="result-title" type="button" class="drill-button drill-button-secondary">タイトルへ戻る</button></div></section>
+    <section id="course-result" class="course-result attendance-app" aria-labelledby="result-heading" hidden>
+      <div class="panel-bar"><span class="document-icon" aria-hidden="true">◷</span><h2>勤怠管理</h2><span>退勤打刻</span></div>
+      <div class="attendance-body">
+        <time id="attendance-time" class="attendance-time"></time>
+        <h1 id="result-heading" tabindex="-1"></h1><p>おつかれさまでした。</p>
+        <div class="result-actions"><button id="result-title" type="button" class="drill-button drill-button-primary">退勤</button><button id="another-course" type="button" class="drill-button drill-button-secondary">残業申請</button></div>
+        <section class="attendance-results" aria-labelledby="result-summary"><h2 id="result-summary">今回の業務記録</h2><p id="result-score"></p><div id="result-list" class="result-list"></div></section>
+      </div>
+    </section>
     <div id="exercise" hidden>
       <div class="source-and-chat">
         <section id="source-panel" class="context-panel source-panel" aria-labelledby="memo-title">
-          <div class="panel-bar"><span class="document-icon" aria-hidden="true">▤</span><h2 id="memo-title">日報.md</h2><span>あなたの日報</span><button type="button" class="window-close" data-close-window="source" aria-label="日報を閉じる" title="日報を閉じる"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.5"/></svg></button></div>
+          <div class="panel-bar"><span class="document-icon" aria-hidden="true">▤</span><h2 id="memo-title">資料.md</h2><span id="source-caption">参照資料</span><button type="button" class="window-close" data-close-window="source" aria-label="資料を閉じる" title="資料を閉じる"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.5"/></svg></button></div>
           <pre id="memo" class="memo markdown-editor"><code id="report-source"></code></pre>
         </section>
         <section id="chat-panel" class="context-panel chat-panel" aria-labelledby="chat-title">
@@ -93,7 +116,15 @@
   <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-name">
     <div class="profile-card"><button id="profile-close" type="button" class="profile-close" aria-label="プロフィールを閉じる"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div id="profile-art" class="profile-art"></div><div class="profile-copy"><p id="profile-affiliation" class="eyebrow"></p><h2 id="profile-name"></h2><p id="profile-role" class="profile-role"></p><p id="profile-about"></p><h3>この人に伝えるときのヒント</h3><ul id="profile-hints"></ul></div></div>
   </dialog>
-  <footer>WORKBOOKS</footer>
+  <footer class="site-footer">
+    <div class="site-footer-brand"><a class="workbooks-brand-link" href="https://kaku3.github.io/workbooks/town/?from=clearer-explanation-drill">WORKBOOKS</a><small>小さな練習を、ひとつずつ。</small></div>
+    <nav class="footer-share" aria-label="このページをシェア">
+      <span class="footer-share-label">シェア</span>
+      <a class="share-button share-facebook" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fkaku3.github.io%2Fworkbooks%2Fclearer-explanation-drill%2F" target="_blank" rel="noopener noreferrer">Facebook</a>
+      <a class="share-button share-x" href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fkaku3.github.io%2Fworkbooks%2Fclearer-explanation-drill%2F&amp;text=もっと伝わる説明ドリル" target="_blank" rel="noopener noreferrer">X</a>
+      <a class="share-button share-line" href="https://social-plugins.line.me/lineit/share?url=https%3A%2F%2Fkaku3.github.io%2Fworkbooks%2Fclearer-explanation-drill%2F" target="_blank" rel="noopener noreferrer">LINE</a>
+    </nav>
+  </footer>
   <noscript>このドリルを使うには、JavaScriptを有効にしてください。</noscript>
   <script data-goatcounter="https://kaku3.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>

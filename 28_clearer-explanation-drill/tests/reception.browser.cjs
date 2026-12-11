@@ -17,6 +17,8 @@ const server = http.createServer((req, res) => {
   try {
     browser = await puppeteer.launch({ executablePath: process.env.TOWN_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, pipe: true });
     const page = await browser.newPage(), errors = [], failed = [];
+    await page.setRequestInterception(true);
+    page.on('request',r=>new URL(r.url()).hostname==='127.0.0.1'?r.continue():r.abort());
     const waitForAI = () => page.waitForFunction(() => !document.querySelector('#feedback').hidden);
     page.on('pageerror', error => errors.push(String(error)));
     page.on('response', response => { if (response.status() >= 400) failed.push(response.url()); });
@@ -32,29 +34,39 @@ const server = http.createServer((req, res) => {
       try { showFeedback(false); } finally { Date.now = real; }
     });
     assert.equal(await page.$eval('#exercise',node=>node.hidden),true);
-    assert.equal(await page.$$eval('.theme-folder',nodes=>nodes.length),6);
-    assert.equal(await page.$$eval('.question-file:not(:disabled)',nodes=>nodes.length),0,'new users cannot review unplayed questions');
-    await page.evaluate(()=>startPractice(0));
-    assert.equal(await page.$eval('#exercise',node=>node.hidden),true,'unplayed questions cannot be opened directly');
     assert.equal(await page.evaluate(()=>[...document.querySelectorAll('.mode-panel')].every(n=>n.getBoundingClientRect().bottom<=innerHeight)),true,'both title modes fit desktop');
     assert.equal(await page.evaluate(()=>{
-      const panels=[...document.querySelectorAll('.mode-panel')];return Math.abs(panels[0].getBoundingClientRect().height-panels[1].getBoundingClientRect().height)<1;
-    }),true,'title cards have equal heights');
+      return Math.abs(document.querySelector('.dashboard-left').getBoundingClientRect().height-document.querySelector('#tutorial-chat').getBoundingClientRect().height)<1;
+    }),true,'dashboard columns have equal heights');
     await page.screenshot({path:path.join(os.tmpdir(),'explanation-title-desktop.png'),fullPage:true});
-    assert.equal(await page.$eval('#review-panel',node=>node.hidden),false,'review UI stays visible before playing');
-    assert.equal(await page.$eval('#review-panel',node=>node.inert && node.classList.contains('is-locked')),true,'empty review UI is greyed out and inert');
-    await page.click('.theme-folder summary');
-    assert.equal(await page.$eval('.theme-folder',node=>node.open),false,'locked folders cannot be opened');
+    assert.equal(await page.$('#review-panel'),null,'review mode has been removed');
+    const ordering=await page.evaluate(()=>{
+      const original=Math.random, initial=data.problems[0].options.map(o=>o.id);
+      const order=()=>[...$('options').querySelectorAll('input')].map(n=>n.value);
+      try {
+        problem=null;states[0]={};Math.random=()=>0;renderProblem(0);const first=order();
+        Math.random=()=>.999;renderProblem(0);const stable=order();
+        states[0]={};renderProblem(0);const next=order();
+        return {first,stable,next,initial,source:data.problems[0].options.map(o=>o.id)};
+      } finally {Math.random=original;showTitle(false);}
+    });
+    assert.deepEqual(ordering.first,ordering.stable,'redrawing a question preserves the current option order');
+    assert.notDeepEqual(ordering.first,ordering.next,'a new attempt shuffles the option order');
+    assert.deepEqual(ordering.initial,ordering.source,'shuffling does not mutate source options');
+    assert.equal(await page.$eval('#tutorial-chat',n=>n.inert||n.hidden),false,'instructions are immediately readable');
+    assert.equal(await page.$$eval('[data-tutorial-message]',n=>n.length),3);
+    assert.equal(await page.$$eval('#history-chart circle',n=>n.length),0,'no example results are invented');
+    await page.waitForFunction(()=>!!document.querySelector('.tutorial-typing'));
+    assert.equal(await page.$$eval('[data-tutorial-message]:not([hidden])',n=>n.length),0,'typing appears before the first message');
+    await page.waitForFunction(()=>{const p=document.querySelector('[data-tutorial-message] .speech p');return p.textContent.length>0&&p.textContent!==p.getAttribute('aria-label');});
+    assert.equal(await page.$$eval('[data-tutorial-message]:not([hidden])',n=>n.length),1,'the typewriter reveals one message at a time');
     await page.click('[data-course="5"]');await page.click('#back-title');
-    assert.equal(await page.evaluate(()=>currentRoom), 'title','rapid return restores the title background');
-    assert.equal(await page.evaluate(()=>openingActive || openingTimers.length>0),false,'returning to title cancels the opening sequence');
-    assert.equal(await page.$$eval('.question-file:not(:disabled)',nodes=>nodes.length),0,'opening a question alone does not unlock review');
-    assert.equal(await page.$eval('#review-panel',node=>node.inert),true);
+    assert.equal(await page.evaluate(()=>openingActive||openingTimers.length>0),false);
     for(const count of [5,10]) {
       await page.click(`[data-course="${count}"]`);
+      const tutorialText=await page.$eval('.tutorial-thread',n=>n.textContent);
       const indices=await page.evaluate(()=>course.slice());
       assert.equal(indices.length,count);assert.equal(new Set(indices).size,count);
-      assert.equal(await page.$eval('#problem-nav',node=>node.hidden),true);
       assert.match(await page.evaluate(()=>getComputedStyle(document.body).backgroundImage),/player-room\.png/);
       assert.equal(await page.$eval('#desktop-dock',node=>node.hidden),false);
       assert.equal(await page.$eval('#course-progress',node=>!!node.closest('header')),true,'course progress is displayed in the page header');
@@ -76,6 +88,7 @@ const server = http.createServer((req, res) => {
         assert.equal(await page.$$eval('#options .choice-pending',nodes=>nodes.length),2,'choices arrive one at a time');
       }
       await page.waitForFunction(()=>!openingActive);
+      assert.equal(await page.$eval('.tutorial-thread',n=>n.textContent),tutorialText,'tutorial animation pauses while playing');
       assert.equal(await page.$eval('#answer-form',node=>node.inert),false);
       if(count===5) {
         const source=await page.$eval('#report-source',node=>node.textContent);
@@ -109,9 +122,40 @@ const server = http.createServer((req, res) => {
       assert.equal(await page.$eval('#course-result',node=>node.hidden),false);
       assert.match(await page.$eval('#result-score',node=>node.textContent),new RegExp(`${count}問中 ${count}問`));
       assert.equal(await page.$$eval('.result-row',nodes=>nodes.length),count);
-      await page.click('#result-title');
-      assert.equal(await page.$eval('#review-panel',node=>node.inert || node.classList.contains('is-locked')),false,'answering unlocks the review UI');
+      assert.equal(await page.$eval('#desktop-dock',node=>node.hidden),false,'app menu remains available at the end of work');
+      assert.equal(await page.$eval('#result-heading',node=>node.textContent),'業務終了');
+      assert.equal(await page.$eval('#result-title',node=>node.textContent),'退勤');
+      assert.equal(await page.$eval('#another-course',node=>node.textContent),'残業申請');
+      assert.equal(await page.$$eval('[data-open-window]',nodes=>nodes.every(n=>n.getAttribute('aria-expanded')==='false')),true,'source and chat apps are closed');
+      await page.click('[data-open-window="source"]');
+      assert.equal(await page.$eval('#course-result',node=>node.hidden),true);
+      assert.equal(await page.$eval('#source-panel',node=>node.inert),false);
+      await page.click('#attendance-icon');
+      assert.equal(await page.$eval('#course-result',node=>node.hidden),false,'attendance app can be reopened from the menu');
+      await page.waitForFunction(()=>$('course-result').getAnimations().every(a=>a.playState==='finished'));
+      for(const width of [320,1366]) {
+        await page.setViewport({width,height:844});
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'attendance app fits the viewport');
+        assert.equal(await page.evaluate(()=>$('course-result').getBoundingClientRect().left >= $('desktop-dock').getBoundingClientRect().right),true,'attendance app clears the menu');
+      }
+      await page.screenshot({path:path.join(os.tmpdir(),'explanation-attendance.png'),fullPage:true});
+      if(count===5) {
+        await page.click('#another-course');await page.waitForFunction(()=>!openingActive);
+        assert.equal(await page.evaluate(()=>course.length),5,'overtime starts another course of the same length');
+        assert.equal(await page.evaluate(previous=>course.every(i=>!previous.includes(i)),indices),true,'overtime uses different questions from the preceding course');
+        assert.equal(await page.evaluate(()=>course.every(i=>!states[i].sentAt)),true,'overtime starts with unanswered questions');
+        await page.click('#back-title');
+      } else await page.click('#result-title');
+      assert.equal(await page.$$eval('#history-chart circle',n=>n.length),count===5?1:2,'completed courses appear in history');
     }
+    await page.waitForFunction(()=>!document.querySelector('#tutorial-hint').hidden);
+    assert.equal(await page.$$eval('[data-tutorial-message]',nodes=>nodes.every(n=>!n.hidden&&n.querySelector('.speech p').textContent===n.querySelector('.speech p').getAttribute('aria-label'))),true,'all tutorial messages finish with the intended text');
+    const savedSessions=await page.evaluate(()=>JSON.parse(localStorage.getItem('clearer-explanation-drill.sessions.v1')));
+    assert.deepEqual(savedSessions.map(s=>s.count),[5,10]);
+    assert.deepEqual(savedSessions.map(s=>s.correct),[5,10]);
+    await page.evaluate(s=>DrillDashboard.record(s.id,s.count,s.correct),savedSessions[1]);
+    assert.equal(await page.$$eval('#history-chart circle',n=>n.length),2,'the same result is not recorded twice');
+    await page.screenshot({path:path.join(os.tmpdir(),'explanation-dashboard-history.png'),fullPage:true});
     // A fixed sequence exercises both continuing the same conversation and
     // switching to another person, independent of the random course selection.
     await page.evaluate(()=>{course=[0,4,2,1];states=data.problems.map(()=>({}));problem=null;openExercise(0);});
@@ -146,51 +190,26 @@ const server = http.createServer((req, res) => {
     await page.waitForFunction(()=>!openingActive);
     assert.equal(await page.$eval('#exercise',node=>node.hidden),true,'home cancels an in-flight next-question transition');
     assert.equal(await page.evaluate(()=>openingTimers.length),0);
-    await page.click('[data-level="上級"]');
-    assert.equal(await page.$$eval('.question-file',nodes=>nodes.length),14);
-    assert.equal(await page.$$eval('.level-tag',nodes=>nodes.every(n=>n.textContent==='上級')),true);
-    await page.click('[data-level=""]');
-    const folderLayout=await page.evaluate(()=>{
-      const panel=$('review-panel'), list=$('theme-folders'), before=panel.getBoundingClientRect().height;
-      for(const folder of list.querySelectorAll('details'))folder.open=true;
-      const result={same:panel.getBoundingClientRect().height===before,scrolls:list.scrollHeight>list.clientHeight};
-      list.scrollTop=list.scrollHeight;result.scrolled=list.scrollTop>0;return result;
-    });
-    assert.deepEqual(folderLayout,{same:true,scrolls:true,scrolled:true},'explorer scrolls without growing the card');
-    await page.evaluate(()=>{for(const folder of $('theme-folders').querySelectorAll('details'))folder.open=false;$('theme-folders').scrollTop=0;});
-    await page.screenshot({path:path.join(os.tmpdir(),'explanation-title-with-review-desktop.png'),fullPage:true});
-    const savedCodes=await page.evaluate(()=>[...played]);
-    assert.equal(savedCodes.length>=10,true);
     await page.reload();await page.waitForFunction(()=>!document.querySelector('#title-screen').hidden);
-    assert.equal(await page.$$eval('.question-file:not(:disabled)',nodes=>nodes.length),savedCodes.length,'played history survives reload');
-    await page.click('[data-filter-character="saeki"]');
-    assert.equal(await page.$$eval('.question-file',nodes=>nodes.every(n=>n.querySelector('.file-person').textContent==='佐伯')),true);
-    await page.click('[data-filter-character="saeki"]');
-    assert.equal(await page.$$eval('.question-file',nodes=>nodes.length),42,'clicking selected person clears the filter');
-    const reviewIndex=await page.$eval('.question-file:not(:disabled)',node=>Number(node.dataset.question));
-    await page.$eval('.question-file:not(:disabled)',node=>node.closest('details').open=true);
-    await page.click(`.question-file[data-question="${reviewIndex}"]`);
-    await page.waitForFunction(()=>!openingActive);
-    assert.equal(await page.$eval('#title-screen',node=>node.hidden),true);
-    assert.equal(await page.$eval('#answer-form',node=>node.hidden),false,'review begins with a fresh answer');
-    assert.equal(await page.$$eval('#problem-select option',nodes=>nodes.every(n=>n.value!=='')),true);
-    assert.equal(await page.evaluate(()=>filteredIndices().every(i=>played.has(data.problems[i].code))),true,'review navigation cannot reach unplayed questions');
-    await page.click('#back-title');
+    assert.equal(await page.$$eval('#history-chart circle',n=>n.length),2,'history survives reloading');
+    assert.equal(await page.$eval('#tutorial-chat',n=>n.hidden),false,'instructions remain available after playing and reloading');
     for(const width of [320,390]) {
       await page.setViewport({width,height:844});
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await page.screenshot({path:path.join(os.tmpdir(),`explanation-title-mobile-${width}.png`),fullPage:true});
     }
     await page.setViewport({width:1366,height:768});
-    await page.evaluate(()=>{played=new Set(data.problems.map(q=>q.code));browseLevel='';browseCharacter='';startPractice(0);$('theme-filter').value='';updateCatalog();states=data.problems.map(()=>({}));problem=null;renderProblem(0);});
+    await page.evaluate(()=>{course=null;states=data.problems.map(()=>({}));problem=null;openExercise(0);stopOpening();renderProblem(0);});
     assert.equal(data.problems.length, 42);
-    assert.equal(await page.$$eval('#problem-select option', nodes => nodes.length), 42);
+    assert.equal(data.problems.filter(q=>q.document.kind==='daily-report').length,29);
+    assert.equal(data.problems.filter(q=>q.document.kind==='minutes').length,4);
+    for(const kind of ['requirements','functional-spec','operations']) assert.equal(data.problems.filter(q=>q.document.kind===kind).length,3);
     for (const level of ['初級','中級','上級']) assert.equal(data.problems.filter(q => q.level === level).length, 14);
     for (const theme of new Set(data.problems.map(q => q.theme))) assert.equal(data.problems.filter(q => q.theme === theme).length, 7);
     for (let i=0;i<3;i++) assert.equal(data.problems.filter(q=>q.options[i].id===q.answer).length,14);
     assert.equal(data.problems.filter(q=>q.character==='mita').length,8);
     assert.equal(data.problems.filter(q=>q.character==='makabe').length,10);
-    const go = i => page.select('#problem-select', String(i));
+    const go = i => page.evaluate(index=>renderProblem(index),i);
     assert.equal(await page.$('#selection-status'), null, 'no redundant send instruction');
     assert.deepEqual(await page.evaluate(() => [datesInTokyo(new Date('2026-12-09T15:30:00Z')), datesInTokyo(new Date('2026-01-01T00:00:00Z')), datesInTokyo(new Date('2024-03-01T00:00:00Z'))]), [
       { today: '2026-12-10', yesterday: '2026-12-09', tomorrow: '2026-12-11' }, { today: '2026-01-01', yesterday: '2025-12-31', tomorrow: '2026-01-02' }, { today: '2024-03-01', yesterday: '2024-02-29', tomorrow: '2024-03-02' }
@@ -228,6 +247,9 @@ const server = http.createServer((req, res) => {
     }
     for (let i = 0; i < data.problems.length; i++) {
       const q = data.problems[i]; await go(i);
+      assert.equal(await page.$eval('#memo-title',node=>node.textContent),q.document.fileName.replaceAll('{{dateCompact}}',dates.yesterday.replaceAll('-','')).replaceAll('{{date}}',dates.yesterday));
+      assert.equal(await page.$eval('#source-caption',node=>node.textContent),q.document.caption);
+      assert.equal(await page.$eval('[data-close-window="source"]',node=>node.getAttribute('aria-label')),`${q.document.label}を閉じる`);
       assert.equal(await page.$eval('#chat-title', node => node.textContent), `${q.recipient.name}とのチャット`);
       assert.equal(await page.$eval('#request time', node => node.textContent), '09:40');
       assert.equal(await page.$$eval('#options input', nodes => nodes.length), 3);
@@ -236,6 +258,11 @@ const server = http.createServer((req, res) => {
       const expected = raw.replaceAll('{{date}}', dates.yesterday).replaceAll('{{today}}', dates.today).replaceAll('{{tomorrow}}', dates.tomorrow).trimEnd() + '\n';
       assert.equal(await page.$eval('#report-source', node => node.textContent), expected);
       assert.doesNotMatch(await page.$eval('#report-source',node=>node.textContent),/\{\{/,'all report date placeholders are resolved');
+      if(['M03','M10','A03'].includes(q.code)) {
+        assert.match(raw,/## 発言メモ/);
+        assert.doesNotMatch(raw,/## (合意済み|未決事項|作業への影響)/,'conversation notes do not pre-sort the answer');
+        await page.screenshot({path:path.join(os.tmpdir(),`explanation-conversation-${q.code}.png`),fullPage:false});
+      }
       const layout = await page.evaluate(() => {
         const source = document.querySelector('#source-panel').getBoundingClientRect(), chat = document.querySelector('#chat-panel').getBoundingClientRect(), answer = document.querySelector('#answer-form').getBoundingClientRect();
         const options = [...document.querySelectorAll('.option')].map(node => node.getBoundingClientRect());
@@ -305,17 +332,10 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.$eval('#answer-form', node => node.hidden), true);
     assert.equal(await page.$eval('#sent-time', node => node.dateTime), timestamp);
     assert.equal(await page.$eval('#robot-details', node => node.open), true);
-    await page.click('#next-problem');await page.waitForFunction(()=>!openingActive); assert.equal(await page.$eval('#problem-select', node => node.value), '3');
-    await page.select('#level-filter','上級');
-    assert.equal(await page.$$eval('#problem-select option',nodes=>nodes.length),14);
-    await page.select('#theme-filter',data.problems.find(q=>q.code==='A06').theme);
-    assert.equal(await page.$$eval('#problem-select option',nodes=>nodes.length),3);
-    await page.select('#level-filter','初級');
-    assert.equal(await page.$$eval('#problem-select option',nodes=>nodes.length),2);
-    await page.select('#theme-filter','');await page.select('#level-filter','');
+    await page.click('#next-problem');await page.waitForFunction(()=>!openingActive);assert.equal(await page.evaluate(()=>current),3);
     for (const width of [320, 390]) {
       await page.setViewport({ width, height: 844, deviceScaleFactor: width === 390 ? 2 : 1 });
-      for (const i of [2,18,41]) {
+      for (const i of [4,7,11,13,16,23,30,41]) {
         const q = data.problems[i]; await go(i);
         if (await page.$eval('#answer-form', node => node.hidden)) { await finish(); await page.click('#retry'); }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

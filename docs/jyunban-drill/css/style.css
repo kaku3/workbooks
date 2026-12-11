@@ -52,17 +52,25 @@
 
 /* Career scene HUD */
 .career-section {
+  width: 100%;
+  max-width: 1060px;
   min-height: 300px;
   margin-top: 34px;
+  margin-inline: auto;
   padding: 0;
   overflow: hidden;
   border: 1px solid #3b4e49;
   border-radius: 16px;
-  background: linear-gradient(180deg, transparent calc(100% - 3px), rgba(13,28,29,.5) 100%), url('../assets/career/01.png') center 62%/cover no-repeat;
+  background: linear-gradient(180deg, transparent calc(100% - 3px), rgba(13,28,29,.5) 100%), url('../assets/career/01.png');
+  background-color: #fff7e6;
+  background-size: 100% 100%, auto 100%;
+  background-position: center, center top;
+  background-repeat: no-repeat;
   box-shadow: 0 10px 30px #18252022;
 }
 .career-card {
   display: flex;
+  aspect-ratio: 1060 / 384;
   min-height: 298px;
   flex-direction: column;
   justify-content: space-between;
@@ -94,7 +102,7 @@
 .career-progress-track { height: 7px; margin-top: 5px; overflow: hidden; border: 1px solid rgba(33,67,40,.65); border-radius: 999px; background: rgba(245,246,224,.55); box-shadow: inset 0 1px 2px #10241166; }
 .career-progress-track span { display: block; width: 0; height: 100%; border: 1px solid #d9ff9c; border-radius: inherit; background: linear-gradient(90deg,#159447 0%,#80d850 100%); box-shadow: 0 0 7px rgba(113,214,73,.9); transition: width .35s ease; }
 @media(max-width:600px) {
-  .career-section { min-height: 320px; margin-top: 27px; background-position: center 62%; }
+  .career-section { min-height: 320px; margin-top: 27px; }
   .career-card { min-height: 360px; padding: 12px 10px 10px; gap: 12px; }
   .career-hud-header { gap: 8px; }
   .career-score-stack { flex-basis: clamp(82px,23vw,98px); width: clamp(82px,23vw,98px); }
