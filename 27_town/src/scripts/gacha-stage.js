@@ -1,6 +1,7 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {createResources} from './resources.js';
 import {createCapsuleMachine,createCapsule} from './gacha-models.js';
+import {PRIZES,rarityOf} from './prize-catalog.js';
 
 const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 export function createGachaStage(host){
@@ -17,10 +18,12 @@ export function createGachaStage(host){
   const shadow=new T.Mesh(new T.CircleGeometry(.9,32),new T.MeshBasicMaterial({color:0x514c3c,transparent:true,opacity:.14,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.005,.1);shadow.scale.set(1,.7,1);scene.add(shadow);
   const capsule=createCapsule(T,resources,0xb96850,.26);scene.add(capsule.group);
+  capsule.top.children[0].material=capsule.top.children[0].material.clone();
   let model=null,modelScale=1,phase='ready',started=0,openingAt=0,visible=false,request=null,lastRender=0,resolvePlay=null;
   let drag=null,rotation=-.35,lastAnimation=0,isFirst=false,discoveryAt=0,previewId=null;
+  let rarity=rarityOf('N'),rank=0;
   const halo=new T.Mesh(new T.RingGeometry(.66,.7,40),new T.MeshBasicMaterial({color:0xe5b957,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));halo.visible=false;scene.add(halo);
-  const sparkles=Array.from({length:12},(_,i)=>{const mesh=new T.Mesh(new T.OctahedronGeometry(.035,0),new T.MeshBasicMaterial({color:i%2?0xfff3be:0xe7b954,transparent:true,opacity:0,depthWrite:false}));mesh.visible=false;scene.add(mesh);return mesh;});
+  const sparkles=Array.from({length:40},(_,i)=>{const mesh=new T.Mesh(new T.OctahedronGeometry(.035,0),new T.MeshBasicMaterial({color:i%2?0xfff3be:0xe7b954,transparent:true,opacity:0,depthWrite:false}));mesh.visible=false;scene.add(mesh);return mesh;});
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const caption=document.createElement('p');caption.className='gacha-scene-caption';caption.setAttribute('role','status');
   const openButton=document.createElement('button');openButton.type='button';openButton.className='gacha-open-capsule';openButton.textContent='カプセルを開ける';openButton.hidden=true;
@@ -33,9 +36,18 @@ export function createGachaStage(host){
   function fit(){const rect=host.getBoundingClientRect();if(rect.width<1||rect.height<1)return;renderer.setSize(rect.width,rect.height);camera.aspect=rect.width/rect.height;camera.updateProjectionMatrix();paint(performance.now());}
   const observer=new ResizeObserver(fit);observer.observe(host);
   function clearModel(){model?.removeFromParent();model=null;}
+  function setRarity(id){
+    rarity=rarityOf(PRIZES.find(prize=>prize.id===id)?.rarity);rank=['N','R','SR','SSR'].indexOf(rarity.id);
+    host.dataset.rarity=rarity.id;host.style.setProperty('--rarity-color',rarity.color);
+    halo.material.color.set(rarity.color);
+    sparkles.forEach((sparkle,index)=>sparkle.material.color.set(index%3===0?'#fff6dd':rarity.color));
+    capsule.top.children[0].material.color.set(rarity.color);
+    newBadge.textContent=`${rarity.id}${isFirst?' · はじめてのミニチュア！':' · ミニチュアを獲得！'}`;
+  }
   function reset(){
     finish();clearModel();capsule.group.visible=false;capsule.top.position.set(0,0,0);capsule.top.rotation.set(0,0,0);capsule.bottom.position.set(0,0,0);
     isFirst=false;previewId=null;newBadge.hidden=true;halo.visible=false;for(const sparkle of sparkles)sparkle.visible=false;lamp.intensity=3;machine.group.visible=true;
+    delete host.dataset.rarity;
     machine.group.rotation.set(0,0,0);machine.crank.rotation.z=0;machine.flap.rotation.x=0;
     openButton.hidden=true;skip.hidden=true;setPhase('ready','コインを入れて、ハンドルをひとまわし。');paint(performance.now());
   }
@@ -54,7 +66,7 @@ export function createGachaStage(host){
     capsule.top.position.set(-.55,-.06,.16);capsule.top.rotation.z=-2;capsule.bottom.position.y=-.05;
     machine.group.rotation.z=0;machine.crank.rotation.z=-Math.PI*2;machine.flap.rotation.x=0;
     model.visible=true;model.scale.setScalar(modelScale);model.position.y=.36;
-    halo.visible=false;for(const sparkle of sparkles)sparkle.visible=false;lamp.intensity=3;newBadge.hidden=!isFirst;
+    halo.visible=false;for(const sparkle of sparkles)sparkle.visible=false;lamp.intensity=3;newBadge.hidden=!(isFirst||rank>0);
     openButton.hidden=true;skip.hidden=true;setPhase('result',isFirst?'はじめてのミニチュアを手に入れた！':'これ、持ってるやつだ……。モデルを眺めてみよう。');
     const resolve=resolvePlay;resolvePlay=null;resolve();paint(performance.now());
   }
@@ -87,15 +99,15 @@ export function createGachaStage(host){
       capsule.top.position.set(-.55*p,Math.sin(p*Math.PI)*.7-.06*p,.16*p);capsule.top.rotation.z=-2*p;capsule.bottom.position.y=-.05*p;
       model.visible=true;model.scale.setScalar(Math.max(.001,modelScale*p));model.position.y=.23+.13*p;
       if(p>=1){
-        if(isFirst&&!reduced.matches){discoveryAt=now;newBadge.hidden=false;halo.visible=true;for(const sparkle of sparkles)sparkle.visible=true;setPhase('discovery','はじめてのミニチュア！');}
+        if((isFirst||rank>0)&&!reduced.matches){discoveryAt=now;newBadge.hidden=false;halo.visible=true;sparkles.forEach((sparkle,index)=>sparkle.visible=index<rarity.sparkles);setPhase('discovery',`${rarity.id}！${isFirst?' はじめてのミニチュア！':' ミニチュアを獲得！'}`);}
         else reveal();
       }
     }
     if(phase==='discovery'){
-      const p=Math.min(1,(now-discoveryAt)/1150),pulse=Math.sin(p*Math.PI);
-      halo.position.set(.3,.95,1.25);halo.scale.setScalar(.8+p*.9);halo.material.opacity=pulse*.7;
-      lamp.intensity=3+pulse*.8;model.scale.setScalar(modelScale*(1+pulse*.07));
-      sparkles.forEach((sparkle,index)=>{const a=index/12*Math.PI*2;sparkle.position.set(.3+Math.cos(a)*(.4+p*.7),.9+Math.sin(a)*(.4+p*.65),1.6);sparkle.material.opacity=pulse;sparkle.rotation.set(p*3,index,p*4);});
+      const p=Math.min(1,(now-discoveryAt)/rarity.duration),pulse=Math.sin(p*Math.PI);
+      halo.position.set(.3,.95,1.25);halo.scale.setScalar(.7+p*(.7+rank*.3));halo.material.opacity=pulse*(.3+rank*.2);
+      lamp.intensity=3+pulse*(.3+rank*.6);model.scale.setScalar(modelScale*(1+pulse*(.025+rank*.025)));
+      sparkles.forEach((sparkle,index)=>{const a=index/rarity.sparkles*Math.PI*2+p*rank*.4,radius=.3+p*(.45+rank*.22);sparkle.position.set(.3+Math.cos(a)*radius,.9+Math.sin(a)*radius*(index%2?.7:1),1.6+Math.sin(a*2)*rank*.08);sparkle.scale.setScalar(.6+rank*.3);sparkle.material.opacity=pulse;sparkle.rotation.set(p*3,index,p*4);});
       if(p>=1)reveal();
     }
     if(model?.visible&&!reduced.matches&&!drag&&['result','collection','discovery'].includes(phase))rotation+=dt*.85;
@@ -113,15 +125,15 @@ export function createGachaStage(host){
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();finish();setVisible(false);});
   reset();
   return {reset,setVisible,finish,
-    play(object,{first=false}={}){reset();installModel(object);isFirst=first;started=performance.now();setPhase('turning','がちゃ、がちゃ。少しかたいハンドル。');skip.hidden=false;
+    play(object,{first=false,id=null}={}){reset();installModel(object);isFirst=first;setRarity(id);started=performance.now();setPhase('turning','がちゃ、がちゃ。少しかたいハンドル。');skip.hidden=false;
       const promise=new Promise(resolve=>{resolvePlay=resolve;});if(reduced.matches)reveal();return promise;},
-    showResult(object,entry){reset();installModel(object);isFirst=!!entry.first;resolvePlay=()=>{};reveal();},
+    showResult(object,entry){reset();installModel(object);isFirst=!!entry.first;setRarity(entry.id);resolvePlay=()=>{};reveal();},
     preview(object,{id=null,name=''}={}){
       reset();machine.group.visible=false;previewId=id;
       if(object){installModel(object);model.position.set(0,.03,0);model.scale.setScalar(modelScale*1.2);model.visible=true;}
       setPhase('collection',object?`${name}。ドラッグでも向きを変えられます。`:'入手したモデルを選ぶと、ここで眺められます。');paint(performance.now());
     },
-    snapshot:()=>({phase,hasModel:!!model?.visible,crank:machine.crank.rotation.z,rotation,first:isFirst,previewId}),
-    dispose(){finish();setVisible(false);observer.disconnect();renderer.dispose();}
+    snapshot:()=>({phase,hasModel:!!model?.visible,crank:machine.crank.rotation.z,rotation,first:isFirst,previewId,rarity:rarity.id,sparkles:rarity.sparkles,discoveryDuration:rarity.duration}),
+    dispose(){finish();setVisible(false);observer.disconnect();capsule.top.children[0].material.dispose();renderer.dispose();}
   };
 }

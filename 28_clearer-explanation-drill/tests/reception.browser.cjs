@@ -4,8 +4,9 @@ const puppeteer = require('puppeteer');
 const root = path.resolve(__dirname, '../src');
 const data = JSON.parse(fs.readFileSync(path.join(root, 'data/reception.json'), 'utf8'));
 const server = http.createServer((req, res) => {
-  const file = path.resolve(root, '.' + (req.url === '/' ? '/index.html' : req.url));
-  if (!file.startsWith(root + path.sep)) return res.writeHead(403).end();
+  const town=req.url.startsWith('/town/'),fileRoot=town?path.resolve(__dirname,'../../docs/town'):root;
+  const file = path.resolve(fileRoot, '.' + (town?req.url.slice(5):(req.url === '/' ? '/index.html' : req.url)));
+  if (!file.startsWith(fileRoot + path.sep)) return res.writeHead(403).end();
   fs.readFile(file, (err, content) => {
     if (err) return res.writeHead(404).end();
     res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.png': 'image/png' })[path.extname(file)] || 'application/octet-stream'); res.end(content);

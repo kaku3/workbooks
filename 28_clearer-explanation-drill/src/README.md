@@ -1,5 +1,7 @@
 # もっと伝わる説明ドリル・試作
 
+5問・10問の業務完了時にtownの共通コイン処理を呼ぶ。正答率60%以上で1枚、満点で計2枚、教材ごとに1日最大2枚。結果の再表示・同日の再挑戦では重複せず、先に1枚を獲得した場合は満点で差額を加算する。途中終了には付与しない。業務記録はtownの進捗表示にも対応。検証は `node 28_clearer-explanation-drill/tests/town-coins.browser.cjs`。
+
 公開用ファイルは、リポジトリのルートから `node 28_clearer-explanation-drill/build.mjs` で `docs/clearer-explanation-drill` へコピーする。`--check` を付けるとソースとの一致を検証する。日報・人物画像・OGP画像を含み、以前の試作やREADMEはコピーしない。OGP画像は `assets/ogp.png`、生成記録は `../tools/ogp-prompt.md`。
 
 ## 現在の入口：資料から返信を考える42問

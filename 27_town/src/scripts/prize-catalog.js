@@ -1,4 +1,16 @@
 export const PRIZE_CATEGORIES=[{id:'all',name:'すべて'},{id:'vehicles',name:'のりもの'},{id:'people',name:'街のなかま'},{id:'objects',name:'街の風景'}];
+export const RARITIES=Object.freeze([
+  Object.freeze({id:'N',rate:.60,color:'#78877c',duration:650,sparkles:4}),
+  Object.freeze({id:'R',rate:.25,color:'#469aca',duration:1000,sparkles:12}),
+  Object.freeze({id:'SR',rate:.12,color:'#ab69d1',duration:1500,sparkles:24}),
+  Object.freeze({id:'SSR',rate:.03,color:'#e6b53b',duration:2100,sparkles:40})
+]);
+const rarityIds={
+  R:['blue-truck','green-truck','red-truck','taxi','delivery-van','green-bus','elder','vending-machine','dog','street-clock'],
+  SR:['yellow-bus','red-sports','blue-sports','sweet-potato','cat','book-cart'],
+  SSR:['guide','rooftop-sniper']
+};
+export const rarityOf=id=>RARITIES.find(rarity=>rarity.id===id)||RARITIES[0];
 // IDs are permanent save keys. New entries never rename the original five.
 export const PRIZES=Object.freeze([
   {id:'construction',name:'工事中の一角',category:'objects',model:'construction',description:'小さなコーンと柵。何ができるのでしょう。',place:'駅の右側',shop:0,position:6,z:-.6,icon:'🚧',added:true},
@@ -31,5 +43,18 @@ export const PRIZES=Object.freeze([
   {id:'park-lantern',name:'広場のランタン',category:'objects',model:'lantern',description:'やわらかな灯りをともす小さな街灯。',place:'広場の東側の小道脇',shop:4,position:52.8,z:-1.1,icon:'🏮',added:true},
   {id:'cafe-sign',name:'喫茶店の立て看板',category:'objects',model:'cafe-sign',description:'本日のおすすめは、コーヒーと頭の体操。',place:'喫茶店の左脇',shop:2,position:19.2,z:2.2,icon:'☕',added:true},
   {id:'book-cart',name:'古本のワゴン',category:'objects',model:'book-cart',description:'背表紙の色だけで、少しわくわくします。',place:'本屋の右奥',shop:7,position:89.2,z:-.9,icon:'📚',added:true}
-]);
+].map(prize=>Object.freeze({...prize,rarity:Object.keys(rarityIds).find(id=>rarityIds[id].includes(prize.id))||'N'})));
+// One uniform roll chooses a tier and an equally likely prize within that tier.
+export function selectPrize(roll=Math.random()) {
+  const value=Math.max(0,Math.min(1-Number.EPSILON,Number.isFinite(roll)?roll:0));
+  let start=0;
+  for(const rarity of RARITIES) {
+    const end=start+rarity.rate;
+    if(value<end||rarity===RARITIES.at(-1)) {
+      const pool=PRIZES.filter(prize=>prize.rarity===rarity.id);
+      return pool[Math.min(pool.length-1,Math.floor((value-start)/rarity.rate*pool.length))];
+    }
+    start=end;
+  }
+}
 export const VEHICLE_PRIZES=PRIZES.filter(prize=>prize.category==='vehicles'&&prize.added);

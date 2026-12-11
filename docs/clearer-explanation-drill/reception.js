@@ -1,4 +1,9 @@
 'use strict';
+const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+function rewardTownCoin(correct,count) {
+  const date=new Date();
+  return townCoinModule.then(module=>module?.rewardWorkbook('clearer-explanation-drill',{correct,count},date)).catch(()=>{/* A storage failure must not interrupt the drill. */});
+}
 const $ = id => document.getElementById(id);
 let data, problem, current = 0, states = [];
 let course = null;
@@ -160,6 +165,7 @@ function showCourseResult() {
   $('course-progress').hidden=true;
   const correct=course.filter(i=>states[i].chosen===data.problems[i].answer).length;
   DrillDashboard.record(courseId,course.length,correct);
+  rewardTownCoin(correct,course.length);
   $('result-heading').textContent='業務終了';
   const now=new Date();$('attendance-time').dateTime=now.toISOString();
   $('attendance-time').textContent=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(now);

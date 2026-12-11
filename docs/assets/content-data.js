@@ -45,6 +45,15 @@ window.workbooksContent = {
       "title": "じっくり",
       "items": [
         {
+          "title": "もっと伝わる説明ドリル",
+          "tag": "読解・報告",
+          "description": "日報や議事録、仕様書を読み、相手が知りたいことを捉えてチャットの返信を選ぶ。",
+          "href": "clearer-explanation-drill/",
+          "image": "clearer-explanation-drill/assets/ogp.png",
+          "imageAlt": "もっと伝わる説明ドリル。手元の資料を読み、相手に伝わるチャットの返信を選ぶ。",
+          "imageFit": "contain"
+        },
+        {
           "title": "視点ドリル",
           "tag": "読解・視点",
           "description": "文章の中にある「向き」や視点の違いを見つける。",

@@ -1,6 +1,6 @@
 // A single browser-owned record. Every writer uses the same origin-wide Web Lock.
 export const GACHA_KEY='workbooks-town:gacha-v1';
-import {PRIZES} from './prize-catalog.js';
+import {PRIZES,selectPrize} from './prize-catalog.js';
 import {THINKLAB_REWARDS} from './thinklab-rewards.js';
 export {THINKLAB_REWARDS} from './thinklab-rewards.js';
 export {PRIZES} from './prize-catalog.js';
@@ -8,6 +8,7 @@ export const REWARD_RULES={
   'design-layer-drill':'練習を完了し、正答率60%以上',
   'jyunban-drill':'練習を完了し、正答率60%以上',
   'organize-drill':'練習を完了し、正答率60%以上',
+  'clearer-explanation-drill':'5問・10問の業務を完了し、正答率60%以上',
   'shiten-drill':'「見分ける」の5問・10問練習を完了し、正答率60%以上',
   'think-lab-from-buggy-code':'全テスト成功で問題を初回クリア。初級1枚・中級2枚・上級3枚',
   'it-business-mail-typing':'メールを最後まで入力し、正確率60%以上',
@@ -97,10 +98,10 @@ export function changeGacha(state,action,date=new Date(),random=Math.random){
   }
   if(action.type==='draw'){
     if(next.coins<3)throw new Error('コインが足りません。');
-    const prize=next.history.length?PRIZES[Math.min(PRIZES.length-1,Math.max(0,Math.floor(random()*PRIZES.length)))]:PRIZES[0];
+    const prize=next.history.length?selectPrize(random()):PRIZES[0];
     const count=(next.owned[prize.id]||0)+1;
     next.coins-=3;next.owned[prize.id]=count;
-    result={id:prize.id,at:date.toISOString(),first:count===1,count};
+    result={id:prize.id,rarity:prize.rarity,at:date.toISOString(),first:count===1,count};
     next.history.unshift(result);
   }
   return {state:next,result};

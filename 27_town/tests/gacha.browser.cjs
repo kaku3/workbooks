@@ -29,8 +29,8 @@ async function run(){
   await page.setViewport({width:1440,height:900});await town();
   await page.waitForFunction(()=>!!window.workbooksTownDebug);
   const marked=await page.$$eval('.product .coin-reward-badge',nodes=>nodes.map(node=>node.parentElement.dataset.workbookId));
-  for(const id of ['design-layer-drill','jyunban-drill','organize-drill','shiten-drill','think-lab-from-buggy-code','it-business-mail-typing','design-block-drill','report-drill'])assert(marked.includes(id),`Missing coin badge: ${id}`);
-  assert.equal(new Set(marked).size,8);
+  for(const id of ['design-layer-drill','jyunban-drill','organize-drill','clearer-explanation-drill','shiten-drill','think-lab-from-buggy-code','it-business-mail-typing','design-block-drill','report-drill'])assert(marked.includes(id),`Missing coin badge: ${id}`);
+  assert.equal(new Set(marked).size,9);
   assert.equal(await page.$eval('.product[data-workbook-id="it-business-mail-typing"] .coin-reward-amount',node=>node.textContent),'+3〜6');
   assert.equal(await page.$eval('.product[data-workbook-id="think-lab-from-buggy-code"] .coin-reward-amount',node=>node.textContent),'+1〜3');
   assert.equal(await page.$eval('.product[data-workbook-id="report-drill"] .coin-reward-amount',node=>node.textContent),'+10');
@@ -47,9 +47,9 @@ async function run(){
   await openGacha();
   assert.match(await page.$eval('.gacha-workbook[data-workbook-id="shiten-drill"] .gacha-reward-status',node=>node.textContent),/本日1枚獲得・満点で/);
   assert.match(await page.$eval('.gacha-workbook[data-workbook-id="report-drill"] .gacha-reward-status',node=>node.textContent),/1\/3章受取済み・各10枚/);
-  assert.equal(await page.$$eval('.gacha-workbooks>.gacha-workbook-row',nodes=>nodes.length),8);
+  assert.equal(await page.$$eval('.gacha-workbooks>.gacha-workbook-row',nodes=>nodes.length),9);
   assert.equal(await page.$$eval('.gacha-workbook small',nodes=>nodes.length),0,'conditions are shown only in the help bubble');
-  assert.equal(await page.$$eval('.gacha-reward-help-button',nodes=>nodes.length),8);
+  assert.equal(await page.$$eval('.gacha-reward-help-button',nodes=>nodes.length),9);
   for(const size of [{width:1440,height:900},{width:1366,height:768},{width:1280,height:640}]){
     await page.setViewport(size);
     const geometry=await page.evaluate(()=>{
@@ -66,6 +66,9 @@ async function run(){
   await page.click('[popovertarget="gacha-reward-help-design-layer-drill"]');
   await page.waitForFunction(()=>document.querySelector('#gacha-reward-help-design-layer-drill').matches(':popover-open'));
   assert.match(await page.$eval('#gacha-reward-help-design-layer-drill',node=>node.textContent),/100%なら2枚/);
+  await page.keyboard.press('Escape');
+  await page.$eval('[popovertarget="gacha-reward-help-think-lab-from-buggy-code"]',node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await page.click('[popovertarget="gacha-reward-help-think-lab-from-buggy-code"]');
   await page.waitForFunction(()=>document.querySelector('#gacha-reward-help-think-lab-from-buggy-code').matches(':popover-open'));
   assert.equal(await page.$$eval('.gacha-reward-help:popover-open',nodes=>nodes.length),1);
@@ -73,6 +76,8 @@ async function run(){
   await page.keyboard.press('Escape');assert(await page.$eval('#gacha',node=>node.open));
   assert.equal(await page.$$eval('.gacha-reward-help:popover-open',nodes=>nodes.length),0);
   await page.setViewport({width:390,height:844});
+  await page.$eval('[popovertarget="gacha-reward-help-it-business-mail-typing"]',node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await page.click('[popovertarget="gacha-reward-help-it-business-mail-typing"]');
   await page.waitForFunction(()=>document.querySelector('#gacha-reward-help-it-business-mail-typing').matches(':popover-open'));
   const bubbleBounds=await page.$eval('#gacha-reward-help-it-business-mail-typing',node=>{const r=node.getBoundingClientRect();return {inside:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,text:node.textContent};});
@@ -143,7 +148,10 @@ async function run(){
   assert.equal((await state()).coins,2);
   await openGacha();await page.waitForSelector('.gacha-content>button');
   assert(await page.$eval('.gacha-content>button',b=>b.disabled));
-  assert.equal(await page.$$eval('.gacha-workbook',nodes=>nodes.length),8);
+  assert.equal(await page.$$eval('.gacha-workbook',nodes=>nodes.length),9);
+  await page.click('.gacha-rates summary');
+  assert.match(await page.$eval('.gacha-rates',node=>node.textContent),/60%/);
+  assert.match(await page.$eval('.gacha-rates',node=>node.textContent),/3%/);
   await closeDialogs();
   // Complete a session: 40% gives nothing; reaching 60% on replay gives one coin.
   await page.goto(base+'/docs/design-layer-drill/',{waitUntil:'domcontentloaded'});
@@ -172,6 +180,7 @@ async function run(){
   await page.waitForSelector('.gacha-stage[data-phase=discovery]');
   assert(await page.$eval('.gacha-new-badge',node=>!node.hidden));
   await page.waitForFunction(()=>document.querySelector('.gacha-stage').dataset.phase==='result');
+  assert.equal(await page.$eval('.gacha-content>.prize-rarity',node=>node.textContent),'N');
   assert(await page.evaluate(()=>window.workbooksTownDebug.state().gacha.scene.hasModel));
   const rotation=await page.evaluate(()=>window.workbooksTownDebug.state().gacha.scene.rotation);
   await page.waitForFunction(previous=>window.workbooksTownDebug.state().gacha.scene.rotation>previous+.15,{},rotation);
@@ -179,7 +188,9 @@ async function run(){
   assert(await page.$eval('.gacha-balance',node=>!!node.querySelector('svg')&&!!node.closest('.gacha-viewport')));
   await page.screenshot({path:path.join(require('os').tmpdir(),'town-gacha-model.png')});
   await page.waitForFunction(()=>window.workbooksTownDebug.state().gacha.construction);
-  await page.evaluate(()=>[...document.querySelectorAll('.gacha-content button')].find(button=>button.textContent==='見に行く').click());
+  assert.equal(await page.$$eval('.gacha-content button',buttons=>buttons.some(button=>['見に行く','走る姿を見る'].includes(button.textContent))),false);
+  await page.click('[data-tab="collection"]');
+  await page.evaluate(()=>[...document.querySelectorAll('.collection-selected button')].find(button=>button.textContent==='見に行く').click());
   await page.waitForFunction(()=>Math.abs(window.workbooksTownDebug.state().position-6)<.01);
   await openGacha();
   await page.click('[data-tab="collection"]');assert.equal(await page.$$eval('.gacha-card',cards=>cards.length),30);

@@ -176,7 +176,18 @@ function blocks(read) {
     note: '設計図の保存件数はクリア数ではありません。プレイ日時は保存されていません。'};
 }
 
+function explanation(read) {
+  const history=read.array('clearer-explanation-drill.sessions.v1').filter(record=>object(record)&&text(record.id)&&
+    storedDate(record.finishedAt)&&[5,10].includes(record.count)&&count(record.correct)!==null&&record.correct<=record.count);
+  const answered=history.reduce((total,record)=>total+record.count,0),correct=history.reduce((total,record)=>total+record.correct,0);
+  return {recorded:history.length>0,lastPlayed:latest(history.map(record=>record.finishedAt)),badge:`${history.length}回の業務記録`,
+    metrics:[metric('完了した業務',history.length,'回'),metric('履歴内の回答',answered,'問'),
+      metric('履歴内の正答率',answered?Math.round(correct/answered*100):null,'%')],
+    note:'回答数・正答率は教材に保存されている業務記録の範囲です。'};
+}
+
 const adapters = {
+  'clearer-explanation-drill': explanation,
   'design-layer-drill': read => sessions(read, 'design-layer-drill-history-v1','design-layer-drill-career-v1'),
   'jyunban-drill': read => sessions(read, 'junban-drill-history-v1','junban-drill-career-v1'),
   'organize-drill': read => sessions(read, 'organize-drill-history-v1','organize-drill-career-v1'),

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,REWARD_RULES,REWARD_CHAPTERS,REWARD_COINS,THINKLAB_REWARDS,dailyRewardCoins,workbookRewardInfo,workbookRewardedToday,initialGacha,changeGacha,readGacha,transactGacha,grantDebugCoins} from '../src/scripts/gacha-state.js';
+import {RARITIES} from '../src/scripts/prize-catalog.js';
 const first=new Date(2026,11,8,23,59),tomorrow=new Date(2026,11,9,0,1);
 const step=(state,type,date=first,extra={},random=()=>0)=>changeGacha(state,{type,...extra},date,random);
 function memory(){const map=new Map();return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value)};}
@@ -66,24 +67,24 @@ test('first day starts with two; return and reload do not grant login coins',()=
   assert.equal(draw.state.coins,0);assert.equal(draw.result.id,'construction');assert.equal(draw.result.first,true);
   assert.equal(draw.state.owned.construction,1);
 });
-test('five daily workbook rewards; deduplication, full-score upgrade and local midnight',()=>{
+test('daily workbook rewards; deduplication, full-score upgrade and local midnight',()=>{
   let state=initialGacha(first);
-  assert.equal(REWARD_WORKBOOKS.length,8);
+  assert.equal(REWARD_WORKBOOKS.length,9);
   for(const id of REWARD_WORKBOOKS.filter(id=>!REWARD_CHAPTERS[id]&&id!=='think-lab-from-buggy-code')){
     assert(REWARD_RULES[id]);
     state=step(state,'reward',first,{id,correct:119,count:200}).state;
     for(let i=0;i<2;i++)state=step(state,'reward',first,{id,correct:3,count:5}).state;
   }
-  assert.equal(state.coins,9);
-  state=step(state,'reward',tomorrow,{id:'organize-drill',correct:3,count:5}).state;
   assert.equal(state.coins,10);
-  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,11);
-  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,11);
+  state=step(state,'reward',tomorrow,{id:'organize-drill',correct:3,count:5}).state;
+  assert.equal(state.coins,11);
+  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,12);
+  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,12);
   state=step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:3,count:5}).state;
-  assert.equal(state.coins,14);
+  assert.equal(state.coins,15);
   state=step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:5,count:5}).state;
-  assert.equal(state.coins,17);
-  assert.equal(step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:5,count:5}).state.coins,17);
+  assert.equal(state.coins,18);
+  assert.equal(step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:5,count:5}).state.coins,18);
 });
 
 test('100 percent doubles daily rewards; lower scores, replay and legacy saves cannot overpay',()=>{
@@ -168,12 +169,17 @@ test('carryover, login line once per day, no unviewed line carried forward',()=>
   assert.equal(step(state,'open',later).result.bonus,false);
   state.coins=101;assert.equal(step(state,'open',tomorrow).result.bonus,true);
 });
-test('duplicates, equal intervals, completion and continuing after completion',()=>{
+test('duplicates, weighted tiers, completion and continuing after completion',()=>{
   let state=initialGacha(first);state.coins=(PRIZES.length+5)*3;
   state=step(state,'draw').state;
   const duplicate=step(state,'draw');assert.equal(duplicate.result.first,false);assert.equal(duplicate.state.owned.construction,2);
   state=duplicate.state;
-  for(let index=0;index<PRIZES.length;index++)state=step(state,'draw',first,{},()=> (index+.5)/PRIZES.length).state;
+  let start=0;
+  for(const tier of RARITIES){
+    const pool=PRIZES.filter(prize=>prize.rarity===tier.id);
+    for(let index=0;index<pool.length;index++)state=step(state,'draw',first,{},()=>start+tier.rate*(index+.5)/pool.length).state;
+    start+=tier.rate;
+  }
   assert.equal(Object.keys(state.owned).length,PRIZES.length);
   assert.equal(step(state,'draw').state.history.length,PRIZES.length+3);
 });
