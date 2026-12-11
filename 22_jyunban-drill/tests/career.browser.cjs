@@ -10,12 +10,19 @@ const {createServer}=require('../../27_town/tools/serve.cjs');
    localStorage.setItem('junban-drill-career-v1',JSON.stringify({version:1,points:98,correctCount:49,milestones:[],processedEvents:[],dailyCompletedDates:[],hasPlayed:true}));
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/workbooks/jyunban-drill/`,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.querySelector('#menuOpen').onclick);
-  for(const width of [320,360,390,400,480,600,768,1280]){
+  for(const width of [320,360,390,400,480,600,768,1280,1600,1920,2560]){
    await page.setViewport({width,height:900});await page.$eval('.career-section',node=>node.scrollIntoView({block:'center',behavior:'instant'}));
    const dimensions=await page.evaluate(()=>({viewport:innerWidth,page:document.documentElement.scrollWidth,points:document.querySelector('.career-score-stack').getBoundingClientRect().width,overflow:[...document.querySelectorAll('body *')].map(node=>({tag:node.tagName,cls:node.className,right:node.getBoundingClientRect().right+scrollX,width:node.getBoundingClientRect().width})).filter(item=>item.width>1&&item.right>innerWidth+1).slice(0,12)}));
    if(process.argv.includes('--inspect'))console.log(width,JSON.stringify(dimensions));
    else{assert.equal(dimensions.page<=width+1,true,JSON.stringify({width,...dimensions}));if(width<=600)assert(dimensions.points<=100);assert.equal(await page.$eval('.career-story',node=>parseFloat(getComputedStyle(node).fontSize)>=14),true);assert.equal(await page.$eval('.career-room',node=>parseFloat(getComputedStyle(node).fontSize)>=12),true);}
-   if([390,400,1280].includes(width))await page.screenshot({path:path.join(os.tmpdir(),`junban-career-${width}.png`)});
+   assert.equal(await page.$eval('.career-section',node=>{
+    const style=getComputedStyle(node),sizes=style.backgroundSize.split(',').map(s=>s.trim()),positions=style.backgroundPosition.split(',').map(s=>s.trim());
+    return sizes[1]==='auto 100%' && positions[1]==='50% 0%';
+   }),true,`career artwork keeps its full height at ${width}px`);
+   if(width>=1280)assert.equal(await page.$eval('.career-section',node=>{
+    const box=node.getBoundingClientRect();return box.width<=1060 && Math.abs(box.left-(innerWidth-box.width)/2)<2 && Math.abs(node.clientWidth/node.clientHeight-1060/384)<.02;
+   }),true,'wide career card is centered and matches the artwork width and aspect ratio');
+   if([390,400,1280,1600,2560].includes(width))await page.screenshot({path:path.join(os.tmpdir(),`junban-career-${width}.png`)});
   }
   await page.setViewport({width:320,height:900});
   await page.evaluate(()=>{document.querySelector('#career-points').textContent='1000000000 pt';document.querySelector('#career-story').textContent='CareerStoryWithoutSpaces'.repeat(20);});
@@ -31,6 +38,6 @@ const {createServer}=require('../../27_town/tools/serve.cjs');
    const result=await page.evaluate(()=>({viewport:innerWidth,page:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].map(node=>({tag:node.tagName,cls:node.className,right:node.getBoundingClientRect().right+scrollX,width:node.getBoundingClientRect().width})).filter(item=>item.width>1&&item.right>innerWidth+1).slice(0,12)}));
    if(process.argv.includes('--inspect'))console.log('result',width,JSON.stringify(result));else assert(result.page<=width+1,JSON.stringify(result));
   }
-  if(!process.argv.includes('--inspect'))console.log('PASS: career points, readable message and no horizontal overflow at 320/360/390/400/480/600/768/1280px.');
+  if(!process.argv.includes('--inspect'))console.log('PASS: full-height career artwork, readable message and no horizontal overflow from 320px through 2560px.');
  }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});
