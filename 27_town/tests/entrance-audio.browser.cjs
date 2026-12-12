@@ -23,6 +23,7 @@ let browser;
  try{
  browser=await puppeteer.launch({executablePath:process.env.TOWN_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,pipe:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(String(error)));
+ await page.evaluateOnNewDocument(()=>{if(!localStorage.getItem('workbooks-town:sound-v1'))localStorage.setItem('workbooks-town:sound-v1',JSON.stringify({enabled:false,bgm:.2,se:.4,ambient:.15}));});
  await page.setViewport({width:1440,height:900});
  await page.goto(`http://127.0.0.1:${server.address().port}/27_town/src/index.html?debug=1&at=2026-12-13T12:00`,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.workbooksTownDebug&&!document.body.classList.contains('town-loading'));

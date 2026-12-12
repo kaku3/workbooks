@@ -72,13 +72,15 @@ shops.forEach((shop,index)=>{
   const button=document.createElement('button');button.type='button';
   const lines=mapLabels[shop.en]||[shop.name];
   for(const text of lines){const line=document.createElement('span');line.className='map-label-line';line.textContent=text;line.setAttribute('aria-hidden','true');button.append(line);}
-  if(shop.en==='STATION'){const label=document.createElement('small');label.className='map-gacha-label';label.textContent='ガチャ';label.setAttribute('aria-hidden','true');button.append(label);}
   button.title=shop.name;
   button.style.setProperty('--label-length',Math.max(...lines.map(line=>line.length)));
   button.style.setProperty('--block-width',([9.5,8,6.8,8.2,10.6,9.6,7.8,7][index]*7)+'px');
-  button.dataset.destination=shop.en;button.setAttribute('aria-label',shop.en==='STATION'?`${shop.name}（ガチャ）`:shop.name);
+  button.dataset.destination=shop.en;button.setAttribute('aria-label',shop.name);
   button.onclick=()=>{goTo(index);mapToggle.setAttribute('aria-expanded','false');nav.classList.remove('map-open');};nav.append(button);
 });
+const mapGacha=document.createElement('button');mapGacha.type='button';mapGacha.id='map-gacha';mapGacha.className='map-gacha';mapGacha.textContent='ガチャ';
+mapGacha.setAttribute('aria-label','ガチャを開く');mapGacha.setAttribute('aria-haspopup','dialog');mapGacha.setAttribute('aria-controls','gacha');
+mapGacha.onclick=()=>{mapToggle.setAttribute('aria-expanded','false');nav.classList.remove('map-open');api.openGacha?.();};nav.append(mapGacha);
 const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';document.body.append(fixedPlate);const ribbon=document.createElement('div');ribbon.className='ribbon';fixedPlate.append(ribbon);const panels=shops.map((s,i)=>{
   const panel=document.createElement('div');panel.dataset.shop=s.en;
   panel.className='plate ribbon-panel'+(s.items.length===3?' has-three-items':s.items.length===2?' has-two-items':'');
@@ -138,7 +140,7 @@ function filterCatalog(){
 }
 search.addEventListener('input',()=>{filterCatalog();catalogItems.scrollTop=Math.max(0,document.querySelector('.catalog-all').offsetTop-20);});
 filterCatalog();
-document.querySelector('#all').onclick=openCatalog;catalogClose.onclick=()=>catalog.close();return {fixedPlate,measureRibbon,moveRibbon,openParkBoard,openCatalog,
+document.querySelector('#all').onclick=openCatalog;catalogClose.onclick=()=>catalog.close();const api={fixedPlate,measureRibbon,moveRibbon,openParkBoard,openCatalog,
  refreshCoinRewards(state){
   const date=new Date();
   document.querySelectorAll('.product .coin-reward-badge').forEach(badge=>{
@@ -174,10 +176,11 @@ document.querySelector('#all').onclick=openCatalog;catalogClose.onclick=()=>cata
   const category=Math.round(position/12);
   if(category===lastCategory)return;
   lastCategory=category;
-  document.querySelectorAll('#nav button').forEach((button,index)=>{
+  document.querySelectorAll('#nav [data-destination]').forEach((button,index)=>{
    const current=index===category;
    button.classList.toggle('active',current);
    if(current)button.setAttribute('aria-current','location');else button.removeAttribute('aria-current');
   });
  }};
+return api;
 }

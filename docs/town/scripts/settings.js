@@ -12,7 +12,7 @@ export function createSettings() {
   function render(){quality.setAttribute('aria-checked',String(enabled));quality.setAttribute('aria-pressed',String(enabled));quality.textContent=`省電力：${enabled?'オン':'オフ'}`;}
   render();
   const sound=document.createElement('fieldset');sound.className='sound-settings';
-  sound.innerHTML='<legend>サウンド</legend><button type="button" id="sound-enabled" role="switch" aria-checked="false">サウンド：オフ</button><p class="sound-hint">初期設定はオフです。オンにすると、操作後に街のBGMと効果音が流れます。</p>';
+  sound.innerHTML='<legend>サウンド</legend><button type="button" id="sound-enabled" role="switch" aria-checked="true">サウンド：オン</button><p class="sound-hint">街のBGMと効果音を再生します。</p>';
   const toggle=sound.querySelector('button');
   const sliders=[];
   for(const [key,title] of [['bgm','BGM音量'],['se','効果音音量'],['ambient','環境音音量']]){
@@ -21,7 +21,7 @@ export function createSettings() {
     input.oninput=()=>audioManager.updateSettings({[key]:Number(input.value)/100});input.onchange=()=>audioManager.effect('ui_click');
     label.append(text,value,input);sound.append(label);sliders.push({key,input,value});
   }
-  const test=document.createElement('button');test.type='button';test.id='sound-test';test.className='sound-test';
+  const test=document.createElement('button');test.type='button';test.id='sound-test';test.className='sound-test';test.textContent='テスト';
   const result=document.createElement('p');result.id='sound-test-result';result.className='sound-hint';result.setAttribute('role','status');
   sound.append(test,result);
   test.onclick=async()=>{
@@ -30,7 +30,7 @@ export function createSettings() {
     const played=await audioManager.effect('coin_get',{retry:true});test.disabled=false;
     result.textContent=played?'確認音を再生しました。聞こえない場合は、端末の音量やタブのミュートをご確認ください。':'確認音を再生できませんでした。通信状態を確認して、もう一度お試しください。';
   };
-  function soundRender(){const state=audioManager.read();toggle.setAttribute('aria-checked',String(state.enabled));toggle.textContent=`サウンド：${state.enabled?'オン':'オフ'}`;test.textContent=state.enabled?'音を試す':'音をオンにして試す';for(const {key,input,value} of sliders){input.value=String(Math.round(state[key]*100));value.value=input.value+'%';}}
+  function soundRender(){const state=audioManager.read();toggle.setAttribute('aria-checked',String(state.enabled));toggle.textContent=`サウンド：${state.enabled?'オン':'オフ'}`;for(const {key,input,value} of sliders){input.value=String(Math.round(state[key]*100));value.value=input.value+'%';}}
   toggle.onclick=()=>{audioManager.updateSettings({enabled:!audioManager.read().enabled});audioManager.effect('ui_click');};
   audioManager.subscribe(soundRender);soundRender();dialog.querySelector('#quality').after(sound);
   quality.onclick=()=>{

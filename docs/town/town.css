@@ -302,8 +302,7 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #town-hud>#nav button:focus-visible{outline:3px solid #ffe18c;outline-offset:3px}
 .map-label-line{display:block;white-space:nowrap}
 #town-hud>#nav button:nth-child(1){grid-area:5 / 1;min-height:48px;border-left:5px solid #587b8980}
-#town-hud>#nav button[data-destination="STATION"]{position:relative;padding-bottom:15px}
-.map-gacha-label{position:absolute;right:4px;bottom:3px;font-size:9px;font-weight:500;line-height:1.3;white-space:nowrap}
+#town-hud>#nav button.map-gacha{grid-area:5 / 2;align-self:end;justify-self:start;width:max-content;min-width:44px;min-height:28px;padding:4px 8px;font-size:9px;font-weight:500;line-height:1.3;white-space:nowrap}
 #town-hud>#nav button:nth-child(2){grid-area:4 / 1}
 #town-hud>#nav button:nth-child(3){grid-area:3 / 1}
 #town-hud>#nav button:nth-child(4){grid-area:2 / 1}

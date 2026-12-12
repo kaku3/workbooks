@@ -1,7 +1,7 @@
 const source=(name,extension)=>({sources:[extension,...(extension==='ogg'?['mp3']:[])].map(ext=>new URL(`../../assets/sounds/${name}.${ext}`,import.meta.url).href),gain:1});
 export const AUDIO_KEY='workbooks-town:sound-v1';
 export const AUDIO_CONFIG={
-  defaults:{enabled:false,bgm:.2,se:.4,ambient:.15},
+  defaults:{enabled:true,bgm:.2,se:.4,ambient:.15},
   // Prototype music is about -30 dB RMS; compensate before applying the user's volume.
   bgm:Object.fromEntries(['morning','day','evening','night','midnight','gacha'].map(name=>[name,{...source(name,'ogg'),gain:4}])),
   periods:{morning:'morning',day:'day',evening:'evening',night:'night',deep:'midnight'},

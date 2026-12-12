@@ -136,7 +136,7 @@ async function run(){
     return results;
   });
   for(const scenario of appearance){assert.equal(scenario.max,6);assert(scenario.normalBus);assert(!scenario.popped);for(const id of ['yellow-bus','blue-truck','red-sports'])assert(scenario.seen[id]>=0&&scenario.seen[id]<25,JSON.stringify(scenario));}
-  const blocks=await page.$$eval('#nav button',nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y};}));
+  const blocks=await page.$$eval('#nav [data-destination]',nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y};}));
   assert(blocks.slice(4).every(block=>block.y===blocks[4].y));
   assert(blocks.slice(0,4).every(block=>block.x===blocks[4].x));
   assert(blocks[0].y>blocks[1].y&&blocks[1].y>blocks[2].y&&blocks[2].y>blocks[3].y&&blocks[3].y>blocks[4].y);

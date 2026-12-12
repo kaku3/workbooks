@@ -84,7 +84,7 @@ async function run() {
       measurements.push({width: viewport.width, height: viewport.height,
         ...await page.evaluate(() => ({...window.workbooksTownDebug.metrics,period:window.workbooksTownDebug.state().lighting.id}))});
       await page.screenshot({path: path.join(require('os').tmpdir(), `workbooks-phase2-station-${viewport.width}.png`)});
-      assert.equal(await page.$$eval('#nav button', buttons => buttons.length), 8);
+      assert.equal(await page.$$eval('#nav [data-destination]', buttons => buttons.length), 8);
       assert.equal(await page.$$eval('[data-shop="STATION"] .product', products => products.length), 0);
       assert.equal(await page.$$eval('[data-shop="WORKSHOP"] .product', products => products.length), 3);
       assert.equal(await page.$eval('#fixedPlate', board => getComputedStyle(board).opacity), '0');
@@ -127,7 +127,7 @@ async function run() {
 
       // Long-distance travel leaves the guide independent of the camera.
       await clickFacility('#nav button:nth-child(2)');await settle(12);
-      await clickFacility('#nav button:last-child');
+      await clickFacility('#nav [data-destination="BOOKS"]');
       await page.waitForFunction(() => window.workbooksTownDebug.state().position > 65);
       const travel = await page.evaluate(() => window.workbooksTownDebug.state());
       assert(travel.guide.x < travel.position - 10);
