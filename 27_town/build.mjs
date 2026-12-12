@@ -7,7 +7,7 @@ const project=path.dirname(fileURLToPath(import.meta.url));
 const source=path.join(project,'src');
 const output=path.resolve(project,'../docs/town');
 const check=process.argv.includes('--check');
-const excluded=new Set(['data/README.md','scripts/diagnostics.js','scripts/dev.css']);
+const excluded=new Set(['data/README.md','scripts/diagnostics.js','scripts/dev.css','scripts/audio/audio-debug.js']);
 
 async function files(root,prefix='') {
   const result=[];
@@ -36,9 +36,9 @@ function production(text,name) {
 
 // Explicit publication types keep notes, tests and helper scripts out of Pages.
 const names=(await files(source)).filter(name=>!excluded.has(name)&&
-  (['index.html','town.css','manifest.webmanifest','sw.js','assets/ogp.png'].includes(name)||/^icons\/[^/]+\.(svg|png)$/.test(name)||/^data\/[^/]+\.json$/.test(name)||/^scripts\/.*\.js$/.test(name)));
+  (['index.html','town.css','manifest.webmanifest','sw.js','assets/ogp.png','assets/sounds/CREDITS.md'].includes(name)||/^icons\/[^/]+\.(svg|png)$/.test(name)||/^data\/[^/]+\.json$/.test(name)||/^scripts\/.*\.js$/.test(name)||/^assets\/sounds\/.*\.(ogg|wav|mp3|m4a)$/.test(name)));
 const expected=new Map();
-for(const name of names)expected.set(name,name.endsWith('.png')?await readFile(path.join(source,name)):production(await readFile(path.join(source,name),'utf8'),name));
+for(const name of names)expected.set(name,/\.(png|ogg|wav|mp3|m4a)$/.test(name)?await readFile(path.join(source,name)):production(await readFile(path.join(source,name),'utf8'),name));
 // Older cached data modules expect this global before the module graph runs.
 // Keep this publication-only path out of the direct Live Server layout.
 expected.set('index.html',expected.get('index.html').replace('<script type="module" src="scripts/main.js"></script>',
@@ -47,7 +47,7 @@ const hash=createHash('sha256');
 for(const [name,contents] of expected)hash.update(name).update(contents);
 hash.update(await readFile(path.resolve(output,'../assets/content-data.js')));
 // Fetch the reading guide only when its book opens; cache it on first use.
-const onDemand=new Set(['assets/ogp.png','data/qiita-education.json','scripts/qiita-reader.js','scripts/qiita-search.js','scripts/article-reader.js','scripts/note-reader.js',...names.filter(name=>/^data\/note-.*\.json$/.test(name))]);
+const onDemand=new Set(['assets/ogp.png','data/qiita-education.json','scripts/qiita-reader.js','scripts/qiita-search.js','scripts/article-reader.js','scripts/note-reader.js',...names.filter(name=>name.startsWith('assets/sounds/')),...names.filter(name=>/^data\/note-.*\.json$/.test(name))]);
 expected.set('sw.js',expected.get('sw.js').replace("const VERSION='development';",`const VERSION='${hash.digest('hex').slice(0,16)}';`)
   .replace(/const ASSETS=\[[^;]+;/,`const ASSETS=${JSON.stringify(['./',...names.filter(name=>name!=='sw.js'&&!onDemand.has(name)).map(name=>'./'+name),'../assets/content-data.js'])};`));
 const existing=await files(output);

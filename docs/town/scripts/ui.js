@@ -72,10 +72,11 @@ shops.forEach((shop,index)=>{
   const button=document.createElement('button');button.type='button';
   const lines=mapLabels[shop.en]||[shop.name];
   for(const text of lines){const line=document.createElement('span');line.className='map-label-line';line.textContent=text;line.setAttribute('aria-hidden','true');button.append(line);}
+  if(shop.en==='STATION'){const label=document.createElement('small');label.className='map-gacha-label';label.textContent='ガチャ';label.setAttribute('aria-hidden','true');button.append(label);}
   button.title=shop.name;
   button.style.setProperty('--label-length',Math.max(...lines.map(line=>line.length)));
   button.style.setProperty('--block-width',([9.5,8,6.8,8.2,10.6,9.6,7.8,7][index]*7)+'px');
-  button.dataset.destination=shop.en;button.setAttribute('aria-label',shop.name);
+  button.dataset.destination=shop.en;button.setAttribute('aria-label',shop.en==='STATION'?`${shop.name}（ガチャ）`:shop.name);
   button.onclick=()=>{goTo(index);mapToggle.setAttribute('aria-expanded','false');nav.classList.remove('map-open');};nav.append(button);
 });
 const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';document.body.append(fixedPlate);const ribbon=document.createElement('div');ribbon.className='ribbon';fixedPlate.append(ribbon);const panels=shops.map((s,i)=>{

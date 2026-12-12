@@ -14,20 +14,20 @@ test('shared content paths work with direct Live Server sources and hosted town 
     ['http://localhost:5500/docs/town/scripts/data.js','http://localhost:5500/docs/']
   ])assert.equal(contentBaseFor(moduleURL).href,expected);
 });
-test('first arrival, local midnight, one automatic board per day, and returned workbooks',()=>{
+test('first arrival stays in the street; every ordinary revisit opens gacha, while workbook returns restore',()=>{
   const storage=store();
-  assert.deepEqual(beginVisit(storage,date(6)),{first:true,autoCatalog:false,today:'2026-12-06'});
-  assert.equal(beginVisit(storage,date(6,23)).autoCatalog,false);
-  assert.equal(beginVisit(storage,date(7,0)).autoCatalog,true);
-  assert.equal(beginVisit(storage,date(7)).autoCatalog,false);
-  assert.equal(beginVisit(storage,date(8),true).autoCatalog,false);
-  assert.equal(beginVisit(storage,date(8)).autoCatalog,false);
+  assert.deepEqual(beginVisit(storage,date(6)),{first:true,autoGacha:false,today:'2026-12-06'});
+  assert.equal(beginVisit(storage,date(6,23)).autoGacha,true);
+  assert.equal(beginVisit(storage,date(7,0)).autoGacha,true);
+  assert.equal(beginVisit(storage,date(7)).autoGacha,true);
+  assert.equal(beginVisit(storage,date(8),true).autoGacha,false);
+  assert.equal(beginVisit(storage,date(8)).autoGacha,true);
   assert.equal(JSON.parse(storage.getItem(DAILY_KEY)).day,'2026-12-08');
 });
 test('existing visit timestamps migrate without relying on 3D or mutating speech history',()=>{
   const storage=store(),legacy=JSON.stringify({version:1,lastVisit:date(6).toISOString()});
   storage.setItem('workbooks-town:visit-v1',legacy);
-  assert.equal(beginVisit(storage,date(7)).autoCatalog,true);
+  assert.equal(beginVisit(storage,date(7)).autoGacha,true);
   assert.equal(storage.getItem('workbooks-town:visit-v1'),legacy);
   assert.doesNotThrow(()=>beginVisit({getItem(){throw Error('denied');},setItem(){throw Error('denied');}},date(7)));
 });

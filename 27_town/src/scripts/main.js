@@ -1,3 +1,4 @@
+import {audioManager} from './audio/audio-manager.js';
 import {createGacha} from './gacha-ui.js';
 import {content, contentURL, shops} from './data.js';
 import {createUI} from './ui.js';
@@ -26,12 +27,14 @@ if(new URL('../',import.meta.url).pathname.endsWith('/27_town/src/')&&new URLSea
 // @development-end
 const knownIds=shops.flatMap(shop=>shop.items.filter(item=>item.kind!=='book').map(item=>workbookId(item.href)));
 const explicitReturn=new URL(location.href).searchParams.has('from');
-const source=returningWorkbook(),returnIndex=returningShop(shops,source);
-const back=performance.getEntriesByType('navigation')[0]?.type==='back_forward';
+const navigationType=performance.getEntriesByType('navigation')[0]?.type;
+const source=returningWorkbook(),returnIndex=!explicitReturn&&navigationType==='reload'?-1:returningShop(shops,source);
+const back=navigationType==='back_forward';
 const departure=takeDeparture(session,explicitReturn?(source||'unknown'):returnIndex>=0?source:null,back,knownIds,shops.length);
-const visit=beginVisit(local,new Date(),!!departure||returnIndex>=0);
+const returning=!!departure||returnIndex>=0||back;
+const visit=beginVisit(local,new Date(),returning);
 const previousView=readView(session,VIEW_KEY,knownIds,shops.length);
-const restored=departure||(!explicitReturn&&returnIndex<0&&!visit.autoCatalog&&previousView?.day===visit.today?previousView:null);
+const restored=departure||(!explicitReturn&&returnIndex<0&&back&&previousView?.day===visit.today?previousView:null);
 let engine=null,leavingView=null;
 const ui = createUI(content, contentURL, shops, index => navigate(index), () => prepareParkBoard(), (index,open) => enter(index,open));
 ui.update(restored?.position??(returnIndex>=0?shops[returnIndex].x:0), false);
@@ -39,7 +42,7 @@ const gacha=createGacha(ui,shops,(index,position)=>engine&&Number.isFinite(posit
 ui.openGacha=gacha.open;
 const progress=createProgressPortal(content, contentURL);
 if(restored)ui.restore(restored);
-else if(visit.autoCatalog)ui.openCatalog();
+// Ordinary entries play the station arrival before opening the revisit's gacha.
 function snapshot(id=null){return {...ui.snapshot(id),position:engine?.getPosition()??ui.snapshot().position,day:visit.today};}
 // Leave modified clicks, downloads and links to other tabs to the browser.
 function openWorkbook(event){
@@ -55,7 +58,7 @@ function openWorkbook(event){
   const href=link.href,id=link.dataset.workbookId,state=snapshot(id);
   const open=()=>{
     leavingView=state;saveDeparture(session,state,id,knownIds,shops.length);
-    rememberOpen(local,knownIds,id);location.assign(href);
+    rememberOpen(local,knownIds,id);audioManager.pause();location.assign(href);
   };
   // The board is a direct entrance, even while the 3D engine is still loading.
   if(state.catalogOpen||state.screen==='catalog')open();else enter(index,open);
@@ -71,13 +74,24 @@ addEventListener('pageshow',event=>{
   if(state){engine?.restorePosition(state.position);ui.update(state.position,false);ui.restore(state);}
 });
 const time = createTownTime();
+audioManager.setMusicReady(returning||matchMedia('(prefers-reduced-motion: reduce)').matches);
+audioManager.setPeriod(time.read().lighting.id);
+time.subscribe(({lighting})=>audioManager.setPeriod(lighting.id));
+// @development-start
+if(new URLSearchParams(location.search).get('debug')==='1')import('./audio/audio-debug.js').then(({createAudioDebug})=>createAudioDebug());
+// @development-end
+const soundScreens=()=>audioManager.setScreen(document.querySelector('#gacha[open]')?'gacha':document.querySelector('#bookshop[open],#book[open]')?'shop':'street');
+new MutationObserver(soundScreens).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+soundScreens();
+let shopOpen=!!document.querySelector('#bookshop[open],#book[open]');
+new MutationObserver(()=>{const next=!!document.querySelector('#bookshop[open],#book[open]');if(next!==shopOpen){if(!next||!engine?.takeShopEntranceSound())audioManager.effect(next?'shop_enter':'shop_exit');shopOpen=next;}}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 const calendar = createCalendarPortal(time, content, contentURL);
 prepareParkBoard = calendar.prepareOpen;
 const status = document.querySelector('#town-status');
 try {
   const {startTown} = await import('./engine.js');
   const arrival=departure?.screen==='street'?returningShop(shops,departure.id):restored?-1:returnIndex;
-  engine = startTown(shops, ui, time, calendar.service, arrival, restored?.position??null, gacha);
+  engine = startTown(shops, ui, time, calendar.service, arrival, restored?.position??null, gacha,!returning);
   gacha.setPresentation({approach:engine.approachGacha,leave:engine.leaveGacha,model:engine.getGachaModel,visitVehicle:engine.visitVehicle});
   navigate = engine.goTo;
   enter = engine.enter;
@@ -92,4 +106,7 @@ try {
   console.error('WORKBOOKS TOWN:', error);
 } finally {
   document.body.classList.remove('town-loading');
+  if(!engine)audioManager.setMusicReady(true);
+  const completion=engine?.beginArrival()??Promise.resolve('unavailable');
+  completion.then(reason=>{if(visit.autoGacha&&['complete','reduced','unavailable'].includes(reason)&&!document.querySelector('dialog[open]'))gacha.open();});
 }

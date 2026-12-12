@@ -1,3 +1,4 @@
+import {audioManager} from './audio/audio-manager.js';
 import {PRIZE_CATEGORIES,RARITIES} from './prize-catalog.js';
 import {prizeIcon} from './prize-icons.js';
 import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,localDay,workbookRewardInfo,readGacha,transactGacha} from './gacha-state.js';
@@ -146,9 +147,10 @@ export function createGacha(ui,shops,goTo,contentURL){
         try{
           const view=await ensureStage();
           const value=await transactGacha({type:'draw'});accept(value.state);line.textContent='';
+          if(drawSession===session&&dialog.open)audioManager.effect('coin_insert');
           if(drawSession!==session||!dialog.open)return;
           if(view){try{await view.play(presentation.model(value.result.id),value.result);}catch{view.finish();stageHost.hidden=true;layout.classList.add('without-stage');}}
-          if(drawSession===session)result=value.result;
+          if(drawSession===session&&dialog.open){result=value.result;if(!view)audioManager.effect(value.result.rarity==='N'?'item_get':'rare_get');}
         }
         catch(e){report(e);try{const latest=readGacha(localStorage);if(latest)accept(latest);}catch{/* Keep the last confirmed balance. */}}
         finally{busy=false;render();}
@@ -196,10 +198,10 @@ export function createGacha(ui,shops,goTo,contentURL){
     }catch(e){if(!dialog.open)dialog.showModal();report(e);}finally{opening=false;render();}
   }
   coin.onclick=open;dialog.querySelector('.gacha-head button').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{session++;stage?.finish();stage?.setVisible(false);presentation?.leave?.();});
+  dialog.addEventListener('close',()=>{session++;stage?.setVisible(false);stage?.finish();presentation?.leave?.();});
   function closeRewardHelp(){dialog.querySelectorAll('.gacha-reward-help:popover-open').forEach(bubble=>bubble.hidePopover());}
   paper.addEventListener('scroll',closeRewardHelp,true);addEventListener('resize',closeRewardHelp);
-  dialog.querySelectorAll('[data-tab]').forEach(node=>node.onclick=()=>{tab=node.dataset.tab;line.textContent='';paper.scrollTop=0;render();});
+  dialog.querySelectorAll('[data-tab]').forEach(node=>node.onclick=()=>{if(tab!==node.dataset.tab)audioManager.effect('ui_click');tab=node.dataset.tab;line.textContent='';paper.scrollTop=0;render();});
   addEventListener('storage',event=>{if(event.key===GACHA_KEY||event.key===null)refresh();});
   addEventListener('pageshow',()=>refresh());
   addEventListener('focus',()=>refresh());

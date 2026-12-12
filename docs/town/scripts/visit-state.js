@@ -17,9 +17,9 @@ export function beginVisit(storage,date=new Date(),returning=false) {
     if(Number.isFinite(+last)&&last<=date)previous=dayKey(last);
   }
   if(!previous)try { if(storage?.getItem('workbooks-town:instructions-seen'))previous=today; } catch {}
-  const autoCatalog=!!previous&&previous<today&&!returning;
+  const autoGacha=!!previous&&!returning;
   saveView(storage,DAILY_KEY,{version:1,day:today});
-  return {first:!previous,autoCatalog,today};
+  return {first:!previous,autoGacha,today};
 }
 
 export function cleanView(value,knownIds,shopCount) {

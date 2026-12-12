@@ -302,6 +302,8 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #town-hud>#nav button:focus-visible{outline:3px solid #ffe18c;outline-offset:3px}
 .map-label-line{display:block;white-space:nowrap}
 #town-hud>#nav button:nth-child(1){grid-area:5 / 1;min-height:48px;border-left:5px solid #587b8980}
+#town-hud>#nav button[data-destination="STATION"]{position:relative;padding-bottom:15px}
+.map-gacha-label{position:absolute;right:4px;bottom:3px;font-size:9px;font-weight:500;line-height:1.3;white-space:nowrap}
 #town-hud>#nav button:nth-child(2){grid-area:4 / 1}
 #town-hud>#nav button:nth-child(3){grid-area:3 / 1}
 #town-hud>#nav button:nth-child(4){grid-area:2 / 1}
@@ -458,3 +460,16 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 @keyframes rarity-glow{0%,100%{opacity:0}40%,65%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.gacha-stage[data-phase=discovery]:after{animation:none;display:none}}
 @media(max-width:650px){.gacha-layout.is-collection{grid-template-rows:min(350px,calc((95svh - var(--gacha-bar-height,125px))* .56)) minmax(0,1fr)}.gacha-viewport>.collection-selected{padding:10px 12px}.collection-selected-heading{gap:8px}.collection-selected-heading h3{font-size:16px}.collection-selected-heading small{font-size:8px}.collection-selected-actions button{padding:6px 8px;font-size:10px}.collection-tile .collection-question{height:50px;font-size:36px}}
+
+.sound-settings{border:1px solid #bcc7bd;border-radius:4px;margin:16px 0;padding:12px}.sound-settings legend{padding:0 6px}.sound-settings button{padding:10px;width:100%;border:1px solid #bcc7bd;border-radius:4px;background:#e8ece5;color:#23334d}.sound-settings button[aria-checked="true"]{background:#23334d;color:#fff}.sound-settings label{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:16px}.sound-settings input{grid-column:1/-1;width:100%;min-height:28px;accent-color:#536e58}
+.sound-hint{font-size:12px;line-height:1.7;color:#586577;margin:10px 0 0}
+.sound-settings .sound-test{margin-top:16px;text-align:center}
+#town-arrival{position:fixed;inset:0;z-index:45;pointer-events:none;background:linear-gradient(transparent 20%,#14263b22 50%,transparent 80%)}
+.arrival-title{position:absolute;top:44%;left:50%;width:min(92vw,850px);transform:translate(-50%,-44%) translateY(10px);opacity:0;text-align:center;color:#fffdf4;text-shadow:0 2px 18px #172536,0 1px 5px #172536aa;transition:opacity .7s,transform 1s}
+.arrival-title.is-visible{opacity:1;transform:translate(-50%,-44%)}
+.arrival-title h1{font-size:clamp(24px,5.8vw,64px);letter-spacing:.13em;font-weight:500;margin:0 0 20px;line-height:1.3}
+.arrival-title p{font-size:clamp(11px,2.5vw,16px);letter-spacing:.1em;line-height:2;margin:0;text-wrap:balance}
+#arrival-entry{position:absolute;top:44%;left:50%;transform:translate(-50%,-44%);width:min(90vw,400px);text-align:center;pointer-events:auto}
+#arrival-enter{padding:15px 42px;border:1px solid #e5dcc5;border-radius:4px;background:#fffaf0ef;color:#23334d;font:inherit;letter-spacing:.12em;box-shadow:0 6px 30px #17253626}
+.is-arriving header,.is-arriving #nav,.is-arriving #town-coins,.is-arriving #fixedPlate,.is-arriving #guide-talk,.is-arriving #guide-speech{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.arrival-title{transition:none}}

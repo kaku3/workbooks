@@ -1,3 +1,4 @@
+import {audioManager} from './audio/audio-manager.js';
 // A single browser-owned record. Every writer uses the same origin-wide Web Lock.
 export const GACHA_KEY='workbooks-town:gacha-v1';
 import {PRIZES,selectPrize} from './prize-catalog.js';
@@ -112,6 +113,7 @@ export async function transactGacha(action,{storage=globalThis.localStorage,lock
     const previous=readGacha(storage)||initialGacha(date);
     const changed=changeGacha(previous,action,date,random);
     storage.setItem(GACHA_KEY,JSON.stringify(changed.state));
+    if(['reward','chapter-reward','problem-reward'].includes(action.type)&&changed.state.coins>previous.coins)audioManager?.effect('coin_get');
     return changed;
   });
 }

@@ -28,7 +28,19 @@ const B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,shell);
 const cyl=(r,h,x,y,z,c)=>mesh(new T.CylinderGeometry(r,r,h,24),c,x,y,z,shell);
 const window=(x,y,w,h,z=2.06)=>{B(w+.16,h+.16,.12,x,y,z,trim);B(w,h,.14,x,y,z+.08,glass);B(.07,h,.18,x,y,z+.15,ink)};
 B(w+.8,.18,6.1,0,.09,-.3,trim);
-if(i===0){B(w,4.6,5,0,2.4,-.5,ink);B(3,6.7,3.4,0,3.4,.1,ink);B(3.5,.25,3.8,0,6.85,.1,accent);for(let x of [-3,3])window(x,3.4,2,1.4);B(2.1,2.5,.15,0,1.4,1.88,glass);const clock=createAnalogClock(T,'station-clock',.82,[0,5.55,2.01]);shell.add(clock.group);clocks.push(clock);B(w+.7,.2,2,0,2.9,2.8,accent);for(let x of [-4,4])B(.16,2.8,.16,x,1.4,3.5,ink);}
+if(i===0){
+  // Leave a real opening through the station facade and the clock tower.
+  const passage=2.15;
+  for(const side of [-1,1]){
+    B((w-passage)/2,4.6,5,side*(w+passage)/4,2.4,-.5,ink);
+    B((3-passage)/2,6.7,3.4,side*(3+passage)/4,3.4,.1,ink);
+  }
+  B(passage,1.7,5,0,3.85,-.5,ink);B(passage,3.75,3.4,0,4.875,.1,ink);
+  B(passage,2.9,.12,0,1.5,-1.5,0x172536);
+  B(3.5,.25,3.8,0,6.85,.1,accent);for(let x of [-3,3])window(x,3.4,2,1.4);
+  const clock=createAnalogClock(T,'station-clock',.82,[0,5.55,2.01]);shell.add(clock.group);clocks.push(clock);
+  B(w+.7,.2,2,0,2.9,2.8,accent);for(let x of [-4,4])B(.16,2.8,.16,x,1.4,3.5,ink);
+}
 if(i===1){B(w,3.3,5,0,1.8,-.5,ink);B(w+.4,.22,5.4,0,3.5,-.5,accent);window(-1.5,1.8,3,2);B(1.4,2.5,.12,2,1.4,2.08,glass);for(let k=0;k<10;k++){let m=B(.7,.12,1.45,-3.15+k*.7,2.85,2.65,k%2?trim:accent);m.rotation.x=.22}for(let x of [-2]){cyl(.65,.12,x,.95,4,trim);cyl(.09,.85,x,.48,4,ink);let u=mesh(new T.ConeGeometry(1.15,.45,24),accent,x,2.45,4,shell);cyl(.045,1.5,x,1.7,4,ink);for(let a of [-.9,.9]){B(.45,.1,.45,x+a,.48,4,trim);B(.1,.5,.1,x+a,.25,4,ink);B(.45,.55,.09,x+a,.75,4.2,ink)}}}
 if(i===2){B(w,3.9,5,0,2.05,-.5,ink);B(w+.3,.2,5.3,0,4.1,-.5,accent);for(let x of [-2.8,2.8])window(x,2.3,2.1,2.4);let dome=mesh(new T.SphereGeometry(1.55,24,12,0,Math.PI*2,0,Math.PI/2),accent,1.7,4.2,-.6,shell);let dish=mesh(new T.CylinderGeometry(1.1,.35,.35,24),trim,-2,4.9,-.7,shell);dish.rotation.z=.65;B(.15,1.1,.15,-2,4.5,-.7,ink)}
 if(i===3){B(w,4.8,5,0,2.5,-.5,ink);B(w+.5,.35,5.6,0,5,-.5,trim);B(7,3.8,.15,0,2.1,2.06,glass);for(let x of [-3.6,-1.2,1.2,3.6])B(.4,3.7,.45,x,2,2.85,trim);B(w+.6,.35,2,0,4,2.7,accent);for(let k=0;k<4;k++)B(w+.6,.13,1.6-k*.3,0,.15+k*.13,3.5-k*.15,trim)}
@@ -55,6 +67,13 @@ const doorX=i===1?2:0, doorWidth=i===0||i===3?2.15:i===5?1.3:1.6;
 const entry=new T.Group();entry.name='entrance-'+s.en.toLowerCase();
 entry.position.set(doorX,0,2.3);shell.add(entry);
 const E=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,entry);
+if(i===0){
+  entry.userData.openPassage=true;
+  for(const side of [-1,1])E(.18,2.95,.2,side*(doorWidth+.18)/2,1.59,0,trim);
+  E(doorWidth+.36,.18,.2,0,2.975,0,trim);
+  E(doorWidth,.08,2.6,0,.32,-1.1,0x777f80);
+  doors[shopIndex]=null;
+}else{
 E(doorWidth+.44,2.95,.2,0,1.59,0,trim);
 E(doorWidth,2.64,.12,0,1.55,.115,ink);
 const leaves=[];
@@ -69,6 +88,7 @@ for(const side of [-1,1]) {
 }
 let opening=0;
 doors[shopIndex]={setOpen(value){opening=value;for(const {hinge,side} of leaves)hinge.rotation.y=side*value*Math.PI*.48;},read:()=>opening};
+}
 E(doorWidth+.6,.16,.85,0,.21,.16,trim);
 E(doorWidth+.95,.16,1.05,0,.1,.26,0xb5b3a7);
 E(doorWidth+.75,.18,.95,0,3.14,.27,accent);

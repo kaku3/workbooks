@@ -234,9 +234,20 @@ for(let i=0;i<3;i++){
   if(i===2)for(const z of [-.48,.48])B(.05,.14,.17,-2.24,.85,z,taillamp);
   train.push(g);
 }
-function moveTrain(now){let x=roadStart-15+(now/1000*4.2)%(roadLength+30);train.forEach((g,i)=>{let q=x-i*4.65,a=(q-30)/R,p=bend(q),z=-7.5;g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);g.rotation.y=-a;g.visible=true})}
+let trainOffset=0,trainSpeed=4.2,lastTrainX=null,lastTrainTime=null;
+function moveTrain(now,arrivalX=null){
+  let x;
+  if(Number.isFinite(arrivalX)){x=arrivalX;trainOffset=x-(roadStart-15)-now/1000*4.2;}
+  else{x=roadStart-15+((now/1000*4.2+trainOffset)%(roadLength+30)+(roadLength+30))%(roadLength+30);}
+  const elapsed=(now-lastTrainTime)/1000;
+  trainSpeed=Number.isFinite(arrivalX)&&lastTrainX!==null&&elapsed>0?Math.abs(x-lastTrainX)/elapsed:4.2;
+  lastTrainX=x;lastTrainTime=now;
+  train.forEach((g,i)=>{let q=x-i*4.65,a=(q-30)/R,p=bend(q),z=-7.5;g.position.set(p.x-Math.sin(a)*z,.12,p.z+Math.cos(a)*z);g.rotation.y=-a;g.visible=true});
+}
 
-return {moveActors,moveTrain,actors,requestAppearance,modelForPrize:id=>id==='mob-a'?actors.find(a=>a.kind==='person').g:id==='kei-truck'?templates.get('kei-truck'):VEHICLE_PRIZES.some(p=>p.id===id)?variantModel(id):undefined,snapshot:()=>({lights:{headlights:headlamp.emissiveIntensity,taillights:taillamp.emissiveIntensity,windows:cabinWindow.emissiveIntensity,groundGlow:glowMaterial.opacity,glows:glows.filter(glow=>glow.visible&&glow.parent.visible).length},signal:signalLight(lastActorTime??0),vehicles:actors.filter(actor=>actor.kind!=='person').map(actor=>({type:actor.kind,variant:actor.g.userData.vehicleType,x:actor.x,direction:actor.i%2?1:-1,halfLength:actor.halfLength,visible:actor.g.visible}))}),
+return {moveActors,moveTrain,actors,requestAppearance,
+  trainSound:focus=>({speed:trainSpeed,distance:Math.min(...train.map(car=>Math.hypot(car.position.x-focus.x,car.position.z-focus.z)))}),
+  modelForPrize:id=>id==='mob-a'?actors.find(a=>a.kind==='person').g:id==='kei-truck'?templates.get('kei-truck'):VEHICLE_PRIZES.some(p=>p.id===id)?variantModel(id):undefined,snapshot:()=>({train:{speed:trainSpeed,x:lastTrainX},lights:{headlights:headlamp.emissiveIntensity,taillights:taillamp.emissiveIntensity,windows:cabinWindow.emissiveIntensity,groundGlow:glowMaterial.opacity,glows:glows.filter(glow=>glow.visible&&glow.parent.visible).length},signal:signalLight(lastActorTime??0),vehicles:actors.filter(actor=>actor.kind!=='person').map(actor=>({type:actor.kind,variant:actor.g.userData.vehicleType,x:actor.x,direction:actor.i%2?1:-1,halfLength:actor.halfLength,visible:actor.g.visible}))}),
   population:()=>({cars:actors.filter(actor=>actor.kind==='car'&&actor.g.visible).length,buses:actors.filter(actor=>actor.kind==='bus'&&actor.g.visible).length,
   people:actors.filter(actor=>actor.kind==='person'&&actor.g.visible).length})};
 }

@@ -19,6 +19,9 @@ const {createServer}=require('../tools/serve.cjs');
     async function open() {
       await page.goto(base+'?debug=1',{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>window.workbooksTownDebug?.metrics.readyMs>0);
+      await page.waitForFunction(()=>{const state=window.workbooksTownDebug.state();return !state.arrival.active&&(!state.gacha.camera||document.querySelector('#gacha').open);});
+      await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close()));
+      await page.waitForFunction(()=>window.workbooksTownDebug.state().gacha.camera===null);
       await page.addStyleTag({content:'#town-time-controls,#town-metrics{display:none!important}'});
     }
     async function instrument(selector) {
@@ -43,6 +46,7 @@ const {createServer}=require('../tools/serve.cjs');
       const entrances=await page.evaluate(()=>window.workbooksTownDebug.state().entrances);
       assert.equal(entrances.filter(Boolean).length,7);
       // Street selections keep the existing entrance animation; the catalog now opens directly.
+      if(width<650)await page.click('#map-open');
       await page.click('[data-destination="WORKSHOP"]');
       await page.waitForFunction(()=>Math.abs(window.workbooksTownDebug.state().position-12)<.01&&!document.querySelector('#fixedPlate').classList.contains('is-travelling'));
       const selector='#fixedPlate [data-shop="WORKSHOP"] a.product';await instrument(selector);
@@ -80,6 +84,7 @@ const {createServer}=require('../tools/serve.cjs');
       await page.waitForFunction(()=>location.pathname.endsWith('/town/')&&window.workbooksTownDebug&&!document.body.classList.contains('is-entering'));
       assert.equal(await page.$eval('#town-fade',fade=>fade.hidden),true);
       assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().guide.visible),true);
+      if(width<650)await page.click('#map-open');
       await page.click('[data-destination="CAFE"]');
       await page.waitForFunction(()=>Math.abs(window.workbooksTownDebug.state().position-24)<.01&&!document.querySelector('#fixedPlate').classList.contains('is-travelling'));
       await page.screenshot({path:path.join(os.tmpdir(),`town-entrance-cafe-${width}.png`)});

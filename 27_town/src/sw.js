@@ -31,7 +31,8 @@ self.addEventListener('fetch',event=>{
     const installed=await cache.match(key);if(installed)return installed;
     try {
       const response=await fetch(request);
-      if(response.ok)await cache.put(key,response.clone());
+      // Media range responses cannot be stored by the Cache API.
+      if(response.ok&&response.status!==206)await cache.put(key,response.clone());
       return response;
     } catch(error) {
       const cached=await cache.match(key);if(cached)return cached;

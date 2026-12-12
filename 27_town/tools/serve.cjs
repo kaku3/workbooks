@@ -6,7 +6,8 @@ const source=path.resolve(__dirname,'../src');
 const within=(root,file)=>file.startsWith(root+path.sep);
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.mjs':'application/javascript; charset=utf-8',
   '.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8',
-  '.png':'image/png','.ico':'image/x-icon','.mp4':'video/mp4','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+  '.png':'image/png','.ico':'image/x-icon','.mp4':'video/mp4','.svg':'image/svg+xml','.webmanifest':'application/manifest+json',
+  '.ogg':'audio/ogg','.wav':'audio/wav','.mp3':'audio/mpeg','.m4a':'audio/mp4'};
 
 function createServer({development=true}={}) {
   return http.createServer((request,response)=>{
@@ -18,7 +19,16 @@ function createServer({development=true}={}) {
       if(development&&(file===town||within(town,file)))file=path.resolve(source,path.relative(town,file));
       if(fs.statSync(file).isDirectory())file=path.join(file,'index.html');
       response.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');
-      fs.createReadStream(file).on('error',()=>response.destroy()).pipe(response);
+      const size=fs.statSync(file).size,range=/^bytes=(\d+)-(\d*)$/.exec(request.headers.range||'');
+      response.setHeader('Accept-Ranges','bytes');
+      if(range){
+        const start=Number(range[1]),end=range[2]?Math.min(size-1,Number(range[2])):size-1;
+        if(start> end||start>=size){response.writeHead(416,{'Content-Range':`bytes */${size}`}).end();return;}
+        response.writeHead(206,{'Content-Range':`bytes ${start}-${end}/${size}`,'Content-Length':end-start+1});
+        fs.createReadStream(file,{start,end}).on('error',()=>response.destroy()).pipe(response);
+      }else{
+        response.setHeader('Content-Length',size);fs.createReadStream(file).on('error',()=>response.destroy()).pipe(response);
+      }
     } catch {response.writeHead(404).end();}
   });
 }

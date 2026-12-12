@@ -19,6 +19,7 @@ const {createServer}=require('../tools/serve.cjs');
   try{
     browser=await puppeteer.launch({executablePath:process.env.TOWN_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,pipe:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(String(error)));
+    await page._client.send('Network.setBypassServiceWorker',{bypass:true});
     await page.evaluateOnNewDocument(()=>addEventListener('beforeinstallprompt',()=>{window.installAvailable=true;}));
     await page.setRequestInterception(true);
     // Core acceptance checks must work without a 3D renderer or external network.
@@ -45,17 +46,20 @@ const {createServer}=require('../tools/serve.cjs');
     console.log('PASS: initial arrival, accessible catalog and fallback');
 
     await seed('legacy');await openTown();
-    assert.equal(await dialogOpen('#catalog'),true,'next local day uses the board before 3D');
-    await page.click('#catalogClose');await page.reload({waitUntil:'domcontentloaded'});await ready();
-    assert.equal(await dialogOpen('#catalog'),false,'closing the board consumes today automatic display');
-    console.log('PASS: legacy visit migration and daily automatic display only once');
+    await page.waitForSelector('#gacha[open]');
+    assert.equal(await dialogOpen('#catalog'),false,'revisit opens gacha rather than the catalog');
+    await page.evaluate(()=>document.querySelector('#gacha').close());await page.reload({waitUntil:'domcontentloaded'});await ready();
+    await page.waitForSelector('#gacha[open]');
+    console.log('PASS: legacy visit migration and gacha on repeated same-day visits');
 
-    // Keep engine.js pending: the revisit's board must work before any 3D import finishes.
+    // Manual catalog access must still work before any 3D import finishes.
     await seed('returning');
     const slow=await browser.newPage();let engineRequest;
+    await slow._client.send('Network.setBypassServiceWorker',{bypass:true});
     await slow.setRequestInterception(true);
     slow.on('request',req=>{if(req.url().includes('/scripts/engine.js'))engineRequest=req;else req.continue();});
     const loading=slow.goto(town,{waitUntil:'domcontentloaded'}).catch(()=>{});
+    await slow.waitForSelector('#gacha');await slow.$eval('#all',e=>e.click());
     await slow.waitForSelector('#catalog[open] #catalog-search');
     assert.equal(await slow.$eval('body',e=>e.classList.contains('town-loading')),true);
     await slow.type('#catalog-search','順番');
@@ -70,7 +74,7 @@ const {createServer}=require('../tools/serve.cjs');
     for(const width of [1440,390,320]){
       await page.setViewport({width,height:844});await seed('returning');
       await page.evaluate(()=>localStorage.setItem('workbooks-town:recent-v1',JSON.stringify({id:'jyunban-drill',openedAt:Date.now()-60000})));
-      await openTown();assert.equal(await dialogOpen('#catalog'),true);
+      await openTown();await page.waitForSelector('#gacha[open]');await page.evaluate(()=>document.querySelector('#gacha').close());await page.click('#all');assert.equal(await dialogOpen('#catalog'),true);
       assert.equal(await page.$$eval('#catalog-recent-items [data-recent-id]',e=>e.length),1);
       assert.match(await page.$eval('#catalog-recent-items',e=>e.textContent),/前回開いた日時/);
       assert.doesNotMatch(await page.$eval('#catalog-recent-items',e=>e.textContent),/最終プレイ/);

@@ -1,3 +1,4 @@
+import {audioManager} from './audio/audio-manager.js';
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {createResources} from './resources.js';
 import {createCapsuleMachine,createCapsule} from './gacha-models.js';
@@ -21,7 +22,8 @@ export function createGachaStage(host){
   capsule.top.children[0].material=capsule.top.children[0].material.clone();
   let model=null,modelScale=1,phase='ready',started=0,openingAt=0,visible=false,request=null,lastRender=0,resolvePlay=null;
   let drag=null,rotation=-.35,lastAnimation=0,isFirst=false,discoveryAt=0,previewId=null;
-  let rarity=rarityOf('N'),rank=0;
+  let rarity=rarityOf('N'),rank=0,sounding=false,acquired=false;
+  function acquireSound(){if(!sounding||acquired)return;acquired=true;audioManager.effect(rank>0?'rare_get':'item_get');}
   const halo=new T.Mesh(new T.RingGeometry(.66,.7,40),new T.MeshBasicMaterial({color:0xe5b957,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));halo.visible=false;scene.add(halo);
   const sparkles=Array.from({length:40},(_,i)=>{const mesh=new T.Mesh(new T.OctahedronGeometry(.035,0),new T.MeshBasicMaterial({color:i%2?0xfff3be:0xe7b954,transparent:true,opacity:0,depthWrite:false}));mesh.visible=false;scene.add(mesh);return mesh;});
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -32,7 +34,7 @@ export function createGachaStage(host){
   host.append(caption,openButton,skip,newBadge);
   const target=new T.Vector3(),normalTarget=new T.Vector3(0,1.28,0),closeTarget=new T.Vector3(.25,.8,1.25);
   const normalCamera=new T.Vector3(3.1,2.65,6.8),closeCamera=new T.Vector3(2.1,1.8,4.1);
-  function setPhase(value,text){phase=value;host.dataset.phase=value;caption.textContent=text;}
+  function setPhase(value,text){if(sounding&&value!==phase){const sound={turning:'gacha_turn',drop:'capsule_drop',opening:'capsule_open'}[value];if(sound)audioManager.effect(sound);}phase=value;host.dataset.phase=value;caption.textContent=text;}
   function fit(){const rect=host.getBoundingClientRect();if(rect.width<1||rect.height<1)return;renderer.setSize(rect.width,rect.height);camera.aspect=rect.width/rect.height;camera.updateProjectionMatrix();paint(performance.now());}
   const observer=new ResizeObserver(fit);observer.observe(host);
   function clearModel(){model?.removeFromParent();model=null;}
@@ -45,7 +47,7 @@ export function createGachaStage(host){
     newBadge.textContent=`${rarity.id}${isFirst?' · はじめてのミニチュア！':' · ミニチュアを獲得！'}`;
   }
   function reset(){
-    finish();clearModel();capsule.group.visible=false;capsule.top.position.set(0,0,0);capsule.top.rotation.set(0,0,0);capsule.bottom.position.set(0,0,0);
+    sounding=false;finish();clearModel();capsule.group.visible=false;capsule.top.position.set(0,0,0);capsule.top.rotation.set(0,0,0);capsule.bottom.position.set(0,0,0);
     isFirst=false;previewId=null;newBadge.hidden=true;halo.visible=false;for(const sparkle of sparkles)sparkle.visible=false;lamp.intensity=3;machine.group.visible=true;
     delete host.dataset.rarity;
     machine.group.rotation.set(0,0,0);machine.crank.rotation.z=0;machine.flap.rotation.x=0;
@@ -65,7 +67,7 @@ export function createGachaStage(host){
     capsule.group.visible=true;capsule.group.position.set(.3,.27,1.55);capsule.group.rotation.set(0,0,0);
     capsule.top.position.set(-.55,-.06,.16);capsule.top.rotation.z=-2;capsule.bottom.position.y=-.05;
     machine.group.rotation.z=0;machine.crank.rotation.z=-Math.PI*2;machine.flap.rotation.x=0;
-    model.visible=true;model.scale.setScalar(modelScale);model.position.y=.36;
+    model.visible=true;model.scale.setScalar(modelScale);model.position.y=.36;acquireSound();
     halo.visible=false;for(const sparkle of sparkles)sparkle.visible=false;lamp.intensity=3;newBadge.hidden=!(isFirst||rank>0);
     openButton.hidden=true;skip.hidden=true;setPhase('result',isFirst?'はじめてのミニチュアを手に入れた！':'これ、持ってるやつだ……。モデルを眺めてみよう。');
     const resolve=resolvePlay;resolvePlay=null;resolve();paint(performance.now());
@@ -99,6 +101,7 @@ export function createGachaStage(host){
       capsule.top.position.set(-.55*p,Math.sin(p*Math.PI)*.7-.06*p,.16*p);capsule.top.rotation.z=-2*p;capsule.bottom.position.y=-.05*p;
       model.visible=true;model.scale.setScalar(Math.max(.001,modelScale*p));model.position.y=.23+.13*p;
       if(p>=1){
+        acquireSound();
         if((isFirst||rank>0)&&!reduced.matches){discoveryAt=now;newBadge.hidden=false;halo.visible=true;sparkles.forEach((sparkle,index)=>sparkle.visible=index<rarity.sparkles);setPhase('discovery',`${rarity.id}！${isFirst?' はじめてのミニチュア！':' ミニチュアを獲得！'}`);}
         else reveal();
       }
@@ -120,12 +123,12 @@ export function createGachaStage(host){
     camera.lookAt(target);halo.quaternion.copy(camera.quaternion);renderer.render(scene,camera);
   }
   function frame(now){request=null;if(!visible||document.hidden)return;request=requestAnimationFrame(frame);const animating=['turning','drop','opening','discovery'].includes(phase)||(!reduced.matches&&model?.visible&&['result','collection'].includes(phase));if(!animating||now-lastRender<1000/30)return;lastRender=now;paint(now);}
-  function setVisible(value){visible=value;host.hidden=!value;if(request!==null)cancelAnimationFrame(request);request=null;if(value&&!document.hidden){fit();request=requestAnimationFrame(frame);}}
+  function setVisible(value){if(!value)sounding=false;visible=value;host.hidden=!value;if(request!==null)cancelAnimationFrame(request);request=null;if(value&&!document.hidden){fit();request=requestAnimationFrame(frame);}}
   document.addEventListener('visibilitychange',()=>{if(document.hidden){finish();if(request!==null)cancelAnimationFrame(request);request=null;}else if(visible)setVisible(true);});
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();finish();setVisible(false);});
   reset();
   return {reset,setVisible,finish,
-    play(object,{first=false,id=null}={}){reset();installModel(object);isFirst=first;setRarity(id);started=performance.now();setPhase('turning','がちゃ、がちゃ。少しかたいハンドル。');skip.hidden=false;
+    play(object,{first=false,id=null}={}){reset();installModel(object);isFirst=first;setRarity(id);started=performance.now();sounding=true;acquired=false;setPhase('turning','がちゃ、がちゃ。少しかたいハンドル。');skip.hidden=false;
       const promise=new Promise(resolve=>{resolvePlay=resolve;});if(reduced.matches)reveal();return promise;},
     showResult(object,entry){reset();installModel(object);isFirst=!!entry.first;setRarity(entry.id);resolvePlay=()=>{};reveal();},
     preview(object,{id=null,name=''}={}){

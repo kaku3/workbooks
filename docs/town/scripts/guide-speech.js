@@ -29,8 +29,10 @@ export function createGuideSpeech(time,calendar,onChange){
   function hide(){clearTimeout(timer);timer=null;bubble.hidden=true;button.setAttribute('aria-expanded','false');onChange();}
   function say(){
     if(disposed||moving||document.hidden||document.querySelector('dialog[open]'))return false;
-    const line=chooseLine(lines,context(),previous,Math.random,opening);
+    let line=chooseLine(lines,context(),previous,Math.random,opening);
     if(!line)return false;
+    let soundHint=false;try{soundHint=opening&&!storage?.getItem('workbooks-town:sound-hint-v1');if(soundHint)storage?.setItem('workbooks-town:sound-hint-v1','true');}catch{}
+    if(soundHint)line={...line,text:line.text+' この街、音もあるんですよ。よかったら設定からどうぞ。'};
     hint.hidden=!(opening&&visit==='first');opening=false;current=line;previous=line.id;text.textContent=line.text;bubble.hidden=false;button.setAttribute('aria-expanded','true');
     clearTimeout(timer);timer=setTimeout(hide,6500);onChange();return true;
   }
