@@ -46,9 +46,9 @@ try {
   await call('Page.navigate',{url:url+'?mode=story&drill=order-system'});await waitFor('document.querySelector("#storyDialog")?.open');
   await evaluate('document.querySelector("#storySkip").click();const speed=document.querySelector("#speed button:last-child");speed.dataset.speed="1";speed.click();document.querySelector("#batch").click()');
   await waitFor('document.querySelector("#batchResult").open');
-  assert.equal(await evaluate('document.querySelector("#batchGrade").textContent'),'Excellent');
+  assert.equal(await evaluate('document.querySelector("#batchResult").dataset.result'),'pass');
   assert.equal((await storage()).pendingClear,'01-04','first chapter clear remains pending after all cases pass');
-  await evaluate('document.querySelector("#batchResult").close()');await waitFor('document.querySelector("#storyDialog").open');
+  await evaluate('document.querySelector("#batchResultActions .primary").click()');await waitFor('document.querySelector("#storyDialog").open');
   assert.equal(await showsClear(),true,'first chapter clear dialogue plays after successful batch');
   await call('Page.reload');await waitFor('document.querySelector("#storyDialog")?.open');
   assert.equal(await showsClear(),true,'reload resumes the pending clear instead of replaying the intro');

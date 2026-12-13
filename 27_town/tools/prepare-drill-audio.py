@@ -21,6 +21,12 @@ def effects():
         'card_pick': [(0, .065, 420, .16)],
         'card_place': [(0, .085, 280, .2)],
         'connect': [(0, .09, 587, .18), (.05, .12, 784, .16)],
+        'test_start': [(0, .12, 440, .19), (.075, .17, 587, .20)],
+        'test_step': [(0, .075, 587, .19)],
+        'test_move': [(0, .055, 415, .17), (.027, .072, 554, .14)],
+        'test_pass': [(0, .075, 660, .24), (.055, .11, 880, .26)],
+        'test_fail': [(0, .07, 350, .24), (.06, .12, 262, .28)],
+        'dialogue_tick': [(0, .044, 540, .19), (0, .038, 1620, .045), (0, .030, 2700, .02)],
     }
     for name, notes in definitions.items():
         duration = max(start + length for start, length, _, _ in notes) + .025
@@ -46,7 +52,9 @@ def music(profile=None):
     cache = pathlib.Path(tempfile.gettempdir()) / 'workbooks-drill-audio'
     cache.mkdir(exist_ok=True)
     credits_file = ROOT / 'drills/credits.json'
-    credits = [item for item in json.loads(credits_file.read_text(encoding='utf-8')) if item['profile'] != profile] if profile and credits_file.exists() else []
+    updated_profiles = {profile} if profile else {place for place, _ in MUSIC}
+    previous = json.loads(credits_file.read_text(encoding='utf-8')) if credits_file.exists() else []
+    credits = [item for item in previous if item['profile'] not in updated_profiles]
     for place, title in MUSIC:
         if profile and place != profile:
             continue

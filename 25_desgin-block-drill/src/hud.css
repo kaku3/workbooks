@@ -114,9 +114,6 @@ html:has(#assignmentDialog[open]),body:has(#assignmentDialog[open]){max-width:10
 #assignmentDialog #assignmentRules li.assignment-pending::marker{color:transparent}
 .assignment-actions{display:flex;justify-content:center;margin-top:24px}
 .assignment-actions button{min-width:180px;padding:12px 28px;font-size:16px}
-.batch-result-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:24px}
-.batch-result-actions button{min-width:150px;padding:12px 20px;font-size:16px}
-.batch-result .result-spark{width:1.6em;height:1.6em;margin:0 auto;display:grid;place-items:center;line-height:1}
 #showAssignment{border-radius:50%;width:28px;height:28px;padding:0;font-weight:bold}
 #nodes .node-action{font-family:'M PLUS 1 Code',monospace;font-weight:200}
 .drawer-body h3.detail-badge{display:table;padding:1px 7px;border:1px solid #b4d5ed55;border-radius:4px;background:#b4d5ed18;font-size:10px;color:#e2f2ff}

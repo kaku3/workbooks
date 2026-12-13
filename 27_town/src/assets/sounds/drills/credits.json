@@ -154,5 +154,29 @@
     "license": "https://creativecommons.org/licenses/by/4.0/",
     "duration": 172,
     "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "design_block",
+    "id": "design_block_01",
+    "title": "Workspace",
+    "bpm": 95,
+    "duration": 40.42,
+    "source": "Original synthesis (prepare-design-block-music.py)"
+  },
+  {
+    "profile": "design_block",
+    "id": "design_block_02",
+    "title": "Title",
+    "bpm": 105,
+    "duration": 36.57,
+    "source": "Original synthesis (prepare-design-block-music.py)"
+  },
+  {
+    "profile": "design_block",
+    "id": "design_block_03",
+    "title": "Dialogue",
+    "bpm": 100,
+    "duration": 38.4,
+    "source": "Original synthesis (prepare-design-block-music.py)"
   }
 ]

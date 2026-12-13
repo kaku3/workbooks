@@ -22,7 +22,7 @@
 | 24 図で整理 | 配置・つかむ・接続・正誤SE、アトリエBGM、セッションの開始と完了 |
 | 21 視点 | 正誤・記述の受付SE、カフェBGM。全体の練習完了で曲を進める |
 | 20 図解 | 解答確認・記入の受付SE、カフェBGM。既存の1題の完了境界で曲を進める |
-| 25 設計ブロック | 配置・検証結果SE、共通設定。独自BGMを使う方針を維持 |
+| 25 設計ブロック | タイトル・会話・設計の専用BGM、ブロックとカードの編集・接続・検証操作・結果のSE、共通設定 |
 | 26 確認して、回答します。 | 報告が受け付けられた時のSE、共通設定。独自BGMを使う方針を維持 |
 | 28 もっと伝わる説明 | タイトル専用と問題テーマ別のBGM、返信確定の正誤SE、共通設定 |
 | 13 タイピング | 元のBGM2種・打鍵5種・正誤2種・結果6種をすべて維持。旧音量設定の移行と共有設定への接続 |
@@ -30,7 +30,7 @@
 | 18 learn-with-ai | 既存の公開HTML3ページに共通モジュールを接続。フッタの設定、問題ダイアログの操作音。BGM・架空の採点は追加しない |
 | 14 バグコード | サウンドの現状維持。今回の変更なし |
 
-28はタイトル専用曲と問題一覧の6テーマ別の曲を使う。同じテーマの問題や返信後と結果では曲を続け、テーマが変わると1.8秒で切り替える。タイトルに戻ると専用曲に切り替える。25・26は共通SEと設定を使う。PLiCyなど独立配布版では既存のTOWN連携対象判定を維持する。
+25はタイトル、ストーリー会話、設計・検証の間で専用曲を切り替える。曲ごとの再生ゲインは1.4倍（約3 dB）。会話・検証結果の表示中もBGMの音量を保つ。28はタイトル専用曲と問題一覧の6テーマ別の曲を使う。同じテーマの問題や返信後と結果では曲を続け、テーマが変わると1.8秒で切り替える。タイトルに戻ると専用曲に切り替える。26は共通SEと設定を使う。PLiCyなど独立配布版では既存のTOWN連携対象判定を維持する。
 
 ## 追加音源
 
@@ -49,11 +49,16 @@
 | 不具合・障害・影響 | `reception_06` | Sneaky Adventure — Kevin MacLeod |
 | 謝罪・訂正・対応の約束 | `reception_07` | Enchanted Valley — Kevin MacLeod |
 | 炎上・認識違い・信頼の立て直し | `reception_02` | Wallpaper — Kevin MacLeod |
+| 設計ブロックの設計・検証 | `design_block_01` | Workspace（オリジナル、95 BPM） |
+| 設計ブロックのタイトル | `design_block_02` | Title（オリジナル、105 BPM） |
+| 設計ブロックの会話 | `design_block_03` | Dialogue（オリジナル、100 BPM） |
 
-全13曲をOGG・MP3で配布する。出典はIncompetech公式、CC BY 4.0。抜粋・2秒のループ接合・音量調整を行った。共通の正解SEは三段で上昇し、最後の音を少し長く鳴らす。不正解SEは三段で下降し、最後に低い和音を鳴らす。
-クレジットは `src/assets/sounds/CREDITS.md`、曲別のURL・ISRC・加工内容は `drills/credits.json`。教材のサウンド設定にも作者・ライセンス・クレジットへのリンクを表示する。
+全16曲をOGG・MP3で配布する。アトリエ・カフェ・もっと伝わる説明の曲はIncompetech公式のCC BY 4.0音源を抜粋し、2秒のループ接合と音量調整を行った。設計ブロックの3曲は `tools/prepare-design-block-music.py` で16小節のループを合成した。共通の正解SEは三段で上昇し、最後の音を少し長く鳴らす。不正解SEは三段で下降し、最後に低い和音を鳴らす。
+クレジットは `src/assets/sounds/CREDITS.md`。曲ごとの出典やテンポは `drills/credits.json` に記録する。教材のサウンド設定にもクレジットへのリンクを表示する。
 
-共通SE6種は `tools/prepare-drill-audio.py` で生成した短いオリジナル音源。ファイルは `shared/answer_correct.wav`・`answer_incorrect.wav`・`answer_accepted.wav`・`card_pick.wav`・`card_place.wav`・`connect.wav`。第三者のサンプルは含めていない。
+ブロックドリルでは、個別検証でも一括検証でも、入力が別のブロックに遷移すると移動音、ケースを判定するとPass・Fail音を鳴らす。一括検証の全体結果音は最後の判定音に続けて鳴らす。会話は文字送りに合わせ、話者・文末・強調でピコピコ音の音程を変える。
+
+共通SE12種は `tools/prepare-drill-audio.py` で生成した短いオリジナル音源。ファイルは `shared/answer_correct.wav`・`answer_incorrect.wav`・`answer_accepted.wav`・`card_pick.wav`・`card_place.wav`・`connect.wav`・`test_start.wav`・`test_step.wav`・`test_move.wav`・`test_pass.wav`・`test_fail.wav`・`dialogue_tick.wav`。
 
 音源準備は `python 27_town/tools/prepare-drill-audio.py`（imageio-ffmpegが必要）。元のダウンロードはOSの一時フォルダに保持し、公開するのは配信用音源とクレジットだけ。
 MP3の再測定結果は [`sound-asset-levels.json`](sound-asset-levels.json)。統合ラウドネスは-21 LUFS前後、true peakは-1.5 dB以下。

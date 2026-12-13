@@ -4,6 +4,8 @@ import { parseDialogueLine } from './dialogue-commands.mjs';
 import { stages, chapterNames, readProgress, saveProgress, startStory, chapterUnlocked, completeStage } from './story.mjs';
 const element = (tag, text, className) => { const e = document.createElement(tag); if (text) e.textContent = text; if (className) e.className = className; return e; };
 const names = { player: 'あなた', sales: '営業・折原', lead: '先輩・真壁', client: '担当・佐伯', accountant: '経理・三田' };
+const voicePitch = { player: 1, sales: 1.22, lead: .85, client: 1.09, accountant: .96 };
+const voiceContour = [1, .94, 1.10, 1.03, 1.13];
 const portraits = { player: { width: 1024, file: '01_player-transparent.png' }, sales: { width: 1024, file: '02_orihara-transparent.png' }, lead: { width: 1024, file: '03_makabe-transparent.png' }, client: { width: 1024, file: '04_saeki-transparent.png' }, accountant: { width: 1024, file: '05_mita-transparent.png' } };
 const portraitCache = new Map();
 function preparePortrait(id) {
@@ -21,7 +23,7 @@ export function stageURL(id, story = false, replay = false) {
   if (story) url.searchParams.set('mode', 'story'); else url.searchParams.set('fresh', '1');
   if (replay) url.searchParams.set('replay', '1'); return url.href;
 }
-export function installStoryUI(drills, drill, storyMode, titleMode) {
+export function installStoryUI(drills, drill, storyMode, titleMode, { playSound, stopVoice }) {
   const title = document.querySelector('#titleScreen'), main = document.querySelector('main');
   title.hidden = !titleMode; main.hidden = false; document.querySelector('footer').hidden = false;
   document.documentElement.classList.toggle('title-overlay-active', titleMode);
@@ -96,7 +98,7 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
     menuToggle.setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
     if (restoreFocus) menuToggle.focus();
   }
-  menuToggle.onclick = () => setMenu(menuToggle.getAttribute('aria-expanded') !== 'true');
+  menuToggle.onclick = () => { playSound('ui.select'); setMenu(menuToggle.getAttribute('aria-expanded') !== 'true'); };
   menu.addEventListener('click', event => {
     if (mobileHeader.matches && event.target.closest('button,a')) setMenu(false);
   });
@@ -175,6 +177,7 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
       cast.append(portrait);
     }
     const finish = () => {
+      stopVoice();
       writer?.destroy();
       clearCameraTrail();
       cast.querySelectorAll('.story-portrait').forEach(portrait => portrait.getAnimations().forEach(animation => animation.cancel()));
@@ -267,7 +270,19 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
       button.setAttribute('aria-label', index + 1 === lines.length ? '会話を閉じる' : '次へ');
       button.hidden = true;
       sizeText();
-      writer = typeDialogue(text, line.text, { onComplete: () => {
+      let glyphs = 0, notes = 0;
+      const voiceGlyph = (glyph, next, emphasized) => {
+        if (/[、。！？!?\s]/u.test(glyph)) { glyphs = 0; return; }
+        if (!/[\p{L}\p{N}]/u.test(glyph)) return;
+        const ending = /[。！？!?]/u.test(next);
+        const beat = glyphs++ % 3 === 0;
+        if (!beat && !ending) return;
+        const inflection = /[！？!?]/u.test(next) ? 1.18 : next === '。' ? .88 : 1;
+        const rate = (voicePitch[line.speaker] ?? 1) * voiceContour[notes++ % voiceContour.length]
+          * inflection * (emphasized ? 1.07 : 1);
+        playSound('dialogue.tick', { rate });
+      };
+      writer = typeDialogue(text, line.text, { onGlyph: voiceGlyph, onComplete: () => {
         for (const command of line.commands) {
           if (command.type !== 'hide') continue;
           hiddenSpeakers.add(command.speaker);
@@ -280,13 +295,20 @@ export function installStoryUI(drills, drill, storyMode, titleMode) {
         button.hidden = false; positionNext();
       } });
     };
-    document.querySelector('#storyAdvance').onclick = () => { if (writer?.typing) { writer.finish(); return; } if (index + 1 < lines.length) { index++; render(); } else finish(); };
+    document.querySelector('#storyAdvance').onclick = () => {
+      playSound('ui.select');
+      if (writer?.typing) { stopVoice(); writer.finish(); return; }
+      if (index + 1 < lines.length) { index++; render(); } else finish();
+    };
     dialog.onclick = event => {
       if (event.target.closest('button')) return;
       const bounds = dialog.getBoundingClientRect();
       if (event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom || event.target !== dialog) document.querySelector('#storyAdvance').click();
     };
-    document.querySelector('#storySkip').onclick = finish; dialog.oncancel = e => { e.preventDefault(); finish(); }; dialog.showModal(); render();
+    const skip = () => { playSound('ui.select'); finish(); };
+    document.querySelector('#storySkip').onclick = skip;
+    dialog.oncancel = e => { e.preventDefault(); skip(); };
+    dialog.showModal(); render();
   }
   function tutorial() {
     if (drill.chapter === 2 && !readProgress().seenEvents.includes('palette.v1')) dialogue('palette', false, undefined, [{ speaker: 'lead', text: 'パレットの部品を盤面へドラッグして配置できます。「配置」ボタンでも追加できます。配置後はブロックを選び、接続を設定してください。' }]);

@@ -30,13 +30,15 @@ export function createDrillAudio({workbookId}){
    current=next;
    void audioManager.setProgramMusic(next);
   },
-  playEvent(name,{eventId}={}){
+  playEvent(name,{eventId,rate}={}){
    if(disposed||document.hidden||eventId&&events.has(eventId))return;
    if(eventId)events.add(eventId);
    const sound=SOUND_EVENTS[name];if(!sound)return;
    const now=performance.now();if(['ui.select','card.pick','card.place','diagram.connect'].includes(name)&&now-lastEvent<65)return;
-   lastEvent=now;void audioManager.effect(sound);
+   if(name!=='dialogue.tick')lastEvent=now;
+   void audioManager.effect(sound,{rate,group:name});
   },
+  stopEvent(name){audioManager.stopEffects(name);},
   openOverlay(id){overlays.add(id);audioManager.setProgramDuck(.6);},
   closeOverlay(id){overlays.delete(id);audioManager.setProgramDuck(overlays.size ? .6 : 1);},
   leave(){audioManager.setProgramMusic(null);audioManager.stopEffects();},
@@ -65,7 +67,8 @@ function settingsPanel(sound){
  panel.querySelector('[data-audio-test]').onclick=()=>{void audioManager.startPlayback().then(()=>audioManager.effect('answer_correct',{retry:true}));};
  const {profile,workbookId}=sound.snapshot();
  if(profile||DRILL_MUSIC_CUES[workbookId]){
-  const credits=document.createElement('small');credits.append(document.createTextNode('Music: Kevin MacLeod (incompetech.com) / CC BY 4.0 · '));
+  const attribution=workbookId==='design-block-drill'?'BGM: 設計ブロックドリル オリジナル · ':'Music: Kevin MacLeod (incompetech.com) / CC BY 4.0 · ';
+  const credits=document.createElement('small');credits.append(document.createTextNode(attribution));
   const link=document.createElement('a');link.href=new URL('../../assets/sounds/CREDITS.md',import.meta.url);link.textContent='音源クレジット';link.target='_blank';link.rel='noopener';credits.append(link);panel.append(credits);
  }
  update(audioManager.read());const unsubscribe=audioManager.subscribe(update);
@@ -83,7 +86,7 @@ export function installDrillAudio(options){
  if(installed)return installed;
  const sound=createDrillAudio(options);installed=sound;
  const cleanup=settingsPanel(sound);
- const changed=()=>{const open=Boolean(document.querySelector('dialog:modal,.workbook-sound-settings[open]'));if(open)sound.openOverlay('panels');else sound.closeOverlay('panels');};
+ const changed=()=>{const open=Boolean(document.querySelector('dialog:modal:not([data-keep-music-volume]),.workbook-sound-settings[open]'));if(open)sound.openOverlay('panels');else sound.closeOverlay('panels');};
  const observer=new MutationObserver(changed);observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});changed();
  const select=event=>{if(!event.target.closest('[data-audio], [data-audio-test]'))sound.playEvent('ui.activate');};
  document.querySelectorAll('#drillMenu button,#guideMenu button,[data-list-tab],[data-collection]').forEach(button=>button.addEventListener('click',select));

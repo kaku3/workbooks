@@ -58,7 +58,7 @@ WORKBOOKS TOWNから入れる教材のサウンド処理を共通化する。
 
 | 教材ID | ソース | サウンドの扱い |
 | --- | --- | --- |
-| `design-block-drill` | `25_desgin-block-drill/src/` | ゲーム独自BGM。共通の配置・接続・検証SEと固有演出を区別する |
+| `design-block-drill` | `25_desgin-block-drill/src/` | タイトル、ストーリー会話、設計・検証にそれぞれ専用曲を使う。ブロック・処理カードの編集、接続、検証開始、手動ステップ、ケース判定と全体結果でSEを鳴らす。会話の文字送りでは音程を変える |
 | `report-drill` | `26_report-drill/src/` | ゲーム独自BGM。会話・章進行に合う曲と切替を個別に定義し、共通SE・設定へ接続する |
 | `clearer-explanation-drill` | `28_clearer-explanation-drill/src/reception.js` | ゲームセンター所属。タイトル専用曲と問題の6テーマにそれぞれ曲を割り当てる。テーマが変わるとフェードで切り替え、同じテーマの問題・返信後・結果では曲を続ける。タイトルに戻ると専用曲に切り替える |
 | `it-business-mail-typing` | `13_ビジネスメールタイピング/30_src/scripts/` | 既存の独自BGM・打鍵音・正誤音・ランク音をすべて残す。共通化のために削除・置換しない |

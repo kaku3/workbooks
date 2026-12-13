@@ -6,8 +6,13 @@ export const DRILL_PROFILES=Object.freeze({
 });
 export const PLAYLISTS=Object.freeze(Object.fromEntries(['atelier','cafe'].map(profile=>[profile,[1,2,3].map(n=>`${profile}_${String(n).padStart(2,'0')}`)])));
 
-// Adventure cues follow the title and the question themes shown in the exercise list.
+// Game-specific cues operate independently of the place playlists.
 export const DRILL_MUSIC_CUES = Object.freeze({
+  'design-block-drill': Object.freeze({
+    title: 'design_block_02',
+    dialogue: 'design_block_03',
+    workspace: 'design_block_01',
+  }),
   'clearer-explanation-drill': Object.freeze({
     title: 'reception_05',
     '読み手と主題': 'reception_01',

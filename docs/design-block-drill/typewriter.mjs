@@ -12,13 +12,13 @@ export function dialogueParts(text) {
   if (start < text.length) parts.push({ text: text.slice(start), strong: false });
   return parts;
 }
-export function typeDialogue(target, text, { delay = 28, onComplete = () => {} } = {}) {
+export function typeDialogue(target, text, { delay = 28, onGlyph = () => {}, onComplete = () => {} } = {}) {
   target.replaceChildren();
   const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;
   const chunks = dialogueParts(text).map(part => {
     const node = part.strong ? document.createElement('strong') : document.createTextNode('');
     target.append(node);
-    return { node, letters: segmenter ? [...segmenter.segment(part.text)].map(s => s.segment) : Array.from(part.text) };
+    return { node, strong: part.strong, letters: segmenter ? [...segmenter.segment(part.text)].map(s => s.segment) : Array.from(part.text) };
   });
   target.setAttribute('aria-label', chunks.map(c => c.letters.join('')).join(''));
   let timer, index = 0, letter = 0, typing = true;
@@ -27,7 +27,10 @@ export function typeDialogue(target, text, { delay = 28, onComplete = () => {} }
     if (!typing) return;
     while (index < chunks.length && letter >= chunks[index].letters.length) { index++; letter = 0; }
     if (index >= chunks.length) { complete(); return; }
-    const chunk = chunks[index]; chunk.node.textContent += chunk.letters[letter++]; timer = setTimeout(tick, delay);
+    const chunk = chunks[index], glyph = chunk.letters[letter++];
+    chunk.node.textContent += glyph;
+    onGlyph(glyph, chunk.letters[letter] ?? chunks[index + 1]?.letters[0] ?? '', chunk.strong);
+    timer = setTimeout(tick, delay);
   };
   target.classList.add('is-typing');
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches || delay === 0) complete(); else tick();

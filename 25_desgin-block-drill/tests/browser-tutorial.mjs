@@ -80,11 +80,11 @@ try {
     assert.equal(await evaluate('document.querySelector("#manualConfirmation button:first-of-type").hidden'),true);
     await click('#confirmManual');
   };
-  const runBatch = async grade => {
+  const runBatch = async result => {
     await evaluate('document.querySelector("#speed button:last-child").dataset.speed="60";document.querySelector("#speed button:last-child").click()');
     await click('#batch');
     await waitFor('document.querySelector("#batchResult").open');
-    assert.equal(await evaluate('document.querySelector("#batchGrade").textContent'),grade);
+    assert.equal(await evaluate('document.querySelector("#batchResult").dataset.result'),result);
     await evaluate('document.querySelector("#batchResult").close()');
     await delay(80);
   };
@@ -128,7 +128,7 @@ try {
   await acknowledge();
   assert.equal(await visibleSections(),3);
   await start(2);
-  await runBatch('Excellent');
+  await runBatch('pass');
   assert.equal((await storage()).completedStages.includes('00-01'),false,'successful tests wait for the learner acknowledgement');
   await acknowledge();
   assert.equal(await evaluate('document.querySelector("#manualNext").disabled'),false,'all confirmations unlock the next topic');
@@ -140,7 +140,7 @@ try {
   assert.match(await evaluate('document.querySelector("#manualHeading").textContent'),/遷移/,'story, exercise URL and manual must advance together');
   assert.equal(await visibleSections(),1);
   await start(0);
-  await runBatch('Try Again');
+  await runBatch('review');
   await acknowledge();
   await start(1);
   await click('[data-node=stock] .node-action');
@@ -150,13 +150,13 @@ try {
   await click('[data-route=success] [data-target=payment]');
   await acknowledge();
   await start(2);
-  await runBatch('Excellent');
+  await runBatch('pass');
   await acknowledge();
   await click('#manualProceed');
   await waitFor('location.search.includes("tutorial-processing") && document.querySelector("#storyDialog")?.open');
   await skip();
   await start(0);
-  await runBatch('Try Again');
+  await runBatch('review');
   await acknowledge();
   // A reload resumes the revealed manual sections without reviving a stale guide.
   await visit('?mode=story&drill=tutorial-processing');
@@ -170,7 +170,7 @@ try {
   await click('#editor button[aria-label="在庫引当 上へ"]');
   await acknowledge();
   await start(2);
-  await runBatch('Excellent');
+  await runBatch('pass');
   await acknowledge();
   await click('#manualProceed');
   await waitFor('document.querySelector("#storyDialog").open');
@@ -220,7 +220,7 @@ try {
   assert.equal(await visibleSections(),3,'confirmed sections remain available on replay');
   assert.equal(await evaluate('document.querySelector("#manualNext").disabled'),true,'saved reading progress alone never advances the exercise');
   await click('#closeManual');
-  await runBatch('Excellent');
+  await runBatch('pass');
   assert.ok(await evaluate('location.search.includes("tutorial-system")'),'successful replay remains on the current exercise until continuing');
   await click('#openManual');
   await click('#manualNext');

@@ -82,7 +82,7 @@ try{
   doc.querySelector('#batch').click();
   for(let i=0;i<400&&!doc.querySelector('#batchResult').open;i++)await new Promise(r=>setTimeout(r,50));
   check(doc.querySelector('#batchResult').open,'batch did not finish');
-  check(doc.querySelector('#batchResult').dataset.grade==='excellent','batch did not pass');
+  check(doc.querySelector('#batchResult').dataset.result==='pass','batch did not pass');
  };
  await runBatch();
  check(JSON.parse(localStorage.getItem('design-block-drill.story.v1')).completedStages.includes('03-01'),'batch did not record clear');

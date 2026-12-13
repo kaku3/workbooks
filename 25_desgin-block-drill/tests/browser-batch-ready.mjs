@@ -44,9 +44,19 @@ try {
     await evaluate('document.querySelector("#batch").click()');
     assert.equal(await ready(),false,'batch start clears the reminder');
     await waitFor('document.querySelector("#batchResult").open');
-    const grade=await evaluate('document.querySelector("#batchGrade").textContent');
+    const result=await evaluate('document.querySelector("#batchResult").dataset.result');
+    assert.equal(await evaluate('Boolean(document.querySelector(".test-result-stamp"))'), false, 'review replaces the final case stamp');
     assert.equal(await ready(),false,'completed batch never prompts another batch without an individual run');
-    await evaluate('document.querySelector("#batchResult").close()');return grade;
+    if (result === 'review') {
+      assert.equal(await evaluate('document.querySelector("#batchRemaining").textContent'), '2 件');
+      await evaluate('document.querySelector("#batchResultActions .primary").click()');
+      assert.equal(await evaluate('document.querySelector("#batchResult").open'), false);
+      assert.equal(await evaluate('document.activeElement.dataset.result'), 'fail', 'review focuses the first case to check');
+    } else {
+      assert.equal(await evaluate('document.querySelector("#batchRemaining").textContent'), '0 件');
+      await evaluate('document.querySelector("#batchResult").close()');
+    }
+    return result;
   };
   const route=async target=>{
     await evaluate(`document.querySelector('[data-node=stock] button').click();document.querySelector('[data-route=success] .route-current button').click();document.querySelector('[data-route=success] [data-target=${target}]').click();document.querySelector('#closeBlockDrawer').click()`);
@@ -61,15 +71,15 @@ try {
   await evaluate('if(document.querySelector("#assignmentDialog").open){document.querySelector(".assignment").click();document.querySelector("#closeAssignment").click()}const speed=document.querySelector("#speed button:last-child");speed.dataset.speed="1";speed.click()');
   for(let cycle=0;cycle<2;cycle++){
     if(cycle)await route('shipping');
-    assert.equal(await batch(),'Try Again');
-    await evaluate('document.querySelector("#caseFilters [data-filter=fail]").click()');
+    assert.equal(await batch(),'review');
+    assert.equal(await evaluate('document.querySelector("#caseFilters [data-filter=fail]").getAttribute("aria-pressed")'), 'true');
     assert.equal(await evaluate('[...document.querySelectorAll("#cases>.case")].filter(b=>!b.hidden).length'),2,'mixed batch has only two failing cases');
     await route('payment');
     await playFail('TC-01');assert.equal(await ready(),false,'one remaining Fail keeps the reminder off');
     await playFail('TC-06');assert.equal(await ready(),true,'last Fail fixed with Play lights the batch button, including after an earlier glow');
     assert.equal(await evaluate('document.querySelector("#caseFilters [data-filter=fail]").getAttribute("aria-pressed")'),'true');
     assert.equal(await evaluate('[...document.querySelectorAll("#cases>.case")].filter(b=>!b.hidden).length'),0,'Fail filter is empty when all results are Pass');
-    assert.equal(await batch(),'Excellent');
+    assert.equal(await batch(),'pass');
     await evaluate('document.querySelector("#pause").click()');assert.equal(await ready(),false,'rerendering the completed result does not relight the reminder');
   }
   assert.deepEqual(errors,[]);

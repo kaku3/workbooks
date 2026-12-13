@@ -60,8 +60,8 @@ try{
   const batch=async(expected,label)=>{
     mark(label);await click('#batch');
     await page.locator('#batchResult[open]').waitFor({timeout:90000});
-    const grade=await page.locator('#batchGrade').textContent();
-    if(grade!==expected)throw new Error(`Expected ${expected}, got ${grade}`);
+    const result=await page.locator('#batchResult').getAttribute('data-result');
+    if(result!==expected)throw new Error(`Expected ${expected}, got ${result}`);
     await pause(1700);
     if(await page.locator('#batchResult').evaluate(d=>d.open))await click('#batchResult');
     if(await page.locator('#batchResult').evaluate(d=>d.open))await page.locator('#batchResult').evaluate(d=>d.close());
@@ -77,7 +77,7 @@ try{
   const start=(performance.now()-origin)/1000;
   mark('第2章・初期設計');await pause(2200);
   await click('#speed [data-speed="325"]');
-  await batch('Try Again','初期設計を全ケース検証');
+  await batch('review','初期設計を全ケース検証');
   await click('#closeTestDrawer');
   mark('ブロック設定：未承認の終了経路を修正');
   await route('approved','END');
@@ -91,7 +91,7 @@ try{
   mark('ブロック設定：経理確認の失敗時を差戻しへ接続');
   await route('receipt','returned');
   await page.screenshot({path:path.join(work,'repaired.png')});
-  await batch('Excellent','修正後の全ケース自動検証');
+  await batch('pass','修正後の全ケース自動検証');
   await pause(2500);
   if(errors.length)throw new Error(errors.join('\n'));
   const end=(performance.now()-origin)/1000,video=page.video();

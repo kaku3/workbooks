@@ -1,6 +1,7 @@
 const soundSupported=location.pathname.includes('/src/')||location.pathname.includes('/design-block-drill/');
 const drillAudio=soundSupported?import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'design-block-drill'})).catch(()=>null):Promise.resolve(null);
 function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
+const playSound = (name, options) => soundCall('playEvent', name, options);
 import { operations, clone, createRun, step, finish, judge } from './engine.mjs';
 import { drills } from './drills.mjs';
 import { snapPosition } from './snap.mjs';
@@ -19,6 +20,12 @@ const titleMode = !requestedDrill && !storyMode;
 const drill = drills.find(d => d.id === (storyMode ? resolveStoryDrill(requestedDrill) : requestedDrill)) || drills[0];
 const { initialGraph, tests } = drill;
 const $ = s => document.querySelector(s);
+const storyDialog = $('#storyDialog');
+storyDialog.dataset.keepMusicVolume = '';
+$('#batchResult').dataset.keepMusicVolume = '';
+const updateMusic = () => soundCall('setMusicCue', storyDialog.open ? 'dialogue' : titleMode ? 'title' : 'workspace');
+new MutationObserver(updateMusic).observe(storyDialog, { attributes: true, attributeFilter: ['open'] });
+updateMusic();
 const gameOverlays = document.createElement('div');
 gameOverlays.className = 'game-overlays';
 ($('#plicyGameRoot') || document.body).append(gameOverlays);
@@ -42,7 +49,6 @@ let selectedNodes = new Set();
 let logSource = null;
 const effectFlights = new Set();
 let batchRun = null;
-let resultDismissTimer;
 let drawerOpen = false;
 let drawerMinimized = false;
 let drawerSize = 'fit';
@@ -160,7 +166,7 @@ function placeBlock(id, position) {
   // New blocks have no hidden connections. The player connects them explicitly.
   node.success = 'END'; node.failure = 'END';
   graph.nodes.push(node); selected = id; changed(); openBlock();
-  soundCall('playEvent','card.place');
+  playSound('card.place');
 }
 function renderPalette() {
   const area = $('#blockPalette'); area.hidden = !drill.allowPlace;
@@ -193,7 +199,7 @@ function renderCases() {
     info.append(el('span', '概要', 'case-info-label'), el('span', t.description), el('span', '観点', 'case-info-label'), el('span', t.perspective)); b.append(info);
     b.setAttribute('aria-pressed', String(t.id === test?.id)); b.title = t.description;
     b.setAttribute('aria-controls', 'testDrawer'); b.setAttribute('aria-expanded', String(t.id === test?.id && drawerOpen && !drawerMinimized));
-    b.onclick = () => { if (batchRun || test?.id !== t.id) { test = t; reset(); } minimizeTestDrawer(false); setDrawer(true); }; return b;
+    b.onclick = () => { playSound('ui.select'); if (batchRun || test?.id !== t.id) { test = t; reset(); } minimizeTestDrawer(false); setDrawer(true); }; return b;
   }));
   if (![...$('#cases').children].some(card => !card.hidden)) $('#cases').append(el('span', '該当するケースはありません', 'case-filter-empty'));
 }
@@ -202,7 +208,7 @@ function renderNodes() {
     const box = el('div', undefined, `node${selected === n.id ? ' selected' : ''}${selectedNodes.has(n.id) ? ' group-selected' : ''}${run.tokens.some(t => t.node === n.id && !['completed', 'queued'].includes(t.status)) ? ' active-node' : ''}`);
     box.style.left = `${n.x}px`; box.style.top = `${n.y}px`; box.dataset.node = n.id;
     const heading = el('h3'); const edit = el('button', n.label, 'node-action'); edit.setAttribute('aria-label', `${n.label}を編集`);
-    edit.onclick = () => { if (suppressClick) return; selectedNodes.clear(); selected = n.id; openBlock(); renderNodes(); drawEdges(); renderEditor(); scrollToBlockLog(n.id); }; heading.append(edit); box.append(heading);
+    edit.onclick = () => { if (suppressClick) return; playSound('card.pick'); selectedNodes.clear(); selected = n.id; openBlock(); renderNodes(); drawEdges(); renderEditor(); scrollToBlockLog(n.id); }; heading.append(edit); box.append(heading);
     box.title = n.operations.map(o => operations[o][0]).join(' → ') || '処理未設定';
     let drag, suppressClick = false;
     box.ondragstart = e => e.preventDefault();
@@ -247,10 +253,11 @@ function renderNodes() {
       const moved = drag.moved, groupMoved = moved && drag.positions.length > 1;
       releaseDrag();
       if (moved) {
+        playSound('card.place');
         suppressClick = true;
         $('#closeBlockDrawer').click(); selected = null;
         if (!groupMoved) selectedNodes.clear();
-      } else { selectedNodes.clear(); selected = n.id; openBlock(); scrollToBlockLog(n.id); }
+      } else { playSound('card.pick'); selectedNodes.clear(); selected = n.id; openBlock(); scrollToBlockLog(n.id); }
       save(); renderNodes(); drawEdges(); renderEditor();
     };
     const cancelDrag = e => {
@@ -484,7 +491,7 @@ function renderEditor(adding = false) {
   $('#blockSelection').replaceChildren(blockPreview);
   if (drill.availableBlocks?.some(b => b.id === n.id)) {
     const remove = el('button', 'パレットに戻す', 'return-block');
-    remove.onclick = () => { graph.nodes = graph.nodes.filter(b => b.id !== n.id); graph.nodes.forEach(b => { for (const key of ['success', 'failure']) if (b[key] === n.id) b[key] = ''; }); selected = graph.nodes[0].id; changed(); };
+    remove.onclick = () => { graph.nodes = graph.nodes.filter(b => b.id !== n.id); graph.nodes.forEach(b => { for (const key of ['success', 'failure']) if (b[key] === n.id) b[key] = ''; }); selected = graph.nodes[0].id; changed(); playSound('card.pick'); };
     editor.append(remove, el('p', '戻すと、このブロックへの接続は(未設定)になります。', 'rule'));
   }
   editor.append(el('h4', '処理', 'registered-heading'));
@@ -492,7 +499,7 @@ function renderEditor(adding = false) {
   n.operations.forEach((o, i) => {
     const row = el('div', undefined, 'op-row'); const text = el('span', operations[o][0]); text.tabIndex = 0; attachOperationHelp(text, o); row.append(text);
     for (const [label, action, disabled] of [['↑', () => { [n.operations[i - 1], n.operations[i]] = [n.operations[i], n.operations[i - 1]]; }, i === 0], ['↓', () => { [n.operations[i + 1], n.operations[i]] = [n.operations[i], n.operations[i + 1]]; }, i === n.operations.length - 1], ['×', () => n.operations.splice(i, 1), false]]) {
-      const b = el('button', label); b.disabled = disabled; b.setAttribute('aria-label', `${operations[o][0]} ${label === '×' ? '削除' : label === '↑' ? '上へ' : '下へ'}`); b.onclick = () => { action(); changed(); }; row.append(b);
+      const b = el('button', label); b.disabled = disabled; b.setAttribute('aria-label', `${operations[o][0]} ${label === '×' ? '削除' : label === '↑' ? '上へ' : '下へ'}`); b.onclick = () => { action(); changed(); playSound(label === '×' ? 'card.pick' : 'card.place'); }; row.append(b);
     } editor.append(row);
     const [up, down, remove] = row.querySelectorAll('button');
     remove.className = 'delete-operation'; remove.replaceChildren();
@@ -503,7 +510,7 @@ function renderEditor(adding = false) {
   });
   if (!adding) {
     const open = el('button', '追加', 'primary open-add-operation'); open.id = 'openAddOperation';
-    open.onclick = event => { renderEditor(true); if (event.detail === 0) $('#editor .operation-choice:not(:disabled)')?.focus(); };
+    open.onclick = event => { playSound('ui.select'); renderEditor(true); if (event.detail === 0) $('#editor .operation-choice:not(:disabled)')?.focus(); };
     editor.append(open); renderRoutes(n, editor); return;
   }
   const form = el('div', undefined, 'add-operation mode-add'); editor.append(form);
@@ -514,7 +521,7 @@ function renderEditor(adding = false) {
   Object.entries(operations).filter(([id]) => drill.allowedOperations.includes(id)).forEach(([id, [label, rule]]) => {
     const button = el('button', label, 'operation-choice'); button.type = 'button'; button.dataset.operation = id; attachOperationHelp(button, id);
     button.disabled = n.operations.includes(id);
-    button.onclick = () => { if (n.operations.includes(id)) return; n.operations.push(id); previewRoute(null); changed(); $('#openAddOperation')?.focus(); };
+    button.onclick = () => { if (n.operations.includes(id)) return; n.operations.push(id); previewRoute(null); changed(); playSound('card.place'); $('#openAddOperation')?.focus(); };
     choices.append(button);
   }); form.append(choices);
   const cancel = el('button', '取消', 'cancel-edit'); cancel.onclick = () => { renderEditor(); $('#openAddOperation')?.focus(); }; modeHeading.append(cancel);
@@ -535,11 +542,15 @@ function renderRoutes(n, editor) {
       const option = el('button', title); option.type = 'button'; option.dataset.target = id;
       option.onmouseenter = option.onfocus = () => previewRoute(id, key);
       option.onmouseleave = option.onblur = () => previewRoute(null);
-      option.onclick = () => { n[key] = id; previewRoute(null); changed(); };
+      option.onclick = () => {
+        if (n[key] !== id) playSound(id ? 'diagram.connect' : 'card.pick');
+        n[key] = id; previewRoute(null); changed();
+      };
 
       options.append(option);
     }
     toggle.onclick = () => {
+      playSound('ui.select');
       const open = options.hidden;
       form.querySelectorAll('.route-options').forEach(list => { list.hidden = true; });
       form.querySelectorAll('.route-current button').forEach(b => { b.setAttribute('aria-expanded', 'false'); b.textContent = '編集'; });
@@ -684,23 +695,36 @@ function render() {
   updateTutorial({ graph, run, verified: tutorialVerified, busy: !!batchRun });
 }
 function showBatchResult() {
-  const passed = Object.values(results).filter(Boolean).length, ratio = passed / tests.length;
-  soundCall('playEvent',passed===tests.length?'answer.correct':'answer.incorrect');
-  tutorialVerified = passed === tests.length;
+  $('.test-result-stamp')?.remove();
+  const passed = tests.filter(({ id }) => results[id] === true).length;
+  const remaining = tests.length - passed;
+  tutorialVerified = remaining === 0;
   updateTutorial({ graph, run, verified: tutorialVerified, busy: false });
-  const grade = passed === tests.length ? 'Excellent' : ratio >= .8 ? 'Almost!' : 'Try Again';
-  const dialog = $('#batchResult'); dialog.dataset.grade = grade === 'Excellent' ? 'excellent' : 'retry';
-  dialog.querySelector('.batch-result-actions')?.remove();
-  $('#batchGrade').textContent = grade;
-  $('#batchScore').textContent = `${passed} / ${tests.length} ケース成功`;
-  $('#batchMessage').textContent = passed === tests.length ? 'すべてのテストをクリアしました！' : '失敗したケースの状態とログを確認し、設計を修正しましょう。';
-  dialog.showModal();
-  if (passed === tests.length && !updateTutorial.deferClear(() => storyUI.onClear())) storyUI.onClear();
-  clearTimeout(resultDismissTimer);
-  resultDismissTimer = setTimeout(() => {
-    if (!dialog.open) return;
-    if (storyMode || passed !== tests.length) { dialog.close(); return; }
-    const actions = el('div', undefined, 'batch-result-actions');
+  const dialog = $('#batchResult');
+  const actions = $('#batchResultActions');
+  dialog.dataset.result = tutorialVerified ? 'pass' : 'review';
+  $('#batchGrade').textContent = tutorialVerified ? 'すべての確認項目を満たしました' : '確認が必要なケースがあります';
+  $('#batchScore').textContent = `${passed} / ${tests.length} 件`;
+  $('#batchRemaining').textContent = `${remaining} 件`;
+  $('#batchMessage').textContent = tutorialVerified
+    ? 'すべてのケースで、期待どおりの動作を確認できました。'
+    : '該当ケースの検証結果と処理ログを見比べ、期待と異なる動作を確認しましょう。';
+  actions.replaceChildren();
+
+  if (!tutorialVerified) {
+    const review = el('button', '該当ケースを確認', 'primary');
+    review.onclick = () => {
+      playSound('ui.select');
+      dialog.close();
+      $('#caseFilters [data-filter="fail"]').click();
+      $('#cases .case[data-result="fail"]')?.focus();
+    };
+    actions.append(review);
+  } else if (storyMode) {
+    const continueStory = el('button', '続ける', 'primary');
+    continueStory.onclick = () => { playSound('ui.select'); dialog.close(); };
+    actions.append(continueStory);
+  } else {
     const home = el('button', 'タイトルに戻る');
     home.onclick = () => $('#backToTitle').click();
     const next = el('button', '次の問題', 'primary');
@@ -708,11 +732,16 @@ function showBatchResult() {
     next.disabled = !following || !chapterUnlocked(following.chapter, readProgress());
     if (following && next.disabled) next.title = 'ストーリーモードで次の章を解放してください';
     next.onclick = () => { if (following && !next.disabled) location.assign(stageURL(following.drillId)); };
-    actions.append(home, next); dialog.append(actions);
-    next.disabled ? home.focus() : next.focus();
-  }, 3000);
+    actions.append(home, next);
+  }
+  dialog.showModal();
+  // Let the final case tone finish before playing the overall result.
+  const resultSound = tutorialVerified ? 'answer.correct' : 'answer.incorrect';
+  const resultAudio = setTimeout(() => { if (dialog.open) playSound(resultSound); }, 250);
+  dialog.addEventListener('close', () => clearTimeout(resultAudio), { once: true });
+  if (tutorialVerified && !updateTutorial.deferClear(() => storyUI.onClear())) storyUI.onClear();
 }
-function advance() {
+function advance(manual = false) {
   if (!test) return;
   if (batchRun?.nextAt) {
     if (Date.now() < batchRun.nextAt) return;
@@ -720,32 +749,42 @@ function advance() {
     test = tests[batchRun.index]; clearProcessingEffects(); run = createRun(graph, test); selectedToken = 0;
     render(); document.querySelector('.case.active')?.scrollIntoView({ block: 'nearest' }); return;
   }
+  const alreadyJudged = stampedRun === run;
   const log = step(run);
   const done = ['completed', 'stopped', 'waiting'].includes(run.status);
   render();
   showProcessingEffect(log);
+  if (done && !alreadyJudged) playSound(results[test.id] ? 'test.pass' : 'test.fail');
+  else if (log && log.to !== log.node && log.to !== 'END') playSound('test.move');
+  else if (manual && log) playSound('test.step');
   if (done && batchRun) {
     if (batchRun.index + 1 < tests.length) batchRun.nextAt = Date.now() + 650;
     else { pause(); batchRun = null; render(); showBatchResult(); }
   } else if (done) pause();
 }
-$('#play').onclick = () => { if (!test) return; openTestDrawerForExecution(); if (timer || (!batchRun && ['completed', 'stopped'].includes(run.status))) return; timer = setInterval(advance, Number($('#speed [aria-pressed="true"]').dataset.speed)); advance(); };
-$('#pause').onclick = () => { pause(); render(); };
-$('#step').onclick = () => { pause(); openTestDrawerForExecution(false); advance(); };
+$('#play').onclick = () => { if (!test) return; openTestDrawerForExecution(); if (timer || (!batchRun && ['completed', 'stopped'].includes(run.status))) return; playSound('test.start'); timer = setInterval(advance, Number($('#speed [aria-pressed="true"]').dataset.speed)); advance(); };
+$('#pause').onclick = event => { if (timer && event.isTrusted) playSound('ui.activate'); pause(); render(); };
+$('#step').onclick = () => {
+  pause(); openTestDrawerForExecution(false);
+  advance(true);
+};
 $('#speed').onclick = event => {
   const button = event.target.closest('button[data-speed]');
   if (!button) return;
+  if (button.getAttribute('aria-pressed') !== 'true') playSound('ui.select');
   for (const option of $('#speed').querySelectorAll('button')) option.setAttribute('aria-pressed', String(option === button));
   if (timer) { pause(); timer = setInterval(advance, Number(button.dataset.speed)); }
 };
-$('#reset').onclick = reset;
+$('#reset').onclick = () => { playSound('ui.activate'); reset(); };
 $('#restore').onclick = () => {
+  playSound('ui.activate');
   needsBatchReview = false;
   results = {}; caseFilter = 'all'; assertionFilter = 'all'; selectedNodes.clear();
   $('#caseFilters').querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === 'all')));
   graph = clone(initialGraph); selected = graph.nodes[0].id; changed();
 };
 $('#batch').onclick = () => {
+  playSound('test.start');
   tutorialVerified = false;
   needsBatchReview = false;
   pause(); results = {}; test = tests[0]; reset();
@@ -859,7 +898,10 @@ reset(); renderEditor();
 renderPalette();
 setDrawer(!titleMode && !!test, false); fitCanvas();
 if (!titleMode && matchMedia('(max-width:800px)').matches) setTestDrawerSize('min');
-const storyUI = installStoryUI(drills, drill, storyMode, titleMode);
+const storyUI = installStoryUI(drills, drill, storyMode, titleMode, {
+  playSound,
+  stopVoice: () => soundCall('stopEvent', 'dialogue.tick'),
+});
 
 // Title demos use fresh graphs only; they never save designs or story progress.
 if (titleMode) {
@@ -959,8 +1001,8 @@ function showAssignment() {
     catch { try { sessionStorage.setItem(assignmentSeenKey, '1'); } catch {} }
   }
 }
-$('#showAssignment').onclick = showAssignment;
-$('#closeAssignment').onclick = () => assignmentDialog.close();
+$('#showAssignment').onclick = () => { playSound('ui.select'); showAssignment(); };
+$('#closeAssignment').onclick = () => { playSound('ui.select'); assignmentDialog.close(); };
 if (!titleMode && !drill.manual) {
   if (!storyMode) { if (!assignmentSeen()) showAssignment(); }
   else if (stages.find(stage => stage.chapter === drill.chapter)?.drillId === drill.id) {

@@ -153,20 +153,24 @@ export function createAudioManager(){
     if(settings.enabled&&navigator.userActivation?.isActive)unlocked=true;
     prepareContext();sync();midnightWake();for(const listener of listeners)listener({...settings});
   }
-  async function effect(name,{retry=false,gain=1,group=null}={}){
+  async function effect(name,{retry=false,gain=1,group=null,rate=1}={}){
     if(retry){failedEffects.delete(name);effectBuffers.delete(name);}
     const definition=config.se[name];if(!active()||!definition||settings.se===0||failedEffects.has(name))return false;
     const soundGain=(definition.gain??1)*Math.max(0,Math.min(1,Number.isFinite(gain)?gain:1));
-    if(context&&[...config.entrance.preload,...config.drillPreload].includes(name)){
+    const speed=Math.max(.5,Math.min(2,Number.isFinite(rate)?rate:1));
+    if(context&&(definition.buffer||[...config.entrance.preload,...config.drillPreload].includes(name))){
+      const requestedAt=performance.now();
       const version=effectVersion,groupVersion=groupVersions.get(group)??0,buffer=await loadEffectBuffer(name);
       if(!buffer||!active()||context.state!=='running'||version!==effectVersion||groupVersion!==(groupVersions.get(group)??0))return false;
+      if(definition.maxDelay&&performance.now()-requestedAt>definition.maxDelay)return false;
       if(effects.size>=config.maxEffects){const oldest=effects.values().next().value;oldest.pause();oldest.release?.();effects.delete(oldest);}
-      const source=context.createBufferSource(),node=context.createGain();source.buffer=buffer;source.connect(node).connect(analyser||context.destination);
+      const source=context.createBufferSource(),node=context.createGain();source.buffer=buffer;source.playbackRate.value=speed;source.connect(node).connect(analyser||context.destination);
       const voice={soundNode:node,soundGain,soundGroup:group,pause(){try{source.stop();}catch{}},release(){source.disconnect();node.disconnect();}};
       source.onended=()=>{voice.release();effects.delete(voice);};volume(voice,settings.se*soundGain);effects.add(voice);source.start();return true;
     }
     if(effects.size>=config.maxEffects){const oldest=effects.values().next().value;oldest.pause();oldest.release?.();effects.delete(oldest);}
     const audio=element(definition);if(!audio.src)return false;
+    if(speed!==1){audio.preservesPitch=false;audio.playbackRate=speed;}
     audio.soundGain=soundGain;audio.soundGroup=group;volume(audio,settings.se*audio.soundGain);effects.add(audio);
     const remove=()=>{audio.release?.();effects.delete(audio);};audio.onended=remove;audio.onerror=()=>{failedEffects.add(name);remove();};
     try{await audio.play();return true;}catch(error){if(error.name==='NotAllowedError')unlocked=false;remove();return false;}

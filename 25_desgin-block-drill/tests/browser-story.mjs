@@ -38,14 +38,14 @@ try {
   await call('Runtime.enable');
   await call('Emulation.setDeviceMetricsOverride', { width: 1500, height: 1000, deviceScaleFactor: 1, mobile: false });
   const url = `http://127.0.0.1:${server.address().port}/`;
-  const runBatch = async (grade = 'Excellent') => {
+  const runBatch = async (result = 'pass') => {
     await evaluate('document.querySelector("#speed button:last-child").dataset.speed="220"; document.querySelector("#speed button:last-child").click(); document.querySelector("#batch").click()');
     assert.equal(await evaluate('document.querySelector("main").classList.contains("cases-expanded")'), false);
     assert.equal(await evaluate('document.querySelector("#testDrawer").inert'), false);
     for (let i=0;i<600;i++) { if (await evaluate('document.querySelector("#batchResult").open')) break; await delay(100); }
     assert.equal(await evaluate('document.querySelector("#batchResult").open'), true);
-    assert.equal(await evaluate('document.querySelector("#batchGrade").textContent'), grade);
-    if (grade === 'Try Again') { await delay(3200); assert.equal(await evaluate('document.querySelector("#batchResult").open'), false); } else await evaluate('document.querySelector("#batchResult").close()');
+    assert.equal(await evaluate('document.querySelector("#batchResult").dataset.result'), result);
+    await evaluate('document.querySelector("#batchResult").close()');
   };
 
 
