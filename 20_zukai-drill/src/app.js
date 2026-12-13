@@ -1,4 +1,6 @@
 const drillAudio=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'zukai-drill'})).catch(()=>null);
+void import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/room-scene.js':'../town/scripts/room-scene.js',location.href))
+  .then(module=>module.mountRoomScene({profile:'cafe'})).catch(()=>{});
 function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 const state = {
   problems: [],
@@ -133,6 +135,7 @@ function bindGlobalEvents() {
 }
 
 function openProblem(index, shouldScroll) {
+  if(state.index!==index)dispatchEvent(new CustomEvent('workbook:room-question'));
   state.index = index;
   state.resumeIndex = index;
   document.body.classList.add("exercise-started");

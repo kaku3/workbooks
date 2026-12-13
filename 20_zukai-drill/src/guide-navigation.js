@@ -4,7 +4,10 @@
   const title=name==='shiten'?'視点ドリル':'図解ドリル';
   const key=`workbooks-howto-${name}-drill-v1`;
   const mount=document.getElementById('drillNavigation');
-  mount.innerHTML=`<header class="guide-topbar"><a href="./">${title}</a><button class="guide-menu-button" id="guideMenuOpen" aria-haspopup="dialog">☰ メニュー</button></header>
+  const brandMark=name==='shiten'
+    ? '<span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>'
+    : '<span class="guide-brand-mark" aria-hidden="true">図</span>';
+  mount.innerHTML=`<header class="guide-topbar"><a class="guide-brand" href="./">${brandMark}${title}</a><button class="guide-menu-button" id="guideMenuOpen" aria-haspopup="dialog">☰ メニュー</button></header>
     <dialog class="guide-dialog guide-menu-dialog" id="guideMenu" aria-labelledby="guideMenuTitle"><div class="guide-dialog-head"><h2 id="guideMenuTitle" tabindex="-1">メニュー</h2><button class="guide-close" data-guide-close>閉じる</button></div><nav class="guide-menu-items"><button id="guideMenuHowto">このドリルについて・使い方</button><button id="guideQuestionList">問題一覧・進捗</button><a href="../town/?from=${name}-drill">街へ戻る ↗</a></nav></dialog>
     <dialog class="guide-dialog guide-howto-dialog" id="guideHowto" aria-labelledby="guideHowtoTitle"><div class="guide-dialog-head"><h2 id="guideHowtoTitle" tabindex="-1">${title}の使い方</h2><button class="guide-close" data-guide-close>閉じる</button></div><div class="guide-fallback" id="guideFallback"><p id="guideLoadStatus" role="status">使い方を読み込んでいます。</p><button class="guide-close" id="guideRetry">再読み込み</button> <a class="guide-link" href="howto.html" target="_blank" rel="noopener">別のページで読む ↗</a></div><iframe id="guideFrame" title="${title}の使い方と例題" hidden></iframe></dialog>`;
   const menu=document.getElementById('guideMenu'),dialog=document.getElementById('guideHowto'),frame=document.getElementById('guideFrame');

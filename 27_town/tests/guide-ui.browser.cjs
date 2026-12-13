@@ -36,7 +36,7 @@ const {createServer}=require('../tools/serve.cjs');
    await page.screenshot({path:path.join(os.tmpdir(),`${name}-start-desktop.png`),fullPage:false});
    if(name==='shiten'){
     assert.equal(await page.$eval('.hero-card',node=>node.getBoundingClientRect().width<=960),true);
-    assert.equal(await page.evaluate(()=>{const a=document.querySelector('.hero-board .node-b').getBoundingClientRect(),b=document.querySelector('.hero-board .note-b').getBoundingClientRect();return a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top;}),true,'USER label is not covered by the blue note');
+    assert.equal(await page.evaluate(()=>{const menu=document.querySelector('.hero-cafe-menu').getBoundingClientRect(),cup=document.querySelector('.hero-cafe-saucer').getBoundingClientRect();return menu.right<=cup.left||menu.bottom<=cup.top;}),true,'The coffee cup leaves both menu rows visible');
    }
    // Opening a guide must not re-render input or selected answers.
    if(name==='shiten'){
@@ -47,7 +47,13 @@ const {createServer}=require('../tools/serve.cjs');
     await page.click('#listSys2UsrTab');await page.type('#answerInput','入力を保存して、あとから確認できます。');
     assert.equal(await page.$eval('#answerInput',node=>node.value),'入力を保存して、あとから確認できます。');
    }else{
-    await page.waitForSelector('.question-nav-item button');await page.click('#start-first-btn');await page.type('#findings-input','月次集計と受付の流れが混ざっています。');await page.type('#copy-input','受付から回答までの流れを表します。');
+    await page.waitForSelector('.question-nav-item button');
+    const introWidth=await page.$eval('.app-shell',node=>node.getBoundingClientRect().width);
+    assert(await page.$('.hero #start-first-btn'));
+    await page.click('#start-first-btn');
+    const gameWidth=await page.$eval('.app-shell',node=>({width:node.getBoundingClientRect().width,viewport:document.documentElement.clientWidth}));
+    assert(gameWidth.width>introWidth&&gameWidth.viewport-gameWidth.width<=32,'the active exercise uses the available viewport width');
+    await page.type('#findings-input','月次集計と受付の流れが混ざっています。');await page.type('#copy-input','受付から回答までの流れを表します。');
     await page.click('#focus-options input');
    }
    const inputSelector=name==='shiten'?'#answerInput':'#findings-input';

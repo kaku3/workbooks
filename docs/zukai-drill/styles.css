@@ -263,55 +263,14 @@ h1 {
   margin-bottom: 18px;
 }
 
-.panel-intro {
-}
-
-.intro-layout {
-  display: grid;
-  grid-template-columns: 1fr 720px;
-  gap: 18px;
-}
-
-.intro-copy {
-  display: flex;
-  flex-direction: column;
-}
-
-.intro-copy h2 {
-  margin-top: 0;
-}
-
-.intro-copy p {
-  margin: 0 0 10px;
-}
-
 .intro-action {
-  margin-top: auto;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   padding-top: 8px;
 }
 
 #start-first-btn {
   min-width: 180px;
-}
-
-.intro-visual {
-  border: 1px solid #e6ddc9;
-  border-radius: 3px;
-  background: #fffdf7;
-  padding: 10px;
-  box-shadow: 2px 4px 0 rgba(93, 79, 48, 0.06), 0 8px 18px rgba(50, 47, 35, 0.06);
-  overflow: visible;
-}
-
-.intro-visual img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center;
-  display: block;
-  mix-blend-mode: multiply;
 }
 
 .side-menu {
@@ -822,17 +781,8 @@ button.subtle {
     min-height: auto;
   }
 
-  .intro-layout {
-    grid-template-columns: 1fr;
-    min-height: auto;
-  }
-
   .intro-action {
     justify-content: flex-start;
-  }
-
-  .intro-visual img {
-    min-height: 300px;
   }
 
   .options,
@@ -1883,5 +1833,83 @@ body {
     margin-top: 10px;
     font-size: .82rem;
     line-height: 1.75;
+  }
+}
+/* Cafe menu cover and paper cards on the drill's main page. */
+body[data-drill="zukai"][data-venue="cafe"] {
+  --cafe-page-width: min(1180px, calc(100% - 32px));
+}
+
+body[data-drill="zukai"][data-venue="cafe"] :is(.guide-topbar, .site-footer),
+body[data-drill="zukai"][data-venue="cafe"]:not(.exercise-started) .app-shell {
+  width: var(--cafe-page-width);
+}
+
+body[data-drill="zukai"]:not(.exercise-started) .app-shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body[data-drill="zukai"]:not(.exercise-started) .content-area {
+  display: none;
+}
+
+body[data-drill="zukai"]:not(.exercise-started) .question-nav-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+body[data-drill="zukai"][data-venue="cafe"] .hero {
+  width: var(--cafe-page-width);
+  margin: 18px auto;
+  padding: clamp(16px, 3vw, 30px);
+  background: rgb(255 250 240 / 95%);
+}
+
+body[data-drill="zukai"][data-venue="cafe"] .intro-action {
+  margin-top: 12px;
+  column-gap: 20px;
+}
+
+body[data-drill="zukai"][data-venue="cafe"] .hero .drill-button-primary {
+  background: var(--menu-cover);
+  border-color: var(--menu-cover);
+  border-radius: 4px;
+  color: var(--menu-paper);
+}
+
+body[data-venue="cafe"] .hero-menu-layout {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+}
+
+body[data-drill="zukai"] .guide-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.guide-brand-mark {
+  display: grid;
+  width: 30px;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 4px;
+  background: #654738;
+  color: #fff4de;
+}
+
+body[data-drill="zukai"][data-venue="cafe"] :is(
+  .exercise-block, .review-card, .review-figure-panel, .answer-block,
+  .figure-link, .question-nav-button, textarea, .pager button, .guide-dialog
+) {
+  border-radius: 4px;
+}
+
+@media (max-width: 700px) {
+  body[data-venue="cafe"] .hero-menu-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

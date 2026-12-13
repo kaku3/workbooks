@@ -17,7 +17,7 @@
 <script data-goatcounter="https://kaku3.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
 </head>
-<body>
+<body data-venue="atelier">
   <header class="site-header">
     <a class="brand" href="./"><span class="brand-mark">図</span><span><strong>図で整理ドリル</strong><small>情報を見つけて、並べて、つなぐ</small></span></a>
     <button id="menuOpen" class="secondary-button menu-toggle" type="button" aria-haspopup="dialog" aria-controls="drillMenu">☰ メニュー</button>
@@ -32,8 +32,8 @@
       <img class="sorting-illustration" src="assets/diagram-desk.svg" width="640" height="220" alt="付箋メモから必要なカードを選び、矢印でつなぐイラスト">
       <p>必要な情報を選んで、並べて、つなぐ。図を組み立てながら考える練習です。</p>
       <div class="start-options drill-start-actions" aria-label="問題数を選んで開始">
-        <button id="start3" class="primary-button drill-button drill-button-start">さらっと3問 <span aria-hidden="true">→</span></button>
-        <button id="start5" class="primary-button drill-button drill-button-secondary">じっくり5問 <span aria-hidden="true">→</span></button>
+        <button id="start3" class="primary-button drill-button drill-button-start atelier-ticket">さらっと3問<span class="atelier-ticket-stub" aria-hidden="true"></span></button>
+        <button id="start5" class="primary-button drill-button drill-button-secondary atelier-ticket">じっくり5問<span class="atelier-ticket-stub" aria-hidden="true"></span></button>
       </div>
       <p class="timing-note">3問は初級・中級・上級を1問ずつ。5問は初級・中級を2問ずつ、上級を1問出題します。PC向けです。</p>
       <button id="howtoOpen" class="text-button drill-help-link" type="button">このドリルについて・使い方</button>

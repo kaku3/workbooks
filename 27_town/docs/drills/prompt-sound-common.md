@@ -60,7 +60,7 @@ WORKBOOKS TOWNから入れる教材のサウンド処理を共通化する。
 | --- | --- | --- |
 | `design-block-drill` | `25_desgin-block-drill/src/` | ゲーム独自BGM。共通の配置・接続・検証SEと固有演出を区別する |
 | `report-drill` | `26_report-drill/src/` | ゲーム独自BGM。会話・章進行に合う曲と切替を個別に定義し、共通SE・設定へ接続する |
-| `clearer-explanation-drill` | `28_clearer-explanation-drill/src/reception.js` | カフェ所属だがゲーム独自BGM。業務開始・返信確定・コース結果に合わせる。曲と切替は個別に定義し、共通SE・設定へ接続する |
+| `clearer-explanation-drill` | `28_clearer-explanation-drill/src/reception.js` | ゲームセンター所属。ゲーム独自BGM。業務開始・返信確定・コース結果に合わせる。曲と切替は個別に定義し、共通SE・設定へ接続する |
 | `it-business-mail-typing` | `13_ビジネスメールタイピング/30_src/scripts/` | 既存の独自BGM・打鍵音・正誤音・ランク音をすべて残す。共通化のために削除・置換しない |
 | `think-lab-from-buggy-code` | `14_バグコードで学ぶ論理的思考/30_src/src/` | **現状キープ**。今回の共通化ではBGM・SE・設定・再生タイミングを変更せず、共通プレイヤーの導入対象から外す |
 

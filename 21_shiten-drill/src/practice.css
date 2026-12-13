@@ -1,10 +1,38 @@
 /* Perspective drill: one prompt, one task, then compare the two viewpoints. */
+body[data-drill="shiten"] .guide-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+body[data-venue="cafe"] .guide-brand .brand-mark i { background: #986a48; }
+body[data-venue="cafe"] .guide-brand .brand-mark i:nth-child(2) { background: #c29666; }
+body[data-venue="cafe"] .guide-brand .brand-mark i:nth-child(3) { background: #dfc5a4; }
+
+body[data-drill="shiten"][data-venue="cafe"] {
+  --cafe-card-radius: 4px;
+}
+
+body[data-drill="shiten"][data-venue="cafe"] :is(
+  .hero-card, .hero-cafe-illustration, .progress-strip, .challenge-section,
+  .mode-switch, .mode-tab, .practice-length, .practice-result, .list-section,
+  .review-card, .side-question, .cl-sentence, .cl-answer-status, .task-premise,
+  .answer-block, .chosen-sentence, .guide-dialog, .drill-button
+),
+body[data-drill="shiten"][data-venue="cafe"] .question-carousel .challenge-card,
+body[data-drill="shiten"][data-venue="cafe"] .given-wrap.perspective-source,
+body[data-drill="shiten"][data-venue="cafe"] .before-after :is(.before, .after),
+body[data-drill="shiten"][data-venue="cafe"] #answerInput {
+  border-radius: var(--cafe-card-radius);
+}
+
+body[data-drill="shiten"][data-venue="cafe"] .cl-sentence :is(.sentence-num, .sentence-mark),
+body[data-drill="shiten"][data-venue="cafe"] .perspective-icon {
+  border-radius: 3px;
+}
+
 body[data-drill=shiten] .hero-card{max-width:960px;margin:0 auto 18px;padding:20px 28px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
 body[data-drill=shiten] .hero-card h1{font-size:30px}
-body[data-drill=shiten] .hero-board{height:195px}
-body[data-drill=shiten] .hero-board .note-b{right:20px;top:30px;bottom:auto;width:35px;height:29px}
-body[data-drill=shiten] .hero-board .node-b{right:74px;top:122px;z-index:3}
-body[data-drill=shiten] .progress-strip{max-width:960px;margin-left:auto;margin-right:auto}
 .howto-preview{margin:24px 0 12px;padding:20px;background:#f1ede1;border:1px solid #d8d2c1;border-radius:18px}
 .howto-preview figcaption{font-size:13px;color:#617266;margin-bottom:14px}
 .viewpoint-scene{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:stretch}
@@ -20,7 +48,6 @@ body[data-drill=shiten] .progress-strip{max-width:960px;margin-left:auto;margin-
 .viewpoint-scene p{font-size:16px;line-height:1.8;margin:0!important}.viewpoint-arrow{align-self:center;color:#6a8261;font-size:22px}
 .preview-controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:14px}.preview-controls button{border:0;background:transparent;text-decoration:underline;text-underline-offset:4px;color:#355441;font:500 13px/1.6 system-ui,sans-serif;min-height:44px;cursor:pointer}.preview-controls p{font-size:12px;color:#617266;margin:0!important}
 .howto-reveal{animation:howto-arrive .35s ease-out both}@keyframes howto-arrive{from{opacity:.75;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:1000px){body[data-drill=shiten] .hero-card{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}body[data-drill=shiten] .hero-board .node-a{left:24px}body[data-drill=shiten] .hero-board .node-b{right:24px}body[data-drill=shiten] .hero-board .note-b{top:30px;bottom:auto;right:8px;width:25px;height:20px}}
 @media(max-width:600px){body[data-drill=shiten] .hero-card{grid-template-columns:1fr}.viewpoint-scene{grid-template-columns:1fr;gap:8px}.viewpoint-arrow{justify-self:center;transform:rotate(90deg)}.howto-preview{padding:14px}.viewpoint-scene article{padding:12px}.preview-controls{gap:4px}}
 @media(prefers-reduced-motion:reduce){.howto-reveal{animation:none}.viewpoint-scene article{transition:none}}
 body[data-drill=shiten].practice-started .hero-card{display:none}

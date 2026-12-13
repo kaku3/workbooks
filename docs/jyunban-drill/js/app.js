@@ -1,4 +1,7 @@
+void import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/atelier-tickets.js':'../town/scripts/atelier-tickets.js',location.href)).catch(()=>{});
 const drillAudio=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'jyunban-drill'})).catch(()=>null);
+void import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/room-scene.js':'../town/scripts/room-scene.js',location.href))
+  .then(module=>module.mountRoomScene({profile:'atelier'})).catch(()=>{});
 function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 (() => {
   'use strict';
@@ -300,6 +303,7 @@ function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then
     $('.practice').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function renderQuestion() {
+    dispatchEvent(new CustomEvent('workbook:room-question'));
     state.answered=false;$('#next-question').hidden=true;
     const q = state.questions[state.index]; state.order = shuffle(q.sentences.map((_, i) => i));
     if(state.order.every((value,index)=>value===index))[state.order[0],state.order[1]]=[state.order[1],state.order[0]];

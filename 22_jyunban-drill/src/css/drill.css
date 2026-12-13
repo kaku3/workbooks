@@ -1,4 +1,21 @@
 /* Drill workspace and modal shells. */
+body[data-venue="atelier"] .brand-mark {
+  transform: none;
+  border-radius: 4px;
+  background: #516b5b;
+}
+
+body[data-venue="atelier"] .sorting-illustration {
+  padding: clamp(6px, 2vw, 16px);
+  border: 1px solid #c8c5b2;
+  border-radius: 4px;
+  background: #fffaf0;
+  box-shadow: 3px 4px #b1ab902e;
+}
+
+body[data-venue="atelier"] :is(.sentence-card, .record-card, .drill-dialog) {
+  border-radius: 4px;
+}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .site-header{min-height:68px;gap:14px}.menu-toggle{min-height:44px;white-space:nowrap;font-size:12px;padding:8px 14px}
 .page-shell{padding-top:28px}.practice.panel{box-shadow:none;border:1px solid var(--line);background:#f3eee3;padding:clamp(18px,3vw,32px);border-radius:18px}

@@ -65,20 +65,28 @@
   content.pickups.forEach(function (pickup) {
     var article = element("article", "wb-pickup");
     article.setAttribute("aria-labelledby", pickup.id);
-    var video = element("video");
-    video.controls = true;
-    video.playsInline = true;
-    video.preload = "none";
-    video.setAttribute("poster", pickup.poster);
-    video.setAttribute("aria-label", pickup.title + "の紹介動画");
-    var source = element("source");
-    source.setAttribute("src", pickup.video);
-    source.type = "video/mp4";
-    video.appendChild(source);
-    var fallback = element("a", "", "紹介動画を開く");
-    fallback.setAttribute("href", pickup.video);
-    video.appendChild(fallback);
-    article.appendChild(video);
+    if (!pickup.video) {
+      var poster = element("img");
+      poster.src = pickup.poster;
+      poster.alt = "";
+      poster.loading = "lazy";
+      article.appendChild(poster);
+    } else {
+      var video = element("video");
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = "none";
+      video.setAttribute("poster", pickup.poster);
+      video.setAttribute("aria-label", pickup.title + "の紹介動画");
+      var source = element("source");
+      source.setAttribute("src", pickup.video);
+      source.type = "video/mp4";
+      video.appendChild(source);
+      var fallback = element("a", "", "紹介動画を開く");
+      fallback.setAttribute("href", pickup.video);
+      video.appendChild(fallback);
+      article.appendChild(video);
+    }
 
     var body = element("div", "wb-pickup-body");
     body.appendChild(element("span", "wb-pickup-label", "Pick Up"));

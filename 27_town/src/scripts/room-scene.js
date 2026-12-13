@@ -20,9 +20,10 @@ export async function mountRoomScene({profile='atelier'}={}){
  .workbook-room canvas{display:block;width:100%;height:100%}
  body.has-workbook-room>header,body.has-workbook-room .guide-topbar{background:#f8f6edef;border-bottom:1px solid #d0d6c9}
  body.has-workbook-room .site-bg{background:transparent}
+ body.has-workbook-room .bg-shape{display:none}
  body.has-workbook-room .game{background:#f8f6eef0;border-color:#becab6;box-shadow:0 16px 60px #2d40341a}
  body.has-workbook-room #inlineRecords .record-card{background:rgba(255,253,248,.92)}
- body.has-workbook-room[data-drill=shiten] .hero-card,body.has-workbook-room[data-drill=shiten] .progress-strip,body.has-workbook-room[data-drill=shiten] .practice-panel,body.has-workbook-room[data-drill=shiten] .mode-switch{background:#fbf8f0f2}
+ body.has-workbook-room[data-drill=shiten] .progress-strip,body.has-workbook-room[data-drill=shiten] .practice-panel,body.has-workbook-room[data-drill=shiten] .mode-switch{background:#fbf8f0f2}
  body.has-workbook-room .site-footer{background:#f8f6edef;padding-left:20px;padding-right:20px}
  @keyframes workbook-room-in{to{opacity:1}}
  @media(max-width:650px){.workbook-room{opacity:.65;animation:none}body.has-workbook-room .game{background:#f8f6eef7}}

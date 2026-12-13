@@ -23,7 +23,7 @@
 <script data-goatcounter="https://kaku3.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
 </head>
-<body>
+<body data-venue="atelier">
   <header class="site-header">
     <a class="brand" href="./" aria-label="順番のセンス ホーム"><span class="brand-mark">順</span><span><strong>順番のセンス</strong><small>文章の順番ドリル</small></span></a>
     <button id="menuOpen" class="secondary-button menu-toggle" type="button" aria-haspopup="dialog" aria-controls="drillMenu">☰ メニュー</button>
@@ -38,8 +38,8 @@
         <img class="sorting-illustration" src="assets/order-desk.svg" width="640" height="220" alt="散らばった4枚の文章カードを、順番に並べ直すイラスト">
         <p id="start-description">身近な4行から。答えに合わせて、少しずつ手ごたえが変わります。</p><div class="collection-choices" role="group" aria-label="練習する文章"><button type="button" data-collection="everyday" aria-pressed="true">身近な小話</button><button type="button" data-collection="work" aria-pressed="false">仕事・ITの文章</button></div>
         <div class="start-options drill-start-actions" aria-label="問題数を選んで開始">
-          <button id="start5-button" class="primary-button start-five drill-button drill-button-start">さらっと5問 <span aria-hidden="true">→</span></button>
-          <button id="start10-button" class="primary-button start-ten drill-button drill-button-secondary">じっくり10問 <span aria-hidden="true">→</span></button>
+          <button id="start5-button" class="primary-button start-five drill-button drill-button-start atelier-ticket">さらっと5問<span class="atelier-ticket-stub" aria-hidden="true"></span></button>
+          <button id="start10-button" class="primary-button start-ten drill-button drill-button-secondary atelier-ticket">じっくり10問<span class="atelier-ticket-stub" aria-hidden="true"></span></button>
         </div>
         <button id="howtoOpen" class="text-button drill-help-link" type="button">このドリルについて・使い方</button>
     <section id="daily-challenge" class="daily-challenge drill-daily" aria-labelledby="daily-title" hidden>

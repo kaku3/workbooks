@@ -2,7 +2,7 @@
 // categories: 表示順。id はカテゴリ間で重複しない半角英数字・ハイフン。
 // items: 追加すると一覧・カルーセル・ドット・件数が自動で増えます。
 // imageFit: "contain" で画像全体を表示。省略時は切り抜き表示。
-// pickups: 紹介動画付きの教材。description は改行ごとの文字列の配列。
+// pickups: ゲームセンターの教材。video を省略するとポスターだけを表示する。
 // href / image / poster / video は docs/index.html からの相対パスです。
 // readings: 通常版の下部コピーとうんちく書房で共有する本とページ。
 // pages[].html は管理者が編集する HTML（見出し・強調・改行を含む）です。
@@ -44,15 +44,6 @@ window.workbooksContent = {
       "id": "deep",
       "title": "じっくり",
       "items": [
-        {
-          "title": "もっと伝わる説明ドリル",
-          "tag": "読解・報告",
-          "description": "日報や議事録、仕様書を読み、相手が知りたいことを捉えてチャットの返信を選ぶ。",
-          "href": "clearer-explanation-drill/",
-          "image": "clearer-explanation-drill/assets/ogp.png",
-          "imageAlt": "もっと伝わる説明ドリル。手元の資料を読み、相手に伝わるチャットの返信を選ぶ。",
-          "imageFit": "contain"
-        },
         {
           "title": "視点ドリル",
           "tag": "読解・視点",
@@ -117,6 +108,16 @@ window.workbooksContent = {
     }
   ],
   "pickups": [
+    {
+      "id": "wb-clearer-explanation-title",
+      "title": "もっと伝わる説明ドリル",
+      "description": [
+        "日報や議事録、仕様書を読み、相手が知りたいことを捉えてチャットの返信を選ぶ。"
+      ],
+      "href": "clearer-explanation-drill/",
+      "poster": "clearer-explanation-drill/assets/ogp.png",
+      "imageFit": "contain"
+    },
     {
       "id": "wb-report-title",
       "title": "確認して、回答します。",

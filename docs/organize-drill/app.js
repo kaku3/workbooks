@@ -1,3 +1,6 @@
+void import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/atelier-tickets.js':'../town/scripts/atelier-tickets.js',location.href)).catch(()=>{});
+void import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/room-scene.js':'../town/scripts/room-scene.js',location.href))
+  .then(module=>module.mountRoomScene({profile:'atelier'})).catch(()=>{});
 const drillAudio=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'organize-drill'})).catch(()=>null);
 function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 // The town module owns its own save; workbook progress stays independent.
@@ -348,6 +351,7 @@ function enablePromptNoteDrag(note, surface, nextLayer) {
 
 function renderQuestion() {
   current = session[questionIndex];questionStartedAt=Date.now();
+  dispatchEvent(new CustomEvent('workbook:room-question'));
   reviewZoom = 1;
   placed = new Map(); positions = new Map(); trashed = new Set(); trashedPositions = new Map(); trashedConnections = new Map(); connections = []; linkStart = null; selectedConnection = null;
   reviewExpectedEdges = new Set();

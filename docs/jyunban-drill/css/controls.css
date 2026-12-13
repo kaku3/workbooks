@@ -1,4 +1,132 @@
 /* Canonical controls for drills. Generated copies are built per drill. */
+
+/* Venue treatments for the main drill pages. */
+body[data-venue="cafe"] {
+  --menu-paper: #fffaf0;
+  --menu-ink: #513528;
+  --menu-line: #b6906a;
+  --menu-cover: #654738;
+  --menu-serif: "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
+}
+
+body[data-venue="cafe"] :is(.hero-card, header.hero, #landing-panel, #clCard, #writeCard, #practiceResult, #problem-container, .side-menu) {
+  background: var(--menu-paper);
+  border: 1px solid var(--menu-line);
+  border-radius: 5px;
+  color: var(--menu-ink);
+  box-shadow: inset 0 0 0 4px var(--menu-paper), inset 0 0 0 5px #dac3a7, 0 8px 20px #56382412;
+}
+
+body[data-venue="cafe"] .hero-card h1,
+body[data-venue="cafe"] header.hero h1,
+body[data-venue="cafe"] :is(.cl-question, .intro-copy h2, .menu-summary) {
+  color: var(--menu-ink);
+  font-family: var(--menu-serif);
+}
+
+body[data-venue="cafe"] .hero-card h1 em { color: #89583d; }
+body[data-venue="cafe"] .hero-card .lead { color: #694c3a; }
+body[data-venue="cafe"] .hero-card::before,
+body[data-venue="cafe"] .hero-card::after { display: none; }
+
+body[data-venue="cafe"] .cl-card-topline,
+body[data-venue="cafe"] .menu-summary {
+  padding-bottom: 8px;
+  border-bottom: 3px double var(--menu-line);
+}
+
+/* Menu rows use dotted separators. Grading colors still come from the drill. */
+body[data-venue="cafe"] #clSentences .cl-sentence:not(.correct):not(.wrong):not(.selected) {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px dotted var(--menu-line);
+  box-shadow: none;
+}
+
+body[data-venue="cafe"] main .drill-button.drill-button-primary {
+  border-radius: 4px;
+  border-color: var(--menu-cover);
+  background: var(--menu-cover);
+  color: var(--menu-paper);
+}
+
+body[data-venue="atelier"] {
+  --leaflet-paper: #f8f4e8;
+  --leaflet-edge: #889c89;
+  --leaflet-ink: #3f564b;
+}
+
+body[data-venue="atelier"] main :is(.game, .practice.panel, .start-panel, .quiz-panel, .result-panel) {
+  border-top: 4px solid var(--leaflet-edge);
+  border-radius: 6px;
+  background-color: rgb(248 244 232 / 95%);
+  background-image: linear-gradient(90deg, #71887812, transparent 18px);
+}
+
+body[data-venue="atelier"] :is(#startView, #start-view) > .eyebrow,
+body[data-venue="atelier"] .result-view > .eyebrow {
+  display: table;
+  margin-inline: auto;
+  padding: 4px 10px;
+  border-block: 1px solid #adb8a8;
+  color: var(--leaflet-ink);
+}
+
+/* The start ticket has a punched seam and a separate admission stub. */
+.drill-start-actions > :is(#start3, #start5, #start10, #start5-button, #start10-button).atelier-ticket {
+  --stub-width: clamp(24px, 6vw, 44px);
+  position: relative;
+  min-height: 52px;
+  border: 1px solid #b9a16f;
+  border-radius: 4px;
+  padding: 10px calc(var(--stub-width) + 6px) 10px 6px;
+  background: #f3e8c9;
+  box-shadow: none;
+  color: #594629;
+  gap: 0;
+  white-space: nowrap;
+  mask-image: radial-gradient(circle at calc(100% - var(--stub-width)) 0, transparent 4px, #000 4.5px),
+              radial-gradient(circle at calc(100% - var(--stub-width)) 100%, transparent 4px, #000 4.5px);
+  mask-composite: intersect;
+}
+
+.drill-start-actions > :is(#start3, #start5, #start10, #start5-button, #start10-button).atelier-ticket.drill-button-secondary {
+  background: #e7eee4;
+  border-color: #9cac98;
+  color: #3f564b;
+}
+
+.atelier-ticket:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+
+.atelier-ticket-stub {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--stub-width);
+  display: grid;
+  place-items: center;
+  background: #e3cea0;
+  border-inline-start: 1px dashed currentColor;
+  border-radius: 0 3px 3px 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.drill-button-secondary .atelier-ticket-stub { background: #cddac9; }
+.atelier-ticket-stub::after {
+  content: "";
+  width: 44%;
+  height: 17px;
+  background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 3px, currentColor 3px 5px, transparent 5px 7px);
+  opacity: .55;
+}
+
+.atelier-ticket-tear {
+  position: fixed;
+  inset: auto;
+  z-index: 80;
+  clip-path: polygon(5px 0, 100% 0, 100% 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+}
+
 .menu-toggle{border-radius:9px}
 .drill-button{box-sizing:border-box}
 .drill-start-actions{display:flex;flex-direction:row;justify-content:center;align-items:stretch;gap:12px;margin:28px auto 16px;max-width:520px}
@@ -19,3 +147,92 @@
 .outcome-copy>b{scroll-margin-top:20px}.outcome-copy>b:focus{outline:0}.outcome-copy>b:focus-visible{outline:2px solid currentColor;outline-offset:4px}
 @media(max-width:600px){.drill-start-actions{gap:8px}.drill-button,:is(#start3,#start5,#start10,#start5-button,#start10-button).drill-button{padding:12px 10px;font-size:12px}.drill-daily{display:flex;flex-direction:column;align-items:stretch;padding:16px;gap:12px}.drill-daily .drill-button-daily{width:100%;margin:0;padding:12px 10px}.drill-daily .drill-daily-title{font-size:17px}.drill-result-actions .result-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.drill-result-actions .result-quick-actions.has-daily{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.drill-button{transition:none}}
+
+/* Countertop illustration shared by the cafe drills. */
+
+.hero-cafe-illustration {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 195px;
+  padding: 18px clamp(58px, 6vw, 90px) 18px 15px;
+  border: 1px solid #b59070;
+  border-radius: 5px;
+  background: repeating-linear-gradient(9deg, #986b4f 0 28px, #94664a 28px 29px, #986b4f 29px 56px);
+}
+
+.hero-cafe-menu {
+  position: relative;
+  padding: 12px;
+  border: 4px solid #674936;
+  outline: 1px solid #d5b78d;
+  outline-offset: -7px;
+  background: #fff4de;
+  box-shadow: 3px 5px #62412f65;
+  color: #553c2b;
+  font: 700 14px/1.55 var(--menu-serif, serif);
+  transform: rotate(-3deg);
+}
+
+.hero-cafe-menu > span {
+  display: block;
+  padding-bottom: 5px;
+  border-bottom: 3px double #af8962;
+  font-size: 12px;
+}
+
+.hero-cafe-menu > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 6px;
+  padding-block: 5px;
+}
+
+.hero-cafe-menu > div + div { border-top: 1px dotted #af8962; }
+.hero-cafe-menu div span { color: #795b45; font: 11px/1.9 system-ui, sans-serif; }
+
+.hero-cafe-saucer {
+  position: absolute;
+  right: 8px;
+  bottom: 17px;
+  display: grid;
+  place-items: center;
+  width: clamp(46px, 5vw, 68px);
+  aspect-ratio: 1;
+  border: 3px solid #ead7b7;
+  border-radius: 50%;
+  background: #f8e6c8;
+  box-shadow: 3px 4px #62412f65;
+}
+
+.hero-cafe-cup {
+  position: relative;
+  width: 68%;
+  aspect-ratio: 1;
+  border: 5px solid #fff5e2;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 35%, #dbad78 0 17%, #ae7849 20% 42%, #69452f 49%);
+}
+
+.hero-cafe-cup::after {
+  content: "";
+  position: absolute;
+  top: 28%;
+  right: -11px;
+  width: 7px;
+  height: 10px;
+  border: 3px solid #fff5e2;
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+
+@media (max-width: 600px) {
+  .hero-cafe-illustration {
+    width: min(100%, 330px);
+    min-height: 0;
+    margin-inline: auto;
+    padding-block: 13px;
+  }
+}
+body[data-drill=shiten] .progress-strip{max-width:960px;margin-left:auto;margin-right:auto}
