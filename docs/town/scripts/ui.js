@@ -41,7 +41,7 @@ function makeProduct(i,j) {
       const badge=document.createElement('span');badge.className='coin-reward-badge';
       const amount=REWARD_COINS[product.dataset.workbookId];
       badge.title=workbookRewardInfo(null,product.dataset.workbookId).title;badge.setAttribute('role','img');badge.setAttribute('aria-label',badge.title);
-      const received=document.createElement('span');received.className='coin-reward-received';received.textContent='✓ 済';received.hidden=true;received.setAttribute('aria-hidden','true');
+      const received=document.createElement('span');received.className='coin-reward-received';received.textContent='✓';received.hidden=true;received.setAttribute('aria-hidden','true');
       badge.append(document.querySelector('#town-coins svg').cloneNode(true),received);product.append(badge);
       const problemReward=product.dataset.workbookId==='think-lab-from-buggy-code';
       if(amount>1||problemReward){const bonus=document.createElement('span');bonus.className='coin-reward-amount';bonus.textContent=problemReward?'+1〜3':REWARD_CHAPTERS[product.dataset.workbookId]?`+${amount}`:`+${amount}〜${amount*2}`;bonus.setAttribute('aria-hidden','true');badge.append(bonus);badge.classList.add('has-bonus');}
@@ -146,7 +146,6 @@ document.querySelector('#all').onclick=openCatalog;catalogClose.onclick=()=>cata
   document.querySelectorAll('.product .coin-reward-badge').forEach(badge=>{
    const id=badge.parentElement.dataset.workbookId,info=workbookRewardInfo(state,id,date),received=info.received;
    badge.classList.toggle('is-received',received);badge.querySelector('.coin-reward-received').hidden=!received;
-   badge.querySelector('.coin-reward-received').textContent=REWARD_CHAPTERS[id]?'✓ 全章済':id==='think-lab-from-buggy-code'?'✓ 全問済':'✓ 済';
    const bonus=badge.querySelector('.coin-reward-amount');if(bonus)bonus.hidden=received;
    badge.title=info.title;
    badge.setAttribute('aria-label',badge.title);

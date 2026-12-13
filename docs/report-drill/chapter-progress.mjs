@@ -30,7 +30,7 @@ export function recordChapterClear(storage,ids,id){
   const cleared=clearedChapters(storage,ids);
   cleared.add(id);
   storage.setItem(progressKey,JSON.stringify([...cleared]));
-  rewardClearedChapters(cleared);
+  rewardClearedChapters(cleared,{notify:true,currentChapter:id});
 }
 
 export function eraseChapterClear(storage,ids,id){

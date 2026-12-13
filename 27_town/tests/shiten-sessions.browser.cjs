@@ -14,7 +14,7 @@ const {createServer}=require('../tools/serve.cjs');
   assert.equal(await page.$eval('#clProgressDots',node=>node.textContent),'01/5');
   let correct=await page.evaluate(()=>DRILL_CLASSIFY[clCurrent].wrong);
   await page.click(`#clSentences [data-index="${(correct+1)%3}"]`);
-  assert.match(await page.$eval('.cl-sentence.correct .sentence-mark',node=>node.textContent),/正解/);
+  assert.equal(await page.$eval('.cl-sentence.correct .sentence-mark',node=>node.textContent),'システム');
   const badge=await page.$eval('.cl-sentence.correct .sentence-mark',node=>{const r=node.getBoundingClientRect();return {width:r.width,height:r.height,scrollWidth:node.scrollWidth};});
   await page.screenshot({path:path.join(os.tmpdir(),'shiten-answer-badge.png')});
   assert.equal(badge.width>=70&&badge.height>=28&&badge.scrollWidth<=badge.width+1,true,JSON.stringify(badge));

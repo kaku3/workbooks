@@ -1,12 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,REWARD_RULES,REWARD_CHAPTERS,REWARD_COINS,THINKLAB_REWARDS,dailyRewardCoins,workbookRewardInfo,workbookRewardedToday,initialGacha,changeGacha,readGacha,transactGacha,grantDebugCoins} from '../src/scripts/gacha-state.js';
+import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,REWARD_RULES,REWARD_CHAPTERS,REWARD_COINS,THINKLAB_REWARDS,dailyRewardCoins,workbookRewardInfo,workbookRewardedToday,initialGacha,changeGacha,readGacha,transactGacha,grantDebugCoins,subscribeGachaBalance} from '../src/scripts/gacha-state.js';
 import {RARITIES} from '../src/scripts/prize-catalog.js';
 const first=new Date(2026,11,8,23,59),tomorrow=new Date(2026,11,9,0,1);
 const step=(state,type,date=first,extra={},random=()=>0)=>changeGacha(state,{type,...extra},date,random);
 function memory(){const map=new Map();return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value)};}
 function serialLock(){let pending=Promise.resolve();return {request(key,fn){const result=pending.then(fn);pending=result.catch(()=>{});return result;}};}
+
+test('receipts describe persisted increments only; subscribers run outside the lock',async()=>{
+  const storage=memory();let locked=false,calls=0;
+  const locks={async request(key,fn){locked=true;try{return fn();}finally{locked=false;}}};
+  const options={storage,locks,date:first,notify:false};
+  const off=subscribeGachaBalance(()=>{assert.equal(locked,false);assert.ok(readGacha(storage));calls++;});
+  try{
+    const action={type:'reward',id:'design-layer-drill',correct:3,count:5};
+    const one=await transactGacha(action,options);
+    assert.equal(one.reward.amount,1);assert.equal(one.reward.balanceAfter,3);
+    assert.equal(one.reward.workbookId,action.id);assert.equal(one.result,null);
+    assert.equal((await transactGacha(action,options)).reward,null);
+    const two=await transactGacha({...action,correct:5},options);
+    assert.equal(two.reward.amount,1);assert.notEqual(two.reward.eventId,one.reward.eventId);
+    assert.equal((await transactGacha({type:'draw'},options)).reward,null);
+    assert.equal((await transactGacha({type:'visit'},{...options,date:tomorrow})).reward,null);
+    assert.equal(calls,5);
+    storage.setItem=()=>{throw Error('quota');};
+    await assert.rejects(transactGacha({...action,id:'shiten-drill'},options));
+    assert.equal(calls,5,'failed persistence does not publish a balance change');
+  }finally{off();}
+});
 
 test('received badges reflect each workbook on the local day, independent of spending',()=>{
   assert.equal(workbookRewardedToday(null,'shiten-drill',first),false);

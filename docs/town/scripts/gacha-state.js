@@ -1,4 +1,6 @@
 import {audioManager} from './audio/audio-manager.js';
+import {coinNoticeConfiguration} from './rewards/coin-notice-config.js';
+export {configureCoinNotice} from './rewards/coin-notice-config.js';
 // A single browser-owned record. Every writer uses the same origin-wide Web Lock.
 export const GACHA_KEY='workbooks-town:gacha-v1';
 import {PRIZES,selectPrize} from './prize-catalog.js';
@@ -107,19 +109,36 @@ export function changeGacha(state,action,date=new Date(),random=Math.random){
   }
   return {state:next,result};
 }
-export async function transactGacha(action,{storage=globalThis.localStorage,locks=globalThis.navigator?.locks,date=new Date(),random=Math.random}={}){
+const balanceListeners=new Set();
+export function subscribeGachaBalance(listener){balanceListeners.add(listener);return ()=>balanceListeners.delete(listener);}
+export function readCoinBalance(){return readGacha(globalThis.localStorage)?.coins??null;}
+let receiptSequence=0;
+export async function transactGacha(action,{storage=globalThis.localStorage,locks=globalThis.navigator?.locks,date=new Date(),random=Math.random,notify=true}={}){
   if(!locks?.request)throw new Error('この環境では安全に保存できません。対応ブラウザで開いてください。');
-  return locks.request(GACHA_KEY,()=>{
+  const changed=await locks.request(GACHA_KEY,()=>{
     const previous=readGacha(storage)||initialGacha(date);
     const changed=changeGacha(previous,action,date,random);
     storage.setItem(GACHA_KEY,JSON.stringify(changed.state));
-    if(['reward','chapter-reward','problem-reward'].includes(action.type)&&changed.state.coins>previous.coins)audioManager?.effect('coin_get');
+    const amount=changed.state.coins-previous.coins;
+    changed.reward=['reward','chapter-reward','problem-reward'].includes(action.type)&&amount>0
+      ?{eventId:globalThis.crypto?.randomUUID?.()??`${Date.now()}-${++receiptSequence}`,workbookId:action.id,amount,balanceAfter:changed.state.coins,kind:action.type}:null;
     return changed;
   });
+  // Presentation runs after persistence and outside the wallet lock.
+  for(const listener of balanceListeners){try{listener();}catch{/* A view must never invalidate a saved transaction. */}}
+  if(notify&&changed.reward&&globalThis.document?.visibilityState!=='hidden'){
+    try{audioManager?.effect('coin_get');}catch{/* Audio is optional. */}
+    const configuration=coinNoticeConfiguration();
+    if(configuration?.workbookId===changed.reward.workbookId){
+      const reward=changed.reward;
+      void import('./rewards/coin-notice.js').then(module=>module.showCoinNotice(reward)).catch(()=>{/* Saved rewards remain valid if the view cannot load. */});
+    }
+  }
+  return changed;
 }
-export function rewardWorkbook(id,score,date=new Date()){
-  return transactGacha({type:'reward',id,correct:score?.correct,count:score?.count},{date});
+export function rewardWorkbook(id,score,date=new Date(),{notify=true}={}){
+  return transactGacha({type:'reward',id,correct:score?.correct,count:score?.count},{date,notify});
 }
-export function rewardChapter(id,chapter){return transactGacha({type:'chapter-reward',id,chapter:String(chapter),completed:true});}
-export function rewardThinkLabProblem(problem){return transactGacha({type:'problem-reward',id:'think-lab-from-buggy-code',problem,completed:true});}
+export function rewardChapter(id,chapter,{notify=true}={}){return transactGacha({type:'chapter-reward',id,chapter:String(chapter),completed:true},{notify});}
+export function rewardThinkLabProblem(problem,{notify=true}={}){return transactGacha({type:'problem-reward',id:'think-lab-from-buggy-code',problem,completed:true},{notify});}
 

@@ -14,14 +14,23 @@ const KEY='workbooks-town:gacha-v1';
   const page=await newPage();
   const coins=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key))?.coins??2,KEY);
   const waitCoins=(page,amount)=>page.waitForFunction((key,n)=>JSON.parse(localStorage.getItem(key))?.coins===n,{},KEY,amount);
+  async function notice(amount,id){
+   await page.waitForFunction(amount=>document.querySelector('.town-coin-notice')?.textContent.includes(`ガチャコイン ${amount} 枚入手`),{},amount);
+   assert.equal(await page.$eval('.town-coin-notice a',a=>a.href),base+'town/?from='+id);
+  }
   await page.goto(base+'design-block-drill/',{waitUntil:'domcontentloaded'});
   await page.evaluate(async()=>{const m=await import('./story.mjs');m.completeStage('tutorial-system');m.completeStage('tutorial-transition');});
   assert.equal(await coins(),2,'partial chapters do not pay');
-  await page.evaluate(async()=>{const m=await import('./story.mjs');m.completeStage('tutorial-processing');});await waitCoins(page,12);
+  await page.evaluate(async()=>{const m=await import('./story.mjs');m.completeStage('tutorial-processing');});await waitCoins(page,12);await notice(10,'design-block-drill');
+  await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.querySelector('#batchResult').showModal();});
+  await page.waitForFunction(()=>document.querySelector('.town-coin-notice').parentElement.id==='batchResult');
+  assert(await page.$eval('.town-coin-notice-close',button=>{const r=button.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;}),'notice remains clickable in the native result dialog');
+  await page.click('.town-coin-notice-close');
+  await page.evaluate(()=>document.querySelector('#batchResult').close());
   await page.evaluate(async()=>{const m=await import('./story.mjs');for(const stage of m.stages)m.completeStage(stage.drillId);});await waitCoins(page,42);
-  await page.reload({waitUntil:'domcontentloaded'});assert.equal(await coins(),42);
+  await page.reload({waitUntil:'domcontentloaded'});assert.equal(await coins(),42);assert.equal(await page.$('.town-coin-notice'),null);
   await page.goto(base+'report-drill/',{waitUntil:'domcontentloaded'});
-  await page.evaluate(async()=>{const m=await import('./chapter-progress.mjs');m.recordChapterClear(localStorage,['watermark','approval-button','bulk-import'],'watermark');});await waitCoins(page,52);
+  await page.evaluate(async()=>{const m=await import('./chapter-progress.mjs');m.recordChapterClear(localStorage,['watermark','approval-button','bulk-import'],'watermark');});await waitCoins(page,52);await notice(10,'report-drill');
   await page.evaluate(async()=>{const m=await import('./chapter-progress.mjs');for(const id of ['watermark','approval-button','bulk-import'])m.recordChapterClear(localStorage,['watermark','approval-button','bulk-import'],id);});await waitCoins(page,72);
   await page.reload({waitUntil:'domcontentloaded'});assert.equal(await coins(),72);
   await page.evaluate(async()=>{
@@ -38,8 +47,10 @@ const KEY='workbooks-town:gacha-v1';
    }
   });
   await legacy.goto(base+'design-block-drill/',{waitUntil:'domcontentloaded'});await waitCoins(legacy,42);
+  assert.equal(await legacy.$('.town-coin-notice'),null,'old chapter reconciliation stays silent');
   await legacy.reload({waitUntil:'domcontentloaded'});await waitCoins(legacy,42);
   await legacy.goto(base+'report-drill/',{waitUntil:'domcontentloaded'});await waitCoins(legacy,62);
+  assert.equal(await legacy.$('.town-coin-notice'),null,'old report clears stay silent');
   await legacy.reload({waitUntil:'domcontentloaded'});await waitCoins(legacy,62);
   assert.deepEqual(errors,[]);
   await page.goto('about:blank');await legacy.goto('about:blank');await page.setRequestInterception(false);await legacy.setRequestInterception(false);

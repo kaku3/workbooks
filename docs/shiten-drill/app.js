@@ -1,4 +1,6 @@
-const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).then(module=>{
+  module.configureCoinNotice({workbookId:'shiten-drill',townURL:new URL(location.pathname.includes('/src/')?'../../27_town/src/':'../town/',location.href)});return module;
+}).catch(()=>null);
 function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then(module=>module?.rewardWorkbook('shiten-drill',{correct,count},date)).catch(()=>{});}
 const drillData=window.SHITEN_DRILL_DATA;
 const DRILL_ITEMS=drillData.DATA,DRILL_CLASSIFY=drillData.CLASSIFY_DATA;
@@ -172,7 +174,7 @@ function showClassifyResult(chosen,focus=true){
   button.classList.toggle('correct',i===meta.wrong);button.classList.toggle('wrong',!correct&&known&&i===chosen);
   button.classList.toggle('selected',known&&i===chosen);
   button.setAttribute('aria-pressed',String(known&&i===chosen));
-  button.querySelector('.sentence-mark').innerHTML=icon(i===meta.wrong?'system':'user')+'<span>'+(i===meta.wrong?'○ 正解':known&&i===chosen?'あなたの選択':'利用者')+'</span>';
+  button.querySelector('.sentence-mark').innerHTML=icon(i===meta.wrong?'system':'user')+'<span>'+(i===meta.wrong?'システム':known&&i===chosen?'あなたの選択':'利用者')+'</span>';
  });
  const status=$('clAnswerStatus');
  status.hidden=false;status.className='cl-answer-status '+(correct?'correct':'wrong');

@@ -17,6 +17,11 @@ const KEY='workbooks-town:gacha-v1';
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),KEY);
   const coins=async()=>((await state())?.coins??2);
   async function waitCoins(expected){await page.waitForFunction((key,n)=>JSON.parse(localStorage.getItem(key))?.coins===n,{},KEY,expected);}
+  async function notice(amount,balance,id){
+   await page.waitForFunction((amount,balance)=>{const n=document.querySelector('.town-coin-notice');return n?.textContent.includes(`ガチャコイン ${amount} 枚入手`)&&n.textContent.includes(`現在の所持コイン：${balance}枚`);},{},amount,balance);
+   assert.equal(await page.$eval('.town-coin-notice a',a=>a.href),base+'town/?from='+id);
+   await page.click('.town-coin-notice-close');
+  }
   await page.goto(base+'shiten-drill/',{waitUntil:'domcontentloaded'});
   async function classify(correctCount){
    await page.click('#shortPractice');
@@ -27,7 +32,7 @@ const KEY='workbooks-town:gacha-v1';
    }
   }
   await classify(2);assert.equal(await coins(),2,'40 percent gives no reward');
-  await classify(3);await waitCoins(3);
+  await classify(3);await waitCoins(3);await notice(1,3,'shiten-drill');
   await page.reload({waitUntil:'domcontentloaded'});assert.equal(await coins(),3,'restoring results never rewards again');
   await classify(5);await waitCoins(4);
   await classify(5);assert.equal(await coins(),4,'a repeated perfect score cannot exceed the daily maximum');
@@ -44,7 +49,7 @@ const KEY='workbooks-town:gacha-v1';
    await page.click('[data-run-button]');
   }
   await code('function calculateTotal(price, quantity) { return 0; }');assert.equal(await coins(),4);
-  await code('function greet(name) { console.log("Hello, " + name); }');await waitCoins(5);
+  await code('function greet(name) { console.log("Hello, " + name); }');await waitCoins(5);await notice(1,5,'think-lab-from-buggy-code');
   await page.click('[data-run-button]');assert.equal(await coins(),5);
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('#code-input');assert.equal(await coins(),5,'restored clears are not rewarded twice');
   await page.goto(base+'it-business-mail-typing/',{waitUntil:'domcontentloaded'});
@@ -62,7 +67,7 @@ const KEY='workbooks-town:gacha-v1';
   await finishEmail(5);assert.equal(await coins(),5,'6/11 typed correctly gives no reward');
   assert.equal(await page.evaluate(()=>calculateAccuracy()),54,'accuracy includes corrected mistakes and does not round up across reward thresholds');
   await page.evaluate(()=>prepareGame());
-  await finishEmail(4);await waitCoins(8);
+  await finishEmail(4);await waitCoins(8);await notice(3,8,'it-business-mail-typing');
   assert.equal(await page.evaluate(()=>calculateAccuracy()),60);
   await page.evaluate(()=>prepareGame());await finishEmail(0);await waitCoins(11);
   await page.evaluate(()=>prepareGame());await finishEmail(0);assert.equal(await coins(),11,'typing caps the perfect-score reward at six coins per day');

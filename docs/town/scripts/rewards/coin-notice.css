@@ -1,0 +1,18 @@
+.town-coin-notice{position:fixed;z-index:10000;left:0;right:0;bottom:var(--town-coin-notice-bottom,0px);padding:36px 16px calc(16px + env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,rgba(39,47,45,.3));pointer-events:none;box-sizing:border-box;font:14px/1.6 system-ui,sans-serif;color:#38423e;animation:town-coin-notice-in .2s ease}
+.town-coin-notice *{box-sizing:border-box}
+.town-coin-notice-card{max-width:640px;margin:0 auto;border:1px solid #c7ccc5;border-radius:2px;background:rgba(239,240,234,.96);box-shadow:none;pointer-events:auto;overflow:hidden}
+.town-coin-notice-body{display:grid;gap:3px;padding:18px 56px 18px 22px;color:inherit;text-decoration:none;min-height:115px}
+a.town-coin-notice-body:hover{background:#e5e8e0}
+.town-coin-notice-title{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:500;line-height:1.5}
+.town-coin-notice-title>span{display:flex;flex-shrink:0}
+.town-coin-notice-title svg{width:30px;height:30px}
+.town-coin-notice-balance,.town-coin-notice-action{padding-left:39px}
+.town-coin-notice-balance{color:#626c65}
+.town-coin-notice-action{font-size:13px;color:#4d6053}
+a .town-coin-notice-action{text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.town-coin-notice .town-coin-notice-close{position:absolute;right:max(20px,calc((100% - 640px)/2 + 4px));top:40px;width:44px;height:44px;min-width:44px;padding:0;border:0;border-radius:2px;background:transparent;color:#626c65;font:24px/1 system-ui,sans-serif;cursor:pointer;pointer-events:auto;box-shadow:none}
+.town-coin-notice-close:hover{background:#dce1d8}
+.town-coin-notice :focus-visible{outline:2px solid #657563;outline-offset:-4px}
+@keyframes town-coin-notice-in{from{opacity:0}to{opacity:1}}
+@media(max-width:420px){.town-coin-notice{padding-left:12px;padding-right:12px}.town-coin-notice-body{padding:16px 48px 16px 14px}.town-coin-notice-title{font-size:14px;gap:6px}.town-coin-notice-balance,.town-coin-notice-action{padding-left:0;font-size:12px}.town-coin-notice .town-coin-notice-close{right:16px}}
+@media(prefers-reduced-motion:reduce){.town-coin-notice{animation:none}}

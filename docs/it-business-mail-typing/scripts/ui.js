@@ -467,7 +467,14 @@ function updateQuestionList(questions, onSelect) {
         select.type='button';select.className='question-select';
         select.appendChild(title);
         const stats=document.createElement('div');stats.className='question-stats';
-        stats.innerHTML=`<span class="question-state">${playCount?'挑戦済み':'未挑戦'}</span><span>${playCount}回</span><span>${bestTime==='-'?'—':Number(bestTime)+'秒'}</span><span>${bestRank==='-'?'—':bestRank+'ランク'}</span>`;
+        const state=document.createElement('span');state.className='question-state';state.textContent=playCount?'挑戦済み':'未挑戦';stats.append(state);
+        if(playCount){
+            const count=document.createElement('span');count.textContent=`${playCount}回`;
+            const time=document.createElement('span');time.textContent=Number(bestTime)+'秒';
+            const badge=document.createElement('span');badge.className='question-rank-badge';badge.dataset.rank=bestRank;
+            badge.textContent=bestRank;badge.title=`最高ランク：${bestRank}`;badge.setAttribute('aria-label',badge.title);
+            stats.append(count,time,badge);
+        }
         select.appendChild(stats);li.replaceChildren(select);
         if(currentQuestion?.id===q.id){li.classList.add('active');select.setAttribute('aria-current','true');}
         select.addEventListener('click', () => {

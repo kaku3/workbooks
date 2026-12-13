@@ -1,7 +1,9 @@
 (() => {
   'use strict';
 // The town module owns its own save; workbook progress stays independent.
-const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).then(module=>{
+  module.configureCoinNotice({workbookId:'jyunban-drill',townURL:new URL(location.pathname.includes('/src/')?'../../27_town/src/':'../town/',location.href)});return module;
+}).catch(()=>null);
 function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then(module=>module?.rewardWorkbook('jyunban-drill',{correct,count},date)).catch(()=>{/* A storage failure must not interrupt a lesson. */});}
 
   const STORAGE_KEY = 'junban-drill-history-v1';
@@ -286,7 +288,6 @@ function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then
     state.questions=existingQuestions?[...existingQuestions]:[];
     if(state.selectionMode==='adaptive')appendNextQuestion();
     if (!state.questions.length) { alert('この種類の問題がありません。'); return; }
-    $('#setup-row').hidden = sessionType === 'daily';
     setCountControlsDisabled(true);
     state.sessionType = sessionType; state.dailyDate = dailyDate; state.sessionId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     state.earnedPoints = 0; state.earnedMilestones = []; state.hintsUsed = 0;

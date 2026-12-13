@@ -1,5 +1,7 @@
 // The town module owns its own save; workbook progress stays independent.
-const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).then(module=>{
+  module.configureCoinNotice({workbookId:'organize-drill',townURL:new URL(location.pathname.includes('/src/')?'../../27_town/src/':'../town/',location.href)});return module;
+}).catch(()=>null);
 function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then(module=>module?.rewardWorkbook('organize-drill',{correct,count},date)).catch(()=>{/* A storage failure must not interrupt a lesson. */});}
 const DATA_URL = 'data/problems.json';
 const CAREER_URL = 'data/career.json';

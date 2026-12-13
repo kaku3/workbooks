@@ -24,8 +24,14 @@ const KEY='workbooks-town:gacha-v1';
     await page.evaluate(()=>{startCourse(5);stopOpening();});assert.equal(await coins(),2,'unfinished work gives no coins');
     await complete(2);assert.equal(await coins(),2,'40 percent gives no reward');
     await complete(3);assert.equal(await coins(),3,'60 percent gives one coin');
+    await page.waitForSelector('.town-coin-notice a');
+    assert.equal(await page.$eval('.town-coin-notice a',a=>a.href),base+'town/?from=clearer-explanation-drill');
+    assert.match(await page.$eval('.town-coin-notice',n=>n.textContent),/ガチャコイン 1 枚入手/);
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.town-coin-notice')).position==='fixed');
+    assert(await page.$eval('.town-coin-notice-card',n=>{const a=n.getBoundingClientRect(),b=document.querySelector('#desktop-dock').getBoundingClientRect();return a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom;}),'notice clears the side dock');
     await page.evaluate(async()=>{showCourseResult();await rewardTownCoin(3,5);});assert.equal(await coins(),3,'reopening results does not repeat the reward');
     await complete(5);assert.equal(await coins(),4,'perfect score grants the remaining daily coin');
+    await page.waitForFunction(()=>document.querySelector('.town-coin-notice').textContent.includes('ガチャコイン 2 枚入手'));
     await complete(10,10);assert.equal(await coins(),4,'five and ten question courses share the daily maximum');
     await page.reload();await page.waitForFunction(()=>!document.getElementById('title-screen').hidden);assert.equal(await coins(),4,'reload preserves the balance');
     const progress=await page.evaluate(async()=>{

@@ -3,7 +3,7 @@ import Markdown from 'react-markdown';
 import {Tabs} from './components/Tabs';
 import {Icon} from './components/Icon';
 import {getRunFeedback} from './utils/runFeedback';
-import {rewardTownCoin} from './utils/townCoins';
+import {rewardTownCoin,townURL} from './utils/townCoins';
 
 // Types
 import type { Level } from './types';
@@ -48,7 +48,7 @@ function App() {
   const isLoadingExiting=!loading&&showSplash&&problems.length>0;
   useEffect(()=>{
     if(initialCoinClaims.current)return;initialCoinClaims.current=true;
-    for(const log of Object.values(learningLog))if(log.cleared)rewardTownCoin(log.problemId);
+    for(const log of Object.values(learningLog))if(log.cleared)rewardTownCoin(log.problemId,{notify:false});
   },[learningLog]);
 
   // 画面幅の監視
@@ -235,7 +235,7 @@ function App() {
           </section>
         </div>
       </main>
-      <footer className="status-bar"><LearningStats log={learningLog[currentProblem.id]}/><a className="town-link" href="https://kaku3.github.io/workbooks/town/?from=think-lab-from-buggy-code">WORKBOOKS TOWN ↗</a></footer>
+      <footer className="status-bar"><LearningStats log={learningLog[currentProblem.id]}/><a className="town-link" href={townURL.href}>WORKBOOKS TOWN ↗</a></footer>
       <HowToPlay isOpen={isHowToPlayOpen} onClose={closeHowToPlay}/>
     </div>
     {(loading||showSplash)&&<SplashScreen message="Loading..." isExiting={isLoadingExiting}/>}

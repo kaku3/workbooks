@@ -1,4 +1,6 @@
-const townCoinModule=import(new URL(location.pathname.includes('/30_src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+const townCoinModule=import(new URL(location.pathname.includes('/30_src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).then(module=>{
+  module.configureCoinNotice({workbookId:'it-business-mail-typing',townURL:new URL(location.pathname.includes('/30_src/')?'../../27_town/src/':'../town/',location.href)});return module;
+}).catch(()=>null);
 function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then(module=>module?.rewardWorkbook('it-business-mail-typing',{correct,count},date)).catch(()=>{});}
 // Count committed input across the entire email, including mistakes that are later corrected.
 let sessionCorrect=0,sessionTyped=0,scoredLine=-1,scoredText='';

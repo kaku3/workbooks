@@ -1,5 +1,7 @@
 'use strict';
-const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).catch(()=>null);
+const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).then(module=>{
+  module.configureCoinNotice({workbookId:'clearer-explanation-drill',townURL:new URL(location.pathname.includes('/src/')?'../../27_town/src/':'../town/',location.href)});return module;
+}).catch(()=>null);
 function rewardTownCoin(correct,count) {
   const date=new Date();
   return townCoinModule.then(module=>module?.rewardWorkbook('clearer-explanation-drill',{correct,count},date)).catch(()=>{/* A storage failure must not interrupt the drill. */});

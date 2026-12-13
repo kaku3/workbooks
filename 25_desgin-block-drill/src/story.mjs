@@ -41,6 +41,6 @@ export function completeStage(drillId) {
   if (!p.completedStages.includes(stage.id)) p.completedStages.push(stage.id);
   p.pendingClear = clearStages.includes(stage.id) ? stage.id : null;
   p.currentStage = stages[Math.min(stages.indexOf(stage) + 1, stages.length - 1)].id; p.started = true;
-  const saved=saveProgress(p);rewardCompletedChapters(saved,stages);return saved;
+  const saved=saveProgress(p);rewardCompletedChapters(saved,stages,{notify:true,currentChapter:stage.chapter});return saved;
 }
 rewardCompletedChapters(readProgress(),stages);
