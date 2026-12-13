@@ -6,7 +6,7 @@ const source=path.resolve(__dirname,'../src');
 const within=(root,file)=>file.startsWith(root+path.sep);
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.mjs':'application/javascript; charset=utf-8',
   '.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8',
-  '.png':'image/png','.ico':'image/x-icon','.mp4':'video/mp4','.svg':'image/svg+xml','.webmanifest':'application/manifest+json',
+  '.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.mp4':'video/mp4','.svg':'image/svg+xml','.webmanifest':'application/manifest+json',
   '.ogg':'audio/ogg','.wav':'audio/wav','.mp3':'audio/mpeg','.m4a':'audio/mp4'};
 
 function createServer({development=true}={}) {

@@ -80,7 +80,7 @@ const {createServer}=require('../tools/serve.cjs');
       assert.doesNotMatch(await page.$eval('#catalog-recent-items',e=>e.textContent),/最終プレイ/);
       await page.type('#catalog-search','ドリル');
       assert.ok(await page.$$eval('#catalog-groups .catalog-stop:not([hidden])',e=>e.length)>0);
-      assert.ok(await page.$$eval('#catalog-groups .product:not([hidden]) strong',e=>e.every(n=>n.textContent.includes('ドリル'))));
+      assert.ok(await page.$$eval('#catalog-groups .product-card:not([hidden]) .product strong',e=>e.every(n=>n.textContent.includes('ドリル'))));
       const selector='#catalog-groups a[data-workbook-id="jyunban-drill"]';
       await page.$eval(selector,link=>{link.href='/workbooks/revisit-fixture.html?id=jyunban-drill';link.focus();});
       const before=await page.evaluate(()=>{const e=document.querySelector('#catalogItems');e.scrollTop=110;return {scroll:e.scrollTop,query:document.querySelector('#catalog-search').value};});

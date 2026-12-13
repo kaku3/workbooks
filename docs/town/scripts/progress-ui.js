@@ -15,10 +15,11 @@ function dateLabel(date) {
   return new Date(date.time).toLocaleString('ja-JP', {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'});
 }
 
-export function createProgressPortal(content, contentURL) {
+export function createProgressPortal(content, contentURL, makeHelpButton) {
   const items = [...content.categories.flatMap(category => category.items.map(item => ({...item, category: category.title}))),
     ...content.pickups.map(item => ({...item, image: item.poster, category: 'Pick Up'}))];
   const knownIds = items.map(item => workbookId(item.href));
+  const itemsById = new Map(items.map(item=>[workbookId(item.href),item]));
   const dialog = document.querySelector('#records');
   const list = document.querySelector('#records-list');
   const resume = document.querySelector('#records-resume');
@@ -39,12 +40,14 @@ export function createProgressPortal(content, contentURL) {
     const opened=recentWorkbooks(records,recentOpens(storage,knownIds));
     recent.hidden=opened.length===0;recentItems.replaceChildren();
     opened.forEach(({record,date,label,openedAt},index)=>{
-      const card=element(index===0?'article':'a',index===0?'catalog-recent-lead':'catalog-recent-link');
+      const card=element('article',`catalog-recent-entry${index===0?' catalog-recent-lead':''}`);
       card.dataset.recentId=record.id;card.dataset.openedAt=String(openedAt);
       const name=element(index===0?'h4':'strong','',record.title);
       const when=element('p','catalog-recent-date',`${label}：${compactDate(date)}`);
-      if(index===0){const link=linkFor(record,'record-continue');link.textContent='もう一度開く';card.append(name,when,link);}
-      else{card.href=contentURL(record.resumeHref||record.href);card.dataset.workbookId=record.id;card.append(name,when);}
+      const link=linkFor(record,index===0?'record-continue':'catalog-recent-link');
+      if(index===0){link.textContent='もう一度開く';card.append(name,when,link);}
+      else{link.replaceChildren(name,when);card.append(link);}
+      card.append(makeHelpButton(itemsById.get(record.id),link));
       recentItems.append(card);
     });
     summary.textContent = storage ? 'このブラウザに保存されている記録です。記録のない教材も、いつでも遊べます。' :

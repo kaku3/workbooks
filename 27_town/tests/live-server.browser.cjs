@@ -1,12 +1,16 @@
 const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const puppeteer=require('puppeteer');
 const root=path.resolve(__dirname,'../..');
-const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png'};
+const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'};
 (async()=>{
   const server=http.createServer((req,res)=>{
     try{
       let target=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
       if(!target.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+      if(target===path.join(root,'docs','learn-with-ai','help.html')){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end('<title>Test workbook guide</title><h1>Workbook help fixture</h1>');
+        return;
+      }
       if(fs.statSync(target).isDirectory())target=path.join(target,'index.html');
       res.setHeader('Content-Type',types[path.extname(target)]||'application/octet-stream');fs.createReadStream(target).pipe(res);
     }catch{res.writeHead(404,{'Content-Type':'text/html'}).end('<h1>Not Found</h1>');}
@@ -14,19 +18,88 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   let browser;
   try{
-    browser=await puppeteer.launch({executablePath:process.env.TOWN_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,pipe:true});
+    browser=await puppeteer.launch({executablePath:process.env.TOWN_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,pipe:true,args:['--disable-gpu']});
     const page=await browser.newPage(),errors=[],dataResponses=[];
+    await page.evaluateOnNewDocument(()=>{
+      localStorage.setItem('workbooks-town:recent-v1',JSON.stringify([{id:'design-layer-drill',openedAt:Date.now()}]));
+    });
     page.on('pageerror',error=>errors.push(String(error)));
     page.on('response',res=>{if(res.url().endsWith('/assets/content-data.js'))dataResponses.push({url:res.url(),status:res.status(),type:res.headers()['content-type']});});
     await page.setRequestInterception(true);
     page.on('request',req=>req.url().includes('/scripts/engine.js')||req.url().includes('gc.zgo.at')?req.abort():req.continue());
     const origin=`http://127.0.0.1:${server.address().port}`;
     for(const pathname of ['/27_town/src/index.html','/docs/town/index.html']){
+      const responsesBeforeVisit=dataResponses.length;
+      await page.setViewport({width:1440,height:844});
       await page.goto(origin+pathname,{waitUntil:'domcontentloaded'});
       await page.waitForSelector('#catalog-groups .catalog-stop');
+      assert(dataResponses.length>responsesBeforeVisit);
       assert.ok(await page.evaluate(()=>Array.isArray(window.workbooksContent.categories)));
+      await page.waitForFunction(()=>!document.body.classList.contains('town-loading'));
+      await page.$eval('#gacha',dialog=>{if(dialog.open)dialog.close();});
       await page.click('#all');
-      assert.equal(await page.$$eval('#catalog-groups a[data-workbook-id]',links=>links.length),11);
+      await page.waitForSelector('#catalog[open]');
+      const workbookCount=await page.evaluate(()=>{
+        const {categories,pickups}=window.workbooksContent;
+        return categories.reduce((count,category)=>count+category.items.length,pickups.length);
+      });
+      assert.equal(await page.$$eval('#catalog-groups a[data-workbook-id]',links=>links.length),workbookCount);
+      const rooms=await page.$$eval('.catalog-stop',cards=>cards.map(card=>{
+        const {backgroundImage,backgroundPosition}=getComputedStyle(card.querySelector('.room-art'),'::before');
+        return {label:card.querySelector('h3').textContent,backgroundImage,backgroundPosition};
+      }));
+      assert.deepEqual(rooms.map(room=>room.label),['学びのアトリエ','喫茶 じっくり','町の研究所','市民会館','ゲームセンター','うんちく書房']);
+      assert.equal(new Set(rooms.map(room=>room.backgroundPosition)).size,6);
+      assert(rooms.every(room=>room.backgroundImage.includes('/assets/catalog-rooms.webp')));
+      const ribbon=await page.$$eval('.ribbon-panel:not(.is-scenic)',cards=>cards.map(card=>({
+        location:card.querySelector('.plate-head p, .plate-head h2').textContent,
+        backgroundPosition:getComputedStyle(card.querySelector('.room-art'),'::before').backgroundPosition,
+      })));
+      assert.deepEqual(ribbon.map(card=>card.location),rooms.map(room=>room.label));
+      assert.deepEqual(ribbon.map(card=>card.backgroundPosition),rooms.map(room=>room.backgroundPosition));
+      await page.evaluate(async()=>{
+        const image=new Image();image.src='assets/catalog-rooms.webp';await image.decode();
+      });
+      const help=id=>`.product-card:has([data-workbook-id="${id}"]) .workbook-help-button`;
+      const catalogHelp=id=>`#catalog-groups ${help(id)}`;
+      const waitGuide=heading=>page.waitForFunction(heading=>{
+        const frame=document.querySelector('#workbook-help-frame');
+        return !frame.hidden&&frame.contentDocument?.querySelector('h1')?.textContent.includes(heading);
+      },{},heading);
+      await page.click(catalogHelp('design-layer-drill'));
+      await waitGuide('その文章');
+      assert(await page.$('#catalog[open]'));
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(()=>document.activeElement.matches('.workbook-help-button'));
+      await page.click(catalogHelp('learn-with-ai'));
+      await waitGuide('Workbook help fixture');
+      await page.click('#workbook-help-close');
+      await page.click(catalogHelp('commu-checker'));
+      await page.waitForSelector('#workbook-help[open] #workbook-help-summary',{visible:true});
+      assert.match(await page.$eval('#workbook-help-summary p',summary=>summary.textContent),/相手を観察し/);
+      assert.equal(page.url(),origin+pathname);
+      await page.click('#workbook-help-close');
+      await page.setViewport({width:390,height:844});
+      assert(await page.$eval('#catalogItems',items=>items.scrollWidth<=items.clientWidth+1));
+      await page.click(catalogHelp('think-lab-from-buggy-code'));
+      await waitGuide('ThinkLabのプレイ方法');
+      const thinkLabFrame=await (await page.$('#workbook-help-frame')).contentFrame();
+      assert.equal(await thinkLabFrame.$('.app-container'),null,'the guide does not start the game');
+      const demoState=await thinkLabFrame.$eval('.bug-demo',demo=>{
+        const previous=demo.dataset.fixed;
+        demo.querySelector('button').click();
+        return previous;
+      });
+      await thinkLabFrame.waitForFunction(previous=>document.querySelector('.bug-demo').dataset.fixed!==previous,{},demoState);
+      await page.click('#workbook-help-close');
+      await page.click('#catalog-recent [data-recent-id="design-layer-drill"] .workbook-help-button');
+      await waitGuide('その文章');
+      await page.click('#workbook-help-close');
+      await page.$eval('#catalog-search',search=>{
+        search.value='順番';
+        search.dispatchEvent(new Event('input'));
+      });
+      assert.equal(await page.$$eval('.catalog-stop:not([hidden])',cards=>cards.length),1);
       const link=await page.$eval('#catalog-groups a[data-workbook-id]',link=>link.href);
       assert.ok(link.startsWith(origin+'/docs/'));
       assert.equal((await fetch(link)).status,200);
@@ -37,7 +110,13 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
         history.replaceState(null,'','?from=jyunban-drill');return import('./scripts/data.js').then(({shops})=>returningShop(shops));
       }));
       assert.equal(source,1);
+      await page.setViewport({width:1440,height:844});
       await page.evaluate(()=>document.body.classList.remove('town-loading','town-unavailable'));
+      await page.$eval('#nav [data-destination="WORKSHOP"]',button=>button.click());
+      await page.$eval('#catalogClose',button=>button.click());
+      await page.click(`#fixedPlate ${help('design-layer-drill')}`);
+      await waitGuide('その文章');
+      await page.click('#workbook-help-close');
       for(const width of [320,390,650,651,800,875,1000,1100,1101,1315,1440]){
         await page.setViewport({width,height:844});
         const geometry=await page.evaluate(()=>{
@@ -50,10 +129,19 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
         assert(geometry.buttons.every(r=>r.left>=0&&r.right<=width+1),`${width}px: buttons remain inside viewport`);
         for(let i=0;i<geometry.buttons.length;i++)for(let j=i+1;j<geometry.buttons.length;j++)assert.equal(overlap(geometry.buttons[i],geometry.buttons[j]),false,`${width}px: buttons cannot overlap each other`);
         assert(geometry.page<=width+1);
+        if(width===390||width===1440){
+          const artwork=await page.$$eval('.ribbon-panel .room-art',rooms=>rooms.map(room=>{
+            const rect=room.getBoundingClientRect(),image=getComputedStyle(room,'::before');
+            return {width:rect.width,height:rect.height,imageWidth:parseFloat(image.width),imageHeight:parseFloat(image.height)};
+          }));
+          assert(new Set(artwork.map(room=>room.width)).size>1,`${width}px: ribbon cards retain different widths`);
+          assert(artwork.every(({width,height,imageWidth,imageHeight})=>
+            imageWidth>=width-1&&imageHeight>=height-1&&Math.abs(imageWidth/imageHeight-1.5)<.01
+          ),`${width}px: interiors cover cards without stretching`);
+        }
       }
       console.log(`PASS ${pathname}: data JS MIME, catalog, workbook/thumb/index URLs and return source`);
     }
-    assert.equal(dataResponses.length,2);
     assert(dataResponses.every(res=>res.status===200&&res.type.startsWith('application/javascript')));
     assert.deepEqual(errors,[]);
   }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}

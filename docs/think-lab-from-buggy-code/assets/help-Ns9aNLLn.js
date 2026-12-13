@@ -1,0 +1,1 @@
+import{c as n,j as e,b as o}from"./HowToPlay-BScBwMXK.js";n.createRoot(document.getElementById("root")).render(e.jsxs("main",{className:"help-page modal-body",children:[e.jsx("h1",{children:"ThinkLabのプレイ方法"}),e.jsx(o,{isOpen:!0}),window.parent===window&&e.jsx("a",{href:"./",children:"ThinkLabを開く"})]}));

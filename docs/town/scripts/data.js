@@ -23,9 +23,4 @@ shops.forEach((shop,index) => {
     shop.items = content.categories.find(category => category.id === shop.category)?.items || [];
   }
 });
-const copies=['ちょっとした時間に、頭の体操。','たまには、じっくり考えてみる。','AI時代の働き方を考える。','日常を、ちょっとよくする教養。','仕事の経験を、ゲームで。',content.readings[0].title];
-copies.splice(1,0,copies[0]);
-copies[0]="WORKBOOKS TOWN";
-copies.splice(4,0,'緑の広場で、ひと休み。');
-shops.forEach((shop,index)=>shop.copy=copies[index]);
 export {content,contentURL,shops};

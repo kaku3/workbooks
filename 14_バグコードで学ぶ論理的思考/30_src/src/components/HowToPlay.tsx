@@ -7,16 +7,32 @@ interface HowToPlayProps {
 }
 
 export function HowToPlay({ isOpen, onClose }: HowToPlayProps) {
-  const dialog=useRef<HTMLDialogElement>(null),demo=useRef<HTMLElement>(null);
-  const observer=useRef<IntersectionObserver|null>(null),played=useRef(false);
-  const [fixed,setFixed]=useState(false);
-  const input=10,boundary=10;
-  const actual=fixed?input>=boundary:input>boundary;
+  const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     const element=dialog.current;
     if(isOpen&&!element?.open)element?.showModal();
     else if(!isOpen&&element?.open)element.close();
   },[isOpen]);
+
+  return <dialog className="howto-dialog" ref={dialog} aria-labelledby="howto-title"
+    onCancel={event=>{event.preventDefault();onClose();}} onClick={event=>{if(event.target===event.currentTarget)onClose();}}>
+    <div className="modal-content">
+      <div className="modal-header">
+        <div className="modal-header-title"><h2 id="howto-title">ThinkLabのプレイ方法</h2><span className="modal-header-subtitle">バグコードで学ぶ論理的思考</span></div>
+        <button className="modal-close" onClick={onClose} aria-label="プレイ方法を閉じる">×</button>
+      </div>
+      <div className="modal-body"><HowToPlayContent isOpen={isOpen}/></div>
+      <div className="modal-footer"><button className="modal-button-primary" onClick={onClose}>はじめる</button></div>
+    </div>
+  </dialog>;
+}
+
+export function HowToPlayContent({ isOpen }: Pick<HowToPlayProps, 'isOpen'>) {
+  const demo=useRef<HTMLElement>(null);
+  const observer=useRef<IntersectionObserver|null>(null),played=useRef(false);
+  const [fixed,setFixed]=useState(false);
+  const input=10,boundary=10;
+  const actual=fixed?input>=boundary:input>boundary;
   useEffect(()=>{
     if(!isOpen||played.current||matchMedia('(prefers-reduced-motion: reduce)').matches||!('IntersectionObserver' in window))return;
     observer.current=new IntersectionObserver(entries=>{
@@ -27,14 +43,7 @@ export function HowToPlay({ isOpen, onClose }: HowToPlayProps) {
   },[isOpen]);
   function toggleExample(){played.current=true;observer.current?.disconnect();setFixed(value=>!value);}
 
-  return <dialog className="howto-dialog" ref={dialog} aria-labelledby="howto-title"
-    onCancel={event=>{event.preventDefault();onClose();}} onClick={event=>{if(event.target===event.currentTarget)onClose();}}>
-    <div className="modal-content">
-      <div className="modal-header">
-        <div className="modal-header-title"><h2 id="howto-title">ThinkLabのプレイ方法</h2><span className="modal-header-subtitle">バグコードで学ぶ論理的思考</span></div>
-        <button className="modal-close" onClick={onClose} aria-label="プレイ方法を閉じる">×</button>
-      </div>
-      <div className="modal-body">
+  return <>
         <section className="howto-first-view">
           <p className="howto-kicker">READ · FIX · TEST</p>
           <h3>動くコードが、<br/>正しいとは限らない。</h3>
@@ -75,8 +84,5 @@ export function HowToPlay({ isOpen, onClose }: HowToPlayProps) {
           <p>期待と現象の違いから原因を考え、修正して確かめる流れを練習します。コードを闇雲に変えるのではなく、「なぜ直るか」を説明できることを目指しましょう。</p>
           <p>問題一覧のチェックがクリア状況を示します。試行回数・ヒント利用などの学習記録は、このブラウザに保存します。</p>
         </details>
-      </div>
-      <div className="modal-footer"><button className="modal-button-primary" onClick={onClose}>はじめる</button></div>
-    </div>
-  </dialog>;
+  </>;
 }

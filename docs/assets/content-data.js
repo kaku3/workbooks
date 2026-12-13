@@ -4,6 +4,7 @@
 // imageFit: "contain" で画像全体を表示。省略時は切り抜き表示。
 // pickups: ゲームセンターの教材。video を省略するとポスターだけを表示する。
 // href / image / poster / video は docs/index.html からの相対パスです。
+// help は教材の案内ページが help.html 以外にある場合の相対パスです。
 // readings: 通常版の下部コピーとうんちく書房で共有する本とページ。
 // pages[].html は管理者が編集する HTML（見出し・強調・改行を含む）です。
 window.workbooksContent = {
@@ -17,6 +18,7 @@ window.workbooksContent = {
           "tag": "設計・仕様整理",
           "description": "文章が何を決めているのかを考え、要求・要件・外部仕様・詳細設計に分類する。",
           "href": "design-layer-drill/",
+          "help": "design-layer-drill/howto.html",
           "image": "design-layer-drill/assets/ogp.png",
           "imageAlt": "設計の階層ドリル。要求・要件・外部仕様・詳細設計の4つの箱",
           "imageFit": "contain"
@@ -26,6 +28,7 @@ window.workbooksContent = {
           "tag": "構成・順番",
           "description": "4行の文章を並べ替えて、説明や文章の伝わる順番を身につける。",
           "href": "jyunban-drill/",
+          "help": "jyunban-drill/howto.html",
           "image": "jyunban-drill/assets/ogp.png",
           "imageAlt": "順番のセンスのイメージ",
           "imageFit": "contain"
@@ -35,6 +38,7 @@ window.workbooksContent = {
           "tag": "整理・設計",
           "description": "メモから必要な情報を集めて、並べて、つなぐ。散らかった頭の中を、図でととのえる。",
           "href": "organize-drill/",
+          "help": "organize-drill/howto.html",
           "image": "organize-drill/assets/ogp.png",
           "imageAlt": "図で整理ドリル。散らかった頭の中を、図でととのえる。"
         }
@@ -49,6 +53,7 @@ window.workbooksContent = {
           "tag": "読解・視点",
           "description": "文章の中にある「向き」や視点の違いを見つける。",
           "href": "shiten-drill",
+          "help": "shiten-drill/howto.html",
           "image": "assets/thumbnail-shiten-drill.png",
           "imageAlt": "視点ドリルのイメージ"
         },
@@ -57,6 +62,7 @@ window.workbooksContent = {
           "tag": "整理・図解",
           "description": "文章を読み、情報を整理して「伝わる図」にする。",
           "href": "zukai-drill",
+          "help": "zukai-drill/howto.html",
           "image": "assets/thumbnail-zukai-drill.png",
           "imageAlt": "図解ドリルのイメージ"
         }
@@ -93,6 +99,7 @@ window.workbooksContent = {
           "tag": "日本語・実務",
           "description": "IT現場のちょっと香ばしい文面を題材に、日本語を鍛える。",
           "href": "it-business-mail-typing",
+          "help": "it-business-mail-typing/guide.html",
           "image": "assets/thumbnail-it-business-mail-typing.png",
           "imageAlt": "香ばしビジメ ― 極タイピングのイメージ"
         },

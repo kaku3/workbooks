@@ -36,6 +36,12 @@ export default defineConfig(({ command }) => {
     build: {
       outDir: '../../docs/think-lab-from-buggy-code', // GitHub Pages用
       emptyOutDir: true, // ビルド前にフォルダをクリア
+      rollupOptions: {
+        input: {
+          game: fileURLToPath(new URL('./index.html', import.meta.url)),
+          help: fileURLToPath(new URL('./help.html', import.meta.url)),
+        },
+      },
     },
   };
 });

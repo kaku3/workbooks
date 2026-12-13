@@ -60,12 +60,17 @@
 </dialog>
 <noscript><p class="fallback">街の散策にはJavaScriptが必要です。<a href="../index.html">通常版を開く</a></p></noscript>
 <dialog id="catalog" aria-labelledby="catalog-title">
-  <div class="catalog-head"><div><p>WORKBOOKS TOWN / 商店街案内</p><h2 id="catalog-title">商店街の案内板</h2></div><button id="catalogClose" class="round-close" type="button" aria-label="街に出る" title="街に出る"><span aria-hidden="true"></span></button></div>
+  <div class="catalog-head"><h2 id="catalog-title">商店街の案内板</h2><button id="catalogClose" class="round-close" type="button" aria-label="街に出る" title="街に出る"><span aria-hidden="true"></span></button></div>
   <div id="catalogItems">
     <section id="catalog-recent" class="catalog-section" aria-labelledby="catalog-recent-title" hidden><h3 id="catalog-recent-title">最近開いた教材</h3><div id="catalog-recent-items"></div></section>
     <section id="catalog-park" class="catalog-section" hidden><h3>今日の公園だより</h3><button id="catalog-park-open" type="button"></button></section>
     <section class="catalog-section catalog-all" aria-labelledby="catalog-all-title"><div class="catalog-section-head"><h3 id="catalog-all-title">すべての教材</h3><button id="records-open" type="button">学習記録</button></div><label for="catalog-search">教材名で探す</label><input id="catalog-search" type="search" placeholder="教材名の一部を入力" autocomplete="off"><p id="catalog-search-status" role="status" hidden></p><div id="catalog-groups"></div><p id="catalog-empty" hidden>該当する教材が見つかりません。別の言葉で探してみてください。</p></section>
   </div>
+</dialog>
+<dialog id="workbook-help" aria-labelledby="workbook-help-title">
+  <div class="catalog-head"><h2 id="workbook-help-title"></h2><button id="workbook-help-close" class="round-close" type="button" aria-label="説明を閉じる" autofocus><span aria-hidden="true"></span></button></div>
+  <div id="workbook-help-summary"><p></p></div>
+  <iframe id="workbook-help-frame" title="教材の使い方" hidden></iframe>
 </dialog>
 <dialog id="records" aria-labelledby="records-title">
   <div class="records-head"><h2 id="records-title">学習記録</h2><div><button id="records-refresh" type="button">更新</button><button id="records-close" class="round-close" type="button" aria-label="閉じる" title="閉じる"><span aria-hidden="true"></span></button></div></div>

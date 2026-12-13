@@ -33,7 +33,7 @@ const ui = createUI(content, contentURL, shops, index => navigate(index), () => 
 ui.update(restored?.position??(returnIndex>=0?shops[returnIndex].x:0), false);
 const gacha=createGacha(ui,shops,(index,position)=>engine&&Number.isFinite(position)?engine.goTo(position/12):navigate(index),contentURL);
 ui.openGacha=gacha.open;
-const progress=createProgressPortal(content, contentURL);
+const progress=createProgressPortal(content, contentURL, ui.makeHelpButton);
 if(restored)ui.restore(restored);
 // Ordinary entries play the station arrival before opening the revisit's gacha.
 function snapshot(id=null){return {...ui.snapshot(id),position:engine?.getPosition()??ui.snapshot().position,day:visit.today};}

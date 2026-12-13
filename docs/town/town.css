@@ -208,15 +208,67 @@ header,header p,.quick a,.quick button{transition:color .8s ease,background-colo
 #catalog{width:min(800px,94vw);max-width:94vw;height:min(780px,88dvh);max-height:88dvh;padding:0;overflow:hidden;border:6px solid #6b7977;border-radius:0;background:#f5f3e8;color:#304744;box-shadow:0 4px 0 #465854,0 14px 35px #17253635}
 #catalog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}#catalog::backdrop{background:#17253699;backdrop-filter:blur(3px)}
 .catalog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px 18px;border-bottom:2px solid #6b7977;background:#eeeede}
-.catalog-head p{margin:0 0 6px;font-size:9px;letter-spacing:.14em;color:#62766c}.catalog-head h2{margin:0;font-size:clamp(20px,3vw,27px);font-weight:700;letter-spacing:.08em;line-height:1.3}
+.catalog-head h2{margin:0;font-size:clamp(20px,3vw,27px);font-weight:700;letter-spacing:.08em;line-height:1.3}
 #catalogItems{min-height:0;padding:0 24px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
-.catalog-stop{display:grid;grid-template-columns:152px minmax(0,1fr);gap:18px;padding:20px 0;border-bottom:1px solid #c6cbbd}.catalog-stop:last-child{border-bottom:0}
-#catalog .catalog-stop h3{display:flex;align-items:flex-start;gap:10px;margin:0;padding-top:3px;font-size:14px;line-height:1.5;font-weight:600}.catalog-number{flex:0 0 30px;padding:4px 0;text-align:center;background:#62766c;color:#fffdf2;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}.catalog-stop h3 small{display:block;margin-top:5px;font-size:8px;letter-spacing:.12em;font-weight:400;color:#718077}
+.catalog-stop {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  gap: 44px;
+  min-height: 196px;
+  margin-top: 14px;
+  padding: 16px 18px 18px;
+  border: 1px solid #bcc8b9;
+  border-radius: 5px;
+  background: #f3f1e6;
+  align-content: space-between;
+}
+.catalog-stop[hidden] { display: none; }
+.room-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
+}
+.room-art::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 100%;
+  width: max(100%, 150cqh);
+  aspect-ratio: 3 / 2;
+  transform: translateY(-50%);
+  background: url("assets/catalog-rooms.webp") var(--room-x, 0%) var(--room-y, 0%) / 200% 300% no-repeat;
+}
+.room-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--room-wash, linear-gradient(108deg,#faf8efe8 3%,#faf8efb8 42%,#faf8ef52 100%));
+}
+:is([data-room="cafe"],[data-room="hall"],[data-room="books"]) { --room-x: 100%; }
+:is([data-room="lab"],[data-room="hall"]) { --room-y: 50%; }
+:is([data-room="arcade"],[data-room="books"]) { --room-y: 100%; }
+.ribbon-panel.plate[data-room] {
+  position: relative;
+  isolation: isolate;
+  background-image: none;
+  --room-wash: linear-gradient(0deg,#f8f6edd9,transparent 44%),
+    linear-gradient(108deg,#f8f6eff0 2%,#f8f6efaa 52%,#f8f6ef4d 100%);
+}
+.ribbon-panel[data-room] .plate-head { min-height: 0; }
+.ribbon-panel[data-room] .plate-head h2 { color: #26394a; letter-spacing: .015em; }
+@media(max-width:650px){.ribbon-panel[data-room] .plate-head h2{font-size:clamp(16px,4.4vw,22px)}}
+#catalog .catalog-stop h3 { margin: 0; color: #273f39; font-size: 17px; font-weight: 700; line-height: 1.5; scroll-margin-top: 16px; }
 #catalog .products{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}#catalog .product{gap:7px;min-width:0;text-align:center}#catalog .product>strong{font-size:12px;line-height:1.45;overflow-wrap:anywhere}#catalog .product>.real-thumb,#catalog .product>svg,#catalog .product>.booktile{aspect-ratio:1.91/1;border:1px solid #b7c0b3;border-radius:0;box-shadow:none;padding:2px;object-fit:contain}#catalog .progress-badge{font-size:8px;padding:2px 4px;box-shadow:none;border:0}
-:is(#catalog,#park-board,#records,#book) button.round-close{position:relative;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #6b7977;border-radius:50%;background:#f8f6ed;color:#304744;float:none}
+:is(#catalog,#park-board,#records,#book,#workbook-help) button.round-close{position:relative;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #6b7977;border-radius:50%;background:#f8f6ed;color:#304744;float:none}
 .round-close span::before,.round-close span::after{content:'';position:absolute;left:12px;top:20px;width:18px;height:1.5px;background:currentColor;transform:rotate(45deg)}.round-close span::after{transform:rotate(-45deg)}
-:is(#catalog,#park-board,#records,#book) button.round-close:hover{background:#e6e9dc}:is(#catalog,#park-board,#records,#book) button.round-close:focus-visible{outline:3px solid #b57a28;outline-offset:3px}
-@media(max-width:650px){.catalog-head{padding:16px;gap:10px}.catalog-head h2{font-size:20px;letter-spacing:.04em}.catalog-head p{font-size:8px;letter-spacing:.08em}#catalogItems{padding:0 16px;scrollbar-gutter:auto}.catalog-stop{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 0}#catalog .catalog-stop h3{align-items:center;font-size:13px;padding:0}.catalog-stop h3>span:last-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px}.catalog-stop h3 small{margin:0}#catalog .products{gap:9px}#catalog .product>strong{font-size:10px}#catalog .progress-badge{top:3px;right:3px;font-size:7px}}
+:is(#catalog,#park-board,#records,#book,#workbook-help) button.round-close:hover{background:#e6e9dc}:is(#catalog,#park-board,#records,#book,#workbook-help) button.round-close:focus-visible{outline:3px solid #b57a28;outline-offset:3px}
+@media(max-width:650px){.catalog-head{padding:16px;gap:10px}.catalog-head h2{font-size:20px;letter-spacing:.04em}#catalogItems{padding:0 16px;scrollbar-gutter:auto}.catalog-stop{gap:32px;min-height:156px;padding:12px}#catalog .catalog-stop h3{font-size:15px}#catalog .products{gap:7px}#catalog .product>strong{font-size:10px}#catalog .progress-badge{top:3px;right:3px;font-size:7px}}
 
 /* Park notices are paper sheets pinned to a cork board inside a wooden frame. */
 #park-board{width:min(880px,94vw);max-width:94vw;height:min(820px,90dvh);max-height:90dvh;padding:0;overflow:hidden;border:9px solid #78654c;border-radius:2px;background:#b7a17c;color:#3f463c;box-shadow:0 4px 0 #5f513e,0 15px 38px #17253640}
@@ -284,9 +336,70 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .catalog-recent-lead .record-continue{display:inline-block;margin-top:7px;padding:9px 15px;background:#425f50;color:#fffdf2;text-decoration:none;border-radius:4px}
 .catalog-recent-link{display:block;padding:12px 0;border-bottom:1px solid #d5dacb;text-decoration:none}
 .catalog-recent-link strong{font-size:15px;line-height:1.5}
-.catalog-recent-link:last-child{padding-bottom:0;border-bottom:0}
+.catalog-recent-entry:last-child .catalog-recent-link{padding-bottom:0;border-bottom:0}
 #catalog-park-open{width:100%;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;background:#e6eadc;color:#304744;font-size:14px;padding:12px}
-#catalog .catalog-stop .product>strong{font-size:14px;line-height:1.6}
+#catalog .catalog-stop .product {
+  align-self: start;
+  padding: 5px;
+  border: 1px solid #b9c1b3;
+  border-radius: 3px;
+  background: #faf9f0e8;
+}
+#catalog .catalog-stop .product:hover { background: #fffdf6; }
+#catalog .catalog-stop .product>strong{font-size:14px;line-height:1.6;text-wrap:balance}
+#catalog .catalog-stop .bookshop-entrance { width: min(280px, 100%); }
+.product-card,.catalog-recent-entry { position: relative; min-width: 0; }
+.product-card[hidden] { display: none; }
+.product-card .product>strong {
+  display: grid;
+  align-items: center;
+  min-height: 30px;
+  padding-inline-end: 28px;
+  text-align: start;
+}
+.workbook-help-button {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  color: #405f54;
+}
+.workbook-help-button span {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid #96aa9a;
+  border-radius: 50%;
+  background: #fbfaf1;
+  font: 700 12px/1 system-ui,sans-serif;
+}
+.workbook-help-button:hover span { background: #dce8dc; }
+.workbook-help-button:focus-visible { outline: 2px solid #b57a28; outline-offset: -2px; }
+.catalog-recent-entry>.workbook-help-button { top: 7px; bottom: auto; inset-inline-end: 6px; }
+.catalog-recent-entry :is(.catalog-recent-link,h4) { padding-inline-end: 35px; }
+#workbook-help {
+  width: min(720px, 94vw);
+  max-height: 88dvh;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #6b7977;
+  border-radius: 5px;
+  background: #faf8ee;
+  color: #304744;
+}
+#workbook-help[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+#workbook-help:has(iframe:not([hidden])) { height: min(720px, 88dvh); }
+#workbook-help::backdrop { background: #17253686; }
+#workbook-help-title { font-size: clamp(16px, 4vw, 22px); overflow-wrap: anywhere; }
+#workbook-help-summary { padding: 18px 24px 22px; overflow: auto; }
+#workbook-help-summary p { margin: 0; line-height: 1.8; }
+#workbook-help-frame { width: 100%; height: 100%; min-height: 0; border: 0; }
 @media(max-width:650px){.catalog-head{padding:14px 12px}.catalog-head h2{font-size:18px}#catalog .catalog-section{padding:16px 0}#catalog .catalog-stop .product>strong{font-size:12px}.catalog-recent-lead h4{font-size:18px}.quick #all,.quick #park-menu-open{min-height:36px;padding:8px 10px;font-size:12px}}
 #park-board #calendar-status:not([hidden]){margin:0 0 18px;padding:12px;background:#f8edcc;border:1px solid #e8d7ae;color:#685c3e}#park-board #calendar-retry{margin-bottom:18px;background:#f8edcc;border-color:#c6b58d}
 @media(max-width:650px){#park-board{border-width:7px}.park-board-head{padding:10px 12px}.park-board-head h2{font-size:20px;padding:6px 22px;letter-spacing:.1em}.park-notices{padding:22px 13px 16px}.notice-layout{grid-template-columns:minmax(0,1fr);gap:24px}.notice-paper{padding:23px 15px 17px}#park-board .calendar-toolbar h3{font-size:22px}#park-board .calendar-overview{gap:24px}.notice-news{margin-top:24px}}
