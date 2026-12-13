@@ -1,5 +1,5 @@
 const soundSupported=location.pathname.includes('/src/')||location.pathname.includes('/design-block-drill/');
-const drillAudio=soundSupported?import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'design-block-drill'})).catch(()=>null):Promise.resolve(null);
+const drillAudio=soundSupported?import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'design-block-drill',settingsMount:'[data-sound-settings-mount]'})).catch(()=>null):Promise.resolve(null);
 function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 const playSound = (name, options) => soundCall('playEvent', name, options);
 import { operations, clone, createRun, step, finish, judge } from './engine.mjs';
@@ -58,6 +58,13 @@ let stampedRun = null;
 let routePreview = null;
 let pendingRoutes = {};
 let tutorialVerified = false;
+const followingStage = stages[stages.findIndex(stage => stage.drillId === drill.id) + 1];
+const nextPractice = el('button', '次の問題', 'next-practice');
+nextPractice.hidden = true;
+nextPractice.disabled = !followingStage || !chapterUnlocked(followingStage.chapter, readProgress());
+if (followingStage && nextPractice.disabled) nextPractice.title = 'ストーリーモードで次の章を解放してください';
+if (followingStage) nextPractice.onclick = () => location.assign(stageURL(followingStage.drillId));
+$('#batch').after(nextPractice);
 const updateTutorial = installTutorialGuide(drill, { storyMode, titleMode, pendingClear: !!readProgress().pendingClear });
 function previewRoute(target, kind) {
   routePreview = target ? { target, kind } : null;
@@ -692,6 +699,7 @@ function render() {
   renderResults(); renderCases(); renderNodes(); drawEdges(); renderTokens(); renderState(); renderLogs();
   for (const id of ['play', 'pause', 'step', 'reset']) $(`#${id}`).disabled = !test;
   $('#batch').disabled = !!batchRun;
+  nextPractice.hidden = storyMode || !tutorialVerified;
   updateTutorial({ graph, run, verified: tutorialVerified, busy: !!batchRun });
 }
 function showBatchResult() {
@@ -699,41 +707,13 @@ function showBatchResult() {
   const passed = tests.filter(({ id }) => results[id] === true).length;
   const remaining = tests.length - passed;
   tutorialVerified = remaining === 0;
+  nextPractice.hidden = storyMode || !tutorialVerified;
   updateTutorial({ graph, run, verified: tutorialVerified, busy: false });
   const dialog = $('#batchResult');
-  const actions = $('#batchResultActions');
   dialog.dataset.result = tutorialVerified ? 'pass' : 'review';
-  $('#batchGrade').textContent = tutorialVerified ? 'すべての確認項目を満たしました' : '確認が必要なケースがあります';
-  $('#batchScore').textContent = `${passed} / ${tests.length} 件`;
-  $('#batchRemaining').textContent = `${remaining} 件`;
-  $('#batchMessage').textContent = tutorialVerified
-    ? 'すべてのケースで、期待どおりの動作を確認できました。'
-    : '該当ケースの検証結果と処理ログを見比べ、期待と異なる動作を確認しましょう。';
-  actions.replaceChildren();
-
-  if (!tutorialVerified) {
-    const review = el('button', '該当ケースを確認', 'primary');
-    review.onclick = () => {
-      playSound('ui.select');
-      dialog.close();
-      $('#caseFilters [data-filter="fail"]').click();
-      $('#cases .case[data-result="fail"]')?.focus();
-    };
-    actions.append(review);
-  } else if (storyMode) {
-    const continueStory = el('button', '続ける', 'primary');
-    continueStory.onclick = () => { playSound('ui.select'); dialog.close(); };
-    actions.append(continueStory);
-  } else {
-    const home = el('button', 'タイトルに戻る');
-    home.onclick = () => $('#backToTitle').click();
-    const next = el('button', '次の問題', 'primary');
-    const following = stages[stages.findIndex(stage => stage.drillId === drill.id) + 1];
-    next.disabled = !following || !chapterUnlocked(following.chapter, readProgress());
-    if (following && next.disabled) next.title = 'ストーリーモードで次の章を解放してください';
-    next.onclick = () => { if (following && !next.disabled) location.assign(stageURL(following.drillId)); };
-    actions.append(home, next);
-  }
+  $('#batchGrade').textContent = tutorialVerified ? 'COMPLETE' : 'ERROR';
+  $('#batchScore').textContent = `${passed}/${tests.length}`;
+  $('#batchRemaining').textContent = String(remaining);
   dialog.showModal();
   // Let the final case tone finish before playing the overall result.
   const resultSound = tutorialVerified ? 'answer.correct' : 'answer.incorrect';
@@ -741,6 +721,15 @@ function showBatchResult() {
   dialog.addEventListener('close', () => clearTimeout(resultAudio), { once: true });
   if (tutorialVerified && !updateTutorial.deferClear(() => storyUI.onClear())) storyUI.onClear();
 }
+$('#acknowledgeBatch').onclick = () => {
+  const dialog = $('#batchResult');
+  playSound('ui.select');
+  dialog.close();
+  if (dialog.dataset.result === 'review') {
+    $('#caseFilters [data-filter="fail"]').click();
+    $('#cases .case[data-result="fail"]')?.focus();
+  }
+};
 function advance(manual = false) {
   if (!test) return;
   if (batchRun?.nextAt) {

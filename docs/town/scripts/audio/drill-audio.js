@@ -50,7 +50,7 @@ export function createDrillAudio({workbookId}){
  return api;
 }
 
-function settingsPanel(sound){
+function settingsPanel(sound, settingsMount){
  const style=document.createElement('style');style.textContent=`
  .workbook-sound-settings{padding:0 16px;color:#35483d;background:#f1f3ed;font:13px/1.6 system-ui,sans-serif;text-align:left;min-width:0;border-radius:4px}
  .workbook-sound-settings summary{cursor:pointer;min-height:44px;display:list-item;padding:10px 0}
@@ -73,7 +73,8 @@ function settingsPanel(sound){
  }
  update(audioManager.read());const unsubscribe=audioManager.subscribe(update);
  const mount=()=>{
-  const target=[...document.querySelectorAll('#drillMenu nav,#guideMenu nav,#headerMenu,#settings-modal .modal-content,#titleMenu,.top-right,footer,.title-footer')].find(node=>!node.closest('[hidden]'))??document.body;
+  const selector=settingsMount??'#drillMenu nav,#guideMenu nav,#headerMenu,#settings-modal .modal-content,#titleMenu,.top-right,footer,.title-footer';
+  const target=[...document.querySelectorAll(selector)].find(node=>!node.closest('[hidden]'))??document.body;
   if(panel.parentElement!==target)target.append(panel);
  };
  mount();
@@ -85,7 +86,7 @@ function settingsPanel(sound){
 export function installDrillAudio(options){
  if(installed)return installed;
  const sound=createDrillAudio(options);installed=sound;
- const cleanup=settingsPanel(sound);
+ const cleanup=settingsPanel(sound,options.settingsMount);
  const changed=()=>{const open=Boolean(document.querySelector('dialog:modal:not([data-keep-music-volume]),.workbook-sound-settings[open]'));if(open)sound.openOverlay('panels');else sound.closeOverlay('panels');};
  const observer=new MutationObserver(changed);observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});changed();
  const select=event=>{if(!event.target.closest('[data-audio], [data-audio-test]'))sound.playEvent('ui.activate');};

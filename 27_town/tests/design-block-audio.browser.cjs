@@ -40,6 +40,7 @@ async function run() {
     }, {}, id, bpm);
 
     await visit('');
+    await page.waitForSelector('.title-footer .workbook-sound-settings summary', {visible: true});
     await page.mouse.click(20, 20);
     await track('design_block_02', 105);
     await visit('&mode=story');
@@ -65,6 +66,9 @@ async function run() {
       document.querySelector('#batch').click();
     });
     await page.waitForSelector('#batchResult[open]');
+    assert.equal(await page.$eval('#batchGrade', tag => tag.textContent), 'ERROR');
+    assert.equal(await page.$eval('#batchScore', tag => tag.textContent), '1/7');
+    assert.deepEqual(await page.$$eval('#batchResult button', buttons => buttons.map(button => button.textContent)), ['OK']);
     await page.waitForFunction(() => played.some(event => event.name === 'answer_incorrect'));
     const resultSounds = () => page.evaluate(() => played.map(event => event.name).filter(name => /^(test_pass|test_fail|answer_)/.test(name)));
     const moveCount = () => page.evaluate(() => played.filter(event => event.name === 'test_move').length);
@@ -93,7 +97,16 @@ async function run() {
     });
     assert(changedBlock, 'manual step moves the input to another block');
     await page.waitForFunction(count => played.filter(event => event.name === 'test_move').length === count + 1, {}, playMoves);
-    console.log('PASS: scene BGM, dialogue pitches and skip, case results, and movement in Batch, Play and Step');
+    await page.setViewport({width: 390, height: 844});
+    await page.waitForSelector('#headerMenuToggle', {visible: true});
+    await page.click('#headerMenuToggle');
+    await page.click('#headerMenu .workbook-sound-settings summary');
+    await page.click('#headerMenu [data-audio-test]');
+    await page.waitForSelector('#headerMenu .workbook-sound-settings[open]', {visible: true});
+    await page.click('#headerMenuToggle');
+    await page.waitForFunction(() => !document.querySelector('#headerMenu .workbook-sound-settings[open]')
+      && workbookSoundDebug.snapshot().engine.program.duck === 1);
+    console.log('PASS: scene BGM, case results, movement, and sound settings on title and mobile');
   } finally {
     await browser?.close();
     await new Promise(resolve => server.close(resolve));

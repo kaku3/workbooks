@@ -1,5 +1,48 @@
 /* Floating-window theme. Layout and colors are separate from the simulation. */
 .header-menu{display:contents}
+[data-sound-settings-mount] .workbook-sound-settings {
+  flex: 0 0 auto;
+  padding: 0;
+  background: transparent;
+  color: #d7eef8;
+  font: inherit;
+  font-size: 13px;
+  white-space: normal;
+}
+[data-sound-settings-mount] .workbook-sound-settings summary {
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid #7ccfe047;
+  border-radius: 6px;
+  background: #17364c;
+  line-height: 18px;
+}
+[data-sound-settings-mount] .workbook-sound-settings summary:hover { background: #225069; }
+[data-sound-settings-mount] .workbook-sound-settings summary:focus-visible { outline: 2px solid #83eaff; outline-offset: 2px; }
+[data-sound-settings-mount] .workbook-sound-settings[open] {
+  width: min(260px, 100%);
+  padding: 0 12px 10px;
+  border: 1px solid #7ccfe047;
+  border-radius: 6px;
+  background: #17364c;
+}
+[data-sound-settings-mount] .workbook-sound-settings[open] summary {
+  margin-inline: -12px;
+  border: 0;
+  border-bottom: 1px solid #7ccfe047;
+  border-radius: 6px 6px 0 0;
+}
+[data-sound-settings-mount] .workbook-sound-settings label { gap: 8px; margin: 9px 0; }
+[data-sound-settings-mount] .workbook-sound-settings input,
+[data-sound-settings-mount] .workbook-sound-settings input[type=range] { accent-color: #64d9ee; }
+[data-sound-settings-mount] .workbook-sound-settings button { background: #1b4159; color: inherit; border-color: #7ccfe047; }
+[data-sound-settings-mount] .workbook-sound-settings button:hover { background: #225069; }
+[data-sound-settings-mount] .workbook-sound-settings small { color: #a3bdce; }
+@media(max-width:800px) {
+  .canvas-heading:has(.story-navigation.menu-open) { position: relative; z-index: 31; background: #142b3c; }
+  #headerMenu .workbook-sound-settings[open] { width: 100%; }
+  [data-sound-settings-mount] .workbook-sound-settings summary { min-height: 44px; padding-block: 12px; }
+}
 .story-navigation .mobile-header-title,.story-navigation #headerMenuToggle{display:none}
 .story-navigation{padding:10px 12px;border:1px solid #83d8f338;border-radius:7px;background:#163047b8;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto}
 .story-navigation>*{flex-shrink:0}

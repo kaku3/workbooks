@@ -48,12 +48,14 @@ try {
     assert.equal(await evaluate('Boolean(document.querySelector(".test-result-stamp"))'), false, 'review replaces the final case stamp');
     assert.equal(await ready(),false,'completed batch never prompts another batch without an individual run');
     if (result === 'review') {
-      assert.equal(await evaluate('document.querySelector("#batchRemaining").textContent'), '2 件');
+      assert.equal(await evaluate('document.querySelector("#batchGrade").textContent'), 'ERROR');
+      assert.equal(await evaluate('document.querySelector("#batchRemaining").textContent'), '2');
       await evaluate('document.querySelector("#batchResultActions .primary").click()');
       assert.equal(await evaluate('document.querySelector("#batchResult").open'), false);
       assert.equal(await evaluate('document.activeElement.dataset.result'), 'fail', 'review focuses the first case to check');
     } else {
-      assert.equal(await evaluate('document.querySelector("#batchRemaining").textContent'), '0 件');
+      assert.equal(await evaluate('document.querySelector("#batchGrade").textContent'), 'COMPLETE');
+      assert.equal(await evaluate('document.querySelector("#batchRemaining").textContent'), '0');
       await evaluate('document.querySelector("#batchResult").close()');
     }
     return result;

@@ -94,13 +94,14 @@ export function installStoryUI(drills, drill, storyMode, titleMode, { playSound,
   placeCanvasDetails();
   function setMenu(open, restoreFocus = false) {
     panel.classList.toggle('menu-open', open);
+    if (!open) menu.querySelector('.workbook-sound-settings[open]')?.removeAttribute('open');
     menuToggle.setAttribute('aria-expanded', String(open));
     menuToggle.setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
     if (restoreFocus) menuToggle.focus();
   }
   menuToggle.onclick = () => { playSound('ui.select'); setMenu(menuToggle.getAttribute('aria-expanded') !== 'true'); };
   menu.addEventListener('click', event => {
-    if (mobileHeader.matches && event.target.closest('button,a')) setMenu(false);
+    if (mobileHeader.matches && event.target.closest('button,a') && !event.target.closest('.workbook-sound-settings')) setMenu(false);
   });
   document.addEventListener('pointerdown', event => {
     if (panel.classList.contains('menu-open') && !panel.contains(event.target)) setMenu(false, menu.contains(document.activeElement));
