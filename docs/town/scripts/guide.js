@@ -1,5 +1,11 @@
 import {wardrobeAt,walkingLane} from './life.js';
 
+// Use the same leg phase as the animation. Dash contacts are thinned to keep the samples distinct.
+function crossedStep(previous, next, dashing=false) {
+  const stride = Math.PI * (dashing ? 2 : 1);
+  return Math.floor((previous + Math.PI / 2) / stride) < Math.floor((next + Math.PI / 2) / stride);
+}
+
 export function createGuide(T, scene, resources, town, camera, reduced) {
   const {box, mesh} = resources;
   const root = new T.Group();
@@ -139,6 +145,7 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
           instructions.localToWorld(new T.Vector3(x,y,0)).project(camera).toArray())};
     },
     update(dt, now, focus, travelling, speaking=false) {
+      const previousStep=step;
       if(entryWalk) {
         entryWalk.progress=Math.min(1,entryWalk.progress+dt/1.15);
         const p=entryWalk.progress,split=entryWalk.exiting?.4:.65,first=p<split;
@@ -149,7 +156,7 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
         legs.forEach((leg,index)=>{leg.rotation.x=Math.sin(step+index*Math.PI)*.6;});
         arms.forEach((arm,index)=>{arm.rotation.set(Math.sin(step+(index?0:Math.PI))*.4,0,0);});
         root.visible=entryWalk.exiting||p<1;
-        return;
+        return p<1&&!reduced.matches&&crossedStep(previousStep,step)?'walk':null;
       }
       const target = idleDestination??(focus + 1.6);
       const distance = target - x;
@@ -175,6 +182,7 @@ export function createGuide(T, scene, resources, town, camera, reduced) {
       arms[1].rotation.x = walking ? Math.sin(step) * (dashing ? .95 : .45) : 0;
       arms[1].rotation.z = !reduced.matches && !walking && now < waveUntil ? -2.5 + Math.sin(now / 110) * .28 : 0;
       lastMoving = walking;
+      return walking&&crossedStep(previousStep,step,dashing)?(dashing?'dash':'walk'):null;
     }
   };
 }

@@ -31,14 +31,28 @@ let browser;
  await page.click('#settings-open');await page.click('#sound-test');
  await page.waitForFunction(()=>window.workbooksTownAudioDebug?.read().enabled);
  await page.evaluate(()=>window.workbooksTownAudioDebug.updateSettings({bgm:0,se:.6,ambient:0}));
- await page.click('#settings-close');await page.evaluate(()=>window.workbooksTownDebug.goTo(7));
- await page.waitForFunction(()=>window.workbooksTownDebug.state().position>83.99);
+ await page.click('#settings-close');
  await page.evaluate(()=>{
   const audio=window.workbooksTownAudioDebug,original=audio.effect;
-  window.foley=[];window.foleyPlayed=[];window.foleySignal=0;
-  audio.effect=(name,options)=>{const state=window.workbooksTownDebug.state();window.foley.push({name,phase:state.entry?.phase,progress:state.guide.entryProgress});const result=original(name,options);result.then(played=>window.foleyPlayed.push({name,played}));return result;};
+  window.foley=[];window.foleyPlayed=[];window.foleySignal=0;window.guideSteps=[];
+  audio.effect=(name,options)=>{
+   const state=window.workbooksTownDebug.state(),result=original(name,options);
+   if(options?.group==='guide-steps')result.then(played=>window.guideSteps.push({name,played,motion:state.guide.motion}));
+   if(options?.group?.startsWith('entrance-')){
+    window.foley.push({name,phase:state.entry?.phase,progress:state.guide.entryProgress});
+    result.then(played=>window.foleyPlayed.push({name,played}));
+   }
+   return result;
+  };
   function sample(){if(window.workbooksTownDebug.state().entry)window.foleySignal=Math.max(window.foleySignal,audio.signal());requestAnimationFrame(sample);}requestAnimationFrame(sample);
+  window.workbooksTownDebug.goTo(7);
  });
+ await page.waitForFunction(()=>{const state=window.workbooksTownDebug.state();return state.position>83.99&&state.guide.motion==='idle';});
+ const street=await page.evaluate(()=>window.guideSteps);
+ assert(street.length>=2&&street.every(step=>step.played&&['walk','dash'].includes(step.motion)));
+ assert.deepEqual(street.slice(0,2).map(step=>step.name).sort(),['footstep_a','footstep_b']);
+ await new Promise(resolve=>setTimeout(resolve,450));
+ assert.equal(await page.evaluate(()=>window.guideSteps.length),street.length,'the guide stops making footsteps while idle');
  const selector='#fixedPlate [data-shop="BOOKS"] .bookshop-entry';
  await page.click(selector);await page.waitForSelector('#bookshop[open]');
  const sounds=await page.evaluate(()=>window.foley),played=await page.evaluate(()=>window.foleyPlayed);
@@ -57,6 +71,6 @@ let browser;
  await page.evaluate(()=>{window.workbooksTownAudioDebug.updateSettings({enabled:false});});
  await page.click(selector);await page.waitForSelector('#bookshop[open]');
  assert.equal(await page.evaluate(()=>window.workbooksTownAudioDebug.snapshot().effects),0);
- assert.deepEqual(errors,[]);console.log('PASS: real door and footstep audio, animation sync, three steps, no duplicate bell, closing, Escape cancellation and sound OFF');
+ assert.deepEqual(errors,[]);console.log('PASS: guide footsteps while moving and quiet when idle, real doorway sounds, animation sync, cancellation and sound OFF');
  }finally{await browser?.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

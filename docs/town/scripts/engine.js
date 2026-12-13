@@ -36,6 +36,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   const streetLife=createStreetLife(T,scene,resources,town,shops);
   const lighting = createLighting(T, scene, hemisphere, sun, resources, town, shops, time.read().lighting);
   const guide = createGuide(T, scene, resources, town, camera, reduced);
+  let guideStep=0;
   const ray = new T.Raycaster();
   let lowPower = document.querySelector('#quality').getAttribute('aria-pressed')==='true';
   let width = innerWidth, height = document.documentElement.clientHeight;
@@ -136,6 +137,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   let entry = null,handledShopEntrance=false;
   function resetEntry({keepFade=false}={}) {
     entranceAudio.stop(!!entry&&!keepFade);
+    audioManager.stopEffects('guide-steps');
     entry=null;camera.zoom=1;
     for(const door of town.doors)door?.setOpen(0);
     guide.cancelEntry();fade.hidden=!keepFade;fade.style.opacity=keepFade?'1':'0';
@@ -240,6 +242,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
       town.doors[entry.index]?.setOpen(entry.phase==='fade'?1-closing*closing*(3-2*closing):opening*opening*(3-2*opening));
       if(entry.phase==='approach'&&Math.abs(focus-shops[entry.index].x)<.04&&!moving&&guide.readyForEntry(focus)) {
         entry.phase='zoom';
+        audioManager.stopEffects('guide-steps');
         guide.enter(town.entrances[entry.index]);
         entry.from=camera.position.clone();
         entry.fromLook=new T.Vector3(point.x,-1,point.z);
@@ -281,7 +284,14 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     traffic.moveTrain(reduced.matches ? 8500 : now,arrivalTrain);
     const trainSound=traffic.trainSound(soundFocus),trainMix=trainAudioMix(trainSound.distance,trainSound.speed,reduced.matches);
     audioManager.setAmbient('train',trainMix.gain,trainMix.rate);
-    if(!arrival.active||arrival.walking)guide.update(renderDt, now, focus, moving, speech.snapshot().visible);
+    if(!arrival.active||arrival.walking){
+      const step=guide.update(renderDt, now, focus, moving, speech.snapshot().visible);
+      if(step&&!gachaCamera&&(!entry||entry.phase==='approach')&&!document.querySelector('dialog[open]')){
+        void audioManager.effect(guideStep++%2?'footstep_b':'footstep_a',{
+          group:'guide-steps',gain:step==='dash'?.48:.58,rate:step==='dash'?1.18:1
+        });
+      }
+    }
     if(entry?.phase==='exit'&&entry.elapsed>=2100)resetEntry();
     if(entry?.phase==='zoom'&&entry.elapsed>=850&&guide.entered)entry.phase='fade';
     if(entry)entranceAudio.update({phase:entry.phase,progress:guide.snapshot().entryProgress??0,closing:entry.phase==='exit'?Math.max(0,Math.min(1,(entry.elapsed-550)/550)):0});

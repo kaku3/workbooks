@@ -27,16 +27,26 @@ let browser;
  await page.evaluateOnNewDocument(()=>{if(!localStorage.getItem('workbooks-town:sound-v1'))localStorage.setItem('workbooks-town:sound-v1',JSON.stringify({enabled:false,bgm:.2,se:.4,ambient:.15}));});
  await page.setViewport({width:1280,height:900});await page.goto(url,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.workbooksTownDebug?.state().arrival.started);
- await page.evaluate(()=>{window.arrivalFrames=[];function sample(){const state=window.workbooksTownDebug.state();window.arrivalFrames.push({active:state.arrival.active,motion:state.guide.motion});if(state.arrival.active)requestAnimationFrame(sample);}requestAnimationFrame(sample);});
+ await page.evaluate(()=>{
+  window.arrivalFrames=[];window.arrivalSteps=[];
+  const audio=window.workbooksTownAudioDebug,original=audio.effect;
+  audio.effect=(name,options)=>{
+   if(options?.group==='guide-steps')window.arrivalSteps.push({name,motion:window.workbooksTownDebug.state().guide.motion});
+   return original(name,options);
+  };
+  function sample(){const state=window.workbooksTownDebug.state();window.arrivalFrames.push({active:state.arrival.active,motion:state.guide.motion});if(state.arrival.active)requestAnimationFrame(sample);}
+  requestAnimationFrame(sample);
+ });
  await page.waitForFunction(()=>window.workbooksTownDebug.state().arrival.title&&window.workbooksTownDebug.state().arrival.elapsed>2.2);
  let current=await page.evaluate(()=>window.workbooksTownDebug.state());
  assert.equal(current.doors[0],null,'station has an open passage, without a door');
  assert.equal(current.arrival.trainX,4.65);assert.equal(current.arrival.active,true);
  assert.equal(await page.$eval('#town-arrival h1',e=>e.textContent),'WORKBOOKS TOWN');
- assert.equal(await page.$eval('.arrival-title p',e=>e.textContent),'伝える、考える、つくる。');assert.equal(await page.$('#arrival-entry p'),null);assert.equal(await page.$('#town-arrival>button'),null);
+ assert.equal(await page.$eval('.arrival-title p',e=>e.textContent),'読む、整理する、組み立てて、伝える。');assert.equal(await page.$('#arrival-entry p'),null);assert.equal(await page.$('#town-arrival>button'),null);
  await page.screenshot({path:path.resolve(root,'artifacts/town-arrival.png')});
  await page.waitForFunction(()=>!window.workbooksTownDebug.state().arrival.active);
  assert(await page.evaluate(()=>window.arrivalFrames.some(frame=>frame.active&&frame.motion==='exit')),'guide visibly exits during arrival');
+ assert(await page.evaluate(()=>window.arrivalSteps.some(step=>step.name.startsWith('footstep_')&&step.motion==='exit')),'arrival cues footsteps as the guide exits');
  assert.equal(await page.$('#town-arrival'),null);
  current=await page.evaluate(()=>window.workbooksTownDebug.state());assert.equal(current.guide.visible,true);assert.equal(current.entry,null);
  assert(!current.speech.text.includes('???'));

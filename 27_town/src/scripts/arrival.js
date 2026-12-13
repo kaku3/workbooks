@@ -14,7 +14,7 @@ export function createArrival({enabled,reduced,guide,station,onDone,onArrive=()=
     overlay=document.createElement('section');overlay.id='town-arrival';overlay.setAttribute('aria-label','街への到着');
     title=document.createElement('div');title.className='arrival-title';title.setAttribute('role','status');
     const name=document.createElement('h1');name.textContent='WORKBOOKS TOWN';
-    const copy=document.createElement('p');copy.textContent='伝える、考える、つくる。';
+    const copy=document.createElement('p');copy.textContent='読む、整理する、組み立てて、伝える。';
     title.append(name,copy);
     entry=document.createElement('div');entry.id='arrival-entry';entry.hidden=true;
     const enter=document.createElement('button');enter.id='arrival-enter';enter.type='button';enter.textContent='街へ入る';enter.onclick=enterWithSound;
