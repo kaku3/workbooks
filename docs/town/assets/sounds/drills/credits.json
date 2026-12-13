@@ -70,5 +70,89 @@
     "license": "https://creativecommons.org/licenses/by/4.0/",
     "duration": 164.8,
     "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "reception",
+    "id": "reception_01",
+    "title": "Carefree",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1400037",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1400037",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 172,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "reception",
+    "id": "reception_02",
+    "title": "Wallpaper",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1100843",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100843",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 172,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "reception",
+    "id": "reception_03",
+    "title": "Life of Riley",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1400054",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Life%20of%20Riley.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1400054",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 172,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "reception",
+    "id": "reception_04",
+    "title": "The Builder",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1400016",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/The%20Builder.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1400016",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 115.8,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "reception",
+    "id": "reception_05",
+    "title": "Happy Alley",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1100482",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Happy%20Alley.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100482",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 77.8,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "reception",
+    "id": "reception_06",
+    "title": "Sneaky Adventure",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1100644",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sneaky%20Adventure.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100644",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 70.8,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "reception",
+    "id": "reception_07",
+    "title": "Enchanted Valley",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1200093",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Enchanted%20Valley.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1200093",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 172,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
   }
 ]

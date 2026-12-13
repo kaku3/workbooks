@@ -47,6 +47,13 @@ Music by **Kevin MacLeod (incompetech.com)**, licensed under **Creative Commons 
 - **Bossa Antigua** (`cafe_01`), ISRC USUAN1700069. Source: https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1700069
 - **Local Forecast - Slower** (`cafe_02`), ISRC USUAN1300011. Source: https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1300011
 - **I Knew a Guy** (`cafe_03`), ISRC USUAN1100199. Source: https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100199
+- **Carefree** (`reception_01`, 読み手と主題), ISRC USUAN1400037. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037
+- **Wallpaper** (`reception_02`, 炎上・認識違い・信頼の立て直し), ISRC USUAN1100843. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100843
+- **Life of Riley** (`reception_03`, 依頼・案内・引き継ぎ), ISRC USUAN1400054. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400054
+- **The Builder** (`reception_04`, 進捗・見積もり・遅延), ISRC USUAN1400016. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400016
+- **Happy Alley** (`reception_05`, タイトル), ISRC USUAN1100482. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100482
+- **Sneaky Adventure** (`reception_06`, 不具合・障害・影響), ISRC USUAN1100644. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100644
+- **Enchanted Valley** (`reception_07`, 謝罪・訂正・対応の約束), ISRC USUAN1200093. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200093
 
 Adaptations: excerpts, two-second loop seam crossfade, loudness normalization (-21 LUFS target), OGG/MP3 encoding. See `drills/credits.json` for download URLs, durations and processing.
 

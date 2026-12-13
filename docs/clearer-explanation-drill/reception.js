@@ -132,6 +132,7 @@ function navigateToProblem(index) {
 let playbackTimer = null, playbackGeneration = 0, visiblePhase = -1;
 const state = () => states[current];
 function showTitle(focus = true) {
+  soundCall('setMusicCue', 'title');
   stopOpening();
   stopPlayback();
   if(problem) {state().detailsOpen=$('robot-details').open;state().scroll=$('chat-thread').scrollTop;}
@@ -297,6 +298,7 @@ function renderProblem(index) {
   stopPlayback();
   if (problem) { state().detailsOpen = $('robot-details').open; state().scroll = $('chat-thread').scrollTop; }
   current = index; problem = data.problems[index];
+  soundCall('setMusicCue', problem.theme);
   const selected = state();
   if(!selected.optionOrder) {
     selected.optionOrder=problem.options.map(option=>option.id);

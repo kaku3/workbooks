@@ -24,13 +24,13 @@
 | 20 図解 | 解答確認・記入の受付SE、カフェBGM。既存の1題の完了境界で曲を進める |
 | 25 設計ブロック | 配置・検証結果SE、共通設定。独自BGMを使う方針を維持 |
 | 26 確認して、回答します。 | 報告が受け付けられた時のSE、共通設定。独自BGMを使う方針を維持 |
-| 28 もっと伝わる説明 | 返信確定の正誤SE、共通設定。独自BGMを使う方針を維持 |
+| 28 もっと伝わる説明 | タイトル専用と問題テーマ別のBGM、返信確定の正誤SE、共通設定 |
 | 13 タイピング | 元のBGM2種・打鍵5種・正誤2種・結果6種をすべて維持。旧音量設定の移行と共有設定への接続 |
 | 19 コミュ力診断 | 診断回答の選択SE・診断受付SE。性格回答に正誤を付けない |
 | 18 learn-with-ai | 既存の公開HTML3ページに共通モジュールを接続。フッタの設定、問題ダイアログの操作音。BGM・架空の採点は追加しない |
 | 14 バグコード | サウンドの現状維持。今回の変更なし |
 
-25・26・28の新しい独自BGMは今回追加していない。仕様に従い、アトリエ・カフェの曲を代用しない。PLiCyなど独立配布版では既存のTOWN連携対象判定を維持する。
+28はタイトル専用曲と問題一覧の6テーマ別の曲を使う。同じテーマの問題や返信後と結果では曲を続け、テーマが変わると1.8秒で切り替える。タイトルに戻ると専用曲に切り替える。25・26は共通SEと設定を使う。PLiCyなど独立配布版では既存のTOWN連携対象判定を維持する。
 
 ## 追加音源
 
@@ -42,8 +42,15 @@
 | カフェ | `cafe_01` | Bossa Antigua — Kevin MacLeod |
 | カフェ | `cafe_02` | Local Forecast - Slower — Kevin MacLeod |
 | カフェ | `cafe_03` | I Knew a Guy — Kevin MacLeod |
+| タイトル | `reception_05` | Happy Alley — Kevin MacLeod |
+| 読み手と主題 | `reception_01` | Carefree — Kevin MacLeod |
+| 依頼・案内・引き継ぎ | `reception_03` | Life of Riley — Kevin MacLeod |
+| 進捗・見積もり・遅延 | `reception_04` | The Builder — Kevin MacLeod |
+| 不具合・障害・影響 | `reception_06` | Sneaky Adventure — Kevin MacLeod |
+| 謝罪・訂正・対応の約束 | `reception_07` | Enchanted Valley — Kevin MacLeod |
+| 炎上・認識違い・信頼の立て直し | `reception_02` | Wallpaper — Kevin MacLeod |
 
-全6曲をOGG・MP3で配布し、形式違いを別曲として抽選しない。出典はIncompetech公式、CC BY 4.0。抜粋・2秒のループ接合・音量調整を行った。街の既存音源を改名したものではない。
+全13曲をOGG・MP3で配布する。出典はIncompetech公式、CC BY 4.0。抜粋・2秒のループ接合・音量調整を行った。共通の正解SEは三段で上昇し、最後の音を少し長く鳴らす。不正解SEは三段で下降し、最後に低い和音を鳴らす。
 クレジットは `src/assets/sounds/CREDITS.md`、曲別のURL・ISRC・加工内容は `drills/credits.json`。教材のサウンド設定にも作者・ライセンス・クレジットへのリンクを表示する。
 
 共通SE6種は `tools/prepare-drill-audio.py` で生成した短いオリジナル音源。ファイルは `shared/answer_correct.wav`・`answer_incorrect.wav`・`answer_accepted.wav`・`card_pick.wav`・`card_place.wav`・`connect.wav`。第三者のサンプルは含めていない。

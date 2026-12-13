@@ -3,19 +3,20 @@
 Requires FFmpeg (FFMPEG env var, or imageio_ffmpeg on PYTHONPATH).
 Original downloads stay in the OS temporary directory, outside publication.
 """
-import array, json, math, os, pathlib, struct, subprocess, tempfile, urllib.parse, urllib.request, wave
+import argparse, array, json, math, os, pathlib, struct, subprocess, tempfile, urllib.parse, urllib.request, wave
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / 'src/assets/sounds'
 MUSIC = [('atelier', 'Easy Lemon'), ('atelier', 'Clear Air'), ('atelier', 'Morning'),
-         ('cafe', 'Bossa Antigua'), ('cafe', 'Local Forecast - Slower'), ('cafe', 'I Knew a Guy')]
+         ('cafe', 'Bossa Antigua'), ('cafe', 'Local Forecast - Slower'), ('cafe', 'I Knew a Guy'),
+         ('reception', 'Carefree'), ('reception', 'Wallpaper'), ('reception', 'Life of Riley'), ('reception', 'The Builder'),
+         ('reception', 'Happy Alley'), ('reception', 'Sneaky Adventure'), ('reception', 'Enchanted Valley')]
 
 def effects():
     output = ROOT / 'shared'
     output.mkdir(parents=True, exist_ok=True)
-    # Two gentle, enveloped notes; no harsh buzzer or clipped waveforms.
     definitions = {
-        'answer_correct': [(0, .18, 659, .28), (.12, .26, 880, .24)],
-        'answer_incorrect': [(0, .18, 330, .22), (.11, .22, 294, .18)],
+        'answer_correct': [(0, .15, 659, .24), (.10, .15, 740, .23), (.20, .23, 880, .28)],
+        'answer_incorrect': [(0, .12, 392, .28), (.105, .14, 311, .25), (.22, .24, 196, .33), (.22, .18, 233, .11)],
         'answer_accepted': [(0, .16, 523, .22), (.09, .18, 659, .18)],
         'card_pick': [(0, .065, 420, .16)],
         'card_place': [(0, .085, 280, .2)],
@@ -37,15 +38,18 @@ def effects():
             sound.setparams((1, 2, 44100, 0, 'NONE', 'not compressed'))
             sound.writeframes(b''.join(samples))
 
-def music():
+def music(profile=None):
     import imageio_ffmpeg
     ffmpeg = os.environ.get('FFMPEG') or imageio_ffmpeg.get_ffmpeg_exe()
     catalog_url = 'https://incompetech.com/music/royalty-free/pieces.json'
     catalog = {piece['title']: piece for piece in json.load(urllib.request.urlopen(catalog_url, timeout=40))}
     cache = pathlib.Path(tempfile.gettempdir()) / 'workbooks-drill-audio'
     cache.mkdir(exist_ok=True)
-    credits = []
+    credits_file = ROOT / 'drills/credits.json'
+    credits = [item for item in json.loads(credits_file.read_text(encoding='utf-8')) if item['profile'] != profile] if profile and credits_file.exists() else []
     for place, title in MUSIC:
+        if profile and place != profile:
+            continue
         piece = catalog[title]
         number = sum(item['profile'] == place for item in credits) + 1
         source = 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/' + urllib.parse.quote(piece['filename'])
@@ -76,8 +80,11 @@ def music():
         credits.append({'profile': place, 'id': '%s_%02d' % (place, number), 'title': title, 'artist': 'Kevin MacLeod', 'isrc': piece['isrc'], 'source': source,
                         'page': 'https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=' + piece['isrc'], 'license': 'https://creativecommons.org/licenses/by/4.0/', 'duration': round(length-2, 2), 'processing': 'Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding'})
         print('Prepared', place, title, flush=True)
-    (ROOT / 'drills/credits.json').write_text(json.dumps(credits, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    credits_file.write_text(json.dumps(credits, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--profile', choices=['atelier', 'cafe', 'reception'])
+    args = parser.parse_args()
     effects()
-    music()
+    music(args.profile)

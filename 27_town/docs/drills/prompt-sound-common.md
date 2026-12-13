@@ -17,7 +17,7 @@ WORKBOOKS TOWNから入れる教材のサウンド処理を共通化する。
 
 共通処理・共通SE6種・場所別BGM6曲を実装し、各教材へ接続済み。正本は `27_town/src/scripts/audio/`、実音源は `src/assets/sounds/shared/`・`drills/`。
 仕様案のファイル分割は調整し、既存の `audio-manager.js` を再生エンジン・共有設定の正本として拡張した。教材やコイン連携から別のAudioContextを作らない。
-独自BGM指定の25・26・28には共通SEと設定を接続し、場所別BGMを割り当てていない。独自の新曲制作は別仕様で行う。13は既存15音源・シーンごとの選曲を維持して設定を接続し、14は変更していない。
+独自BGM指定の25・26・28には共通SEと設定を接続している。28はタイトル専用と問題テーマ別のBGMを使う。13は既存15音源・シーンごとの選曲を維持して設定を接続し、14は変更していない。
 18の公開閲覧ページは `reading-audio.js` を読み込み、設定と問題ダイアログの操作音だけを使う。19の診断は選択音と受付音を使い、正解音やBGMを割り当てない。
 図解20は独立した結果画面ではなく、既存の「記入＋レビュー・作成の解答確認」により1題が新しく完了する時を曲切替の境界とする。過去の解答の再表示では切り替えない。
 実装・音源一覧・検証結果・未確認環境は [`sound-common-implementation.md`](sound-common-implementation.md) を参照。
@@ -60,7 +60,7 @@ WORKBOOKS TOWNから入れる教材のサウンド処理を共通化する。
 | --- | --- | --- |
 | `design-block-drill` | `25_desgin-block-drill/src/` | ゲーム独自BGM。共通の配置・接続・検証SEと固有演出を区別する |
 | `report-drill` | `26_report-drill/src/` | ゲーム独自BGM。会話・章進行に合う曲と切替を個別に定義し、共通SE・設定へ接続する |
-| `clearer-explanation-drill` | `28_clearer-explanation-drill/src/reception.js` | ゲームセンター所属。ゲーム独自BGM。業務開始・返信確定・コース結果に合わせる。曲と切替は個別に定義し、共通SE・設定へ接続する |
+| `clearer-explanation-drill` | `28_clearer-explanation-drill/src/reception.js` | ゲームセンター所属。タイトル専用曲と問題の6テーマにそれぞれ曲を割り当てる。テーマが変わるとフェードで切り替え、同じテーマの問題・返信後・結果では曲を続ける。タイトルに戻ると専用曲に切り替える |
 | `it-business-mail-typing` | `13_ビジネスメールタイピング/30_src/scripts/` | 既存の独自BGM・打鍵音・正誤音・ランク音をすべて残す。共通化のために削除・置換しない |
 | `think-lab-from-buggy-code` | `14_バグコードで学ぶ論理的思考/30_src/src/` | **現状キープ**。今回の共通化ではBGM・SE・設定・再生タイミングを変更せず、共通プレイヤーの導入対象から外す |
 

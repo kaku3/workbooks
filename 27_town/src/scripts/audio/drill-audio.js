@@ -1,6 +1,6 @@
 import {audioManager} from './audio-manager.js';
 import {SOUND_EVENTS} from './sound-events.js';
-import {DRILL_PROFILES,PLAYLISTS} from './drill-profiles.js';
+import {DRILL_PROFILES,PLAYLISTS,DRILL_MUSIC_CUES} from './drill-profiles.js';
 import {createDrillPlaylist} from './drill-playlist.js';
 
 let installed;
@@ -22,6 +22,14 @@ export function createDrillAudio({workbookId}){
   enter(){if(entered||disposed)return;entered=true;audioManager.setProgramMusic(null);audioManager.prepareDrillEffects();void audioManager.startPlayback();void selectNext();},
   startSession({sessionId}={}){session=sessionId??crypto.randomUUID();return session;},
   completeSession({sessionId=session}={}){if(!sessionId||completed.has(sessionId)||disposed)return;completed.add(sessionId);void selectNext();},
+  setMusicCue(cue){
+   const cues=DRILL_MUSIC_CUES[workbookId];
+   if(!cues||disposed)return;
+   const next=Object.hasOwn(cues,cue)?cues[cue]:null;
+   if(next===current)return;
+   current=next;
+   void audioManager.setProgramMusic(next);
+  },
   playEvent(name,{eventId}={}){
    if(disposed||document.hidden||eventId&&events.has(eventId))return;
    if(eventId)events.add(eventId);
@@ -55,7 +63,8 @@ function settingsPanel(sound){
  function update(settings){for(const input of panel.querySelectorAll('[data-audio]')){const key=input.dataset.audio;if(key==='enabled')input.checked=settings.enabled;else{input.value=Math.round(settings[key]*100);panel.querySelector(`[data-volume="${key}"]`).textContent=input.value+'%';}}}
  panel.addEventListener('input',event=>{const key=event.target.dataset.audio;if(key)audioManager.updateSettings({[key]:key==='enabled'?event.target.checked:Number(event.target.value)/100});});
  panel.querySelector('[data-audio-test]').onclick=()=>{void audioManager.startPlayback().then(()=>audioManager.effect('answer_correct',{retry:true}));};
- if(sound.snapshot().profile){
+ const {profile,workbookId}=sound.snapshot();
+ if(profile||DRILL_MUSIC_CUES[workbookId]){
   const credits=document.createElement('small');credits.append(document.createTextNode('Music: Kevin MacLeod (incompetech.com) / CC BY 4.0 · '));
   const link=document.createElement('a');link.href=new URL('../../assets/sounds/CREDITS.md',import.meta.url);link.textContent='音源クレジット';link.target='_blank';link.rel='noopener';credits.append(link);panel.append(credits);
  }
