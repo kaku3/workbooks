@@ -1,3 +1,5 @@
+const drillAudio=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'jyunban-drill'})).catch(()=>null);
+function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 (() => {
   'use strict';
 // The town module owns its own save; workbook progress stays independent.
@@ -288,6 +290,7 @@ function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then
     state.questions=existingQuestions?[...existingQuestions]:[];
     if(state.selectionMode==='adaptive')appendNextQuestion();
     if (!state.questions.length) { alert('この種類の問題がありません。'); return; }
+    soundCall('startSession');
     setCountControlsDisabled(true);
     state.sessionType = sessionType; state.dailyDate = dailyDate; state.sessionId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     state.earnedPoints = 0; state.earnedMilestones = []; state.hintsUsed = 0;
@@ -343,6 +346,7 @@ function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then
     if(state.answered||state.finished||navigation?.isOpen())return;state.answered=true;
     const q = state.questions[state.index];
     const correct = state.order.every((sentenceIndex, position) => sentenceIndex === position);
+    soundCall('playEvent',correct?'answer.correct':'answer.incorrect');
     const duration = (Date.now() - state.questionStartedAt) / 1000;
     markAttendance();
     state.answers.push({ id: q.id, title: q.title, category: q.category, collection:state.sessionCollection,difficulty:q.difficulty||2,difficultyVersion:q.difficultyVersion||1, correct, duration, hintUsed: state.hintUsed, submittedOrder: [...state.order], correctOrder: q.sentences.map((_, i) => i), explanation: q.explanation, sentences: q.sentences });
@@ -366,6 +370,7 @@ function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then
   function nextQuestion(){if(!state.answered||state.finished||navigation?.isOpen())return;state.index++;if(state.index>=state.targetCount)finishSession();else{if(state.selectionMode==='adaptive'&&!appendNextQuestion()){finishSession();return;}renderQuestion();$('#question-title').tabIndex=-1;$('#question-title').focus();}}
   function resetHome(){clearInterval(state.timerId);state.finished=true;state.startedAt=0;state.pausedAt=0;setCountControlsDisabled(false);setView('start');renderDailyChallenge();renderCareer();$('#start5-button').focus();}
   function finishSession() {
+    soundCall('completeSession');
     if(state.finished)return;
     clearInterval(state.timerId); state.finished = true; const total = state.answers.length; const correct = state.answers.filter(a => a.correct).length; const duration = Math.round(elapsed());
     const correctAnswers = state.answers.filter(answer => answer.correct);
@@ -558,7 +563,7 @@ function rewardTownCoin(correct,count){const date=new Date();townCoinModule.then
         renderDailyChallenge(); renderCareer(); renderHistory(); renderAttendanceCalendar();
       }
     });
-    board=JunbanBoard.create({list:$('#sentence-list'),onChange:next=>state.order=next,isLocked:()=>state.answered||state.finished||navigation?.isOpen()});
+    board=JunbanBoard.create({list:$('#sentence-list'),onChange:next=>{state.order=next;soundCall('playEvent','card.place');},isLocked:()=>state.answered||state.finished||navigation?.isOpen()});
     updateSetup(); renderCareer(); renderDailyChallenge(); renderHistory(); renderAttendanceCalendar();
     navigation=createJunbanNavigation({pause:pauseClock,resume:resumeClock,home:resetHome,hasProgress:()=>!views.quiz.hidden&&!state.finished});
   }

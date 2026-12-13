@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         
         // 保存された音量設定を適用
-        const volumeSettings = JSON.parse(localStorage.getItem('typingGameVolumeSettings') || '{"bgm":30,"se":80}');
+        const volumeSettings = loadVolumeSettings();
         window.soundManager.setBgmVolume(volumeSettings.bgm / 100);
         window.soundManager.setSeVolume(volumeSettings.se / 100);
     }
@@ -560,7 +560,7 @@ function finishGame() {
 
     // BGM停止
     if (window.soundManager) {
-        window.soundManager.stop('bgm');
+        window.soundManager.stop('bgm-game');
     }
 
     stopGame();
@@ -878,7 +878,7 @@ function hideTimecardModal() {
     }
     // BGMを再生（音量設定を再確認してから再生）
     if (window.soundManager) {
-        const volumeSettings = JSON.parse(localStorage.getItem('typingGameVolumeSettings') || '{"bgm":30,"se":80}');
+        const volumeSettings = loadVolumeSettings();
         window.soundManager.setBgmVolume(volumeSettings.bgm / 100);
         window.soundManager.setSeVolume(volumeSettings.se / 100);
         window.soundManager.play('bgm-main');

@@ -1,3 +1,6 @@
+const soundSupported=location.pathname.includes('/src/')||location.pathname.includes('/design-block-drill/');
+const drillAudio=soundSupported?import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'design-block-drill'})).catch(()=>null):Promise.resolve(null);
+function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 import { operations, clone, createRun, step, finish, judge } from './engine.mjs';
 import { drills } from './drills.mjs';
 import { snapPosition } from './snap.mjs';
@@ -157,6 +160,7 @@ function placeBlock(id, position) {
   // New blocks have no hidden connections. The player connects them explicitly.
   node.success = 'END'; node.failure = 'END';
   graph.nodes.push(node); selected = id; changed(); openBlock();
+  soundCall('playEvent','card.place');
 }
 function renderPalette() {
   const area = $('#blockPalette'); area.hidden = !drill.allowPlace;
@@ -681,6 +685,7 @@ function render() {
 }
 function showBatchResult() {
   const passed = Object.values(results).filter(Boolean).length, ratio = passed / tests.length;
+  soundCall('playEvent',passed===tests.length?'answer.correct':'answer.incorrect');
   tutorialVerified = passed === tests.length;
   updateTutorial({ graph, run, verified: tutorialVerified, busy: false });
   const grade = passed === tests.length ? 'Excellent' : ratio >= .8 ? 'Almost!' : 'Try Again';

@@ -1,3 +1,6 @@
+const drillAudio=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'shiten-drill'})).catch(()=>null);
+void import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/room-scene.js':'../town/scripts/room-scene.js',location.href)).then(module=>module.mountRoomScene({profile:'cafe'})).catch(()=>{/* The lesson remains available without WebGL. */});
+function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).then(module=>{
   module.configureCoinNotice({workbookId:'shiten-drill',townURL:new URL(location.pathname.includes('/src/')?'../../27_town/src/':'../town/',location.href)});return module;
 }).catch(()=>null);
@@ -41,6 +44,7 @@ function answeredHere(index=currentIndex()){
 function getDraft(){const run=activeRun();return (run?run.drafts[current]:drafts[draftKey()])||'';}
 function keepDraft(){drafts[draftKey()]=$('answerInput').value;const run=activeRun();if(run)run.drafts[current]=$('answerInput').value;}
 function startRun(count,ids){
+ soundCall('startSession');
  const order=ids||Array.from({length:20},(_,i)=>i).sort((a,b)=>{
   const rank=i=>activeListTab==='classify'?(clResults[i]==='correct'?2:clResults[i]==='wrong'?1:0):(writeAnsweredSet().has(i)?1:0);
   return rank(a)-rank(b)||a-b;
@@ -76,6 +80,7 @@ function moveQuestion(delta){
    if(!run.complete&&activeListTab==='classify'&&run.ids.every(id=>Object.hasOwn(run.answers,id))){
     rewardTownCoin(run.ids.filter(id=>run.answers[id]==='correct').length,run.ids.length);
    }
+   if(!run.complete)soundCall('completeSession');
    run.complete=true;updateRunUI();storeSession();focusFeedback($('practiceResultTitle'));return;
   }
   const next=run.position+delta;if(next<0||next>=run.ids.length)return;
@@ -127,6 +132,7 @@ function updateCompleteNavs(){
  $('toClassifyFromUsr2Sys').hidden=activeListTab!=='usr2sys';
 }
 function renderWriteQuestion(){
+ dispatchEvent(new CustomEvent('workbook:room-question'));
  const item=DRILL_ITEMS[current],toUser=activeListTab==='sys2usr',input=$('answerInput');
  $('qtag').innerHTML=caption(toUser?'system':'user',toUser?'システム目線':'利用者目線');
  $('writePrompt').innerHTML=caption(toUser?'user':'system',toUser?'利用者目線で書くなら？':'システム目線で書くなら？');
@@ -149,6 +155,7 @@ function renderWriteAnswer(){
  $('yourWrite').hidden=!text;$('yourWriteText').textContent=text;
 }
 function markWriteAnswered(){
+ if(activeRun()?!Object.hasOwn(activeRun().answers,current):!writeAnsweredSet().has(current))soundCall('playEvent','answer.accepted');
  writeAnsweredSet().add(current);
  save(activeListTab==='sys2usr'?'shiten_answered_sys2usr':'shiten_answered_usr2sys',[...writeAnsweredSet()]);
  keepDraft();const run=activeRun();if(run)run.answers[current]='checked';storeSession();renderWriteAnswer();
@@ -156,6 +163,7 @@ function markWriteAnswered(){
  updatePreviews('wr',current,20,true);updateProgress();renderQuestionList();updateCompleteNavs();
 }
 function renderClassifyQuestion(){
+ dispatchEvent(new CustomEvent('workbook:room-question'));
  $('classifyPrompt').innerHTML=caption('system','利用者目線の説明に混ざった、内部処理はどれ？');
  const meta=DRILL_CLASSIFY[clCurrent],list=$('clSentences');list.innerHTML='';
  meta.bad.forEach((text,i)=>{
@@ -188,8 +196,10 @@ function showClassifyResult(chosen,focus=true){
  if(focus)focusFeedback(status);
 }
 function answerClassify(chosen){
+ const previousChoice=activeRun()?activeRun().choices[clCurrent]:choices[clCurrent];
  document.body.classList.add('practice-started');
  const meta=DRILL_CLASSIFY[clCurrent];
+ if(previousChoice!==chosen)soundCall('playEvent',chosen===meta.wrong?'answer.correct':'answer.incorrect');
  choices[clCurrent]=chosen;clResults[clCurrent]=chosen===meta.wrong?'correct':'wrong';clAnswered.add(clCurrent);
  const run=activeRun();if(run){run.answers[clCurrent]=clResults[clCurrent];run.choices[clCurrent]=chosen;}
  save('shiten_classified_results',clResults);save('shiten_classified',[...clAnswered]);storeSession();

@@ -1137,6 +1137,7 @@ AI が返してきた実装案を確認しよう。
   const qModalNext  = document.getElementById('q-modal-next');
 
   function openQModal(qId) {
+    window.workbookReadingSound?.playEvent('ui.activate');
     const info = Q_LOOKUP[qId];
     if (!info) return;
     qCurrentId = qId;
@@ -1236,5 +1237,6 @@ AI が返してきた実装案を確認しよう。
 })();
 </script>
 
+<script type="module" src="../town/scripts/audio/reading-audio.js"></script>
 </body>
 </html>

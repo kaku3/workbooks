@@ -1,3 +1,6 @@
+const drillAudio=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'design-layer-drill'})).catch(()=>null);
+void import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/room-scene.js':'../town/scripts/room-scene.js',location.href)).then(module=>module.mountRoomScene({profile:'atelier'})).catch(()=>{/* The lesson remains available without WebGL. */});
+function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 // The town module owns its own save; workbook progress stays independent.
 const townSourceLayout=location.pathname.includes('/src/');
 const townReturnURL=new URL(townSourceLayout?'../../27_town/src/':'../town/',location.href);
@@ -93,6 +96,7 @@ function resumeClock() {
 }
 function stopAnswerClock() { if (questionStartedAt) { answerMs += Math.max(0, Date.now() - questionStartedAt); questionStartedAt = 0; } }
 function startSession(selected, type = 'practice') {
+  soundCall('startSession');
   questions = selected; lastQuestions = [...selected]; idx = 0; score = 0; answers = []; earnedPoints = 0; isFinishing = false; sessionType = type;
   startedAt = Date.now(); pausedAt = 0; pausedMs = 0; answerMs = 0;
   $('#startView').hidden = true; $('#resultView').hidden = true; $('#quizView').hidden = false;
@@ -102,6 +106,7 @@ function startSession(selected, type = 'practice') {
 function loadQuestion() {
   if (idx >= questions.length) { finish(); return; }
   current = questions[idx]; done = false; questionStartedAt = Date.now();
+  dispatchEvent(new CustomEvent('workbook:room-question'));
   $('#qnum').textContent = `QUESTION ${String(idx + 1).padStart(2, '0')}`;
   $('#progressText').textContent = `${idx + 1} / ${questions.length} 問`; $('#scoreText').textContent = `正解 ${score}`;
   $('#bar').style.width = `${idx / questions.length * 100}%`;
@@ -113,6 +118,7 @@ function answerReady(selected, skipped = false) {
   if (done || isFinishing || navigation?.isOpen()) return;
   stopAnswerClock(); done = true;
   const correct = !skipped && LayerClassification.isCorrect(current, selected); if (correct) score++;
+  soundCall('playEvent',skipped?'answer.skip':correct?'answer.correct':'answer.incorrect');
   answers.push({id:current.id,selected,correct,skipped});
   classification.reveal(current.answer, selected);
   LayerClassification.showFeedback($('#feedback'),{
@@ -150,6 +156,7 @@ function rewardSession() {
 }
 function finish() {
   if (isFinishing) return; isFinishing = true;
+  soundCall('completeSession');
   $('#quizView').hidden = true; $('#resultView').hidden = false;
   $('#inlineRecords').hidden = false;
   const papers=$('#finishedPapers');papers.replaceChildren();

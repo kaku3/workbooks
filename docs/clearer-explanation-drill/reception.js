@@ -1,3 +1,5 @@
+const drillAudio=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'clearer-explanation-drill'})).catch(()=>null);
+function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 'use strict';
 const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).then(module=>{
   module.configureCoinNotice({workbookId:'clearer-explanation-drill',townURL:new URL(location.pathname.includes('/src/')?'../../27_town/src/':'../town/',location.href)});return module;
@@ -334,6 +336,7 @@ $('answer-form').addEventListener('change', event => {
 });
 $('answer-form').addEventListener('submit', event => {
   event.preventDefault(); if (openingActive || !state().chosen || state().sentAt) return;
+  soundCall('playEvent',state().chosen===problem.answer?'answer.correct':'answer.incorrect');
   state().sentAt = new Date().toISOString();
   showFeedback();
 });

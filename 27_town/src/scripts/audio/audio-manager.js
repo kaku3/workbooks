@@ -6,12 +6,16 @@ export function createAudioManager(){
   const failedEffects=new Set();
   const tracks=new Map(),effects=new Set(),listeners=new Set();
   const ambientTargets=new Map(),blockedListeners=new Set();
+  const activityListeners=new Set();
+  const programErrorListeners=new Set();
   const effectBuffers=new Map(),groupVersions=new Map();let effectVersion=0;
+  let programMode=false,programCurrent=null,programDesired=null,programDuck=1,programVersion=0,programPending=null;
+  let focusOwned=true;
   try{const saved=JSON.parse(localStorage.getItem(AUDIO_KEY));
     if(typeof saved?.enabled==='boolean')settings.enabled=saved.enabled;
     for(const key of ['bgm','se','ambient'])if(Number.isFinite(saved?.[key]))settings[key]=Math.max(0,Math.min(1,saved[key]));
   }catch{}
-  const active=()=>settings.enabled&&unlocked&&!document.hidden&&!leaving;
+  const active=()=>settings.enabled&&unlocked&&!document.hidden&&!leaving&&focusOwned;
   function stopEffects(group=null){
     if(group===null)effectVersion++;else groupVersions.set(group,(groupVersions.get(group)??0)+1);
     for(const audio of [...effects])if(group===null||audio.soundGroup===group){audio.pause();audio.release?.();effects.delete(audio);}
@@ -42,7 +46,7 @@ export function createAudioManager(){
   function getTrack(name,kind='bgm'){
     const key=kind+':'+name;if(tracks.has(key))return tracks.get(key);
     const definition=config[kind]?.[name];if(!definition)return null;
-    const audio=element(definition),track={name,kind,audio,level:0,target:0,failed:false,pending:false,gain:definition.gain??1};
+    const audio=element(definition),track={name,kind,audio,level:0,target:0,rate:0,duration:0,failed:false,pending:false,gain:definition.gain??1};
     volume(audio,0);audio.loop=name!=='midnight';audio.addEventListener('error',()=>{track.failed=true;audio.pause();});
     audio.addEventListener('ended',()=>{if(name==='midnight'){
       const [min,max]=config.midnightSilence;silenceUntil=Date.now()+min+Math.random()*(max-min);sync();midnightWake();
@@ -51,6 +55,7 @@ export function createAudioManager(){
   }
   function targets(){
     const values=new Map();if(!active())return values;
+    if(programMode){if(programCurrent)values.set('bgm:'+programCurrent,settings.bgm*programDuck);return values;}
     if(period&&musicReady){const name=config.periods[period];
       if(name)values.set('bgm:'+name,screen==='gacha'?0:settings.bgm*(screen==='shop'?config.shopGain:1));
     }
@@ -72,10 +77,13 @@ export function createAudioManager(){
       if(track.level>0&&active()&&!(track.name==='midnight'&&Date.now()<silenceUntil))play(track);
       if(track.level===0||!active())track.audio.pause();
       if(track.level!==track.target)changing=true;
+      if(programMode&&track.kind==='bgm'&&track.name!==programDesired&&track.name!==programCurrent&&track.level===0&&track.target===0){track.audio.pause();track.audio.removeAttribute('src');track.audio.load();track.audio.release?.();tracks.delete('bgm:'+track.name);}
     }
     if(!changing){clearInterval(timer);timer=null;}
   }
   function sync(duration=config.volumeFade){
+    for(const listener of activityListeners)listener(active());
+    if(programMode&&active()&&programDesired&&programDesired!==programCurrent&&!programPending)void prepareProgram();
     const values=targets();
     for(const [key,value] of values)if(value>0){const [kind,name]=key.split(':');getTrack(name,kind);}
     for(const [key,track] of tracks){const target=values.get(key)??0;if(target!==track.target||!track.duration){track.duration=duration;track.rate=Math.abs(target-track.level)/Math.max(1,duration);}track.target=target;
@@ -84,9 +92,31 @@ export function createAudioManager(){
     }
     tick();if(active()&&[...tracks.values()].some(track=>track.level!==track.target)&&!timer)timer=setInterval(tick,50);
   }
+  async function prepareProgram(){
+    if(!active()||!programDesired)return false;
+    if(programCurrent===programDesired)return true;
+    if(programPending)return programPending.promise;
+    const version=programVersion,name=programDesired,track=getTrack(name);
+    if(!track||track.failed)return false;
+    // Retire superseded candidates, keeping only the old song and its successor.
+    for(const [key,other] of tracks)if(other.kind==='bgm'&&other!==track&&other.name!==programCurrent){other.audio.pause();other.audio.removeAttribute('src');other.audio.load();other.audio.release?.();tracks.delete(key);}
+    const promise=(async()=>{
+      const ready=track.audio.readyState>=2||await new Promise(resolve=>{
+        let timeout;
+        const done=value=>{clearTimeout(timeout);track.audio.removeEventListener('loadeddata',loaded);track.audio.removeEventListener('error',failed);resolve(value);};
+        const loaded=()=>done(true),failed=()=>done(false);
+        track.audio.addEventListener('loadeddata',loaded);track.audio.addEventListener('error',failed);
+        timeout=setTimeout(()=>done(false),12000);track.audio.preload='auto';track.audio.load();
+      });
+      if(!ready){track.failed=true;if(version===programVersion)for(const listener of programErrorListeners)listener(name);return false;}
+      if(version!==programVersion||!active())return false;
+      programCurrent=name;sync(1800);return true;
+    })().finally(()=>{if(programPending?.version===version)programPending=null;});
+    programPending={version,promise};return promise;
+  }
   // Retry permission failures only on a new trusted gesture, never each frame.
   function prepareContext(){
-    if(settings.enabled&&!context){try{const AudioContext=window.AudioContext||window.webkitAudioContext;if(AudioContext){context=new AudioContext();analyser=context.createAnalyser();analyser.fftSize=256;analyser.connect(context.destination);for(const name of config.entrance.preload)loadEffectBuffer(name);}}catch{}}
+    if(settings.enabled&&!context){try{const AudioContext=window.AudioContext||window.webkitAudioContext;if(AudioContext){context=new AudioContext();analyser=context.createAnalyser();analyser.fftSize=256;analyser.connect(context.destination);for(const name of (programMode?config.drillPreload:period?config.entrance.preload:[]))loadEffectBuffer(name);}}catch{}}
     if(context&&context.state!=='running'&&context.state!=='closed')return context.resume().then(()=>true,()=>false);
     return Promise.resolve(context?.state==='running');
   }
@@ -114,10 +144,10 @@ export function createAudioManager(){
   let midnightTimer=null;
   const midnightWake=()=>{clearTimeout(midnightTimer);midnightTimer=null;
     if(active()&&period==='deep'&&silenceUntil>Date.now())midnightTimer=setTimeout(()=>{silenceUntil=0;sync();},silenceUntil-Date.now());};
-  function updateSettings(patch){
+  function updateSettings(patch,persist=true){
     if(typeof patch.enabled==='boolean')settings.enabled=patch.enabled;
     for(const key of ['bgm','se','ambient'])if(Number.isFinite(patch[key]))settings[key]=Math.max(0,Math.min(1,patch[key]));
-    try{localStorage.setItem(AUDIO_KEY,JSON.stringify(settings));}catch{}
+    if(persist)try{localStorage.setItem(AUDIO_KEY,JSON.stringify(settings));}catch{}
     if(!settings.enabled)stopEffects();
     for(const effect of effects)volume(effect,settings.se*(effect.soundGain??1));
     if(settings.enabled&&navigator.userActivation?.isActive)unlocked=true;
@@ -127,7 +157,7 @@ export function createAudioManager(){
     if(retry){failedEffects.delete(name);effectBuffers.delete(name);}
     const definition=config.se[name];if(!active()||!definition||settings.se===0||failedEffects.has(name))return false;
     const soundGain=(definition.gain??1)*Math.max(0,Math.min(1,Number.isFinite(gain)?gain:1));
-    if(context&&config.entrance.preload.includes(name)){
+    if(context&&[...config.entrance.preload,...config.drillPreload].includes(name)){
       const version=effectVersion,groupVersion=groupVersions.get(group)??0,buffer=await loadEffectBuffer(name);
       if(!buffer||!active()||context.state!=='running'||version!==effectVersion||groupVersion!==(groupVersions.get(group)??0))return false;
       if(effects.size>=config.maxEffects){const oldest=effects.values().next().value;oldest.pause();oldest.release?.();effects.delete(oldest);}
@@ -141,10 +171,23 @@ export function createAudioManager(){
     const remove=()=>{audio.release?.();effects.delete(audio);};audio.onended=remove;audio.onerror=()=>{failedEffects.add(name);remove();};
     try{await audio.play();return true;}catch(error){if(error.name==='NotAllowedError')unlocked=false;remove();return false;}
   }
+  addEventListener('storage',event=>{if(event.key===AUDIO_KEY)try{updateSettings(event.newValue?JSON.parse(event.newValue):config.defaults,false);}catch{}});
+  const focusId=globalThis.crypto?.randomUUID?.()??`${Date.now()}-${performance.now()}`;
+  let channel;
+  try{channel=new BroadcastChannel('workbooks-town:audio-focus-v1');channel.onmessage=event=>{if(event.data?.owner!==focusId){focusOwned=false;stopEffects();sync();}};}catch{}
+  function claimFocus(){focusOwned=true;channel?.postMessage({owner:focusId});sync();}
+  addEventListener('focus',claimFocus);
+  document.addEventListener('pointerdown',event=>{if(event.isTrusted)claimFocus();},{capture:true,passive:true});
   return {
     read:()=>({...settings}),updateSettings,effect,stopEffects,startPlayback,
     onPlaybackBlocked(fn){blockedListeners.add(fn);return()=>blockedListeners.delete(fn);},
     subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},
+    subscribeActivity(fn){activityListeners.add(fn);return()=>activityListeners.delete(fn);},
+    onProgramError(fn){programErrorListeners.add(fn);return()=>programErrorListeners.delete(fn);},
+    setProgramMusic(name){programMode=true;programDesired=name;programVersion++;programPending=null;if(!name){programCurrent=null;sync(1800);return Promise.resolve(true);}return prepareProgram();},
+    setProgramDuck(value){programDuck=Math.max(0,Math.min(1,value));sync();},
+    prepareDrillEffects(){prepareContext();if(context)for(const name of config.drillPreload)void loadEffectBuffer(name);},
+    isActive:active,
     setPeriod(id){if(period===id)return;period=id;silenceUntil=0;sync(config.fade);midnightWake();},
     setMusicReady(value){if(musicReady===value)return;musicReady=value;sync(config.gachaFade);},
     setScreen(value){if(screen===value)return;const gacha=screen==='gacha'||value==='gacha';screen=value;sync(gacha?config.gachaFade:config.volumeFade);midnightWake();},
@@ -157,7 +200,7 @@ export function createAudioManager(){
       if(previous&&!(gain===0&&previous.gain!==0)&&Math.abs(gain-previous.gain)<.01&&Math.abs(rate-previous.rate)<.01)return;
       ambientTargets.set(name,{gain,rate});if(active())sync();
     },
-    snapshot:()=>({settings:{...settings},unlocked,musicReady,context:context?.state??null,period,screen,distance,silenceUntil,tracks:[...tracks.values()].map(t=>({name:t.name,level:t.level,target:t.target,volume:t.audio.soundNode?.gain.value??t.audio.volume,source:t.audio.currentSrc,paused:t.audio.paused,failed:t.failed,time:t.audio.currentTime,duration:t.audio.duration})),effects:effects.size}),
+    snapshot:()=>({settings:{...settings},unlocked,musicReady,context:context?.state??null,program:programMode?{current:programCurrent,desired:programDesired,duck:programDuck}:null,period,screen,distance,silenceUntil,tracks:[...tracks.values()].map(t=>({name:t.name,level:t.level,target:t.target,volume:t.audio.soundNode?.gain.value??t.audio.volume,source:t.audio.currentSrc,paused:t.audio.paused,failed:t.failed,time:t.audio.currentTime,duration:t.audio.duration})),effects:effects.size}),
 // @development-start
     signal(){if(!analyser)return 0;const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);return Math.sqrt(data.reduce((sum,value)=>sum+value*value,0)/data.length);},
     previewMidnightEnd(){const track=tracks.get('bgm:midnight');if(track&&Number.isFinite(track.audio.duration))track.audio.currentTime=Math.max(0,track.audio.duration-.2);},

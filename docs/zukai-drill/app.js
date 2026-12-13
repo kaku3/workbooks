@@ -1,3 +1,5 @@
+const drillAudio=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'zukai-drill'})).catch(()=>null);
+function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 const state = {
   problems: [],
   index: null,
@@ -428,7 +430,17 @@ function renderReviewProblem(fragment, problem, progress) {
     }
   };
 
+  let completionAnnounced=isProblemCompleted(problem.id);
+  const completionSound=()=>{
+    if(!completionAnnounced&&isProblemCompleted(problem.id)){
+      completionAnnounced=true;
+      soundCall('playEvent','answer.accepted');
+      soundCall('startSession',{sessionId:crypto.randomUUID()});soundCall('completeSession');
+      return true;
+    }
+  };
   const afterEdit = () => {
+    completionSound();
     if (progress.revealedReview || progress.revealedCreate) {
       renderAnswer();
     }
@@ -470,6 +482,7 @@ function renderReviewProblem(fragment, problem, progress) {
       saveStateToStorage();
       renderSidebar();
       renderProgress();
+      if(!completionSound()&&progress.revealedReview)soundCall('playEvent','answer.reveal');
     });
   }
 
@@ -490,6 +503,7 @@ function renderReviewProblem(fragment, problem, progress) {
       saveStateToStorage();
       renderSidebar();
       renderProgress();
+      if(!completionSound()&&progress.revealedCreate)soundCall('playEvent','answer.reveal');
     });
   }
 

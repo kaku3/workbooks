@@ -8,7 +8,7 @@ const source=path.join(project,'src');
 const output=path.resolve(project,'../docs/town');
 const check=process.argv.includes('--check');
 const excluded=new Set(['data/README.md','scripts/diagnostics.js','scripts/dev.css','scripts/audio/audio-debug.js']);
-const sharedStyles=new Set(['scripts/rewards/coin-notice.css']);
+const sharedStyles=new Set(['scripts/rewards/coin-notice.css','assets/sounds/drills/credits.json']);
 
 async function files(root,prefix='') {
   const result=[];

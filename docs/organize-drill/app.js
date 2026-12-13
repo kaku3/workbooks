@@ -1,3 +1,5 @@
+const drillAudio=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'organize-drill'})).catch(()=>null);
+function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 // The town module owns its own save; workbook progress stays independent.
 const townCoinModule=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/gacha-state.js':'../town/scripts/gacha-state.js',location.href)).then(module=>{
   module.configureCoinNotice({workbookId:'organize-drill',townURL:new URL(location.pathname.includes('/src/')?'../../27_town/src/':'../town/',location.href)});return module;
@@ -428,6 +430,7 @@ function renderQuestion() {
 
 function addNode(itemId, point = null) {
   if (locked || placed.has(itemId)) return;
+  if(!initializingNodes)soundCall('playEvent','card.place');
   const item = current.items.find(entry => entry.id === itemId);
   if (!item) return;
   if (!initializingNodes) userEdited = true;
@@ -534,6 +537,7 @@ function updateBankState() {
 
 function startNodeDrag(event) {
   if (locked || event.button !== 0) return;
+  soundCall('playEvent','card.pick');
   const node = event.currentTarget;
   pointerDrag = { id: node.dataset.itemId, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
   node.setPointerCapture(event.pointerId);
@@ -681,7 +685,7 @@ function selectConnectionNode(itemId) {
   else if (linkStart === itemId) linkStart = null;
   else {
     const exists = connections.some(edge => edge.from === linkStart && edge.to === itemId);
-    if (!exists) { connections.push({ from: linkStart, to: itemId }); userEdited = true; }
+    if (!exists) { connections.push({ from: linkStart, to: itemId }); userEdited = true; soundCall('playEvent','diagram.connect'); }
     // 接続先を次の始点にして、通る順にクリックするだけで連続した線を作れるようにする。
     linkStart = itemId;
   }
@@ -1130,6 +1134,7 @@ function submitAnswer() {
   reviewCanvasSize = { width: activeCanvas.offsetWidth, height: activeCanvas.offsetHeight };
   locked = true;
   const comparison = compareAnswer();
+  soundCall('playEvent',comparison.correct?'answer.correct':'answer.incorrect');
   const composition = assessComposition();
   reviewExpectedEdges = new Set(comparison.expectedEdges);
   if (comparison.correct) score++;
@@ -1194,6 +1199,7 @@ function drawSolutionConnections() {
 
 function showResults() {
   if(sessionFinished)return;sessionFinished=true;$('#inlineRecords').hidden=false;
+  soundCall('completeSession');
   $('#quizView').hidden = true; $('#resultView').hidden = false;
   const papers=$('#finishedPapers');papers.replaceChildren();sessionResults.forEach((result,index)=>{const paper=document.createElement('span');paper.className='result-paper';paper.style.setProperty('--i',index);paper.style.setProperty('--n',session.length);paper.style.setProperty('--tilt',`${(index%3-1)*5}deg`);papers.append(paper);});
   $('#resultView').classList.remove('result-enter');
@@ -1376,6 +1382,7 @@ function showReview() {
 
 function startSession(count = 5, type = 'practice', selected = null) {
   if(innerWidth<=850||navigation?.isOpen())return;sessionFinished=false;pausedAt=0;pausedMs=0;answerMs=0;$('#inlineRecords').hidden=true;
+  soundCall('startSession');
   session = selected || selectSessionQuestions(count); lastSession = [...session]; sessionType = type; startedAt = Date.now();
   questionIndex = 0; score = 0; sessionResults = [];
   $('#startView').hidden = true; $('#resultView').hidden = true; $('#reviewList').hidden = true; $('#quizView').hidden = false;

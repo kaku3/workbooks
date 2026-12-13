@@ -27,12 +27,14 @@ function loadUserInfo() {
 }
 
 function saveVolumeSettings(settings) {
-    localStorage.setItem(VOLUME_SETTINGS_KEY, JSON.stringify(settings));
+    let shared;try{shared=JSON.parse(localStorage.getItem('workbooks-town:sound-v1'));}catch{}
+    localStorage.setItem('workbooks-town:sound-v1',JSON.stringify({enabled:true,bgm:.2,se:.4,ambient:.15,...shared,bgm:settings.bgm/100,se:settings.se/100}));
 }
 
 function loadVolumeSettings() {
+    try{const shared=window.readWorkbookAudioSettings?.()??JSON.parse(localStorage.getItem('workbooks-town:sound-v1'));if(shared)return {bgm:Math.round(Math.max(0,Math.min(1,Number.isFinite(shared.bgm)?shared.bgm:.2))*100),se:Math.round(Math.max(0,Math.min(1,Number.isFinite(shared.se)?shared.se:.4))*100)};}catch{}
     const settings = localStorage.getItem(VOLUME_SETTINGS_KEY);
-    return settings ? JSON.parse(settings) : { bgm: 30, se: 80 };
+    return settings ? JSON.parse(settings) : { bgm: 20, se: 40 };
 }
 
 function showSettingsModal() {

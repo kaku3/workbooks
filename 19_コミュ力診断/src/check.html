@@ -177,6 +177,8 @@
 
 <script src="data.js"></script>
 <script>
+const drillAudio=import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'commu-checker'})).catch(()=>null);
+function soundCall(name){void drillAudio.then(sound=>sound?.playEvent(name));}
 /* ── State ── */
 let ratings = Array(QUESTIONS.length).fill(null);
 
@@ -243,6 +245,7 @@ function renderQuestions() {
 
 /* ── Set Rating ── */
 function setRating(qi, val) {
+  if(ratings[qi]!==val)soundCall('ui.select');
   ratings[qi] = val;
   const scaleEl = document.getElementById(`qscale-${qi}`);
   scaleEl.querySelectorAll('.scale-btn').forEach(btn => {
@@ -274,6 +277,7 @@ function updateProgress() {
 function showResult(skipSave) {
   const done = ratings.filter(r => r !== null).length;
   if (done < 4) return;
+  if(!skipSave)soundCall('answer.accepted');
 
   const scores        = calcScores(ratings);
   const verdict       = getVerdict(scores);

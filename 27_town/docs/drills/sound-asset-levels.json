@@ -1,0 +1,32 @@
+[
+  {
+    "file": "27_town/src/assets/sounds/drills/atelier/atelier_01.mp3",
+    "integratedLUFS": -21.15,
+    "truePeakDB": -5.36
+  },
+  {
+    "file": "27_town/src/assets/sounds/drills/atelier/atelier_02.mp3",
+    "integratedLUFS": -21.34,
+    "truePeakDB": -3.69
+  },
+  {
+    "file": "27_town/src/assets/sounds/drills/atelier/atelier_03.mp3",
+    "integratedLUFS": -21.31,
+    "truePeakDB": -7.76
+  },
+  {
+    "file": "27_town/src/assets/sounds/drills/cafe/cafe_01.mp3",
+    "integratedLUFS": -21.47,
+    "truePeakDB": -3.79
+  },
+  {
+    "file": "27_town/src/assets/sounds/drills/cafe/cafe_02.mp3",
+    "integratedLUFS": -21.31,
+    "truePeakDB": -8.76
+  },
+  {
+    "file": "27_town/src/assets/sounds/drills/cafe/cafe_03.mp3",
+    "integratedLUFS": -21.74,
+    "truePeakDB": -1.74
+  }
+]

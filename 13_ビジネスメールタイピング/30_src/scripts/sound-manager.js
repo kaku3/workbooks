@@ -78,6 +78,8 @@ SoundManager.prototype.isMuted = function() {
 };
 
 window.soundManager = new SoundManager();
+void import(new URL(location.pathname.includes('/30_src/')?'../../27_town/src/scripts/audio/typing-audio.js':'../town/scripts/audio/typing-audio.js',location.href))
+    .then(module=>module.installTypingAudio(window.soundManager)).catch(()=>{});
 // 使い方例:
 // window.soundManager.load('bgm', 'sounds/bgm.mp3', true);
 // window.soundManager.load('se-ok', 'sounds/se-ok.mp3');

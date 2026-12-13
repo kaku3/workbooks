@@ -1,3 +1,6 @@
+const soundSupported=location.pathname.includes('/src/')||location.pathname.includes('/report-drill/');
+const drillAudio=soundSupported?import(new URL(location.pathname.includes('/src/')?'../../27_town/src/scripts/audio/drill-audio.js':'../town/scripts/audio/drill-audio.js',location.href)).then(module=>module.installDrillAudio({workbookId:'report-drill'})).catch(()=>null):Promise.resolve(null);
+function soundCall(method,...args){const at=performance.now();void drillAudio.then(sound=>{if(method!=='playEvent'||performance.now()-at<300)sound?.[method](...args);}).catch(()=>{});}
 import {dialogueHTML,dialogueLength,plainDialogue,setDialogue} from './dialogue-text.mjs';
 import { cases } from './data/content.mjs';
 import {chapterSaveKey,clearedChapters,unlockedChapters,recordChapterClear,eraseChapterClear} from './chapter-progress.mjs';
@@ -1141,7 +1144,7 @@ app.addEventListener('click',async event=>{
   if(action==='coffee'){beginInvestigation(coffeeId);return;}
   if(action==='toggle-deck'){setDeckSize(deckSize==='small'?'medium':'small');return;}
   if(action==='report'){if(state.phase==='report')return;operationGuide.complete('report-tab');resetMeeting();deckSize='medium';state.reportSlots=Array.from({length:3},(_,i)=>state.selected[i]||null);state.phase='report';save();render();return;}
-  if(action==='submit'){if(!meeting?.share)return;if(engine.report(state)){operationGuide.complete('submit');state.conversation.meeting=true;state.conversation.meetingMic=meeting?.mic??true;save();render();}return;}
+  if(action==='submit'){if(!meeting?.share)return;if(engine.report(state)){soundCall('playEvent','answer.accepted');operationGuide.complete('submit');state.conversation.meeting=true;state.conversation.meetingMic=meeting?.mic??true;save();render();}return;}
   if(action==='restart'){confirmAction('はじめからやり直しますか？','調査の進行と時刻を戻し、1日目から新しい試行を始めます。',()=>{start();},'やり直す');return;}
   if(action==='chat-latest'){
     unreadStartKey=state.chatRead?.unread[0]||unreadStartKey;acknowledgeChat();chatBottom=true;const chat=document.querySelector('.chat-scroll');

@@ -1,0 +1,74 @@
+[
+  {
+    "profile": "atelier",
+    "id": "atelier_01",
+    "title": "Easy Lemon",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1200076",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Easy%20Lemon.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1200076",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 123.8,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "atelier",
+    "id": "atelier_02",
+    "title": "Clear Air",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1100626",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Clear%20Air.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100626",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 172,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "atelier",
+    "id": "atelier_03",
+    "title": "Morning",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN2300003",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Morning.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN2300003",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 150.8,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "cafe",
+    "id": "cafe_01",
+    "title": "Bossa Antigua",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1700069",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1700069",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 172,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "cafe",
+    "id": "cafe_02",
+    "title": "Local Forecast - Slower",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1300011",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Local%20Forecast%20-%20Slower.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1300011",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 172,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  },
+  {
+    "profile": "cafe",
+    "id": "cafe_03",
+    "title": "I Knew a Guy",
+    "artist": "Kevin MacLeod",
+    "isrc": "USUAN1100199",
+    "source": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/I%20Knew%20a%20Guy.mp3",
+    "page": "https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100199",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "duration": 164.8,
+    "processing": "Excerpt, 2s loop crossfade, loudness normalization -21 LUFS, OGG/MP3 encoding"
+  }
+]
