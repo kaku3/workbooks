@@ -10,12 +10,12 @@ export function createAudioManager(){
   const programErrorListeners=new Set();
   const effectBuffers=new Map(),groupVersions=new Map();let effectVersion=0;
   let programMode=false,programCurrent=null,programDesired=null,programDuck=1,programVersion=0,programPending=null;
-  let focusOwned=true;
+  let focusOwned=true,suspended=false;
   try{const saved=JSON.parse(localStorage.getItem(AUDIO_KEY));
     if(typeof saved?.enabled==='boolean')settings.enabled=saved.enabled;
     for(const key of ['bgm','se','ambient'])if(Number.isFinite(saved?.[key]))settings[key]=Math.max(0,Math.min(1,saved[key]));
   }catch{}
-  const active=()=>settings.enabled&&unlocked&&!document.hidden&&!leaving&&focusOwned;
+  const active=()=>settings.enabled&&unlocked&&!document.hidden&&!leaving&&focusOwned&&!suspended;
   function stopEffects(group=null){
     if(group===null)effectVersion++;else groupVersions.set(group,(groupVersions.get(group)??0)+1);
     for(const audio of [...effects])if(group===null||audio.soundGroup===group){audio.pause();audio.release?.();effects.delete(audio);}
@@ -196,6 +196,7 @@ export function createAudioManager(){
     setMusicReady(value){if(musicReady===value)return;musicReady=value;sync(config.gachaFade);},
     setScreen(value){if(screen===value)return;const gacha=screen==='gacha'||value==='gacha';screen=value;sync(gacha?config.gachaFade:config.volumeFade);midnightWake();},
     setDistance(value){if(Math.abs(value-distance)<.1)return;distance=value;if(screen==='street')sync();},
+    setSuspended(value){if(suspended===value)return;suspended=value;if(suspended)stopEffects();sync();midnightWake();},
     pause(){leaving=true;stopEffects();sync();midnightWake();},
     setAmbient(name,gain=0,rate=1){
       if(!config.ambient[name])return;

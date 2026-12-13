@@ -1,9 +1,15 @@
-export function createWorkbookHelp(contentURL) {
+import {workbookId} from './progress-adapters.js';
+import {audioManager} from './audio/audio-manager.js';
+
+export function createWorkbookHelp(contentURL, arcadeItems) {
   const dialog = document.querySelector('#workbook-help');
   const close = dialog.querySelector('#workbook-help-close');
   const title = dialog.querySelector('#workbook-help-title');
   const summary = dialog.querySelector('#workbook-help-summary');
   const frame = dialog.querySelector('#workbook-help-frame');
+  const actions = dialog.querySelector('#workbook-help-actions');
+  const start = dialog.querySelector('#workbook-help-start');
+  const arcadeIds = new Set(arcadeItems.map(item => workbookId(item.href)));
   let active = null;
 
   function helpURL(item) {
@@ -15,9 +21,11 @@ export function createWorkbookHelp(contentURL) {
 
   async function open(item, workbook, opener) {
     active?.controller.abort();
+    audioManager.setSuspended(false);
     const request = {controller: new AbortController(), workbook, opener};
     active = request;
-    const url = helpURL(item);
+    const id = workbookId(item.href);
+    actions.hidden = !arcadeIds.has(id);
     title.textContent = item.title;
     summary.querySelector('p').textContent = [item.description].flat().filter(Boolean).join(' ') || '教材を開いて内容をご確認いただけます。';
     summary.hidden = false;
@@ -25,19 +33,33 @@ export function createWorkbookHelp(contentURL) {
     frame.removeAttribute('src');
     frame.title = `${item.title}の使い方`;
     if (!dialog.open) dialog.showModal();
-    if (url.origin !== location.origin) return;
-    try {
-      const response = await fetch(url, {signal: request.controller.signal});
-      if (!response.ok || !response.headers.get('content-type')?.includes('text/html') ||
-          new URL(response.url).origin !== location.origin || active !== request || !dialog.open) return;
-      if (url.pathname.endsWith('/howto.html')) url.searchParams.set('embedded', '1');
-      frame.src = url.href;
-    } catch {
-      // The short description is already visible if the guide is missing or offline.
+    const townGuide = new URL(`../help/${encodeURIComponent(id)}.html`, import.meta.url);
+    for (const url of [helpURL(item), townGuide]) {
+      if (request.controller.signal.aborted || active !== request || !dialog.open) return;
+      if (url.origin !== location.origin) continue;
+      try {
+        const response = await fetch(url, {signal: request.controller.signal});
+        if (active !== request || !dialog.open) return;
+        if (!response.ok || !response.headers.get('content-type')?.includes('text/html') ||
+            new URL(response.url).origin !== location.origin) continue;
+        if (url.pathname.endsWith('/howto.html')) url.searchParams.set('embedded', '1');
+        frame.src = url.href;
+        return;
+      } catch {
+        // An unavailable dedicated guide leaves the town guide and short description available.
+      }
     }
   }
 
+  function startWorkbook() {
+    if (!active || !dialog.open) return;
+    const {workbook} = active;
+    dialog.close();
+    workbook.click();
+  }
+
   close.onclick = () => dialog.close();
+  start.onclick = startWorkbook;
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     const opener = active?.opener;
@@ -45,6 +67,7 @@ export function createWorkbookHelp(contentURL) {
     active = null;
     frame.hidden = true;
     frame.removeAttribute('src');
+    audioManager.setSuspended(false);
     opener?.focus({preventScroll: true});
   });
   frame.addEventListener('load', () => {
@@ -52,6 +75,19 @@ export function createWorkbookHelp(contentURL) {
     if (!active || !dialog.open || !guide || guide.URL === 'about:blank') return;
     frame.hidden = false;
     summary.hidden = true;
+    const promo = guide.querySelector('video.help-promo');
+    const syncPromoAudio = () => {
+      if (dialog.open && frame.contentDocument === guide) {
+        audioManager.setSuspended(!!promo && !promo.paused && !promo.ended && !promo.error);
+      }
+    };
+    syncPromoAudio();
+    if (promo) {
+      const options = {signal: active.controller.signal};
+      for (const event of ['play', 'pause', 'ended', 'error', 'emptied']) {
+        promo.addEventListener(event, syncPromoAudio, options);
+      }
+    }
     guide.addEventListener('keydown', event => {
       if (event.key === 'Escape') dialog.close();
     });
@@ -61,11 +97,7 @@ export function createWorkbookHelp(contentURL) {
     const action = /^(?:layer-howto|junban-howto|organize-howto|guide)-(close|start|tab-boundary)$/.exec(event.data?.type)?.[1];
     if (action === 'tab-boundary') close.focus();
     if (action === 'close') dialog.close();
-    if (action === 'start') {
-      const {workbook} = active;
-      dialog.close();
-      workbook.click();
-    }
+    if (action === 'start') startWorkbook();
   });
   return (item, workbook) => {
     const button = document.createElement('button');

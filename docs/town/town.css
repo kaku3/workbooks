@@ -393,13 +393,23 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
   background: #faf8ee;
   color: #304744;
 }
-#workbook-help[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+#workbook-help[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 #workbook-help:has(iframe:not([hidden])) { height: min(720px, 88dvh); }
 #workbook-help::backdrop { background: #17253686; }
 #workbook-help-title { font-size: clamp(16px, 4vw, 22px); overflow-wrap: anywhere; }
 #workbook-help-summary { padding: 18px 24px 22px; overflow: auto; }
 #workbook-help-summary p { margin: 0; line-height: 1.8; }
 #workbook-help-frame { width: 100%; height: 100%; min-height: 0; border: 0; }
+#workbook-help-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px clamp(12px, 4vw, 24px);
+  border-top: 1px solid #b6c0b5;
+  background: #eeeede;
+}
+#workbook-help-start { min-height: 44px; padding: 8px 20px; border-radius: 4px; background: #425f50; color: #fffdf2; }
+#workbook-help-start:hover { background: #304744; }
+#workbook-help-start:focus-visible { outline: 3px solid #b57a28; outline-offset: 3px; }
 @media(max-width:650px){.catalog-head{padding:14px 12px}.catalog-head h2{font-size:18px}#catalog .catalog-section{padding:16px 0}#catalog .catalog-stop .product>strong{font-size:12px}.catalog-recent-lead h4{font-size:18px}.quick #all,.quick #park-menu-open{min-height:36px;padding:8px 10px;font-size:12px}}
 #park-board #calendar-status:not([hidden]){margin:0 0 18px;padding:12px;background:#f8edcc;border:1px solid #e8d7ae;color:#685c3e}#park-board #calendar-retry{margin-bottom:18px;background:#f8edcc;border-color:#c6b58d}
 @media(max-width:650px){#park-board{border-width:7px}.park-board-head{padding:10px 12px}.park-board-head h2{font-size:20px;padding:6px 22px;letter-spacing:.1em}.park-notices{padding:22px 13px 16px}.notice-layout{grid-template-columns:minmax(0,1fr);gap:24px}.notice-paper{padding:23px 15px 17px}#park-board .calendar-toolbar h3{font-size:22px}#park-board .calendar-overview{gap:24px}.notice-news{margin-top:24px}}

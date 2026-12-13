@@ -4,7 +4,7 @@ import {REWARD_RULES,REWARD_COINS,REWARD_CHAPTERS,workbookRewardInfo} from './ga
 import {createWorkbookHelp} from './workbook-help.js';
 export function createUI(content,contentURL,shops,goTo,onParkOpen=()=>{},onSelect=(index,open)=>open()){
 const books=createBooks(content,contentURL);
-const makeHelpButton=createWorkbookHelp(contentURL);
+const makeHelpButton=createWorkbookHelp(contentURL,content.pickups);
 const catalogItems=document.querySelector('#catalogItems');
 const catalogGroups=document.querySelector('#catalog-groups');
 const catalogClose=document.querySelector('#catalogClose');

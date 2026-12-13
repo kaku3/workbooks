@@ -24,8 +24,10 @@ self.addEventListener('fetch',event=>{
   if(request.method!=='GET'||(!town&&!content&&url.href!==THREE))return;
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE);
-    // Queries identify a return animation, not a separate offline document.
-    const key=request.mode==='navigate'?new URL('./index.html',scope).href:request;
+    // Return-animation queries share the town index; guide pages have their own documents.
+    const index=new URL('./index.html',scope);
+    const isTownIndex=url.pathname===scope.pathname||url.pathname===index.pathname;
+    const key=request.mode==='navigate'&&isTownIndex?index.href:request;
     // HTML and scripts must come from the same installed publication.
     // A waiting worker brings the next complete version after old tabs close.
     const installed=await cache.match(key);if(installed)return installed;

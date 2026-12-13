@@ -1,16 +1,12 @@
 const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const puppeteer=require('puppeteer');
 const root=path.resolve(__dirname,'../..');
-const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'};
+const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.mp4':'video/mp4'};
 (async()=>{
   const server=http.createServer((req,res)=>{
     try{
       let target=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
       if(!target.startsWith(root+path.sep)){res.writeHead(403).end();return;}
-      if(target===path.join(root,'docs','learn-with-ai','help.html')){
-        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end('<title>Test workbook guide</title><h1>Workbook help fixture</h1>');
-        return;
-      }
       if(fs.statSync(target).isDirectory())target=path.join(target,'index.html');
       res.setHeader('Content-Type',types[path.extname(target)]||'application/octet-stream');fs.createReadStream(target).pipe(res);
     }catch{res.writeHead(404,{'Content-Type':'text/html'}).end('<h1>Not Found</h1>');}
@@ -34,6 +30,8 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       await page.goto(origin+pathname,{waitUntil:'domcontentloaded'});
       await page.waitForSelector('#catalog-groups .catalog-stop');
       assert(dataResponses.length>responsesBeforeVisit);
+      const production=pathname.startsWith('/docs/');
+      if(production)await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{timeout:60000});
       assert.ok(await page.evaluate(()=>Array.isArray(window.workbooksContent.categories)));
       await page.waitForFunction(()=>!document.body.classList.contains('town-loading'));
       await page.$eval('#gacha',dialog=>{if(dialog.open)dialog.close();});
@@ -72,11 +70,77 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       await page.keyboard.press('Escape');
       await page.waitForFunction(()=>document.activeElement.matches('.workbook-help-button'));
       await page.click(catalogHelp('learn-with-ai'));
-      await waitGuide('Workbook help fixture');
+      await waitGuide('AI時代のコードレビュー力試験');
+      const aiFrame=await (await page.$('#workbook-help-frame')).contentFrame();
+      assert.match(aiFrame.url(),/\/help\/learn-with-ai\.html$/);
+      const intro=await aiFrame.$$eval('main > p',paragraphs=>paragraphs.map(paragraph=>paragraph.textContent));
+      assert.match(intro[0],/ECサイト.*AIを使いながら修正・改修/);
+      assert.match(intro[1],/Gitリポジトリ.*どう直すかを考えます/);
+      assert.equal(await aiFrame.$eval('main > h2',heading=>heading.textContent),'身につく力');
+      assert.match(await aiFrame.$eval('main > ul',list=>list.textContent),/AIが提案した修正.*判断する力/);
       await page.click('#workbook-help-close');
+      if(production){
+        await page.setOfflineMode(true);
+        await page.click(catalogHelp('learn-with-ai'));
+        await waitGuide('AI時代のコードレビュー力試験');
+        await page.click('#workbook-help-close');
+        await page.setOfflineMode(false);
+      }
+      const arcadeGuides={
+        'clearer-explanation-drill':'もっと伝わる説明ドリル',
+        'report-drill':'確認して、回答します。',
+        'design-block-drill':'設計ブロックドリル',
+      };
+      for(const [id,heading] of Object.entries(arcadeGuides)){
+        const thumbnail=`#catalog-groups a[data-workbook-id="${id}"]`;
+        await page.$eval(thumbnail,link=>{
+          link.addEventListener('click',event=>{
+            event.preventDefault();
+            link.dataset.testLaunched='true';
+          },{once:true});
+        });
+        await page.click(catalogHelp(id));
+        await waitGuide(heading);
+        if(id==='report-drill'||id==='design-block-drill'){
+          const guide=await (await page.$('#workbook-help-frame')).contentFrame();
+          const video='h1 + video.help-promo';
+          await guide.waitForSelector(`${video}[src]`);
+          const media=await guide.$eval(video,element=>({src:element.src,controls:element.controls,autoplay:element.autoplay}));
+          assert.deepEqual(media,{src:`${origin}/docs/${id}/assets/promo.mp4`,controls:true,autoplay:false});
+          await guide.$eval(video,element=>{element.preload='metadata';element.load();});
+          await guide.waitForFunction(selector=>document.querySelector(selector).readyState>=1,{},video);
+          if(id==='report-drill'){
+            const waitTownAudio=active=>page.waitForFunction(async active=>{
+              const {audioManager}=await import('./scripts/audio/audio-manager.js');
+              return audioManager.isActive()===active;
+            },{},active);
+            await waitTownAudio(true);
+            const playPromo=()=>guide.$eval(video,element=>{element.muted=true;return element.play();});
+            await playPromo();
+            await waitTownAudio(false);
+            await guide.$eval(video,element=>element.pause());
+            await waitTownAudio(true);
+            await playPromo();
+            await waitTownAudio(false);
+            await page.click('#workbook-help-close');
+            await waitTownAudio(true);
+            await page.click(catalogHelp(id));
+            await waitGuide(heading);
+          }
+        }
+        assert.equal(await page.$eval('#workbook-help-start',button=>button.textContent),'やってみる');
+        await page.click('#workbook-help-start');
+        assert.equal(await page.$eval(thumbnail,link=>link.dataset.testLaunched),'true');
+        assert.equal(await page.$('#workbook-help[open]'),null);
+      }
       await page.click(catalogHelp('commu-checker'));
-      await page.waitForSelector('#workbook-help[open] #workbook-help-summary',{visible:true});
-      assert.match(await page.$eval('#workbook-help-summary p',summary=>summary.textContent),/相手を観察し/);
+      await waitGuide('コミュ力診断');
+      assert.equal(await page.$eval('#workbook-help-actions',actions=>actions.hidden),true);
+      const commuFrame=await (await page.$('#workbook-help-frame')).contentFrame();
+      const commuIntro=await commuFrame.$$eval('main > p',paragraphs=>paragraphs.map(paragraph=>paragraph.textContent));
+      assert.match(commuIntro[0],/AI時代/);
+      assert.match(commuIntro[1],/18問に5段階.*トレーニング/);
+      assert.deepEqual(await commuFrame.$$eval('main > ul strong',roles=>roles.map(role=>role.textContent)),['メンター','メンティ']);
       assert.equal(page.url(),origin+pathname);
       await page.click('#workbook-help-close');
       await page.setViewport({width:390,height:844});
@@ -140,7 +204,17 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
           ),`${width}px: interiors cover cards without stretching`);
         }
       }
-      console.log(`PASS ${pathname}: data JS MIME, catalog, workbook/thumb/index URLs and return source`);
+      await page.click('#all');
+      await page.$eval('#catalog-search',search=>{
+        search.value='';
+        search.dispatchEvent(new Event('input'));
+      });
+      const arcadeDestination=await page.$eval('#catalog-groups a[data-workbook-id="clearer-explanation-drill"]',link=>link.href);
+      await page.click(catalogHelp('clearer-explanation-drill'));
+      await waitGuide(arcadeGuides['clearer-explanation-drill']);
+      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.click('#workbook-help-start')]);
+      assert.equal(page.url(),arcadeDestination);
+      console.log(`PASS ${pathname}: data JS MIME, catalog, workbook/thumb/index URLs, return source and arcade help launch`);
     }
     assert(dataResponses.every(res=>res.status===200&&res.type.startsWith('application/javascript')));
     assert.deepEqual(errors,[]);
