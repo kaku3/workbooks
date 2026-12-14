@@ -17,7 +17,7 @@ import {createGuideSpeech} from './guide-speech.js';
 import {createStreetLife} from './street-life.js';
 import {createArrival} from './arrival.js';
 
-export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosition=null, gacha=null, welcome=false) {
+export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosition=null, gacha=null, arrivalOptions={}) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new T.Scene();
   scene.background = new T.Color(0xe8e5dd);
@@ -50,6 +50,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   gacha?.subscribe(()=>{dirty=true;});
   const decorations=createEventDecorations(T,town.parks.find(park=>park.group.name==='town-square'),calendar,()=>{dirty=true;});
   const speech=createGuideSpeech(time,calendar,()=>{dirty=true;});
+  const welcomeBubble=document.querySelector('#guide-welcome');
   let gachaCamera=null;
   function approachGacha(){
     if(entry||(gachaCamera&&gachaCamera.phase!=='out'))return Promise.resolve(false);
@@ -139,7 +140,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   const welcomeOptions={guide,station:{entrance:town.entrances[0],door:town.doors[0]},prepareAudio:()=>audioManager.startPlayback(),
     onArrive(){audioManager.setMusicReady(true);},
     onDone(){audioManager.setMusicReady(true);dirty=true;guide.wave(performance.now());speech.talk();}};
-  const arrival=createArrival({...welcomeOptions,enabled:welcome,reduced});
+  const arrival=createArrival({...welcomeOptions,...arrivalOptions,reduced,date:time.read().date});
   audioManager.onPlaybackBlocked(()=>arrival.waitForSound());
   const fade=document.createElement('div');fade.id='town-fade';fade.hidden=true;
   fade.setAttribute('aria-hidden','true');document.body.append(fade);
@@ -323,8 +324,20 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
       fade.style.opacity=String(Math.min(1,entry.fadeElapsed/350));
     }
     const guidePoint=guide.project();
+    const guideScreen={x:(guidePoint.x+1)*width/2,y:(1-guidePoint.y)*height/2,z:guidePoint.z};
+    if(welcomeBubble.open){
+      const gap=14,margin=12,bubbleWidth=welcomeBubble.offsetWidth,bubbleHeight=welcomeBubble.offsetHeight;
+      const left=Math.max(margin,Math.min(width-bubbleWidth-margin,guideScreen.x-bubbleWidth/2));
+      const above=guideScreen.y-bubbleHeight-gap;
+      const below=above<margin&&guideScreen.y+gap+bubbleHeight<=height-margin;
+      const top=below?guideScreen.y+gap:Math.max(margin,above);
+      welcomeBubble.style.left=left+'px';
+      welcomeBubble.style.top=top+'px';
+      welcomeBubble.style.setProperty('--tail-x',Math.max(22,Math.min(bubbleWidth-22,guideScreen.x-left))+'px');
+      welcomeBubble.toggleAttribute('data-below',below);
+    }
     speech.update({travelling:moving||!!entry||!!gachaCamera||arrival.active,events:decorations.snapshot().active.map(id=>id.split(':')[0]),
-      point:{x:(guidePoint.x+1)*width/2,y:(1-guidePoint.y)*height/2,z:guidePoint.z},width,height});
+      point:guideScreen,width,height});
     for (const park of town.parks) park.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
     streetLife.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
     renderer.render(scene, camera);

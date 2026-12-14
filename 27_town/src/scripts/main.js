@@ -91,7 +91,9 @@ const status = document.querySelector('#town-status');
 try {
   const {startTown} = await import('./engine.js');
   const arrival=departure?.screen==='street'?returningShop(shops,departure.id):restored?-1:returnIndex;
-  engine = startTown(shops, ui, time, calendar.service, arrival, restored?.position??null, gacha,!returning);
+  engine = startTown(shops, ui, time, calendar.service, arrival, restored?.position??null, gacha,{
+    enabled:!returning,requireTicket:visit.welcomePending
+  });
   gacha.setPresentation({approach:engine.approachGacha,leave:engine.leaveGacha,model:engine.getGachaModel,visitVehicle:engine.visitVehicle});
   navigate = engine.goTo;
   enter = engine.enter;
@@ -111,12 +113,39 @@ try {
   completion.then(reason=>{
     if(engine&&visit.welcomePending&&!returning){
       const welcome=document.querySelector('#guide-welcome');
+      const ok=welcome.querySelector('button');
+      const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
       welcome.addEventListener('cancel',event=>event.preventDefault());
-      welcome.querySelector('button').onclick=()=>{
+      ok.onclick=()=>{
         acknowledgeWelcome(local);
         welcome.close();
       };
+      if(animate){
+        ok.disabled=true;
+        welcome.classList.add('is-typing');
+      }
       welcome.showModal();
+      if(animate){
+        const typed=welcome.querySelector('.guide-welcome-typed');
+        const characters=Array.from(welcome.querySelector('#guide-welcome-text').innerText);
+        let index=0,next=performance.now()+100;
+        function type(now){
+          if(!welcome.open)return;
+          if(now>=next){
+            const character=characters[index++];
+            typed.textContent+=character;
+            next=now+(character==='\n'?115:40);
+          }
+          if(index<characters.length)requestAnimationFrame(type);
+          else setTimeout(()=>{
+            if(!welcome.open)return;
+            welcome.classList.remove('is-typing');
+            ok.disabled=false;
+            ok.focus({preventScroll:true});
+          },350);
+        }
+        requestAnimationFrame(type);
+      }
     }else if(visit.autoGacha&&['complete','reduced','unavailable'].includes(reason)&&!document.querySelector('dialog[open]'))gacha.open();
   });
 }

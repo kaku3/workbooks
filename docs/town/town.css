@@ -586,18 +586,42 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .sound-settings{border:1px solid #bcc7bd;border-radius:4px;margin:16px 0;padding:12px}.sound-settings legend{padding:0 6px}.sound-settings button{padding:10px;width:100%;border:1px solid #bcc7bd;border-radius:4px;background:#e8ece5;color:#23334d}.sound-settings button[aria-checked="true"]{background:#23334d;color:#fff}.sound-settings label{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:16px}.sound-settings input{grid-column:1/-1;width:100%;min-height:28px;accent-color:#536e58}
 .sound-hint{font-size:12px;line-height:1.7;color:#586577;margin:10px 0 0}
 .sound-settings .sound-test{margin-top:16px;text-align:center}
-#town-arrival{position:fixed;inset:0;z-index:45;pointer-events:none;background:linear-gradient(transparent 20%,#14263b22 50%,transparent 80%)}
-#guide-welcome{inset:auto 0 57%;margin:0 auto;width:max-content;max-width:calc(100% - 32px);border-radius:10px;padding:16px 20px;text-align:center;font-size:15px;line-height:1.6}
-#guide-welcome p{margin:0 0 12px}
-#guide-welcome button{min-width:80px;min-height:44px}
-#guide-welcome::backdrop{background:#17253630}
-@media(max-height:420px){#guide-welcome{inset:0;margin:auto}}
+#town-arrival{position:fixed;inset:0;height:auto;z-index:45;background-color:#000;transition:background-color 1s ease-out}
+.town-loading #town-arrival{visibility:hidden}
+#town-arrival.is-running{pointer-events:none;background-color:transparent;background-image:linear-gradient(transparent 20%,#14263b22 50%,transparent 80%)}
+body:has(#town-arrival:not(.is-running)) #town-hud{visibility:hidden}
+#guide-welcome{position:fixed;inset:22% auto auto max(12px,calc(50% - 155px));margin:0;width:max-content;max-width:calc(100% - 24px);overflow:visible;border:1px solid #a7aa92;border-radius:20px 23px 19px 22px;padding:15px 20px 4px;background:#fffdf3;color:#374437;font-size:15px;line-height:1.6;box-shadow:0 4px 13px #273b3226}
+#guide-welcome::after{content:'';position:absolute;left:var(--tail-x,50%);bottom:-8px;width:15px;height:15px;background:inherit;border:solid #a7aa92;border-width:0 1px 1px 0;transform:translateX(-50%) rotate(45deg)}
+#guide-welcome[data-below]::after{bottom:auto;top:-8px;border-width:1px 0 0 1px}
+#guide-welcome::backdrop{background:#17253618}
+.guide-welcome-copy{position:relative}
+.guide-welcome-copy p{margin:0}
+.guide-welcome-typed{display:none;position:absolute;inset:0;white-space:pre-wrap}
+.is-typing #guide-welcome-text{color:transparent}
+.is-typing .guide-welcome-typed{display:block}
+#guide-welcome button{display:block;margin:0 -7px 0 auto;min-width:44px;min-height:44px;padding:0 7px;background:transparent;color:#526450;font-size:12px;font-weight:600}
+#guide-welcome.is-typing button{visibility:hidden}
+#guide-welcome button:hover{text-decoration:underline}
+#guide-welcome button:focus-visible{outline:1px solid #788870;outline-offset:-5px;border-radius:12px}
 #guide-speech.is-idle{z-index:7}
 .arrival-title{position:absolute;top:44%;left:50%;width:min(92vw,850px);transform:translate(-50%,-44%) translateY(10px);opacity:0;text-align:center;color:#fffdf4;text-shadow:0 2px 18px #172536,0 1px 5px #172536aa;transition:opacity .7s,transform 1s}
 .arrival-title.is-visible{opacity:1;transform:translate(-50%,-44%)}
 .arrival-title h1{font-size:clamp(24px,5.8vw,64px);letter-spacing:.13em;font-weight:500;margin:0 0 20px;line-height:1.3}
 .arrival-title p{font-size:clamp(11px,2.5vw,16px);letter-spacing:.1em;line-height:2;margin:0;text-wrap:balance}
-#arrival-entry{position:absolute;top:44%;left:50%;transform:translate(-50%,-44%);width:min(90vw,400px);text-align:center;pointer-events:auto}
-#arrival-enter{padding:15px 42px;border:1px solid #e5dcc5;border-radius:4px;background:#fffaf0ef;color:#23334d;font:inherit;letter-spacing:.12em;box-shadow:0 6px 30px #17253626}
+#arrival-entry{position:absolute;top:44%;left:50%;transform:translate(-50%,-44%);width:min(88vw,328px);pointer-events:auto}
+body:not(.town-loading) #arrival-entry:not([hidden]){animation:arrival-ticket-appear .65s ease-out both}
+#arrival-enter{display:grid;grid-template-columns:34px minmax(0,1fr) 18px;align-items:stretch;width:100%;min-height:108px;padding:6px 1px 6px 7px;border:1px solid #bc8e48;border-radius:0;background:#f5d497;color:#252019;text-align:left;box-shadow:0 8px 20px #0008}
+body:not(.town-loading) #arrival-entry:not([hidden]) #arrival-enter{animation:arrival-ticket-float 3s ease-in-out .65s infinite}
+.arrival-ticket-type{display:grid;place-items:center;border-right:1px solid currentColor;writing-mode:vertical-rl;font-size:15px;font-weight:800;letter-spacing:.22em}
+.arrival-ticket-copy{display:grid;align-content:center;justify-items:start;gap:4px;padding:2px 6px 3px clamp(10px,4vw,18px)}
+.arrival-ticket-date{padding:2px 5px;background:#252019;color:#f5d497;font:700 12px/1.3 ui-monospace,monospace;letter-spacing:.06em}
+.arrival-ticket-label{font-size:11px;font-weight:700;letter-spacing:.18em}
+.arrival-ticket-destination{display:block;padding:5px 8px;border:2px solid currentColor;font:800 clamp(17px,5.4vw,25px)/1.12 system-ui,sans-serif}
+.arrival-ticket-edge{display:grid;grid-template-columns:minmax(0,1fr);place-items:center}
+.arrival-ticket-stamp{display:flex;gap:8px;transform:rotate(-90deg);white-space:nowrap;font:700 14px/1 ui-monospace,monospace;letter-spacing:.03em}
+#arrival-enter:hover{background:#ffdfa1}
+#arrival-enter:focus-visible{outline:2px solid #252019;outline-offset:3px}
+@keyframes arrival-ticket-appear{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+@keyframes arrival-ticket-float{50%{transform:translateY(-6px);box-shadow:0 13px 24px #0007}}
 .is-arriving header,.is-arriving #nav,.is-arriving #town-coins,.is-arriving #fixedPlate,.is-arriving #guide-talk,.is-arriving #guide-speech{opacity:0;pointer-events:none}
-@media(prefers-reduced-motion:reduce){.arrival-title{transition:none}}
+@media(prefers-reduced-motion:reduce){#town-arrival,.arrival-title{transition:none}body:not(.town-loading) #arrival-entry:not([hidden]),body:not(.town-loading) #arrival-entry:not([hidden]) #arrival-enter{animation:none}}

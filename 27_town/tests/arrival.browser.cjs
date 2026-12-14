@@ -26,7 +26,8 @@ let browser;
  const url=`http://127.0.0.1:${server.address().port}/27_town/src/index.html?debug=1&at=2026-12-13T12:00`;
  await page.evaluateOnNewDocument(()=>{if(!localStorage.getItem('workbooks-town:sound-v1'))localStorage.setItem('workbooks-town:sound-v1',JSON.stringify({enabled:false,bgm:.2,se:.4,ambient:.15}));});
  await page.setViewport({width:1280,height:900});await page.goto(url,{waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>window.workbooksTownDebug?.state().arrival.started);
+ await page.waitForSelector('#arrival-entry:not([hidden])');
+ assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().arrival.started),false,'first arrival waits for the ticket with sound disabled');
  await page.evaluate(()=>{
   window.arrivalFrames=[];window.arrivalSteps=[];
   const audio=window.workbooksTownAudioDebug,original=audio.effect;
@@ -37,6 +38,8 @@ let browser;
   function sample(){const state=window.workbooksTownDebug.state();window.arrivalFrames.push({active:state.arrival.active,motion:state.guide.motion});if(state.arrival.active)requestAnimationFrame(sample);}
   requestAnimationFrame(sample);
  });
+ await page.$eval('#arrival-entry',entry=>Promise.all(entry.getAnimations().map(animation=>animation.finished)));
+ await page.click('#arrival-enter');
  await page.waitForFunction(()=>window.workbooksTownDebug.state().arrival.title&&window.workbooksTownDebug.state().arrival.elapsed>2.2);
  let current=await page.evaluate(()=>window.workbooksTownDebug.state());
  assert.equal(current.doors[0],null,'station has an open passage, without a door');
@@ -50,7 +53,34 @@ let browser;
  assert.equal(await page.$('#town-arrival'),null);
  current=await page.evaluate(()=>window.workbooksTownDebug.state());assert.equal(current.guide.visible,true);assert.equal(current.entry,null);
  await page.waitForSelector('#guide-welcome[open]');
- assert.equal(await page.$eval('#guide-welcome-text',e=>e.innerText),'ここは Workbooks Town\n\n新しい学びを得るかも知れない場所');
+ const greeting='ここは Workbooks Town\n\n新しい学びを得るかも知れない場所';
+ assert.equal(await page.$eval('#guide-welcome-text',e=>e.innerText),greeting);
+ await page.waitForFunction(({greeting})=>{
+  const text=document.querySelector('.guide-welcome-typed').textContent;
+  const ok=document.querySelector('#guide-welcome button');
+  return text.length>0&&text.length<greeting.length&&greeting.startsWith(text)&&ok.disabled&&getComputedStyle(ok).visibility==='hidden';
+ },{},{greeting});
+ const waitsAfterTyping=await page.evaluate(greeting=>new Promise(resolve=>{
+  const typed=document.querySelector('.guide-welcome-typed');
+  const ok=document.querySelector('#guide-welcome button');
+  const hidden=()=>ok.disabled&&getComputedStyle(ok).visibility==='hidden';
+  if(typed.textContent===greeting){resolve(hidden());return;}
+  const observer=new MutationObserver(()=>{
+   if(typed.textContent!==greeting)return;
+   observer.disconnect();
+   resolve(hidden());
+  });
+  observer.observe(typed,{childList:true});
+ }),greeting);
+ assert(waitsAfterTyping,'OK stays hidden just after the last character');
+ assert.equal(await page.$eval('.guide-welcome-typed',e=>e.textContent),greeting);
+ await page.waitForFunction(()=>!document.querySelector('#guide-welcome').classList.contains('is-typing'));
+ assert(await page.$eval('#guide-welcome button',e=>!e.disabled&&getComputedStyle(e).visibility==='visible'&&e===document.activeElement));
+ const bubble=await page.$eval('#guide-welcome',e=>{
+  const rect=e.getBoundingClientRect();
+  return {top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right,tail:e.style.getPropertyValue('--tail-x')};
+ });
+ assert(bubble.top>=0&&bubble.bottom<=900&&bubble.left>=0&&bubble.right<=1280&&bubble.tail);
  await page.keyboard.press('Escape');
  await page.keyboard.press('ArrowRight');
  await page.mouse.click(10,500);
@@ -91,12 +121,15 @@ let browser;
  await page.waitForFunction(()=>window.workbooksTownDebug.state().gacha.camera===null);
  await page.click('#settings-open');assert.equal(await page.$('#arrival-preview'),null);
  const context=await browser.createIncognitoBrowserContext(),mobile=await context.newPage();
+ await mobile.bringToFront();
+ await page.close();
  await mobile.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
  await mobile._client.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  await mobile.goto(url,{waitUntil:'domcontentloaded'});
- await mobile.waitForSelector('#guide-welcome[open]');
+ await mobile.waitForSelector('#guide-welcome[open]',{timeout:60000});
  await mobile.reload({waitUntil:'domcontentloaded'});
- await mobile.waitForSelector('#guide-welcome[open]');
+ await mobile.waitForSelector('#guide-welcome[open]',{timeout:60000});
+ assert.equal(await mobile.$eval('.guide-welcome-typed',e=>e.textContent),'','reduced motion displays the full text immediately');
  assert.equal(await mobile.$eval('#guide-welcome button',e=>e===document.activeElement),true);
  await mobile.keyboard.press('Enter');
  assert.equal(await mobile.$eval('#guide-welcome',e=>e.open),false);

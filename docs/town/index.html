@@ -34,9 +34,12 @@
 <nav id="nav" aria-label="街の施設へ移動"></nav>
 </div>
 <dialog id="town-settings" aria-labelledby="settings-title"><div class="settings-head"><h2 id="settings-title">設定</h2><button id="settings-close" type="button" aria-label="設定を閉じる">×</button></div><button id="quality" type="button" role="switch" aria-checked="false" aria-pressed="false">省電力：オフ</button><button id="install" type="button" hidden>インストール</button><a href="../index.html">通常版で開く</a></dialog>
-<p id="town-status" role="status">まもなくWORKBOOKS TOWNに到着します</p>
+<p id="town-status" role="status">いつもと違う電車に乗って、見知らぬ街にいこう…</p>
 <dialog id="guide-welcome" aria-label="案内役の挨拶" aria-describedby="guide-welcome-text">
-  <p id="guide-welcome-text">ここは Workbooks Town<br><br>新しい学びを得るかも知れない場所</p>
+  <div class="guide-welcome-copy">
+    <p id="guide-welcome-text">ここは Workbooks Town<br><br>新しい学びを得るかも知れない場所</p>
+    <p class="guide-welcome-typed" aria-hidden="true"></p>
+  </div>
   <button type="button" autofocus>OK</button>
 </dialog>
 <p class="sr-only">左右にスワイプ・ドラッグ、ホイール、矢印キーで散策できます。気になる教材を選んで遊んでください。</p>

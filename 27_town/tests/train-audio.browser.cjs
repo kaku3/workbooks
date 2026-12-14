@@ -28,13 +28,21 @@ let browser;
  await page.setViewport({width:1280,height:900});
  const url=`http://127.0.0.1:${server.address().port}/27_town/src/index.html?debug=1&at=2026-12-13T12:00`;
  await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.workbooksTownDebug&&!document.body.classList.contains('town-loading'));
+ await page.waitForSelector('#arrival-entry:not([hidden])');
+ await page.$eval('#arrival-entry',entry=>Promise.all(entry.getAnimations().map(animation=>animation.finished)));
+ await page.click('#arrival-enter');
  await page.waitForFunction(()=>!window.workbooksTownDebug.state().arrival.active);
+ await page.waitForFunction(()=>document.querySelector('#guide-welcome[open] button:enabled'));
+ await page.click('#guide-welcome button');
  assert.equal(requests.length,0,'sound OFF does not fetch the train audio');
  await page.click('#settings-open');assert.equal(await page.$('#arrival-preview'),null);assert(await page.$('#sound-ambient'));
  await page.click('#sound-test');await page.waitForFunction(()=>window.workbooksTownAudioDebug?.read().enabled);
  await page.evaluate(()=>window.workbooksTownAudioDebug.updateSettings({bgm:0,se:0,ambient:.5}));
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>{const arrival=window.workbooksTownDebug?.state().arrival;return arrival&&(arrival.started||arrival.waitingForSound);});
- if(await page.$('#arrival-enter:not([hidden])')){if(await page.evaluate(()=>window.workbooksTownDebug.state().arrival.waitingForSound))await page.click('#arrival-enter');}
+ if(await page.evaluate(()=>window.workbooksTownDebug.state().arrival.waitingForSound)){
+   await page.$eval('#arrival-entry',entry=>Promise.all(entry.getAnimations().map(animation=>animation.finished)));
+   await page.click('#arrival-enter');
+ }
  await page.mouse.click(10,880);
  assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().arrival.active),true,'a tap unlocks sound without skipping arrival');
  await page.waitForFunction(()=>window.workbooksTownAudioDebug.snapshot().tracks.some(t=>t.name==='train'&&!t.paused&&t.time>0));

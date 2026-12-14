@@ -1,10 +1,12 @@
+import {dayKey} from './calendar.js';
+
 // Elapsed time is supplied by the town renderer so hidden tabs pause the welcome.
 export function arrivalAt(elapsed){
   const t=Math.max(0,elapsed),p=Math.min(1,t/2.2);
   return {trainX:4.65-29*(1-p)**3,title:t>=1.8&&t<4.7,arrived:t>=2.2,guide:t>=2.65,done:t>=5.3};
 }
 
-export function createArrival({enabled,reduced,guide,station,onDone,onArrive=()=>{},prepareAudio=()=>Promise.resolve(true)}){
+export function createArrival({enabled,requireTicket,reduced,guide,station,date,onDone,onArrive=()=>{},prepareAudio=()=>Promise.resolve(true)}){
   let active=enabled&&!reduced.matches,started=false,elapsed=0,walking=false,arrived=false,waitingForSound=false,startRequested=false;
   let resolveDone;
   const finished=new Promise(resolve=>{resolveDone=resolve;});
@@ -17,7 +19,20 @@ export function createArrival({enabled,reduced,guide,station,onDone,onArrive=()=
     const copy=document.createElement('p');copy.textContent='読む、整理する、組み立てて、伝える。';
     title.append(name,copy);
     entry=document.createElement('div');entry.id='arrival-entry';entry.hidden=true;
-    const enter=document.createElement('button');enter.id='arrival-enter';enter.type='button';enter.textContent='街へ入る';enter.onclick=enterWithSound;
+    const enter=document.createElement('button');enter.id='arrival-enter';enter.type='button';enter.onclick=enterWithSound;
+    enter.setAttribute('aria-label','Workbooks Town へ入る');
+    const ticketType=document.createElement('span');ticketType.className='arrival-ticket-type';ticketType.textContent='乗車券';
+    const ticket=document.createElement('span');ticket.className='arrival-ticket-copy';
+    const issueDate=document.createElement('time');issueDate.className='arrival-ticket-date';issueDate.textContent=issueDate.dateTime=dayKey(date);
+    const label=document.createElement('span');label.className='arrival-ticket-label';label.textContent='行先';
+    const destination=document.createElement('span');destination.className='arrival-ticket-destination';destination.textContent='Workbooks Town';
+    const edge=document.createElement('span');edge.className='arrival-ticket-edge';
+    const stamp=document.createElement('span');stamp.className='arrival-ticket-stamp';
+    const serial=document.createElement('span');serial.className='arrival-ticket-serial';serial.textContent=String(Math.floor(Math.random()*10000)).padStart(4,'0');
+    const issueTime=document.createElement('time');issueTime.className='arrival-ticket-time';
+    issueTime.textContent=issueTime.dateTime=date.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    stamp.append(serial,issueTime);edge.append(stamp);
+    ticket.append(issueDate,label,destination);enter.append(ticketType,ticket,edge);
     entry.append(enter);
     overlay.append(title,entry);document.body.append(overlay);document.body.classList.add('is-arriving');
     guide.model.visible=false;
@@ -29,10 +44,20 @@ export function createArrival({enabled,reduced,guide,station,onDone,onArrive=()=
     document.removeEventListener('pointerup',activate,true);document.removeEventListener('keydown',activate,true);
     resolveDone(reason);onDone();
   }
-  function begin(){if(!active||started)return;started=true;waitingForSound=false;entry.hidden=true;}
+  function begin(){
+    if(!active||started)return;
+    started=true;waitingForSound=false;entry.hidden=true;
+    overlay.classList.add('is-running');
+  }
+  function waitForSound(){
+    if(!active||arrived)return;
+    started=false;elapsed=0;waitingForSound=true;entry.hidden=false;
+    overlay.classList.remove('is-running');
+    if(requireTicket)entry.querySelector('button').focus({preventScroll:true});
+  }
   function enterWithSound(){prepareAudio();begin();}
   function activate(event){
-    if(!waitingForSound||!event.isTrusted)return;
+    if(requireTicket||!waitingForSound||!event.isTrusted)return;
     if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
     enterWithSound();
   }
@@ -47,13 +72,16 @@ export function createArrival({enabled,reduced,guide,station,onDone,onArrive=()=
   if(active){document.addEventListener('pointerup',activate,true);document.addEventListener('keydown',activate,true);}
   return {
     start(){
-      if(!startRequested){startRequested=true;Promise.resolve(prepareAudio()).then(allowed=>{
-        if(!active||started)return;
-        if(allowed)begin();else{waitingForSound=true;entry.hidden=false;}
-      }).catch(()=>begin());}
+      if(!startRequested){
+        startRequested=true;
+        if(active&&requireTicket)waitForSound();
+        else Promise.resolve(prepareAudio()).then(allowed=>{
+          if(!active||started)return;
+          if(allowed)begin();else waitForSound();
+        }).catch(()=>begin());
+      }
       return finished;
-    },finish,finished,
-    waitForSound(){if(active&&!arrived){started=false;elapsed=0;waitingForSound=true;entry.hidden=false;}},
+    },finish,finished,waitForSound,
     get active(){return active;},get walking(){return walking;},
     get cameraLift(){if(!active)return 0;const p=Math.max(0,Math.min(1,(elapsed-2.4)/2.3));return 1-p*p*(3-2*p);},
     update(dt){
