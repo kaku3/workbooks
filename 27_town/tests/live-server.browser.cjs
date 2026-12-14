@@ -44,11 +44,13 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       assert.equal(await page.$$eval('#catalog-groups a[data-workbook-id]',links=>links.length),workbookCount);
       const rooms=await page.$$eval('.catalog-stop',cards=>cards.map(card=>{
         const {backgroundImage,backgroundPosition}=getComputedStyle(card.querySelector('.room-art'),'::before');
-        return {label:card.querySelector('h3').textContent,backgroundImage,backgroundPosition};
+        return {id:card.dataset.room,label:card.querySelector('h3').textContent,backgroundImage,backgroundPosition};
       }));
-      assert.deepEqual(rooms.map(room=>room.label),['学びのアトリエ','喫茶 じっくり','町の研究所','市民会館','ゲームセンター','うんちく書房']);
-      assert.equal(new Set(rooms.map(room=>room.backgroundPosition)).size,6);
-      assert(rooms.every(room=>room.backgroundImage.includes('/assets/catalog-rooms.webp')));
+      assert.deepEqual(rooms.map(room=>room.label),['学びのアトリエ','喫茶 じっくり','町の研究所','市民会館','株式会社 コウカンゲン','うんちく書房']);
+      assert.equal(new Set(rooms.map(room=>room.backgroundImage+room.backgroundPosition)).size,6);
+      assert(rooms.every(room=>room.backgroundImage.includes(room.id==='office'?'/assets/office-room.webp':'/assets/catalog-rooms.webp')));
+      assert.deepEqual(await page.$$eval('#nav [data-destination]',buttons=>buttons.map(button=>button.dataset.destination).slice(-3)),['OFFICE','BOOKS','ARCADE']);
+      assert.deepEqual(await page.$$eval('#catalog-groups [data-room="office"] a[data-workbook-id]',links=>links.map(link=>link.dataset.workbookId)),['clearer-explanation-drill','report-drill','design-block-drill']);
       const ribbon=await page.$$eval('.ribbon-panel:not(.is-scenic)',cards=>cards.map(card=>({
         location:card.querySelector('.plate-head p, .plate-head h2').textContent,
         backgroundPosition:getComputedStyle(card.querySelector('.room-art'),'::before').backgroundPosition,
@@ -56,7 +58,9 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       assert.deepEqual(ribbon.map(card=>card.location),rooms.map(room=>room.label));
       assert.deepEqual(ribbon.map(card=>card.backgroundPosition),rooms.map(room=>room.backgroundPosition));
       await page.evaluate(async()=>{
-        const image=new Image();image.src='assets/catalog-rooms.webp';await image.decode();
+        await Promise.all(['catalog-rooms.webp','office-room.webp'].map(filename=>{
+          const image=new Image();image.src='assets/'+filename;return image.decode();
+        }));
       });
       const help=id=>`.product-card:has([data-workbook-id="${id}"]) .workbook-help-button`;
       const catalogHelp=id=>`#catalog-groups ${help(id)}`;
@@ -156,7 +160,9 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       });
       await thinkLabFrame.waitForFunction(previous=>document.querySelector('.bug-demo').dataset.fixed!==previous,{},demoState);
       await page.click('#workbook-help-close');
-      await page.click('#catalog-recent [data-recent-id="design-layer-drill"] .workbook-help-button');
+      const recentHelp='#catalog-recent [data-recent-id="design-layer-drill"] .workbook-help-button';
+      await page.$eval(recentHelp,button=>button.scrollIntoView({block:'center'}));
+      await page.click(recentHelp);
       await waitGuide('その文章');
       await page.click('#workbook-help-close');
       await page.$eval('#catalog-search',search=>{
@@ -218,5 +224,8 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
     }
     assert(dataResponses.every(res=>res.status===200&&res.type.startsWith('application/javascript')));
     assert.deepEqual(errors,[]);
+    await page.goto('about:blank');
+    await page.setRequestInterception(false);
+    await page.close();
   }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

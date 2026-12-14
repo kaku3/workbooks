@@ -27,8 +27,8 @@ html,body{overflow:hidden!important;width:100%;height:100%}main{display:none!imp
 .product>strong{text-align:center;width:100%}
 .booktile>span{min-width:0;overflow-wrap:anywhere}
 
-/* The station is an entrance; its empty slot keeps the street/ribbon parallax. */
-.ribbon-panel.is-station{visibility:hidden}
+/* Empty stops keep their place in the ribbon as the street scrolls. */
+.ribbon-panel.is-scenic{visibility:hidden}
 #fixedPlate{opacity:1;transition:opacity .4s ease}
 #fixedPlate.is-travelling{opacity:.16}
 #fixedPlate.is-at-station{opacity:0;visibility:hidden}
@@ -253,6 +253,8 @@ header,header p,.quick a,.quick button{transition:color .8s ease,background-colo
 :is([data-room="cafe"],[data-room="hall"],[data-room="books"]) { --room-x: 100%; }
 :is([data-room="lab"],[data-room="hall"]) { --room-y: 50%; }
 :is([data-room="arcade"],[data-room="books"]) { --room-y: 100%; }
+[data-room="office"] .room-art::before{background:url("assets/office-room.webp") right center/cover no-repeat}
+.shop-company{display:block;font-size:.48em;line-height:1.1;letter-spacing:.08em}
 .ribbon-panel.plate[data-room] {
   position: relative;
   isolation: isolate;
@@ -416,7 +418,7 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 
 /* Facility footprint map: main street across the top, station down the left. */
 #town-hud{display:block}
-#town-hud>#nav{--map-backdrop:rgb(20 36 58 / 45%);position:relative;inset:auto;isolation:isolate;display:grid;grid-template-columns:repeat(4,max-content);grid-template-rows:repeat(5,auto);gap:6px;width:max-content;margin-top:22px;align-items:start;filter:drop-shadow(0 2px 3px #08101d33)}
+#town-hud>#nav{--map-backdrop:rgb(20 36 58 / 45%);position:relative;inset:auto;isolation:isolate;display:grid;grid-template-columns:repeat(5,max-content);grid-template-rows:repeat(5,auto);gap:6px;width:max-content;margin-top:22px;align-items:start;filter:drop-shadow(0 2px 3px #08101d33)}
 #town-hud>#nav::before,#town-hud>#nav::after{content:'';position:relative;z-index:-1;align-self:stretch;min-width:0;min-height:0;margin:-8px;background:var(--map-backdrop);border-radius:6px;pointer-events:none}
 #town-hud>#nav::before{grid-area:1 / 1 / 2 / -1;border-bottom-left-radius:0}
 #town-hud>#nav::after{grid-area:2 / 1 / -1 / 2;margin-top:2px;border-top-left-radius:0;border-top-right-radius:0}
@@ -424,6 +426,7 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #town-hud>#nav button:hover{background:rgb(255 253 245 / 90%);outline:1px solid #f0c35b99;outline-offset:1px}
 #town-hud>#nav button:focus-visible{outline:3px solid #ffe18c;outline-offset:3px}
 .map-label-line{display:block;white-space:nowrap}
+#town-hud>#nav .shop-company{font-size:7px}
 #town-hud>#nav button:nth-child(1){grid-area:5 / 1;min-height:48px;border-left:5px solid #587b8980}
 #town-hud>#nav button.map-gacha{grid-area:5 / 2;align-self:end;justify-self:start;width:max-content;min-width:44px;min-height:28px;padding:4px 8px;font-size:9px;font-weight:500;line-height:1.3;white-space:nowrap}
 #town-hud>#nav button:nth-child(2){grid-area:4 / 1}
@@ -433,6 +436,7 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #town-hud>#nav button:nth-child(6){grid-area:1 / 2}
 #town-hud>#nav button:nth-child(7){grid-area:1 / 3}
 #town-hud>#nav button:nth-child(8){grid-area:1 / 4}
+#town-hud>#nav button:nth-child(9){grid-area:1 / 5}
 #town-hud>#nav button:nth-child(5){min-height:44px;border-color:#a7baa080;background:rgb(220 232 210 / 78%)}
 #town-hud>#nav button:nth-child(6){min-height:54px}
 #town-hud>#nav button.active{background:rgb(221 199 143 / 82%);color:#23334d;border-color:#e7dab780;border-bottom-color:#9a834c80}
@@ -442,7 +446,7 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .gacha-balance{font-size:22px;font-weight:700}.gacha-line{line-height:1.8}.gacha-tabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid #c3c6b9;padding-bottom:12px}
 .gacha-tabs [aria-pressed="true"]{background:#23334d}.gacha-content>button{margin:8px 10px 0 0;min-height:44px}.gacha-content button:disabled{opacity:.45;cursor:default}
 .gacha-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.gacha-card{padding:12px;border:1px solid #c3c6b9;border-radius:6px}.gacha-card h3{font-size:17px}.gacha-card p{font-size:13px}.gacha-content li{margin:16px 0}.gacha-workbook{display:block;padding:10px 0;text-underline-offset:3px}.gacha-error{color:#9c3428}
-@media(max-width:650px){#map-open{display:inline-block}#town-hud>#nav{display:none;max-width:calc(100vw - 24px);max-height:calc(100svh - 150px);padding:12px;background:var(--map-backdrop);border:1px solid #f4e8ca40;border-radius:6px;box-shadow:0 2px 8px #08101d33;overflow:auto;filter:none}#town-hud>#nav::before,#town-hud>#nav::after{display:none}#town-hud>#nav.map-open{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));width:100%}#town-hud>#nav button{width:100%;min-height:48px}#gacha{padding:16px}.gacha-head h2{font-size:16px}}
+@media(max-width:650px){#map-open{display:inline-block}#town-hud>#nav{display:none;max-width:calc(100vw - 24px);max-height:calc(100svh - 150px);padding:12px;background:var(--map-backdrop);border:1px solid #f4e8ca40;border-radius:6px;box-shadow:0 2px 8px #08101d33;overflow:auto;filter:none}#town-hud>#nav::before,#town-hud>#nav::after{display:none}#town-hud>#nav.map-open{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));width:100%}#town-hud>#nav button{width:100%;min-width:44px;min-height:48px}#town-hud>#nav .map-label-line{white-space:normal;overflow-wrap:anywhere}#gacha{padding:16px}.gacha-head h2{font-size:16px}}
 
 /* Paper labels and a faded plastic cabinet, like the machine outside an old shop. */
 #gacha{width:min(930px,96vw);max-height:94svh;padding:0;border:4px solid #8f8066;border-radius:5px;background:#ece2c9;color:#494638;box-shadow:0 16px 80px #18181188}

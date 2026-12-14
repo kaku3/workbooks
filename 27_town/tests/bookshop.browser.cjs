@@ -24,7 +24,7 @@ const {createServer}=require('../tools/serve.cjs');
    assert.equal(await page.$$eval('#catalogItems .booktile',nodes=>nodes.length),0);
    const exterior=await page.$eval('[data-shop="BOOKS"]',node=>({height:node.clientHeight,scroll:node.scrollHeight,width:node.clientWidth,scrollWidth:node.scrollWidth}));
    assert(exterior.scroll<=exterior.height+1);assert(exterior.scrollWidth<=exterior.width+1);
-   const heights=await page.evaluate(()=>[document.querySelector('[data-shop="BOOKS"] .bookshop-entry'),document.querySelector('[data-shop="ARCADE"] .real-thumb')].map(node=>node.getBoundingClientRect().height));
+   const heights=await page.evaluate(()=>[document.querySelector('[data-shop="BOOKS"] .bookshop-entry'),document.querySelector('[data-shop="OFFICE"] .real-thumb')].map(node=>node.getBoundingClientRect().height));
    assert(Math.abs(heights[0]-heights[1])<2,'entrance button height matches the other thumbnails');
    await page.screenshot({path:path.join(os.tmpdir(),`town-bookshop-entrance-${width}.png`)});
    await page.click('[data-shop="BOOKS"] .bookshop-entry');await page.waitForFunction(()=>document.querySelector('#bookshop').open);

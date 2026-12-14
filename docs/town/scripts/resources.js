@@ -27,21 +27,25 @@ export function createResources(T, scene) {
     return mesh(boxes.get(key), color, x, y, z, parent);
   }
 
-  function sign(text, x, y, z, w, h, parent) {
+  function sign(text, x, y, z, w, h, parent, {caption='', background='#f4e7c8', border='#75694e', color='#504b3b'}={}) {
     const canvas = document.createElement('canvas');
     canvas.width = 768;
     canvas.height = 192;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#f4e7c8';
+    ctx.fillStyle = background;
     ctx.fillRect(0, 0, 768, 192);
-    ctx.strokeStyle = '#75694e';
+    ctx.strokeStyle = border;
     ctx.lineWidth = 12;
     ctx.strokeRect(8, 8, 752, 176);
-    ctx.fillStyle = '#504b3b';
-    ctx.font = 'bold 76px sans-serif';
+    ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 384, 96, 710);
+    if(caption){
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText(caption,384,46,710);
+    }
+    ctx.font = caption?'bold 96px sans-serif':'bold 76px sans-serif';
+    ctx.fillText(text,384,caption?112:96,710);
     const texture = new T.CanvasTexture(canvas);
     texture.colorSpace = T.SRGBColorSpace;
     const object = new T.Mesh(new T.PlaneGeometry(w, h),

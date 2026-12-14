@@ -86,7 +86,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
         const {x}=guide.project();
         if(x<idleView.left-.1||x>idleView.right+.1)return;
         const shop=shops[idleGuide.target];
-        const lines={STATION:'あのガチャ、前からありましたっけ。いつの間に置いたんでしょうね',CAFE:'ここ、メニューにドリルが載ってるんですよ。コーヒーはどこで頼むんでしょうね',PARK:'公園だより、たまに貼り替わるんですよ。わたしも通りがかりに見てます',WORKSHOP:'一問だけでも、頭の体操になりますね。わたしも寄ってみようかな',LAB:'コードのバグから考え方を学べるそうです。虫眼鏡は要りますかね',HALL:'仕事の土台って、建物の土台みたいに大事なんですね',ARCADE:'ここでは仕事もゲームになるんですね。ちょっと気になります',BOOKS:'本をパラパラ。気づくと時間が過ぎているんですよね'};
+        const lines={STATION:'あのガチャ、前からありましたっけ。いつの間に置いたんでしょうね',CAFE:'ここ、メニューにドリルが載ってるんですよ。コーヒーはどこで頼むんでしょうね',PARK:'公園だより、たまに貼り替わるんですよ。わたしも通りがかりに見てます',WORKSHOP:'一問だけでも、頭の体操になりますね。わたしも寄ってみようかな',LAB:'コードのバグから考え方を学べるそうです。虫眼鏡は要りますかね',HALL:'仕事の土台って、建物の土台みたいに大事なんですね',OFFICE:'コウカンゲンでは、いろいろな仕事を体験できるそうですよ',ARCADE:'書房のとなりに、ゲームセンターがあるんですよ',BOOKS:'本をパラパラ。気づくと時間が過ぎているんですよね'};
         let text=lines[shop.en];
         if(shop.en==='STATION'&&gacha?.read()?.owned.construction)text='駅の脇で工事が始まりましたね。何ができるんでしょう';
         if(gacha?.read()?.owned['yellow-bus']&&Math.random()<.3)text='あれ、黄色いバスなんて走ってましたっけ';

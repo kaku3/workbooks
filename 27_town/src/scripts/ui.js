@@ -34,7 +34,7 @@ function makeProduct(i,j) {
     image.loading = 'lazy';
     image.alt = item.imageAlt || '';
     image.src = contentURL(item.image);
-    image.onerror = function () { this.outerHTML = thumb(shops[i].model,j); };
+    image.onerror = function () { this.outerHTML = thumb(shops[i].kind==='pickups'?4:shops[i].model,j); };
     product.append(image);
     product.href = contentURL(item.href);
     product.dataset.workbookId = workbookId(item.href);
@@ -74,6 +74,13 @@ function addRoomArtwork(card,shop){
   const artwork=document.createElement('div');artwork.className='room-art';artwork.setAttribute('aria-hidden','true');
   card.prepend(artwork);
 }
+function setShopTitle(heading,shop){
+  if(shop.company){
+    const company=document.createElement('small');company.className='shop-company';company.textContent=shop.company;
+    heading.append(company,' ');
+  }
+  heading.append(shop.name);
+}
 const nav=document.querySelector('#nav'),mapToggle=document.querySelector('#map-open');
 mapToggle.onclick=()=>{const open=mapToggle.getAttribute('aria-expanded')!=='true';mapToggle.setAttribute('aria-expanded',String(open));nav.classList.toggle('map-open',open);};
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&nav.classList.contains('map-open')){nav.classList.remove('map-open');mapToggle.setAttribute('aria-expanded','false');mapToggle.focus();}});
@@ -81,11 +88,11 @@ const mapLabels={STATION:['駅'],WORKSHOP:['学びの','アトリエ'],CAFE:['�
 shops.forEach((shop,index)=>{
   const button=document.createElement('button');button.type='button';
   const lines=mapLabels[shop.en]||[shop.name];
-  for(const text of lines){const line=document.createElement('span');line.className='map-label-line';line.textContent=text;line.setAttribute('aria-hidden','true');button.append(line);}
-  button.title=shop.name;
+  for(const text of [...(shop.company?[shop.company]:[]),...lines]){const line=document.createElement('span');line.className=text===shop.company?'map-label-line shop-company':'map-label-line';line.textContent=text;line.setAttribute('aria-hidden','true');button.append(line);}
+  button.title=(shop.company||'')+shop.name;
   button.style.setProperty('--label-length',Math.max(...lines.map(line=>line.length)));
-  button.style.setProperty('--block-width',([9.5,8,6.8,8.2,10.6,9.6,7.8,7][index]*7)+'px');
-  button.dataset.destination=shop.en;button.setAttribute('aria-label',shop.name);
+  button.style.setProperty('--block-width',(shop.width*7)+'px');
+  button.dataset.destination=shop.en;button.setAttribute('aria-label',button.title);
   button.onclick=()=>{goTo(index);mapToggle.setAttribute('aria-expanded','false');nav.classList.remove('map-open');};nav.append(button);
 });
 const mapGacha=document.createElement('button');mapGacha.type='button';mapGacha.id='map-gacha';mapGacha.className='map-gacha';mapGacha.textContent='ガチャ';
@@ -95,13 +102,13 @@ const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';docume
   const panel=document.createElement('div');panel.dataset.shop=s.en;
   panel.className='plate ribbon-panel'+(s.items.length===3?' has-three-items':s.items.length===2?' has-two-items':'');
   panel.innerHTML=`<div class="plate-head"><h2></h2></div><div class="products"></div>`;
-  panel.querySelector('h2').textContent=s.name;
+  setShopTitle(panel.querySelector('h2'),s);
   const products=panel.querySelector('.products');
   if(s.kind==='books'){panel.classList.add('is-bookshop-entry');products.append(makeBookshopEntry(i));}
   else s.items.forEach((_,j)=>products.append(makeProduct(i,j)));
   ribbon.append(panel);
   if(s.items.length)addRoomArtwork(panel,s);
-  else{panel.classList.add(s.kind==='park'?'is-park':'is-station','is-scenic');panel.inert=true;}
+  else{panel.classList.add('is-scenic','is-'+s.kind);panel.inert=true;}
   return panel;
 });let ribbonCenters=[],ribbonViewportWidth=0,lastRibbon=-1;
 function measureRibbon(){
@@ -124,7 +131,7 @@ shops.forEach((shop,index)=>{
   if(!shop.items.length)return;
   const stop=document.createElement('div');stop.className='catalog-stop';stop.setAttribute('role','group');
   const heading=document.createElement('h3');heading.id=`catalog-stop-${index}`;stop.setAttribute('aria-labelledby',heading.id);
-  heading.textContent=shop.name;
+  setShopTitle(heading,shop);
   const grid=document.createElement('div');grid.className='products';
   if(shop.kind==='books')grid.append(makeBookshopEntry(index));
   else shop.items.forEach((_,item)=>grid.append(makeProduct(index,item)));

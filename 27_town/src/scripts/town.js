@@ -21,8 +21,8 @@ function bookshopRoofGeometry(width){
   geometry.translate(-(width+.9)/2,0,0);
   return geometry;
 }
-let targets=[],groups=[];shops.forEach((s,shopIndex)=>{if(s.kind==='park'){const park=createPark(T,resources,{x:s.x,width:10.6,id:'town-square'});scene.add(park.group);groups.push(park.group);parks.push(park);clocks.push(park.clock);return;}const i=s.model;let x=s.x,g=new T.Group();g.position.x=x;scene.add(g);groups.push(g);let w=[9.5,6.8,8.2,9.6,7.8,7,8][i],h=[6.5,3.7,5.2,5.5,4.5,4.3,4.6][i];let shell=new T.Group();g.add(shell);
-const ink=0x23334d, trim=0xf3eee2, glass=resources.windowMaterial, accent=[0xe3b45c,0xe38e75,0x77b6b2,0xc7b8e2,0xf0a951,0x9dbb86,0xe3b45c][i];
+let targets=[],groups=[];shops.forEach((s,shopIndex)=>{if(s.kind==='park'){const park=createPark(T,resources,{x:s.x,width:s.width,id:'town-square'});scene.add(park.group);groups.push(park.group);parks.push(park);clocks.push(park.clock);return;}const i=s.model,w=s.width;let x=s.x,g=new T.Group();g.position.x=x;scene.add(g);groups.push(g);let shell=new T.Group();g.add(shell);
+const ink=0x23334d, trim=0xf3eee2, glass=resources.windowMaterial, accent=[0xe3b45c,0xe38e75,0x77b6b2,0xc7b8e2,0xf0a951,0x9dbb86,0xe3b45c,null,0x759cae][i];
 if(i===3)shell.position.z=-hallSetback;
 const B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,shell);
 const cyl=(r,h,x,y,z,c)=>mesh(new T.CylinderGeometry(r,r,h,24),c,x,y,z,shell);
@@ -44,7 +44,9 @@ if(i===0){
 if(i===1){B(w,3.3,5,0,1.8,-.5,ink);B(w+.4,.22,5.4,0,3.5,-.5,accent);window(-1.5,1.8,3,2);B(1.4,2.5,.12,2,1.4,2.08,glass);for(let k=0;k<10;k++){let m=B(.7,.12,1.45,-3.15+k*.7,2.85,2.65,k%2?trim:accent);m.rotation.x=.22}for(let x of [-2]){cyl(.65,.12,x,.95,4,trim);cyl(.09,.85,x,.48,4,ink);let u=mesh(new T.ConeGeometry(1.15,.45,24),accent,x,2.45,4,shell);cyl(.045,1.5,x,1.7,4,ink);for(let a of [-.9,.9]){B(.45,.1,.45,x+a,.48,4,trim);B(.1,.5,.1,x+a,.25,4,ink);B(.45,.55,.09,x+a,.75,4.2,ink)}}}
 if(i===2){B(w,3.9,5,0,2.05,-.5,ink);B(w+.3,.2,5.3,0,4.1,-.5,accent);for(let x of [-2.8,2.8])window(x,2.3,2.1,2.4);let dome=mesh(new T.SphereGeometry(1.55,24,12,0,Math.PI*2,0,Math.PI/2),accent,1.7,4.2,-.6,shell);let dish=mesh(new T.CylinderGeometry(1.1,.35,.35,24),trim,-2,4.9,-.7,shell);dish.rotation.z=.65;B(.15,1.1,.15,-2,4.5,-.7,ink)}
 if(i===3){B(w,4.8,5,0,2.5,-.5,ink);B(w+.5,.35,5.6,0,5,-.5,trim);B(7,3.8,.15,0,2.1,2.06,glass);for(let x of [-3.6,-1.2,1.2,3.6])B(.4,3.7,.45,x,2,2.85,trim);B(w+.6,.35,2,0,4,2.7,accent);for(let k=0;k<4;k++)B(w+.6,.13,1.6-k*.3,0,.15+k*.13,3.5-k*.15,trim)}
-if(i===4){B(w,4.1,5,0,2.2,-.5,ink);B(w+.3,.25,5.3,0,4.35,-.5,accent);B(w-.5,2.7,.13,0,1.65,2.08,glass);for(let x of [-2.6,2.6]){B(1.25,2.2,.7,x,1.35,2.3,accent);B(.95,.85,.1,x,1.9,2.7,ink);B(.72,.52,.12,x,1.9,2.76,0x90d6c8);B(1.2,.14,.5,x,1.25,2.75,trim);B(.12,.2,.12,x-.25,1.4,2.9,ink)}for(let x of [-3.7,3.7])B(.15,3.6,.2,x,2.1,2.8,trim)}
+if(i===4){B(w,4.1,5,0,2.2,-.5,ink);B(w+.3,.25,5.3,0,4.35,-.5,accent);B(w-.5,2.7,.13,0,1.65,2.08,glass);for(let x of [-2.6,2.6]){B(1.25,2.2,.7,x,1.35,2.3,accent);B(.95,.85,.1,x,1.9,2.7,ink);B(.72,.52,.12,x,1.9,2.76,0x90d6c8);B(1.2,.14,.5,x,1.25,2.75,trim);B(.12,.2,.12,x-.25,1.4,2.9,ink)}for(let x of [-3.7,3.7])B(.15,3.6,.2,x,2.1,2.8,trim);
+  sign(s.name,0,3.72,2.13,5.6,.93,shell,{background:'#ebe1f0',border:'#756589',color:'#453854'});
+}
 if(i===5){B(w,4,5,0,2.15,-.5,ink);const roof=mesh(bookshopRoofGeometry(w),accent,0,4.2,-.5,shell);roof.name='bookshop-roof';B(w+.9,.16,6,0,4.18,-.5,trim);for(let x of [-2,2]){window(x,2,2.7,2.8);for(let k=0;k<3;k++){B(2.5,.08,.14,x,.9+k*.8,2.3,trim);for(let j=0;j<8;j++)B(.23,.55,.15,x-1.05+j*.3,1.2+k*.8,2.36,[accent,trim,0xe38e75,0x83a9b5][j%4])}}B(1.2,2.6,.15,0,1.5,2.2,glass)}
 if(i===6){
   B(w,3.8,5,0,2.05,-.5,ink);
@@ -61,6 +63,24 @@ if(i===6){
     mesh(new T.CylinderGeometry(.12,.12,1.5,6),color,x,.92,2.85,shell);
     mesh(new T.ConeGeometry(.12,.32,6),trim,x,1.83,2.85,shell);
   }
+}
+if(i===8){
+  const concrete=0xc6cfd0, steel=0x647d8b;
+  B(w,7.3,5,0,3.81,-.5,concrete);
+  B(w+.22,.21,5.22,0,7.55,-.5,steel);
+  B(2.65,.52,1.65,-1.9,7.86,-1.04,concrete);
+  for(const y of [4.75,6.53]){
+    B(w-.66,1.35,.15,0,y,2.06,steel);
+    for(const x of [-2.88,-.96,.96,2.88])window(x,y,1.67,1.1,2.16);
+  }
+  for(const x of [-2.65,2.65])window(x,1.63,2.36,2.22);
+  for(const side of [-1,1]){
+    for(const y of [4.75,6.53]){
+      for(const z of [-1.75,.45])B(.15,1.19,1.77,side*(w/2+.04),y,z,glass);
+    }
+  }
+  B(5.7,1.17,.14,0,3.64,2.12,steel);
+  sign(s.name,0,3.64,2.205,5.54,1.11,shell,{caption:s.company,background:'#edf1eb',border:'#7295a4',color:'#243d50'});
 }
 // A recessed glass door, contrasting jambs and a threshold read as an entrance.
 const doorX=i===1?2:0, doorWidth=i===0||i===3?2.15:i===5?1.3:1.6;
@@ -125,8 +145,8 @@ targets.length=0;
 for(const [index,group] of groups.entries()){
   if(shops[index].kind==='park'){targets.push(...parks.find(park=>park.group===group).targets);continue;}
   const model=shops[index].model;
-  const height=[7.2,4,5.8,5.5,4.6,6.1,4.6][model];
-  const width=[9.5,6.8,8.2,9.6,7.8,7,8][model];
+  const height=[7.2,4,5.8,5.5,4.6,6.1,4.6,null,8.12][model];
+  const width=shops[index].width;
   const hit=new T.Mesh(new T.BoxGeometry(width+.6,height,6),new T.MeshBasicMaterial({visible:false}));
   hit.position.set(0,height/2,-.2-(model===3?hallSetback:0));hit.userData.shop=index;
   group.add(hit);targets.push(hit);
