@@ -78,14 +78,18 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
 
   // Milliseconds; also adjustable by the development diagnostics.
   const idleGuide={delay:30000,target:null,lastChoice:null,spokenAt:null};
+  const idleView={left:-.28,right:.44};
+  let idleCameraOffset=0;
   let lastActivity=performance.now();
   function cancelIdle(){if(idleGuide.target!==null){guide.setIdleDestination(null);speech.hide();idleGuide.target=null;idleGuide.spokenAt=null;}lastActivity=performance.now();dirty=true;}
   for(const event of ['pointerdown','pointermove','wheel','keydown','click'])addEventListener(event,cancelIdle,{passive:true});
   document.addEventListener('visibilitychange',cancelIdle);
   function updateIdle(now,moving){
-    if(document.hidden||moving||entry||gachaCamera||document.querySelector('dialog[open]')||document.querySelector('#nav.map-open')){cancelIdle();return;}
+    if(document.hidden||moving||entry||gachaCamera||arrival.active||document.querySelector('dialog[open]')||document.querySelector('#nav.map-open')){cancelIdle();return;}
     if(idleGuide.target!==null){
       if(guide.idleArrived()&&idleGuide.spokenAt===null){
+        const {x}=guide.project();
+        if(x<idleView.left-.1||x>idleView.right+.1)return;
         const shop=shops[idleGuide.target];
         const lines={STATION:'あのガチャ、前からありましたっけ。いつの間に置いたんでしょうね',CAFE:'ここ、メニューにドリルが載ってるんですよ。コーヒーはどこで頼むんでしょうね',PARK:'公園だより、たまに貼り替わるんですよ。わたしも通りがかりに見てます',WORKSHOP:'一問だけでも、頭の体操になりますね。わたしも寄ってみようかな',LAB:'コードのバグから考え方を学べるそうです。虫眼鏡は要りますかね',HALL:'仕事の土台って、建物の土台みたいに大事なんですね',ARCADE:'ここでは仕事もゲームになるんですね。ちょっと気になります',BOOKS:'本をパラパラ。気づくと時間が過ぎているんですよね'};
         let text=lines[shop.en];
@@ -215,7 +219,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     updateIdle(now,moving);
     if(gachaCamera?.phase==='hold'&&document.querySelector('#gacha[open]'))return;
     if(entry&&reduced.matches){const open=entry.open;resetEntry();open?.();}
-    if (reduced.matches && !dirty && !moving && idleGuide.target===null&&!gachaCamera&&!arrival.active) return;
+    if (reduced.matches && !dirty && !moving && idleGuide.target===null&&!idleCameraOffset&&!gachaCamera&&!arrival.active) return;
     const fps = lowPower ? 15 : moving || entry || gachaCamera ? 60 : 30;
     if (!dirty && now - lastRender < 1000 / fps - 1) return;
     const renderDt = Math.min(.15, (now - lastRender) / 1000 || .016);
@@ -280,6 +284,19 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     }
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    if(moving||entry||gachaCamera||arrival.active)idleCameraOffset=0;
+    else if(idleGuide.target!==null||idleCameraOffset){
+      let targetOffset=0;
+      if(idleGuide.target!==null){
+        const {x}=guide.project();
+        const safeX=Math.max(idleView.left,Math.min(idleView.right,x));
+        targetOffset=(x-safeX)*half*aspect;
+      }
+      idleCameraOffset+=(targetOffset-idleCameraOffset)*(reduced.matches?1:1-Math.exp(-renderDt*8));
+      if(Math.abs(targetOffset-idleCameraOffset)<.01)idleCameraOffset=targetOffset;
+      camera.translateX(idleCameraOffset);
+      camera.updateMatrixWorld();
+    }
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const atmosphere = lighting.update(renderDt,reduced.matches);
     guide.setLighting(atmosphere.night);

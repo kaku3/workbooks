@@ -1,7 +1,6 @@
 {
   "version": 1,
   "lines": [
-    {"id":"first-welcome","text":"はじめまして。ここはWORKBOOKS TOWNです。","weight":5,"when":{"visit":["first"]}},
     {"id":"first-stroll","text":"特に用事がなくても大丈夫ですよ。ぶらぶらしていってください。","weight":5,"when":{"visit":["first"]}},
     {"id":"return-welcome","text":"おかえりなさい。今日はどちらへ？","weight":3,"when":{"visit":["returning"]}},
     {"id":"return-again","text":"またお会いしましたね。今日ものんびりしていってください。","weight":3,"when":{"visit":["returning"]}},

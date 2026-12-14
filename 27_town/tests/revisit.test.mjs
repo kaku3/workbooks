@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {beginVisit,DAILY_KEY,DEPARTURE_KEY,VIEW_KEY,saveDeparture,takeDeparture,readView,saveView} from '../src/scripts/visit-state.js';
+import {beginVisit,acknowledgeWelcome,DAILY_KEY,DEPARTURE_KEY,VIEW_KEY,saveDeparture,takeDeparture,readView,saveView} from '../src/scripts/visit-state.js';
 import {recentOpens,rememberOpen,recentWorkbooks,compactDate,RECENT_KEY} from '../src/scripts/progress-history.js';
 import {readLowPower,QUALITY_KEY} from '../src/scripts/settings.js';
 import {contentBaseFor} from '../src/scripts/content-base.js';
@@ -16,7 +16,9 @@ test('shared content paths work with direct Live Server sources and hosted town 
 });
 test('first arrival stays in the street; every ordinary revisit opens gacha, while workbook returns restore',()=>{
   const storage=store();
-  assert.deepEqual(beginVisit(storage,date(6)),{first:true,autoGacha:false,today:'2026-12-06'});
+  assert.deepEqual(beginVisit(storage,date(6)),{first:true,welcomePending:true,autoGacha:false,today:'2026-12-06'});
+  assert.deepEqual(beginVisit(storage,date(6,23)),{first:false,welcomePending:true,autoGacha:false,today:'2026-12-06'});
+  acknowledgeWelcome(storage);
   assert.equal(beginVisit(storage,date(6,23)).autoGacha,true);
   assert.equal(beginVisit(storage,date(7,0)).autoGacha,true);
   assert.equal(beginVisit(storage,date(7)).autoGacha,true);

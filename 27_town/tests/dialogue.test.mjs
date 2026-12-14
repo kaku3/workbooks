@@ -17,7 +17,7 @@ test('opening greets each visit type; weighted choices avoid the previous line',
   for(const visit of ['first','returning','same-day','long-away']){
     const first=chooseLine(lines,{...context,visit},null,()=>0,true);
     assert(first.when.visit.includes(visit));
-    const next=chooseLine(lines,{...context,visit},first.id,()=>0,true);assert.notEqual(next.id,first.id);
+    const next=chooseLine(lines,{...context,visit},first.id,()=>0);assert.notEqual(next.id,first.id);
   }
   const candidates=validateDialogue({version:1,lines:[{id:'a',text:'A',weight:1},{id:'b',text:'B',weight:3}]});
   assert.equal(chooseLine(candidates,context,null,()=>.2).id,'a');assert.equal(chooseLine(candidates,context,null,()=>.3).id,'b');

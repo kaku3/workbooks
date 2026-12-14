@@ -8,7 +8,7 @@ import {createCalendarPortal} from './calendar-ui.js';
 import {workbookId} from './progress-adapters.js';
 import {returningShop,returningWorkbook} from './return-source.js';
 import {rememberOpen} from './progress-history.js';
-import {browserStorage,beginVisit,readView,saveView,saveDeparture,takeDeparture,VIEW_KEY} from './visit-state.js';
+import {browserStorage,beginVisit,acknowledgeWelcome,readView,saveView,saveDeparture,takeDeparture,VIEW_KEY} from './visit-state.js';
 import {createSettings} from './settings.js';
 import './pwa.js';
 
@@ -98,5 +98,15 @@ try {
   document.body.classList.remove('town-loading');
   if(!engine)audioManager.setMusicReady(true);
   const completion=engine?.beginArrival()??Promise.resolve('unavailable');
-  completion.then(reason=>{if(visit.autoGacha&&['complete','reduced','unavailable'].includes(reason)&&!document.querySelector('dialog[open]'))gacha.open();});
+  completion.then(reason=>{
+    if(engine&&visit.welcomePending&&!returning){
+      const welcome=document.querySelector('#guide-welcome');
+      welcome.addEventListener('cancel',event=>event.preventDefault());
+      welcome.querySelector('button').onclick=()=>{
+        acknowledgeWelcome(local);
+        welcome.close();
+      };
+      welcome.showModal();
+    }else if(visit.autoGacha&&['complete','reduced','unavailable'].includes(reason)&&!document.querySelector('dialog[open]'))gacha.open();
+  });
 }

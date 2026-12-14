@@ -33,7 +33,7 @@ export function createGuideSpeech(time,calendar,onChange){
     if(!line)return false;
     let soundHint=false;try{soundHint=opening&&!storage?.getItem('workbooks-town:sound-hint-v1');if(soundHint)storage?.setItem('workbooks-town:sound-hint-v1','true');}catch{}
     if(soundHint)line={...line,text:line.text+' この街、音もあるんですよ。よかったら設定からどうぞ。'};
-    hint.hidden=!(opening&&visit==='first');opening=false;current=line;previous=line.id;text.textContent=line.text;bubble.hidden=false;button.setAttribute('aria-expanded','true');
+    hint.hidden=!(opening&&visit==='first');opening=false;current=line;previous=line.id;text.textContent=line.text;bubble.classList.remove('is-idle');bubble.hidden=false;button.setAttribute('aria-expanded','true');
     clearTimeout(timer);timer=setTimeout(hide,6500);onChange();return true;
   }
   button.onclick=()=>{interacted=true;say();};
@@ -48,7 +48,7 @@ export function createGuideSpeech(time,calendar,onChange){
     .finally(()=>{loaded=true;if(!disposed&&!interacted&&!moving)say();});
   return {
     hide,
-    sayLine(value){if(document.hidden||document.querySelector('dialog[open]'))return;current=null;text.textContent=value;hint.hidden=true;bubble.hidden=false;button.setAttribute('aria-expanded','true');clearTimeout(timer);timer=setTimeout(hide,6500);onChange();},
+    sayLine(value){if(document.hidden||document.querySelector('dialog[open]'))return;current=null;text.textContent=value;hint.hidden=true;bubble.classList.add('is-idle');bubble.hidden=false;button.setAttribute('aria-expanded','true');clearTimeout(timer);timer=setTimeout(hide,6500);onChange();},
     talk(){interacted=true;return say();},
     update({travelling,events,point,width,height}){
       eventIds=events;revalidate();

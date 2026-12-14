@@ -17,9 +17,15 @@ export function beginVisit(storage,date=new Date(),returning=false) {
     if(Number.isFinite(+last)&&last<=date)previous=dayKey(last);
   }
   if(!previous)try { if(storage?.getItem('workbooks-town:instructions-seen'))previous=today; } catch {}
-  const autoGacha=!!previous&&!returning;
-  saveView(storage,DAILY_KEY,{version:1,day:today});
-  return {first:!previous,autoGacha,today};
+  const welcomePending=!previous||saved?.welcomePending===true;
+  const autoGacha=!welcomePending&&!returning;
+  saveView(storage,DAILY_KEY,{version:1,day:today,welcomePending});
+  return {first:!previous,welcomePending,autoGacha,today};
+}
+
+export function acknowledgeWelcome(storage) {
+  const saved=read(storage,DAILY_KEY);
+  if(saved?.welcomePending===true)saveView(storage,DAILY_KEY,{...saved,welcomePending:false});
 }
 
 export function cleanView(value,knownIds,shopCount) {

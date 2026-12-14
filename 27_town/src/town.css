@@ -587,6 +587,12 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .sound-hint{font-size:12px;line-height:1.7;color:#586577;margin:10px 0 0}
 .sound-settings .sound-test{margin-top:16px;text-align:center}
 #town-arrival{position:fixed;inset:0;z-index:45;pointer-events:none;background:linear-gradient(transparent 20%,#14263b22 50%,transparent 80%)}
+#guide-welcome{inset:auto 0 57%;margin:0 auto;width:max-content;max-width:calc(100% - 32px);border-radius:10px;padding:16px 20px;text-align:center;font-size:15px;line-height:1.6}
+#guide-welcome p{margin:0 0 12px}
+#guide-welcome button{min-width:80px;min-height:44px}
+#guide-welcome::backdrop{background:#17253630}
+@media(max-height:420px){#guide-welcome{inset:0;margin:auto}}
+#guide-speech.is-idle{z-index:7}
 .arrival-title{position:absolute;top:44%;left:50%;width:min(92vw,850px);transform:translate(-50%,-44%) translateY(10px);opacity:0;text-align:center;color:#fffdf4;text-shadow:0 2px 18px #172536,0 1px 5px #172536aa;transition:opacity .7s,transform 1s}
 .arrival-title.is-visible{opacity:1;transform:translate(-50%,-44%)}
 .arrival-title h1{font-size:clamp(24px,5.8vw,64px);letter-spacing:.13em;font-weight:500;margin:0 0 20px;line-height:1.3}
