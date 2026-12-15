@@ -20,13 +20,14 @@ const server=http.createServer((req,res)=>{
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  try{
- for(const allowed of process.argv.includes('--allowed-only')?[true]:[false,true]){
+ const cases=[{allowed:false,revisit:false},{allowed:false,revisit:true},{allowed:true,revisit:true}];
+ for(const {allowed,revisit} of cases.filter(test=>!process.argv.includes('--allowed-only')||test.allowed)){
   const browser=await puppeteer.launch({executablePath:process.env.TOWN_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,pipe:true,ignoreDefaultArgs:['--autoplay-policy=no-user-gesture-required'],args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-features=PreloadMediaEngagementData,MediaEngagementBypassAutoplayPolicies',`--autoplay-policy=${allowed?'no-user-gesture-required':'document-user-activation-required'}`]});
   try{
    const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(String(error)));
    await page.bringToFront();
    await page.evaluateOnNewDocument(()=>localStorage.setItem('workbooks-town:sound-v1',JSON.stringify({enabled:true,bgm:.3,se:.4,ambient:.5})));
-   if(allowed)await page.evaluateOnNewDocument(()=>localStorage.setItem('workbooks-town:visit-day-v1',JSON.stringify({version:1,day:'2026-12-12'})));
+   if(revisit)await page.evaluateOnNewDocument(()=>localStorage.setItem('workbooks-town:visit-day-v1',JSON.stringify({version:1,day:'2026-12-12'})));
    await page.evaluateOnNewDocument(()=>{
     const watcher=new MutationObserver(records=>{
      if(!records.some(record=>record.target===document.body&&record.oldValue?.split(/\s+/).includes('town-loading'))||document.body.classList.contains('town-loading'))return;
@@ -37,7 +38,7 @@ const server=http.createServer((req,res)=>{
     watcher.observe(document,{subtree:true,attributes:true,attributeFilter:['class'],attributeOldValue:true});
    });
    if(!allowed)await page.evaluateOnNewDocument(()=>{let gesture=false;document.addEventListener('pointerdown',event=>{if(event.isTrusted)gesture=true;},true);const Native=window.AudioContext;window.AudioContext=class extends Native{constructor(...args){super(...args);super.suspend();}resume(){return gesture?super.resume():new Promise(()=>{});}};});
-   await page.setViewport(allowed?{width:1280,height:900}:{width:320,height:700});
+   await page.setViewport(allowed?{width:1280,height:900}:{width:320,height:700,isMobile:revisit,hasTouch:revisit});
    await page.goto(`http://127.0.0.1:${server.address().port}/27_town/src/index.html?debug=1&at=2026-12-13T12:00`,{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>{const arrival=window.workbooksTownDebug?.state().arrival;return arrival&&(arrival.started||arrival.waitingForSound);});
    const initial=await page.evaluate(()=>window.workbooksTownDebug.state().arrival);
@@ -84,12 +85,20 @@ const server=http.createServer((req,res)=>{
     assert(ticket.stampRightGap<=5);
     assert(ticket.slim&&ticket.floating);
     assert.equal(ticket.backdrop,'rgb(0, 0, 0)');
-    await page.mouse.click(10,10);
-    assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().arrival.started),false,'only the first ticket activates the scene');
+    if(!revisit){
+     await page.mouse.click(10,10);
+     assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().arrival.started),false,'only the first ticket activates the scene');
+    }
     await page.$eval('#town-arrival',overlay=>overlay.addEventListener('transitionrun',event=>{
      if(event.target===overlay&&event.propertyName==='background-color')window.townFadeStarted=true;
     }));
-    await page.click('#arrival-enter');
+    if(revisit){
+     await page.$eval('#arrival-enter',button=>button.addEventListener('pointerup',()=>{
+      window.ticketStartedOnRelease=window.workbooksTownDebug.state().arrival.started;
+     },{once:true}));
+     await page.tap('#arrival-enter');
+     assert.equal(await page.evaluate(()=>window.ticketStartedOnRelease),false,'the ticket stays mounted through touch release on a revisit');
+    }else await page.click('#arrival-enter');
     await page.waitForFunction(()=>window.townFadeStarted&&window.workbooksTownDebug.state().arrival.started);
    }
    await page.waitForFunction(()=>window.workbooksTownAudioDebug.snapshot().tracks.some(t=>t.name==='train'&&!t.paused&&t.time>0));
@@ -101,7 +110,7 @@ const server=http.createServer((req,res)=>{
    assert(frames.filter(f=>f.elapsed<2.2).every(f=>!f.musicReady&&!f.music),'music waits until the train stops');
    assert(frames.some(f=>f.elapsed>=2.2&&f.musicReady&&f.music),'town BGM starts at station arrival');
    assert(frames.some(f=>f.music&&!f.gachaOpen),'music starts before the revisit gacha opens');
-   assert.deepEqual(errors,[]);console.log(`PASS: ${allowed?'allowed autoplay':'gesture required'}: train audio in entrance, music at station arrival, no gacha interaction`);
+   assert.deepEqual(errors,[]);console.log(`PASS: ${allowed?'allowed autoplay':revisit?'revisit ticket':'first ticket'}: train audio in entrance, music at station arrival, no gacha interaction`);
   }finally{await browser.close();}
  }
  }finally{server.close();}

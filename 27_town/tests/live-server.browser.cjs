@@ -46,10 +46,12 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
         const {backgroundImage,backgroundPosition}=getComputedStyle(card.querySelector('.room-art'),'::before');
         return {id:card.dataset.room,label:card.querySelector('h3').textContent,backgroundImage,backgroundPosition};
       }));
-      assert.deepEqual(rooms.map(room=>room.label),['学びのアトリエ','喫茶 じっくり','町の研究所','市民会館','株式会社 コウカンゲン','うんちく書房']);
-      assert.equal(new Set(rooms.map(room=>room.backgroundImage+room.backgroundPosition)).size,6);
+      assert.deepEqual(rooms.map(room=>room.label),['学びのアトリエ','喫茶 じっくり','町の研究所','市民会館','株式会社 コウカンゲン','うんちく書房','ゲームセンター']);
+      assert.equal(new Set(rooms.map(room=>room.backgroundImage+room.backgroundPosition)).size,rooms.length);
       assert(rooms.every(room=>room.backgroundImage.includes(room.id==='office'?'/assets/office-room.webp':'/assets/catalog-rooms.webp')));
       assert.deepEqual(await page.$$eval('#nav [data-destination]',buttons=>buttons.map(button=>button.dataset.destination).slice(-3)),['OFFICE','BOOKS','ARCADE']);
+      const arcadeLinks=await page.$$eval('[data-room="arcade"] a',links=>links.map(link=>link.href));
+      assert.deepEqual(arcadeLinks,Array(2).fill(origin+'/docs/game-center/'));
       assert.deepEqual(await page.$$eval('#catalog-groups [data-room="office"] a[data-workbook-id]',links=>links.map(link=>link.dataset.workbookId)),['clearer-explanation-drill','report-drill','design-block-drill']);
       const ribbon=await page.$$eval('.ribbon-panel:not(.is-scenic)',cards=>cards.map(card=>({
         location:card.querySelector('.plate-head p, .plate-head h2').textContent,
