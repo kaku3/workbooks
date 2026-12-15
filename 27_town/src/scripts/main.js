@@ -25,7 +25,7 @@ if(new URL('../',import.meta.url).pathname.endsWith('/27_town/src/')&&new URLSea
   catch(error){console.warn('TOWN debug coins:',error);}
 }
 // @development-end
-const knownIds=shops.flatMap(shop=>shop.items.filter(item=>item.kind!=='book'&&item.kind!=='arcade').map(item=>workbookId(item.href)));
+const knownIds=shops.flatMap(shop=>shop.items.filter(item=>item.kind!=='book').map(item=>workbookId(item.href)));
 const explicitReturn=new URL(location.href).searchParams.has('from');
 const navigationType=performance.getEntriesByType('navigation')[0]?.type;
 const source=returningWorkbook(),returnIndex=!explicitReturn&&navigationType==='reload'?-1:returningShop(shops,source);

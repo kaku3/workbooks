@@ -18,7 +18,7 @@ let prepareParkBoard = () => {};
 document.querySelectorAll('a[href="../index.html"]').forEach(link=>{link.href=contentURL('index.html');});
 createSettings();
 const local=browserStorage('localStorage'),session=browserStorage('sessionStorage');
-const knownIds=shops.flatMap(shop=>shop.items.filter(item=>item.kind!=='book'&&item.kind!=='arcade').map(item=>workbookId(item.href)));
+const knownIds=shops.flatMap(shop=>shop.items.filter(item=>item.kind!=='book').map(item=>workbookId(item.href)));
 const explicitReturn=new URL(location.href).searchParams.has('from');
 const navigationType=performance.getEntriesByType('navigation')[0]?.type;
 const source=returningWorkbook(),returnIndex=!explicitReturn&&navigationType==='reload'?-1:returningShop(shops,source);
