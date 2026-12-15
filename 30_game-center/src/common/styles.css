@@ -1,0 +1,77 @@
+:root {
+  color-scheme: light;
+  --paper: #f7f7f2;
+  --white: #fdfdf9;
+  --ink: #26352f;
+  --muted: #56645c;
+  --line: #dcded5;
+  --green: #38594b;
+  --light-green: #e1ebe4;
+  --gold: #f4e5b8;
+  --error: #9a3e32;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", Meiryo, sans-serif;
+  line-height: 1.65;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); }
+a { color: inherit; }
+button, select { font: inherit; color: inherit; }
+button, .button, select {
+  min-height: 44px;
+  padding: .55rem 1rem;
+  border: 1px solid var(--green);
+  border-radius: 6px;
+  background: var(--white);
+}
+button, .button { cursor: pointer; }
+.button { display: inline-flex; align-items: center; text-decoration: none; }
+button:hover, .button:hover { background: var(--light-green); color: var(--ink); }
+button:disabled { opacity: .48; cursor: default; }
+.primary { color: white; background: var(--green); }
+:focus-visible { outline: 3px solid #5c755d; outline-offset: 3px; }
+.wrap { width: min(960px, calc(100% - 32px)); margin-inline: auto; }
+.narrow { width: min(640px, calc(100% - 32px)); }
+.site-nav { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.site-nav a, footer a { display: inline-flex; align-items: center; min-height: 44px; }
+.brand { font-weight: 800; text-decoration: none; letter-spacing: .045em; }
+main { padding-block: 1.6rem 2.75rem; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.8rem, 8vw, 2.75rem); line-height: 1.25; }
+h2 { font-size: 1.25rem; }
+.lead { margin-top: .6rem; color: var(--muted); }
+.hero { padding: clamp(20px, 5vw, 44px); border: 1px solid var(--line); background: var(--light-green); border-radius: 8px; }
+.shelf { margin-top: 2rem; }
+.shelf h2 { padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
+.cards { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: .75rem; margin: .8rem 0 0; padding: 0; }
+.card { display: flex; flex-direction: column; gap: .27rem; height: 100%; padding: 1rem 2.4rem 1rem 1rem; position: relative; border: 1px solid var(--line); border-radius: 6px; background: var(--white); text-decoration: none; }
+.card::after { content: "→"; position: absolute; inset-inline-end: 1rem; inset-block-start: 50%; transform: translateY(-50%); color: var(--green); }
+.card:hover { border-color: var(--green); }
+.card small, .card span, .muted { color: var(--muted); }
+.card strong { font-size: 1.1rem; }
+footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; padding-block: .7rem; }
+.panel { margin-top: 1rem; padding: clamp(14px, 4vw, 24px); border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
+.stack > * + * { margin-top: .75rem; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.stats { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-variant-numeric: tabular-nums; }
+.equation { display: block; padding-block: .55rem; font-size: clamp(1.65rem, 7vw, 3.1rem); font-weight: 750; text-align: center; font-variant-numeric: tabular-nums; }
+progress { display: block; width: 100%; accent-color: var(--green); }
+.feedback { min-height: 1.65em; color: var(--green); }
+.feedback[data-error="true"] { color: var(--error); }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.keypad button { min-height: 49px; padding-inline: .3rem; font-weight: 750; }
+.keypad button[aria-pressed="true"] { background: var(--gold); }
+.cabinet { overflow: hidden; position: relative; margin-inline: auto; border: 5px solid #52675e; border-radius: 9px; background: #26352f; color: white; }
+.cabinet canvas { display: block; width: 100%; height: auto; touch-action: none; }
+.jump-screen { max-width: 360px; aspect-ratio: 320 / 448; }
+.maze-screen { max-width: 464px; }
+.directions { margin-inline: auto; max-width: 255px; }
+.directions button:first-child { grid-column: 2; }
+.directions button:nth-child(2) { grid-column: 1; }
+.guide pre { white-space: pre-wrap; padding: .8rem; background: var(--light-green); }
+.guide img { display: block; max-width: 100%; height: auto; }
+fieldset { min-inline-size: 0; }
+@media (max-width: 440px) {
+  .wrap { width: calc(100% - 24px); }
+  .site-nav { gap: .6rem; }
+}

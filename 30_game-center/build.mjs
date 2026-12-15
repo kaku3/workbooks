@@ -1,0 +1,52 @@
+import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const source = fileURLToPath(new URL('./src/', import.meta.url));
+const output = fileURLToPath(new URL('../docs/game-center/', import.meta.url));
+const check = process.argv.includes('--check');
+
+async function files(directory, prefix = '') {
+  const entries = await readdir(join(directory, prefix), { withFileTypes: true });
+  const paths = [];
+  for (const entry of entries) {
+    const name = join(prefix, entry.name);
+    if (entry.isDirectory()) paths.push(...await files(directory, name));
+    else if (entry.isFile()) paths.push(name);
+  }
+  return paths;
+}
+
+const sourceFiles = new Set(await files(source));
+const publishedFiles = await files(output).catch(error => {
+  if (error.code === 'ENOENT') return [];
+  throw error;
+});
+const staleFiles = publishedFiles.filter(name => !sourceFiles.has(name));
+const differences = check ? [...staleFiles] : [];
+
+for (const name of sourceFiles) {
+  const contents = await readFile(join(source, name));
+  const target = join(output, name);
+  const existing = await readFile(target).catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (existing?.equals(contents)) continue;
+  if (check) differences.push(name);
+  else {
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, contents);
+  }
+}
+
+if (!check) {
+  for (const name of staleFiles) await unlink(join(output, name));
+}
+
+if (differences.length) {
+  console.error('Publication differs from source:', differences.join(', '));
+  process.exitCode = 1;
+} else {
+  console.log(`${sourceFiles.size} game-center files ${check ? 'verified' : 'published'}`);
+}
