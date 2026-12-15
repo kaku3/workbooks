@@ -12,6 +12,51 @@ const $ = id => document.getElementById(id);
 let data, problem, current = 0, states = [];
 let course = null;
 let courseId = null;
+const mobileLayout = matchMedia('(max-width: 760px)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const workspace = document.querySelector('.source-and-chat');
+const windowPanels = { source: $('source-panel'), chat: $('chat-panel') };
+const windowIcons = Object.fromEntries([...document.querySelectorAll('[data-open-window]')]
+  .map(icon => [icon.dataset.openWindow, icon]));
+let mobilePanel = 'chat';
+
+function updateWindowAccess() {
+  const switchingPanels = mobileLayout.matches && !$('exercise').hidden;
+  windowIcons.source.setAttribute('aria-label', mobileLayout.matches ? 'メモを開く' : windowIcons.source.title || '資料を開く');
+  for (const [kind, panel] of Object.entries(windowPanels)) {
+    const open = switchingPanels ? kind === mobilePanel : !panel.classList.contains('window-closed');
+    if (switchingPanels && !open && panel.contains(document.activeElement)) {
+      windowIcons[mobilePanel].focus({ preventScroll: true });
+    }
+    panel.inert = !open;
+    panel.setAttribute('aria-hidden', String(!open));
+    windowIcons[kind].setAttribute('aria-expanded', String(open));
+  }
+}
+
+function slideToPanel(kind, animate = false) {
+  const left = kind === 'source' ? 0 : workspace.scrollWidth - workspace.clientWidth;
+  const behavior = animate && !reducedMotion.matches ? 'smooth' : 'instant';
+  workspace.scrollTo({ left, behavior });
+  if (behavior === 'instant') {
+    mobilePanel = kind;
+    updateWindowAccess();
+  }
+}
+
+workspace.addEventListener('scroll', () => {
+  if (!mobileLayout.matches || $('exercise').hidden) return;
+  const kind = workspace.scrollLeft > (workspace.scrollWidth - workspace.clientWidth) / 2 ? 'chat' : 'source';
+  if (kind === mobilePanel) return;
+  mobilePanel = kind;
+  updateWindowAccess();
+}, { passive: true });
+
+mobileLayout.addEventListener('change', () => {
+  if (mobileLayout.matches && !$('exercise').hidden) slideToPanel(mobilePanel);
+  else updateWindowAccess();
+});
+
 let currentRoom='title', roomAnimations=[];
 function transitionRoom(target, animate=true) {
   if(currentRoom===target) return 0;
@@ -28,11 +73,11 @@ function transitionRoom(target, animate=true) {
   for(const animation of roomAnimations) animation.onfinish=()=>animation.cancel();
   return timing.duration;
 }
-function animateWindowOpen(kind, scroll=false) {
-  const panel=$(kind==='source'?'source-panel':'chat-panel');
+function animateWindowOpen(kind) {
+  const panel=windowPanels[kind];
   panel.classList.remove('app-opening','app-pending');
-  if(scroll) panel.scrollIntoView({block:'start',behavior:'instant'});
-  const target=panel.getBoundingClientRect(), origin=document.querySelector(`[data-open-window="${kind}"] svg`).getBoundingClientRect();
+  if (mobileLayout.matches) return;
+  const target=panel.getBoundingClientRect(), origin=windowIcons[kind].querySelector('svg').getBoundingClientRect();
   panel.style.setProperty('--app-x',`${origin.left-target.left}px`);
   panel.style.setProperty('--app-y',`${origin.top-target.top}px`);
   panel.style.setProperty('--app-sx',String(origin.width/Math.max(1,target.width)));
@@ -40,12 +85,12 @@ function animateWindowOpen(kind, scroll=false) {
   void panel.offsetWidth;panel.classList.add('app-opening');
 }
 function setWindowOpen(kind, open, focus=true) {
-  const panel=$(kind==='source'?'source-panel':'chat-panel'), icon=document.querySelector(`[data-open-window="${kind}"]`);
-  panel.classList.toggle('window-closed',!open);panel.inert=!open;panel.setAttribute('aria-hidden',String(!open));
-  icon.setAttribute('aria-expanded',String(open));
+  const panel=windowPanels[kind], icon=windowIcons[kind];
+  panel.classList.toggle('window-closed',!open);
+  updateWindowAccess();
   if(!focus)return;
   if(open) {
-    animateWindowOpen(kind,innerWidth<=760);
+    animateWindowOpen(kind);
     const title=panel.querySelector('h2');title.tabIndex=-1;title.focus({preventScroll:true});
   } else icon.focus({preventScroll:true});
 }
@@ -164,8 +209,8 @@ function openExercise(index) {
 function showCourseResult() {
   stopOpening();
   stopPlayback();
-  setWindowOpen('source',false,false);setWindowOpen('chat',false,false);
   $('exercise').hidden=true;$('desktop-dock').hidden=false;$('course-result').hidden=false;
+  setWindowOpen('source',false,false);setWindowOpen('chat',false,false);
   $('attendance-icon').hidden=false;$('attendance-icon').setAttribute('aria-expanded','true');
   $('course-progress').hidden=true;
   const correct=course.filter(i=>states[i].chosen===data.problems[i].answer).length;
@@ -222,7 +267,8 @@ function renderReport(now = new Date()) {
   $('memo-title').textContent=fileName;$('memo-title').title=fileName;
   $('source-caption').textContent=sourceDocument.caption;
   const launcher=document.querySelector('[data-open-window="source"]'), close=document.querySelector('[data-close-window="source"]');
-  launcher.setAttribute('aria-label',`${sourceDocument.label}を開く`);launcher.title=`${sourceDocument.label}を開く`;
+  launcher.title=`${sourceDocument.label}を開く`;
+  launcher.setAttribute('aria-label',mobileLayout.matches?'メモを開く':launcher.title);
   close.setAttribute('aria-label',`${sourceDocument.label}を閉じる`);close.title=`${sourceDocument.label}を閉じる`;
   const source = problem.markdown.replaceAll('{{date}}', yesterday).replaceAll('{{today}}', today).replaceAll('{{tomorrow}}', tomorrow);
   $('report-source').replaceChildren(...source.trimEnd().split('\n').map(line => {
@@ -252,7 +298,7 @@ function advancePlayback(focus) {
     const thread = $('chat-thread');
     if (phase === 4) thread.scrollTop += $('robot-entry').getBoundingClientRect().top - thread.getBoundingClientRect().top - 12;
     else thread.scrollTop = thread.scrollHeight;
-    if (focus && !$('profile-dialog').open) {
+    if (focus && !$('profile-dialog').open && (!mobileLayout.matches || mobilePanel === 'chat')) {
       if (phase === 4) $('outcome').focus({ preventScroll: true });
       const bounds = thread.getBoundingClientRect();
       if (bounds.top < 0 || bounds.bottom > innerHeight) $('chat-panel').scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -331,6 +377,7 @@ function renderProblem(index) {
   if(course) $('course-progress').textContent=`${course.length===5?'さっくり':'じっくり'}${course.length}問 · ${course.indexOf(current)+1} / ${course.length}問`;
   if (selected.sentAt) showFeedback(false);
   $('chat-thread').scrollTop = selected.scroll || 0;
+  if (mobileLayout.matches && !$('exercise').hidden) slideToPanel('chat');
 }
 $('answer-form').addEventListener('change', event => {
   if (openingActive || state().sentAt || event.target.name !== 'reply') return;
@@ -348,7 +395,7 @@ $('retry').addEventListener('click', () => {
   $('robot-details').open = false; $('chat-thread').scrollTop = 0;
   renderProblem(current);
   $('options').querySelector('input').focus({ preventScroll: true });
-  $('source-panel').scrollIntoView({ block: 'start', behavior: 'instant' });
+  windowPanels[mobileLayout.matches ? 'chat' : 'source'].scrollIntoView({ block: 'start', behavior: 'instant' });
 });
 $('next-problem').addEventListener('click', () => {
   if(openingActive)return;
@@ -365,11 +412,18 @@ $('desktop-dock').addEventListener('click',event=>{
       $('course-result').hidden=true;$('exercise').hidden=false;
       $('attendance-icon').setAttribute('aria-expanded','false');
     }
-    setWindowOpen(icon.dataset.openWindow,true);
+    if (mobileLayout.matches) {
+      setWindowOpen(icon.dataset.openWindow,true,false);
+      slideToPanel(icon.dataset.openWindow,true);
+    } else setWindowOpen(icon.dataset.openWindow,true);
   }
 });
 $('attendance-icon').addEventListener('click',showCourseResult);
-document.querySelectorAll('[data-close-window]').forEach(button=>button.addEventListener('click',()=>setWindowOpen(button.dataset.closeWindow,false)));
+document.querySelectorAll('[data-close-window]').forEach(button=>button.addEventListener('click',()=>{
+  const kind = button.dataset.closeWindow;
+  if (mobileLayout.matches) slideToPanel(kind === 'chat' ? 'source' : 'chat', true);
+  else setWindowOpen(kind,false);
+}));
 $('result-title').addEventListener('click',()=>showTitle());
 $('another-course').addEventListener('click',()=>startCourse(course.length,course));
 $('robot-details').querySelector('summary').addEventListener('click', () => {

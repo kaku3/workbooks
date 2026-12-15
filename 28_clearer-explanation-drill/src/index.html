@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#355441">
   <link rel="icon" href="assets/favicon.ico" sizes="16x16 32x32">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
@@ -60,12 +60,6 @@
         </section>
       </div>
     </section>
-    <nav id="desktop-dock" class="desktop-dock" aria-label="デスクトップ" hidden>
-      <button id="back-title" class="desktop-icon" type="button" aria-label="ホームに戻る"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>ホーム</span></button>
-      <button class="desktop-icon" type="button" data-open-window="source" aria-controls="source-panel" aria-expanded="true" aria-label="資料を開く"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>資料</span></button>
-      <button class="desktop-icon" type="button" data-open-window="chat" aria-controls="chat-panel" aria-expanded="true" aria-label="チャットを開く"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 4h18v13H9l-6 4V4ZM7 9h10M7 13h7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>チャット</span></button>
-      <button id="attendance-icon" class="desktop-icon" type="button" aria-controls="course-result" aria-expanded="false" aria-label="退勤打刻を開く" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 9V2h8v7M3 9h18v13H3zM6 12h12M7 16h6M7 19h6" stroke="currentColor" stroke-width="1.5"/></svg><span>勤怠</span></button>
-    </nav>
     <section id="course-result" class="course-result attendance-app" aria-labelledby="result-heading" hidden>
       <div class="panel-bar"><span class="document-icon" aria-hidden="true">◷</span><h2>勤怠管理</h2><span>退勤打刻</span></div>
       <div class="attendance-body">
@@ -113,6 +107,12 @@
       </div>
     </div>
   </main>
+  <nav id="desktop-dock" class="desktop-dock" aria-label="作業メニュー" hidden>
+    <button id="back-title" class="desktop-icon" type="button" aria-label="ホームに戻る"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>ホーム</span></button>
+    <button class="desktop-icon" type="button" data-open-window="source" aria-controls="source-panel" aria-expanded="true" aria-label="資料を開く"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="desktop-label">資料</span><span class="mobile-label">メモ</span></button>
+    <button class="desktop-icon" type="button" data-open-window="chat" aria-controls="chat-panel" aria-expanded="true" aria-label="チャットを開く"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 4h18v13H9l-6 4V4ZM7 9h10M7 13h7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>チャット</span></button>
+    <button id="attendance-icon" class="desktop-icon" type="button" aria-controls="course-result" aria-expanded="false" aria-label="退勤打刻を開く" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 9V2h8v7M3 9h18v13H3zM6 12h12M7 16h6M7 19h6" stroke="currentColor" stroke-width="1.5"/></svg><span>勤怠</span></button>
+  </nav>
   <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-name">
     <div class="profile-card"><button id="profile-close" type="button" class="profile-close" aria-label="プロフィールを閉じる"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div id="profile-art" class="profile-art"></div><div class="profile-copy"><p id="profile-affiliation" class="eyebrow"></p><h2 id="profile-name"></h2><p id="profile-role" class="profile-role"></p><p id="profile-about"></p><h3>この人に伝えるときのヒント</h3><ul id="profile-hints"></ul></div></div>
   </dialog>

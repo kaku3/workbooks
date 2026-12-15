@@ -137,7 +137,10 @@ const server = http.createServer((req, res) => {
       for(const width of [320,1366]) {
         await page.setViewport({width,height:844});
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'attendance app fits the viewport');
-        assert.equal(await page.evaluate(()=>$('course-result').getBoundingClientRect().left >= $('desktop-dock').getBoundingClientRect().right),true,'attendance app clears the menu');
+        assert.equal(await page.evaluate(mobile=>{
+          const result=$('course-result').getBoundingClientRect(), dock=$('desktop-dock').getBoundingClientRect();
+          return mobile ? Math.abs(dock.bottom-innerHeight)<1 : result.left>=dock.right;
+        },width===320),true,'attendance menu sits at the bottom on mobile and clears the app on desktop');
       }
       await page.screenshot({path:path.join(os.tmpdir(),'explanation-attendance.png'),fullPage:true});
       if(count===5) {
@@ -340,14 +343,44 @@ const server = http.createServer((req, res) => {
         const q = data.problems[i]; await go(i);
         if (await page.$eval('#answer-form', node => node.hidden)) { await finish(); await page.click('#retry'); }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        if (i===4) assert(await page.evaluate(()=>{
+          const width=document.documentElement.clientWidth;
+          return workspace.clientWidth===width&&workspace.scrollWidth===2*width&&
+            [...workspace.children].every(panel=>panel.getBoundingClientRect().width===width);
+        }), 'each mobile panel occupies one full viewport width');
+        if (i===4) assert(await page.evaluate(()=>{
+          const dock=$('desktop-dock').getBoundingClientRect(), area=workspace.getBoundingClientRect();
+          const bars=[...document.querySelectorAll('body > header, body > .site-footer')];
+          return bars.every(bar=>getComputedStyle(bar).display==='none')&&Math.abs(area.top)<1&&
+            Math.abs(area.bottom-dock.top)<1&&Math.abs(dock.bottom-innerHeight)<1;
+        }), 'the mobile exercise fills the area above its dock without the site header or footer');
         await checkProfile(q.character, true);
         await page.focus(`input[value="${q.answer}"]`); await page.keyboard.press('Space'); await page.click('#submit');
         await finish();
         assert.equal(await page.$eval('#feedback', node => node.hidden), false);
         if(i===41) {
           const text=await page.$eval('#sent-text',node=>node.textContent);
-          await page.click('[data-close-window="chat"]');await page.click('[data-open-window="chat"]');
-          assert.equal(await page.$eval('#sent-text',node=>node.textContent),text,'mobile window reopening preserves sent messages');
+          const waitForPanel=kind=>page.waitForFunction(kind=>{
+            const panel=windowPanels[kind], box=workspace.getBoundingClientRect();
+            return !panel.inert&&Math.abs(panel.getBoundingClientRect().left-box.left)<2;
+          },{},kind);
+          await page.click('[data-open-window="source"]');await waitForPanel('source');
+          assert.equal(await page.$eval('#chat-panel',node=>node.inert),true);
+          const box=await page.$eval('#source-panel .panel-bar',node=>{
+            node.scrollIntoView({block:'start'});
+            const r=node.getBoundingClientRect();return {x:r.left+r.width-25,y:r.top+r.height/2};
+          });
+          const touch=(type,x)=>page._client.send('Input.dispatchTouchEvent',{
+            type,touchPoints:type==='touchEnd'?[]:[{x,y:box.y}]
+          });
+          await page._client.send('Emulation.setTouchEmulationEnabled',{enabled:true});
+          try{
+            await touch('touchStart',box.x);
+            for(let step=1;step<=8;step++)await touch('touchMove',box.x-(width-90)*step/8);
+            await touch('touchEnd');await waitForPanel('chat');
+          }finally{await page._client.send('Emulation.setTouchEmulationEnabled',{enabled:false});}
+          assert.equal(await page.$eval('[data-open-window="chat"]',node=>node.getAttribute('aria-expanded')),'true');
+          assert.equal(await page.$eval('#sent-text',node=>node.textContent),text,'swiping between mobile panels preserves sent messages');
         }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         await page.$eval('#retry', node => node.scrollIntoView({ block: 'center' }));
