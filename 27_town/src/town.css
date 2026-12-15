@@ -594,19 +594,23 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .town-loading #town-arrival{visibility:hidden}
 #town-arrival.is-running{pointer-events:none;background-color:transparent;background-image:linear-gradient(transparent 20%,#14263b22 50%,transparent 80%)}
 body:has(#town-arrival:not(.is-running)) #town-hud{visibility:hidden}
-#guide-welcome{position:fixed;inset:22% auto auto max(12px,calc(50% - 155px));margin:0;width:max-content;max-width:calc(100% - 24px);overflow:visible;border:1px solid #a7aa92;border-radius:20px 23px 19px 22px;padding:15px 20px 4px;background:#fffdf3;color:#374437;font-size:15px;line-height:1.6;box-shadow:0 4px 13px #273b3226}
-#guide-welcome::after{content:'';position:absolute;left:var(--tail-x,50%);bottom:-8px;width:15px;height:15px;background:inherit;border:solid #a7aa92;border-width:0 1px 1px 0;transform:translateX(-50%) rotate(45deg)}
-#guide-welcome[data-below]::after{bottom:auto;top:-8px;border-width:1px 0 0 1px}
+:is(#guide-welcome,#guide-job-notice){position:fixed;inset:22% auto auto max(12px,calc(50% - 155px));margin:0;width:max-content;max-width:calc(100% - 24px);overflow:visible;border:1px solid #a7aa92;border-radius:20px 23px 19px 22px;padding:15px 20px 4px;background:#fffdf3;color:#374437;font-size:15px;line-height:1.6;box-shadow:0 4px 13px #273b3226}
+:is(#guide-welcome,#guide-job-notice)::after{content:'';position:absolute;left:var(--tail-x,50%);bottom:-8px;width:15px;height:15px;background:inherit;border:solid #a7aa92;border-width:0 1px 1px 0;transform:translateX(-50%) rotate(45deg);pointer-events:none}
+:is(#guide-welcome,#guide-job-notice)[data-below]::after{bottom:auto;top:-8px;border-width:1px 0 0 1px}
 #guide-welcome::backdrop{background:#17253618}
 .guide-welcome-copy{position:relative}
 .guide-welcome-copy p{margin:0}
 .guide-welcome-typed{display:none;position:absolute;inset:0;white-space:pre-wrap}
 .is-typing #guide-welcome-text{color:transparent}
 .is-typing .guide-welcome-typed{display:block}
-#guide-welcome button{display:block;margin:0 -7px 0 auto;min-width:44px;min-height:44px;padding:0 7px;background:transparent;color:#526450;font-size:12px;font-weight:600}
+:is(#guide-welcome,#guide-job-notice) button{display:block;margin:0 -7px 0 auto;min-width:44px;min-height:44px;padding:0 7px;background:transparent;color:#526450;font-size:12px;font-weight:600}
 #guide-welcome.is-typing button{visibility:hidden}
-#guide-welcome button:hover{text-decoration:underline}
-#guide-welcome button:focus-visible{outline:1px solid #788870;outline-offset:-5px;border-radius:12px}
+:is(#guide-welcome,#guide-job-notice) button:hover{text-decoration:underline}
+:is(#guide-welcome,#guide-job-notice) button:focus-visible{outline:1px solid #788870;outline-offset:-5px;border-radius:12px}
+#guide-job-notice{z-index:8;left:max(12px,calc(50% - 96px));}
+#guide-job-notice p{margin:0;}
+#guide-job-notice:not([data-anchored])::after{display:none;}
+:is(.town-loading,.is-arriving,.is-entering) #guide-job-notice, body:has(#guide-job-notice:not([hidden])) #guide-speech{visibility:hidden;}
 #guide-speech.is-idle{z-index:7}
 .arrival-title{position:absolute;top:44%;left:50%;width:min(92vw,850px);transform:translate(-50%,-44%) translateY(10px);opacity:0;text-align:center;color:#fffdf4;text-shadow:0 2px 18px #172536,0 1px 5px #172536aa;transition:opacity .7s,transform 1s}
 .arrival-title.is-visible{opacity:1;transform:translate(-50%,-44%)}

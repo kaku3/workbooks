@@ -26,6 +26,7 @@
 <link rel="apple-touch-icon" href="icons/town-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="town.css">
+<link rel="stylesheet" href="job-collection.css">
 </head>
 <body class="town-loading">
 <div id="town-hud">
@@ -42,12 +43,43 @@
   </div>
   <button type="button" autofocus>OK</button>
 </dialog>
+<aside id="guide-job-notice" aria-label="案内役からのお知らせ" data-no-pan="true" hidden>
+  <p role="status">公園にカードが<br>置かれたみたいです</p>
+  <button type="button">OK</button>
+</aside>
 <p class="sr-only">左右にスワイプ・ドラッグ、ホイール、矢印キーで散策できます。気になる教材を選んで遊んでください。</p>
 <div id="walkHint">← SWIPE / SCROLL →</div>
 <div id="park-tools" hidden><button id="park-board-open" type="button">公園だより</button></div>
 <dialog id="park-board" aria-labelledby="park-board-title">
   <div class="park-board-head"><h2 id="park-board-title">公園だより</h2><button id="park-board-close" class="round-close" type="button" aria-label="閉じる" title="閉じる"><span aria-hidden="true"></span></button></div>
   <div class="park-notices">
+    <section class="notice-paper job-park" aria-labelledby="job-park-title">
+      <h3 id="job-park-title">公園の職業カード</h3>
+      <p id="job-park-status" role="status"></p>
+      <div class="job-actions">
+        <button id="job-pickup" class="job-park-action" type="button">
+          <span class="job-park-icon" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="7" y="8" width="16" height="22" rx="2" fill="#e1bf79" transform="rotate(-14 15 19)"/>
+            <rect x="13" y="5" width="16" height="23" rx="2" fill="#fffaf0" transform="rotate(9 21 16.5)"/>
+            <path d="m17 12 8 1m-9 6 8 1m-8 3 5 .6"/>
+          </svg></span>
+          <span>カードを拾う</span>
+        </button>
+        <button id="job-park-bookshop" class="job-park-action" type="button">
+          <span class="job-park-icon" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 27V9a3 3 0 0 1 3-3h15v22H12a3 3 0 1 1 0-6h15" fill="#f7c4ad"/>
+            <path d="M12 24h15v4H12a2 2 0 0 1 0-4Z" fill="#fffaf0" stroke="none"/>
+            <path d="M13 7v15m4-10h6m-6 4h6m-10 9h14"/>
+          </svg></span>
+          <span>うんちく書店で図鑑を見る</span>
+        </button>
+        <button id="job-park-retry" type="button" hidden>もう一度読み込む</button>
+      </div>
+      <div id="job-sunday" hidden>
+        <h4>なぜかカード配布日</h4><p id="job-bonus-label"></p><p id="job-bonus-rules"></p>
+        <button id="job-bonus" type="button">日曜の箱から1枚もらう</button>
+      </div>
+    </section>
     <p id="calendar-status" role="status" hidden></p><button id="calendar-retry" type="button" hidden>もう一度読み込む</button>
     <div class="notice-layout">
       <div class="notice-paper notice-calendar">
@@ -70,7 +102,7 @@
   <div class="catalog-head"><h2 id="catalog-title">商店街の案内板</h2><button id="catalogClose" class="round-close" type="button" aria-label="街に出る" title="街に出る"><span aria-hidden="true"></span></button></div>
   <div id="catalogItems">
     <section id="catalog-recent" class="catalog-section" aria-labelledby="catalog-recent-title" hidden><h3 id="catalog-recent-title">最近開いた教材</h3><div id="catalog-recent-items"></div></section>
-    <section id="catalog-park" class="catalog-section" hidden><h3>今日の公園だより</h3><button id="catalog-park-open" type="button"></button></section>
+    <section id="catalog-park" class="catalog-section"><h3>今日の公園だより</h3><button id="catalog-park-open" type="button">公園だよりを見る</button></section>
     <section class="catalog-section catalog-all" aria-labelledby="catalog-all-title"><div class="catalog-section-head"><h3 id="catalog-all-title">すべての教材</h3><button id="records-open" type="button">学習記録</button></div><label for="catalog-search">教材名で探す</label><input id="catalog-search" type="search" placeholder="教材名の一部を入力" autocomplete="off"><p id="catalog-search-status" role="status" hidden></p><div id="catalog-groups"></div><p id="catalog-empty" hidden>該当する教材が見つかりません。別の言葉で探してみてください。</p></section>
   </div>
 </dialog>
@@ -89,7 +121,15 @@
 </dialog>
 <dialog id="bookshop" aria-labelledby="bookshop-title">
   <div class="bookshop-head"><div><p>BOOKS / Qiita &amp; note</p><h2 id="bookshop-title">うんちく書房</h2></div><button id="bookshop-exit" class="bookshop-exit" type="button" aria-label="街へ戻る" title="街へ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5M9 3l6 3v12l-6 3V3m4 9h9m-3-3 3 3-3 3"/></svg></button></div>
-  <div id="bookshopGrid" aria-label="本を選ぶ"></div>
+  <div id="bookshopGrid" aria-label="本を選ぶ">
+    <button id="job-shop-atlas" class="bookshop-card" type="button" aria-haspopup="dialog" aria-controls="job-atlas">
+      <span class="booktile" aria-hidden="true"><span class="mini-cover">
+        <b><span>職業図鑑</span></b>
+        <span class="job-cover-cards"><i></i><i></i><i></i></span>
+      </span></span>
+      <span class="bookshop-label"><strong>職業図鑑</strong><small id="job-shelf-count" hidden></small></span>
+    </button>
+  </div>
 </dialog>
 <dialog id="book" aria-label="うんちく書房">
   <button id="book-menu" class="reader-icon" type="button" aria-label="記事の検索・絞り込みを開く" aria-expanded="false" aria-controls="book-tools" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg></button>
@@ -102,6 +142,46 @@
   <div id="book-tools" role="region" aria-label="記事の検索・絞り込み" hidden></div>
 </dialog>
 
+<dialog id="job-atlas" class="job-dialog" aria-labelledby="job-atlas-title">
+  <div class="job-head"><h2 id="job-atlas-title">職業図鑑</h2><button id="job-atlas-close" class="job-close" type="button" aria-label="図鑑を閉じる" autofocus><span aria-hidden="true"></span></button></div>
+  <div class="job-atlas-body">
+    <div class="job-atlas-tools">
+      <p id="job-totals" hidden><strong id="job-found"></strong><span id="job-count"></span></p>
+      <label for="job-sort">並び順 <select id="job-sort">
+        <option value="no">番号順</option><option value="copies">所持枚数順</option>
+        <option value="salary">推計年収の高い順</option><option value="tenure">勤続年数の長い順</option>
+        <option value="age">平均年齢の高い順</option><option value="hours">月実労働時間の長い順</option>
+        <option value="hours-short">月実労働時間の短い順</option><option value="workers">一般労働者数の多い順</option>
+      </select></label>
+    </div>
+    <p id="job-atlas-status" role="status"></p><button id="job-atlas-retry" type="button" hidden>もう一度読み込む</button>
+    <ul id="job-grid" aria-label="収録カード"></ul>
+    <details class="job-sources"><summary>出典・出現率</summary><div id="job-source-content"></div></details>
+  </div>
+</dialog>
+<dialog id="job-detail" class="job-dialog" aria-labelledby="job-detail-title">
+  <div class="job-head">
+    <h2 id="job-detail-title">職業カード</h2>
+    <div class="job-detail-tools">
+      <div id="job-detail-actions" class="job-detail-actions" role="group" aria-label="カードを移動する">
+        <button id="job-prev" type="button" aria-label="前のカード" title="前のカード"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button id="job-next" type="button" aria-label="次のカード" title="次のカード"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <button id="job-detail-close" class="job-close" type="button" aria-label="カードを閉じる" autofocus><span aria-hidden="true"></span></button>
+    </div>
+  </div>
+  <p id="job-card-status" class="sr-only" role="status"></p>
+  <div class="job-card-stage">
+    <button id="job-flip" type="button" aria-label="裏を見る" title="裏を見る">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="9" width="10" height="11" rx="1.5"/><path d="M5 7Q12 1 19 7m-1.5-4.2L19 7l-4.4-.8"/></svg>
+    </button>
+    <div id="job-card-turn">
+      <div id="job-front" class="job-card-side" tabindex="0" role="region" aria-label="カードの表"></div>
+      <div id="job-back" class="job-card-side" tabindex="0" role="region" aria-label="カードの裏" inert aria-hidden="true"></div>
+    </div>
+    <p id="job-card-announcement" aria-hidden="true" hidden></p>
+  </div>
+</dialog>
 
 <script type="module" src="scripts/main.js"></script>
 </body>

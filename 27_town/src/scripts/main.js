@@ -10,6 +10,7 @@ import {returningShop,returningWorkbook} from './return-source.js';
 import {rememberOpen} from './progress-history.js';
 import {browserStorage,beginVisit,acknowledgeWelcome,readView,saveView,saveDeparture,takeDeparture,VIEW_KEY} from './visit-state.js';
 import {createSettings} from './settings.js';
+import {createJobCollection} from './job-collection-ui.js';
 import './pwa.js';
 
 let navigate = index => ui.update(shops[index].x,false);
@@ -86,14 +87,15 @@ soundScreens();
 let shopOpen=!!document.querySelector('#bookshop[open],#book[open]');
 new MutationObserver(()=>{const next=!!document.querySelector('#bookshop[open],#book[open]');if(next!==shopOpen){if(!next||!engine?.takeShopEntranceSound())audioManager.effect(next?'shop_enter':'shop_exit');shopOpen=next;}}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 const calendar = createCalendarPortal(time, content, contentURL);
-prepareParkBoard = calendar.prepareOpen;
+const jobCollection = createJobCollection(local, session);
+prepareParkBoard = () => { calendar.prepareOpen(); jobCollection.refresh(); };
 const status = document.querySelector('#town-status');
 try {
   const {startTown} = await import('./engine.js');
   const arrival=departure?.screen==='street'?returningShop(shops,departure.id):restored?-1:returnIndex;
   engine = startTown(shops, ui, time, calendar.service, arrival, restored?.position??null, gacha,{
     enabled:!returning,requireTicket:visit.welcomePending
-  });
+  },jobCollection);
   gacha.setPresentation({approach:engine.approachGacha,leave:engine.leaveGacha,model:engine.getGachaModel,visitVehicle:engine.visitVehicle});
   navigate = engine.goTo;
   enter = engine.enter;

@@ -171,7 +171,7 @@ reader.addEventListener('close',()=>{
   revision++;closeMenu();activeView?.reset();
   if(returnToShop&&!document.body.classList.contains('is-entering')){
     shop.showModal();shelves.scrollTop=shelfScroll;
-    shelves.children[selected]?.focus({preventScroll:true});
+    shelfBooks[selected]?.focus({preventScroll:true});
   }
 });
 const editing=target=>target instanceof Element&&!!target.closest('input,select,textarea,[contenteditable],#volume a,#volume button,#volume summary');
@@ -192,7 +192,7 @@ function openShop() {
   returnToShop=true;
   if(!shop.open){shop.showModal();shelves.scrollTop=shelfScroll;}
 }
-volumes.forEach((book,bookIndex)=>{
+const shelfBooks=volumes.map((book,bookIndex)=>{
   const card=document.createElement('button');card.type='button';card.className='bookshop-card';card.dataset.bookId=book.id;
   card.setAttribute('aria-label',book.title);card.title=book.title;
   const label=document.createElement('div');label.className='bookshop-label';
@@ -200,9 +200,11 @@ volumes.forEach((book,bookIndex)=>{
   const source=document.createElement('small');source.textContent=book.kind==='note'?'note / マガジン':'Qiita / 記事集';
   label.append(source,title);card.append(bookThumb(bookIndex),label);
   card.onclick=()=>openItem({kind:'book',bookIndex});shelves.append(card);
+  return card;
 });
-shelves.dataset.fillDesktop=String((3-volumes.length%3)%3);
-shelves.dataset.fillMobile=String((2-volumes.length%2)%2);
+const shelfCount=shelves.childElementCount;
+shelves.dataset.fillDesktop=String((3-shelfCount%3)%3);
+shelves.dataset.fillMobile=String((2-shelfCount%2)%2);
 document.querySelector('#bookshop-exit').onclick=()=>{returnToShop=false;shelfScroll=shelves.scrollTop;shop.close();};
 shop.addEventListener('cancel',()=>{returnToShop=false;shelfScroll=shelves.scrollTop;});
 return {bookThumb,openItem,openShop};

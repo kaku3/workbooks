@@ -16,8 +16,9 @@ import {createEventDecorations} from './event-decorations.js';
 import {createGuideSpeech} from './guide-speech.js';
 import {createStreetLife} from './street-life.js';
 import {createArrival} from './arrival.js';
+import {createJobCardProps} from './job-card-props.js';
 
-export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosition=null, gacha=null, arrivalOptions={}) {
+export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosition=null, gacha=null, arrivalOptions={}, jobCollection=null) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new T.Scene();
   scene.background = new T.Color(0xe8e5dd);
@@ -48,9 +49,15 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   let width = innerWidth, height = document.documentElement.clientHeight;
   let dirty = true, last = 0, lastRender = -Infinity, request = null;
   gacha?.subscribe(()=>{dirty=true;});
-  const decorations=createEventDecorations(T,town.parks.find(park=>park.group.name==='town-square'),calendar,()=>{dirty=true;});
+  const park=town.parks.find(park=>park.group.name==='town-square');
+  const parkPosition=shops.find(shop=>shop.kind==='park').x;
+  const decorations=createEventDecorations(T,park,calendar,()=>{dirty=true;});
+  const jobProps=jobCollection&&createJobCardProps(T,resources,park.group,()=>{dirty=true;});
+  jobCollection?.subscribe(jobProps.setAvailability);
   const speech=createGuideSpeech(time,calendar,()=>{dirty=true;});
   const welcomeBubble=document.querySelector('#guide-welcome');
+  const jobNotice=document.querySelector('#guide-job-notice');
+  new MutationObserver(()=>{dirty=true;}).observe(jobNotice,{attributes:true,attributeFilter:['hidden']});
   let gachaCamera=null;
   function approachGacha(){
     if(entry||(gachaCamera&&gachaCamera.phase!=='out'))return Promise.resolve(false);
@@ -129,9 +136,12 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     const rect = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2((event.clientX - rect.left) / rect.width * 2 - 1,
       1 - (event.clientY - rect.top) / rect.height * 2), camera);
-    const hit = ray.intersectObjects([...gachaWorld.targets,...guide.targets, ...town.targets])[0];
+    const hit = ray.intersectObjects([...(jobProps?.targets||[]),...gachaWorld.targets,...guide.targets,...town.targets])[0];
     if (!hit) return;
-    if(hit.object.userData.action==='gacha')ui.openGacha();
+    if(hit.object.userData.jobCard){
+      if(!document.querySelector('dialog[open]')&&!entry&&!gachaCamera&&!arrival.active)void jobCollection.claim(hit.object.userData.jobCard);
+    }
+    else if(hit.object.userData.action==='gacha')ui.openGacha();
     else if (hit.object.userData.action === 'park-board') ui.openParkBoard();
     else if (hit.object.userData.shop !== undefined) movement.goTo(hit.object.userData.shop);
     else { guide.wave(performance.now()); speech.talk(); dirty = true; }
@@ -205,6 +215,18 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   }
   document.fonts?.ready.then(() => { ui.measureRibbon(); dirty = true; });
   reduced.addEventListener('change', () => { dirty = true; });
+
+  function anchorGuideBubble(bubble, point){
+    const gap=14,margin=12,bubbleWidth=bubble.offsetWidth,bubbleHeight=bubble.offsetHeight;
+    const left=Math.max(margin,Math.min(width-bubbleWidth-margin,point.x-bubbleWidth/2));
+    const above=point.y-bubbleHeight-gap;
+    const below=above<margin&&point.y+gap+bubbleHeight<=height-margin;
+    const top=below?point.y+gap:Math.max(margin,above);
+    bubble.style.left=left+'px';
+    bubble.style.top=top+'px';
+    bubble.style.setProperty('--tail-x',Math.max(22,Math.min(bubbleWidth-22,point.x-left))+'px');
+    bubble.toggleAttribute('data-below',below);
+  }
 
   function frame(now) {
     request = null;
@@ -325,19 +347,16 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     }
     const guidePoint=guide.project();
     const guideScreen={x:(guidePoint.x+1)*width/2,y:(1-guidePoint.y)*height/2,z:guidePoint.z};
-    if(welcomeBubble.open){
-      const gap=14,margin=12,bubbleWidth=welcomeBubble.offsetWidth,bubbleHeight=welcomeBubble.offsetHeight;
-      const left=Math.max(margin,Math.min(width-bubbleWidth-margin,guideScreen.x-bubbleWidth/2));
-      const above=guideScreen.y-bubbleHeight-gap;
-      const below=above<margin&&guideScreen.y+gap+bubbleHeight<=height-margin;
-      const top=below?guideScreen.y+gap:Math.max(margin,above);
-      welcomeBubble.style.left=left+'px';
-      welcomeBubble.style.top=top+'px';
-      welcomeBubble.style.setProperty('--tail-x',Math.max(22,Math.min(bubbleWidth-22,guideScreen.x-left))+'px');
-      welcomeBubble.toggleAttribute('data-below',below);
+    if(welcomeBubble.open)anchorGuideBubble(welcomeBubble,guideScreen);
+    if(!jobNotice.hidden){
+      const inView=guideScreen.z>=-1&&guideScreen.z<=1&&guideScreen.x>12&&guideScreen.x<width-12&&guideScreen.y>150&&guideScreen.y<height-48;
+      if(inView)anchorGuideBubble(jobNotice,guideScreen);
+      else if(jobNotice.hasAttribute('data-anchored')){jobNotice.style.left='';jobNotice.style.top='';}
+      jobNotice.toggleAttribute('data-anchored',inView);
     }
     speech.update({travelling:moving||!!entry||!!gachaCamera||arrival.active,events:decorations.snapshot().active.map(id=>id.split(':')[0]),
       point:guideScreen,width,height});
+    jobProps?.update(now,!lowPower&&!reduced.matches&&Math.abs(focus-parkPosition)<12);
     for (const park of town.parks) park.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
     streetLife.update(animationTime,{date:currentTime.date,force:currentTime.source==='debug',inView:visible});
     renderer.render(scene, camera);
@@ -380,6 +399,12 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
       projectParkBoard: () => {
         const board=town.parks.find(park=>park.group.name==='town-square').targets[0];
         const point=board.getWorldPosition(new T.Vector3()).project(camera);
+        return {x:(point.x+1)*width/2,y:(1-point.y)*height/2};
+      },
+      projectJobCard: kind => {
+        const target=jobProps?.targets.find(object=>object.userData.jobCard===kind);
+        if(!target)return null;
+        const point=target.getWorldPosition(new T.Vector3()).project(camera);
         return {x:(point.x+1)*width/2,y:(1-point.y)*height/2};
       },
       projectGuide: () => {const point=guide.project(1);return {x:(point.x+1)*width/2,y:(1-point.y)*height/2};},

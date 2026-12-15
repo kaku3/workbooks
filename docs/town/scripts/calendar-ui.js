@@ -75,10 +75,9 @@ export function createCalendarPortal(time,content,contentURL){
     fill(document.querySelector('#calendar-updates'),[...published,...future].map(item=>updateCard(item,snapshot.date)),snapshot.status==='ready'?'現在、教材のお知らせはありません。':'');
     const boardButton=document.querySelector('#park-board-open');
     boardButton.setAttribute('aria-label',snapshot.active.length?`公園だより、開催中：${snapshot.active.map(item=>item.event.title).join('、')}`:'公園だより');
-    const headline=document.querySelector('#catalog-park-open'),headlineSection=document.querySelector('#catalog-park');
+    const headline=document.querySelector('#catalog-park-open');
     const news=data.updates.find(update=>update.date===today);
-    headlineSection.hidden=snapshot.active.length===0&&!news;
-    headline.textContent=snapshot.active.length?`${snapshot.active.map(item=>item.event.title).join('・')} 開催中`:news?.title||'';
+    headline.textContent=snapshot.active.length?`${snapshot.active.map(item=>item.event.title).join('・')} 開催中`:news?.title||'公園だよりを見る';
     if(focused)grid.querySelector(`[data-date="${focused}"]`)?.focus({preventScroll:true});
   }
   function changeMonth(amount){

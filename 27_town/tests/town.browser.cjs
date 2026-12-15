@@ -114,7 +114,7 @@ async function run() {
       assert(links.every(link => link.startsWith(base) && !link.includes('/town/')));
       await page.click('#catalogItems .bookshop-entry');
       await page.waitForFunction(()=>document.querySelector('#bookshop').open);
-      await page.click('#bookshopGrid button');
+      await page.click('#bookshopGrid [data-book-id]');
       await page.waitForFunction(()=>document.querySelector('#book').open);
       assert.equal(await page.$eval('#book', book => book.open), true);
       await page.waitForSelector('.qiita-map');

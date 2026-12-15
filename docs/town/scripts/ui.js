@@ -93,6 +93,7 @@ shops.forEach((shop,index)=>{
   button.style.setProperty('--label-length',Math.max(...lines.map(line=>line.length)));
   button.style.setProperty('--block-width',(shop.width*7)+'px');
   button.dataset.destination=shop.en;button.setAttribute('aria-label',button.title);
+  if(shop.kind==='park')button.id='job-park-map-marker';
   button.onclick=()=>{goTo(index);mapToggle.setAttribute('aria-expanded','false');nav.classList.remove('map-open');};nav.append(button);
 });
 const mapGacha=document.createElement('button');mapGacha.type='button';mapGacha.id='map-gacha';mapGacha.className='map-gacha';mapGacha.textContent='ガチャ';
@@ -127,6 +128,11 @@ function moveRibbon(p){
 measureRibbon();
 const catalog=document.querySelector('#catalog');
 function openCatalog(){if(!catalog.open)catalog.showModal();}
+document.querySelector('#job-park-bookshop').onclick=()=>{
+  parkBoard.close();
+  if(catalog.open)catalog.close();
+  goTo(shops.findIndex(shop=>shop.kind==='books'));
+};
 shops.forEach((shop,index)=>{
   if(!shop.items.length)return;
   const stop=document.createElement('div');stop.className='catalog-stop';stop.setAttribute('role','group');

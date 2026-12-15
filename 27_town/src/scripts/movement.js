@@ -36,7 +36,8 @@ export function createMovement(count, canvas, board, onPick) {
 
   function finish(event) {
     if (!drag || drag.id !== event.pointerId) return;
-    suppressClick = drag.moved || event.type === 'pointercancel';
+    suppressClick = drag.moved || event.type === 'pointercancel' ||
+      Math.hypot(event.clientX - drag.x,event.clientY - drag.y) > 7;
     drag = null;
   }
 

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>職業図鑑 カードサンプル(表裏版)</title>
+<meta name="claude:search" content="図書館の蔵書カードのような職業図鑑の表裏フリップ版サンプル。表は職業名とレーダーチャート、裏は特色・平均との比較表・働き方・関連タグ。スマホ1画面に収まる。数値はすべてダミー。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#e9eef0; --paper:#fbfcfc; --ink:#1c2a3f; --sub:#5b6b7e; --line:#c5cfd6;
+  --job:#1f7a74; --jobfill:rgba(31,122,116,.22); --avg:#7b8896; --tab:#23334d; --tabink:#f3f6f8; --tagbg:#e3eeed;
+  box-sizing:border-box; padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#121a26;--paper:#1a2535;--ink:#e4eaf0;--sub:#93a1b2;--line:#34445a;--job:#4cc2b8;--jobfill:rgba(76,194,184,.22);--avg:#8b99a9;--tab:#e4eaf0;--tabink:#1a2535;--tagbg:#223a44}
+}
+:root[data-theme="dark"]{--bg:#121a26;--paper:#1a2535;--ink:#e4eaf0;--sub:#93a1b2;--line:#34445a;--job:#4cc2b8;--jobfill:rgba(76,194,184,.22);--avg:#8b99a9;--tab:#e4eaf0;--tabink:#1a2535;--tagbg:#223a44}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;line-height:1.6}
+main{max-width:380px;margin:0 auto;padding:12px 12px 20px}
+.note{font-size:.78rem;color:var(--sub);margin:0 0 8px;text-align:center}
+.stage{perspective:1200px;height:min(580px,calc(100dvh - 120px));min-height:500px}
+.card{position:relative;width:100%;height:100%;transition:transform .55s;transform-style:preserve-3d}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+.face{position:absolute;inset:0;background:var(--paper);border:1px solid var(--line);border-radius:3px;padding:12px 14px;display:flex;flex-direction:column;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.face.back{transform:rotateY(180deg);overflow-y:auto}
+.head{display:flex;justify-content:flex-start;gap:8px;align-items:center;font-size:.76rem;color:var(--sub)}
+.cp{font-size:.82rem;font-weight:700;color:var(--ink)}
+.tab{background:var(--tab);color:var(--tabink);padding:1px 9px;border-radius:2px}
+.name{font-size:1.5rem;font-weight:700;margin:6px 0 2px;line-height:1.3;padding-right:46px}
+.back .name{font-size:1.15rem}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 0}
+.tag{background:var(--tagbg);color:var(--job);font-size:.76rem;padding:1px 9px;border-radius:99px;border:1px solid var(--job)}
+.tag.n{background:transparent;color:var(--ink);border-color:var(--line)}
+svg{display:block;width:100%;height:auto;flex:1 1 auto;min-height:0;margin:4px 0}
+.ring{fill:none;stroke:var(--line);stroke-width:1}
+.spoke{stroke:var(--line);stroke-width:1}
+.avg{fill:none;stroke:var(--avg);stroke-width:1.5;stroke-dasharray:4 3}
+.job{fill:var(--jobfill);stroke:var(--job);stroke-width:2}
+.dot{fill:var(--job)}
+.lab{fill:var(--sub);font-size:10px;font-family:inherit}
+.val{fill:var(--ink);font-size:12px;font-weight:700;font-family:inherit}
+.legend{display:flex;gap:14px;font-size:.74rem;color:var(--sub);justify-content:center}
+.legend i{display:inline-block;width:18px;border-top:2px solid var(--job);vertical-align:middle;margin-right:4px}
+.legend i.a{border-top:2px dashed var(--avg)}
+.one{font-size:.86rem;margin:0;flex:1}
+button{font:inherit;cursor:pointer;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:3px;padding:8px 12px;min-height:40px}
+button:focus-visible{outline:2px solid var(--job);outline-offset:2px}
+.flip{position:relative;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--paper);color:var(--job);box-shadow:0 1px 6px rgba(0,0,0,.2)}
+.flip::after{content:"";position:absolute;inset:-6px}
+.flip svg{width:20px;height:20px;margin:0;flex:none}
+.flip .cd{transform-origin:12px 14.5px}
+@keyframes fl{50%{transform:scaleX(.1)}}
+@media (hover:hover){.flip:hover .cd{animation:fl .5s}}
+.flip:focus-visible .cd{animation:fl .5s}
+@media (prefers-reduced-motion:reduce){.flip .cd{animation:none!important}}
+.front .flip{position:absolute;right:10px;top:10px}
+.foot{margin-top:4px}
+.sec{font-size:.78rem;font-weight:700;color:var(--job);margin:10px 0 2px}
+.back p{margin:0;font-size:.86rem}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+th,td{padding:2px 3px;border-bottom:1px solid var(--line);text-align:right;font-weight:400}
+th{text-align:left;color:var(--sub)}
+td.v{font-weight:700}
+thead th{font-size:.72rem;text-align:right}
+thead th:first-child{text-align:left}
+.src{font-size:.72rem;color:var(--sub);margin-top:8px!important}
+.back .flip{position:sticky;top:0;align-self:flex-end;margin:0 0 -36px;z-index:2}
+.pager{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+.dots{display:flex;gap:6px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--job)}
+</style>
+</head>
+<body>
+<main>
+<p class="note">タップでめくれます(数値はすべてダミー)</p>
+<div class="stage"><div class="card" id="card"></div></div>
+<div class="pager">
+  <button id="prev" aria-label="前の職業">前へ</button>
+  <div class="dots" id="dots"></div>
+  <button id="next" aria-label="次の職業">次へ</button>
+</div>
+</main>
+<script>
+const AXES=[
+ {key:"salary",label:"平均年収",unit:"万円",max:1000},
+ {key:"tenure",label:"勤続年数",unit:"年",max:20},
+ {key:"age",label:"平均年齢",unit:"歳",max:60},
+ {key:"hours",label:"月労働時間",unit:"時間",max:200},
+ {key:"workers",label:"就業者数",unit:"万人",max:150,sqrt:true}
+];
+const AVG={salary:500,tenure:12,age:43,hours:165,workers:15};
+const JOBS=[
+ {no:12,name:"弁護士",nature:"ルールを使って人を支える",tag:"法務",copies:1,
+  one:"法律を根拠に、依頼人の代理人を務める。",
+  summary:"法律を根拠に、依頼人の代理人として交渉・書面作成・訴訟を担う。依頼は個人の相談から企業間の紛争まで幅広い。",
+  work:"資格:司法試験合格が必要。勤務形態:事務所勤務、企業内など。繁忙:案件により波がある。",
+  related:["司法書士","弁理士","企業法務"],
+  v:{salary:900,tenure:10,age:42,hours:170,workers:4}},
+ {no:27,name:"看護師",nature:"人のそばでケアする",tag:"医療・福祉",copies:3,
+  one:"診療の補助と、患者の療養上の世話を担う。",
+  summary:"医師の指示のもと、診療の補助と患者の療養上の世話を担う。病院、診療所、訪問先など勤務の場は多様。",
+  work:"資格:国家資格。勤務形態:交代制の職場が多い。転勤:勤務先による。",
+  related:["助産師","保健師","介護福祉士"],
+  v:{salary:500,tenure:8,age:40,hours:175,workers:100}},
+ {no:41,name:"システムエンジニア",nature:"仕組みをつくる",tag:"IT",copies:2,
+  one:"業務を整理し、システムの設計から開発を取りまとめる。",
+  summary:"顧客の業務を整理し、システムの設計から開発・テストまでを取りまとめる。プロジェクト単位で動く。",
+  work:"資格:必須ではない。勤務形態:客先常駐・在宅など。繁忙:納期前に偏りやすい。",
+  related:["プログラマー","プロジェクトマネージャー","インフラエンジニア"],
+  v:{salary:600,tenure:10,age:39,hours:175,workers:80}}
+];
+const CX=150,CY=120,R=78,N=AXES.length;
+const ang=i=>-Math.PI/2+i*2*Math.PI/N;
+const frac=(a,x)=>{const t=Math.max(0,Math.min(1,x/a.max));return a.sqrt?Math.sqrt(t):t};
+const pt=(i,f)=>[CX+R*f*Math.cos(ang(i)),CY+R*f*Math.sin(ang(i))];
+const f1=n=>n.toFixed(1);
+const poly=vals=>AXES.map((a,i)=>pt(i,frac(a,vals[a.key])).map(f1).join(",")).join(" ");
+function radar(v){
+  let s='<svg viewBox="0 0 300 245" role="img" aria-label="レーダーチャート">';
+  [.25,.5,.75,1].forEach(f=>{s+='<polygon class="ring" points="'+AXES.map((a,i)=>pt(i,f).map(f1).join(",")).join(" ")+'"/>'});
+  AXES.forEach((a,i)=>{const [x,y]=pt(i,1);s+='<line class="spoke" x1="'+CX+'" y1="'+CY+'" x2="'+f1(x)+'" y2="'+f1(y)+'"/>'});
+  s+='<polygon class="avg" points="'+poly(AVG)+'"/><polygon class="job" points="'+poly(v)+'"/>';
+  AXES.forEach((a,i)=>{const [x,y]=pt(i,frac(a,v[a.key]));s+='<circle class="dot" cx="'+f1(x)+'" cy="'+f1(y)+'" r="3"/>'});
+  AXES.forEach((a,i)=>{const c=Math.cos(ang(i)),sn=Math.sin(ang(i));
+    const x=CX+(R+13)*c,y=CY+(R+13)*sn+(sn<-.5?-12:(sn>.5?10:2));
+    const anc=Math.abs(c)<.2?"middle":(c>0?"start":"end");
+    s+='<text x="'+f1(x)+'" y="'+f1(y)+'" text-anchor="'+anc+'"><tspan class="lab">'+a.label+'</tspan><tspan class="val" x="'+f1(x)+'" dy="13">'+v[a.key]+a.unit+'</tspan></text>'});
+  return s+'</svg>';
+}
+const FLIP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="cd" x="7" y="9" width="10" height="11" rx="1.5"/><path d="M5 7Q12 1 19 7"/><path d="M17.5 2.8L19 7L14.6 6.2"/></svg>';
+const CP=j=>j.copies>1?'<span class="cp">('+j.copies+')</span>':'';
+function render(j){
+  const rows=AXES.map(a=>'<tr><th>'+a.label+'</th><td class="v">'+j.v[a.key]+a.unit+'</td><td>'+AVG[a.key]+a.unit+'</td></tr>').join("");
+  return '<section class="face front"><div class="head"><span class="tab">蔵書No.'+String(j.no).padStart(3,"0")+'</span>'+CP(j)+'</div>'
+   +'<h2 class="name">'+j.name+'</h2><div class="tags"><span class="tag n">'+j.nature+'</span><span class="tag">'+j.tag+'</span></div>'
+   +radar(j.v)
+   +'<div class="legend"><span><i></i>'+j.name+'</span><span><i class="a"></i>全職業平均</span></div>'
+   +'<div class="foot"><p class="one">'+j.one+'</p><button class="flip" data-flip aria-label="うらを見る" title="うらを見る">'+FLIP+'</button></div></section>'
+   +'<section class="face back"><button class="flip" data-flip aria-label="おもてにもどる" title="おもてにもどる">'+FLIP+'</button><div class="head"><span class="tab">蔵書No.'+String(j.no).padStart(3,"0")+'</span>'+CP(j)+'</div><h2 class="name">'+j.name+'</h2>'
+   +'<div class="sec">特色</div><p>'+j.summary+'</p>'
+   +'<div class="sec">平均との比較</div><table><thead><tr><th></th><th>この職業</th><th>全職業平均</th></tr></thead><tbody>'+rows+'</tbody></table>'
+   +'<div class="sec">働き方</div><p>'+j.work+'</p>'
+   +'<div class="sec">関連</div><div class="tags">'+j.related.map(t=>'<span class="tag">'+t+'</span>').join("")+'</div>'
+   +'</section>';
+}
+let idx=0;
+const card=document.getElementById("card"),dots=document.getElementById("dots");
+let rot=0;
+function reset(){card.style.transition="none";rot=0;card.style.transform="rotateY(0deg)";void card.offsetWidth;card.style.transition=""}
+function show(i){
+  idx=(i+JOBS.length)%JOBS.length;
+  card.classList.remove("flipped");reset();
+  card.innerHTML=render(JOBS[idx]);
+  dots.innerHTML=JOBS.map((_,k)=>'<i class="'+(k===idx?"on":"")+'"></i>').join("");
+}
+card.addEventListener("click",e=>{
+  if(e.target.closest("[data-flip]")||(!card.classList.contains("flipped")&&e.target.closest(".front"))){rot+=180;card.style.transform="rotateY("+rot+"deg)";card.classList.toggle("flipped")}
+});
+document.getElementById("prev").onclick=()=>show(idx-1);
+document.getElementById("next").onclick=()=>show(idx+1);
+show(0);
+</script>
+</body>
+</html>

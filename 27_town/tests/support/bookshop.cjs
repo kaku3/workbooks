@@ -12,7 +12,8 @@ async function openBookshop(page) {
 }
 async function chooseBook(page,index=0) {
   await openBookshop(page);
-  await page.click(`#bookshopGrid button:nth-child(${index+1})`);
+  const books = await page.$$('#bookshopGrid [data-book-id]');
+  await books[index].click();
   await page.waitForFunction(()=>document.querySelector('#book').open);
 }
 module.exports={openBookshop,chooseBook};
