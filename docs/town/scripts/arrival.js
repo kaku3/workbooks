@@ -58,6 +58,8 @@ export function createArrival({enabled,requireTicket,reduced,guide,station,date,
   function enterWithSound(){prepareAudio();begin();}
   function activate(event){
     if(requireTicket||!waitingForSound||!event.isTrusted)return;
+    // Let the ticket finish its native click before hiding it.
+    if(entry.contains(event.target))return;
     if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
     enterWithSound();
   }

@@ -21,6 +21,19 @@ document.querySelector('#park-catalog-open').onclick=()=>{parkBoard.close();docu
 function thumb(i,j){const c=['#d9ae62','#d78e76','#78aaa8','#aaa1c8','#e2a85b','#9db78a'][i], ink='#23334d';let shapes='';if(i===0||i===1){for(let k=0;k<3;k++){let x=28+k*50,y=j===0?20+k*8:24+(k%2)*12;shapes+=`<rect x="${x}" y="${y}" width="38" height="25" rx="2" fill="${k===1?c:'#f8f6f0'}" stroke="${ink}"/><path d="M${x+7} ${y+8}h24m-24 6h17" stroke="${ink}" stroke-width="2"/>`;if(k<2)shapes+=`<path d="M${x+39} ${y+12}h10" stroke="${ink}" stroke-width="2"/>`}}else if(i===2||i===4){shapes=`<rect x="45" y="10" width="110" height="53" rx="4" fill="${ink}"/><rect x="52" y="17" width="96" height="38" fill="${c}"/><path d="M66 28h40m-40 8h60m-60 8h28" stroke="${ink}" stroke-width="3"/><path d="M88 64h24l8 7H80z" fill="${ink}"/>`}else{shapes=`<path d="M100 22Q68 7 39 19v42q32-10 61 3 29-13 61-3V19q-29-12-61 3z" fill="#f8f6f0" stroke="${ink}" stroke-width="2"/><path d="M100 22v42M50 30h36m-36 9h36m-36 9h25m28-18h36m-36 9h36m-36 9h25" stroke="${ink}" stroke-width="2"/>`};return `<svg viewBox="0 0 200 76" aria-hidden="true"><rect width="200" height="76" fill="${c}"/><circle cx="174" cy="12" r="35" fill="#fff" opacity=".15"/>${shapes}</svg>`}
 function makeProduct(i,j) {
   const item = shops[i].items[j];
+  if (item.kind === 'arcade') {
+    const card = document.createElement('div');
+    card.className = 'product-card';
+    const link = document.createElement('a');
+    link.className = 'product';
+    link.href = contentURL(item.href);
+    link.innerHTML = thumb(shops[i].model,j);
+    const title = document.createElement('strong');
+    title.textContent = item.title;
+    link.append(title);
+    card.append(link);
+    return card;
+  }
   const isBook = item.kind === 'book';
   const product = document.createElement(isBook ? 'button' : 'a');
   product.className = 'product';
