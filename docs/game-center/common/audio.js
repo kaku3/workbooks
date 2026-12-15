@@ -9,11 +9,13 @@ const notes = {
   hit: [160, 100],
 };
 
-export function gameAudio(button) {
+export function gameAudio(button, { iconOnly = false } = {}) {
   let enabled = load('sound', false) === true;
   let context;
   function update() {
-    button.textContent = enabled ? '音を消す' : '音を出す';
+    const label = enabled ? '音を消す' : '音を出す';
+    if (iconOnly) button.title = label;
+    else button.textContent = label;
     button.setAttribute('aria-pressed', String(enabled));
   }
   update();

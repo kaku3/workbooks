@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>算数ゲーム | ゲームセンター</title>
+  <link rel="stylesheet" href="../../common/styles.css">
+</head>
+<body class="arcade-page math-page">
+  <main class="wrap narrow">
+    <header class="math-page-header">
+      <h1>算数ゲーム</h1>
+      <div class="math-header-actions">
+        <button type="button" class="math-header-button" id="sound" aria-label="効果音">
+          <span aria-hidden="true">♪</span>
+        </button>
+        <a class="button math-header-button" href="../../" aria-label="ゲーム一覧に戻る" title="ゲーム一覧に戻る">
+          <span aria-hidden="true">←</span>
+        </a>
+      </div>
+    </header>
+    <section class="panel stack math-console" id="math-selection" aria-label="出題設定" tabindex="-1" hidden>
+      <nav class="math-games" id="math-games" aria-label="出題の種類"></nav>
+      <div class="math-start">
+        <fieldset id="modes" class="math-modes">
+          <legend lang="en">PLAY MODE</legend>
+          <div class="actions">
+            <label><input type="radio" name="count" value="10" checked><span>10問</span></label>
+            <label><input type="radio" name="count" value="30"><span>30問</span></label>
+            <label><input type="radio" name="count" value="0"><span>エンドレス</span></label>
+          </div>
+        </fieldset>
+        <button type="button" class="primary" id="start" lang="en">START</button>
+      </div>
+      <details id="guide-game-mul-1x" class="guide" hidden>
+        <summary>解き方</summary>
+        <div class="stack">
+          <h3>10から19までの掛け算</h3>
+          <p>それぞれの数を、10と残りの数に分けます。</p>
+          <pre>（10 + x）×（10 + y）
+= 10 ×（10 + x + y）+ x × y</pre>
+          <h3>19 × 12 の例</h3>
+          <ol>
+            <li>19は 10 + 9、12は 10 + 2。</li>
+            <li>10 ×（10 + 9 + 2）= 210。</li>
+            <li>残りの 9 × 2 = 18 を足すと、答えは <strong>228</strong> です。</li>
+          </ol>
+          <h3>ほかの例</h3>
+          <p>10 × 11 = 110、19 × 11 = 209、19 × 19 = 361</p>
+        </div>
+      </details>
+      <details id="guide-game-mul-9x" class="guide" hidden>
+        <summary>解き方</summary>
+        <div class="stack">
+          <h3>91から99までの掛け算</h3>
+          <p><a href="?game=game-mul-1x#guide-game-mul-1x">10から19までの解き方</a>と似ています。今回は、それぞれの数が100よりいくつ小さいかを考えます。</p>
+          <pre>（100 − x）×（100 − y）
+= 100 ×（100 − x − y）+ x × y</pre>
+          <h3>91 × 92 の例</h3>
+          <ol>
+            <li>91は 100 − 9、92は 100 − 8。</li>
+            <li>100 ×（100 − 9 − 8）= 8300。</li>
+            <li>9 × 8 = 72 を足すと、答えは <strong>8372</strong> です。</li>
+          </ol>
+          <h3>ほかの例</h3>
+          <p>91 × 91 = 8281、99 × 91 = 9009、99 × 99 = 9801</p>
+        </div>
+      </details>
+    </section>
+    <div id="game"></div>
+    <noscript><p class="panel">プレイするには JavaScript を有効にしてください。</p></noscript>
+  </main>
+  <script type="module" src="game.js"></script>
+  <script type="module" src="../../common/arcade-room.js"></script>
+</body>
+</html>

@@ -55,6 +55,9 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .9re
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
 .stats { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-variant-numeric: tabular-nums; }
 .equation { display: block; padding-block: .55rem; font-size: clamp(1.65rem, 7vw, 3.1rem); font-weight: 750; text-align: center; font-variant-numeric: tabular-nums; }
+.question-display { text-align: center; }
+.question-kind { font-size: .85rem; }
+.question-display .equation { padding-block: 0; }
 progress { display: block; width: 100%; accent-color: var(--green); }
 .feedback { min-height: 1.65em; color: var(--green); }
 .feedback[data-error="true"] { color: var(--error); }
@@ -71,7 +74,259 @@ progress { display: block; width: 100%; accent-color: var(--green); }
 .guide pre { white-space: pre-wrap; padding: .8rem; background: var(--light-green); }
 .guide img { display: block; max-width: 100%; height: auto; }
 fieldset { min-inline-size: 0; }
+.arcade-page {
+  isolation: isolate;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 50% 20%, #464866, #23253c 75%);
+  color: #fffbf3;
+}
+.arcade-room {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.arcade-page > .site-nav,
+.arcade-page h1,
+.arcade-page .shelf h2 { text-shadow: 0 2px 8px #191b32; }
+.arcade-page > .site-nav a:focus-visible,
+.arcade-page footer a:focus-visible { outline-color: #ffdd9f; }
+.arcade-page .hero {
+  display: grid;
+  align-content: end;
+  min-height: clamp(190px, 28vw, 275px);
+  border-color: #faf1db55;
+  background: linear-gradient(100deg, #20233be8, #20233b90 62%, #20233b26);
+}
+.arcade-page .lead { color: #f3ebdc; }
+.arcade-page .card, .arcade-page .panel {
+  background: #fdfbf4f5;
+  color: var(--ink);
+  border-color: #ffecd2b3;
+}
+.arcade-page .card:hover { border-color: var(--green); background: #fffdf6; }
+.arcade-page .card:focus-visible { outline-color: #ffdd9f; }
+.arcade-page .shelf h2 { border-color: #f8eeda74; }
+.arcade-page footer { background: #20233bd9; color: #f3ebdc; border-color: #f8eeda59; }
+
+.math-page {
+  --crt-light: #afff82;
+  --crt-text: #d2efc4;
+  --crt-muted: #a5c99b;
+  --crt-border: #537e53;
+  --crt-control: #182e1c;
+  --crt-screen: #101e15;
+  --crt-dark: #09130d;
+  background: #111d15;
+  color: var(--crt-text);
+  font-family: Consolas, "Courier New", "MS Gothic", monospace;
+}
+.math-page .arcade-room { filter: saturate(.38) brightness(.72); }
+.math-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+}
+.math-header-actions {
+  display: flex;
+  gap: .4rem;
+}
+.math-header-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.math-page h1 {
+  color: var(--crt-light);
+  letter-spacing: .055em;
+  text-shadow: 2px 2px var(--crt-dark), 0 0 12px #80fa6640;
+}
+.math-page .panel {
+  border: 2px solid var(--crt-border);
+  border-radius: 0;
+  background: repeating-linear-gradient(0deg, #050e092e 0 1px, transparent 1px 4px), var(--crt-screen);
+  color: var(--crt-text);
+  box-shadow: inset 0 0 0 3px var(--crt-dark), 4px 4px var(--crt-dark);
+}
+.math-page .panel h2 {
+  padding-bottom: .4rem;
+  border-bottom: 1px dashed var(--crt-border);
+  color: var(--crt-light);
+  font-size: 1.1rem;
+  letter-spacing: .06em;
+}
+.math-page .muted { color: var(--crt-muted); }
+.math-games {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .55rem;
+}
+.math-page :is(button, .button, .math-option, .math-modes label span) {
+  border: 1px solid var(--crt-border);
+  border-radius: 0;
+  background: var(--crt-control);
+  color: var(--crt-text);
+  box-shadow: inset 0 -3px var(--crt-dark);
+}
+.math-page :is(button, .button) { padding-block: .35rem; }
+.math-page :is(button:enabled, .button, .math-option, .math-modes label span):hover {
+  border-color: var(--crt-light);
+  background: #253d25;
+  color: var(--crt-light);
+}
+.math-page :is(.primary, .math-option[aria-current], button[aria-pressed="true"], .math-modes input:checked + span) {
+  border-color: var(--crt-light);
+  background: var(--crt-light);
+  color: var(--crt-dark);
+  box-shadow: inset 0 -3px #579747;
+}
+.math-page :is(.primary, .math-option[aria-current], button[aria-pressed="true"], .math-modes input:checked + span):hover {
+  background: #c6ffa5;
+  color: var(--crt-dark);
+}
+.math-option {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding: .3rem .55rem .4rem;
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.math-option[data-game="mix"] { grid-column: 1 / -1; }
+.math-option-symbol {
+  display: grid;
+  flex: 0 0 1.75rem;
+  place-items: center;
+  height: 1.75rem;
+  border: 1px solid var(--crt-border);
+  background: var(--crt-dark);
+  color: var(--crt-light);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.math-page :is(button:enabled, .button, .math-option):active { transform: translateY(1px); }
+.math-page :focus-visible,
+.math-modes input:focus-visible + span { outline: 2px dashed var(--crt-light); outline-offset: 3px; }
+.math-start,
+.round-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: .65rem;
+  padding-top: .75rem;
+  border-top: 1px dashed var(--crt-border);
+}
+.math-start #start { min-inline-size: 8rem; margin-inline-start: auto; font-weight: 700; }
+.math-modes { margin: 0; padding: 0; border: 0; }
+.math-modes legend { margin-bottom: .3rem; padding: 0; color: var(--crt-muted); font-size: .875rem; }
+.math-modes .actions { gap: .45rem; }
+.math-modes label { position: relative; cursor: pointer; }
+.math-modes input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+.math-modes label span { display: grid; place-items: center; min-height: 44px; padding: .25rem .55rem; }
+.math-page .round-header {
+  align-items: baseline;
+  padding-block: 0 .45rem;
+  border-top: 0;
+  border-bottom: 1px dashed var(--crt-border);
+}
+.math-page .round-header h2 { border: 0; padding: 0; }
+.math-round.round-enter {
+  transform-origin: 50% 45%;
+  animation: math-round-enter .5s cubic-bezier(.2, .75, .2, 1) both;
+}
+@keyframes math-round-enter {
+  from {
+    opacity: .18;
+    transform: perspective(760px) translateZ(-230px) translateY(30px) rotateX(27deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(760px) translateZ(0) translateY(0) rotateX(0);
+  }
+}
+.ready-display {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: .15rem;
+  text-align: center;
+  background: radial-gradient(ellipse, #213f25, #09130df5 75%);
+  font-size: .85rem;
+}
+#ready-title {
+  color: var(--crt-light);
+  font-size: clamp(1.55rem, 7.5vw, 2.55rem);
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-shadow: 0 0 12px #80fa6666;
+}
+.math-page .guide summary { color: var(--crt-light); cursor: pointer; }
+.math-page .guide pre,
+.math-page .question-display {
+  border: 1px solid var(--crt-border);
+  background: var(--crt-dark);
+}
+.math-page .question-display {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: clamp(104px, 13vw, 132px);
+  overflow: hidden;
+  padding: .65rem .35rem;
+}
+.math-page .question-kind { min-height: 1.65em; }
+.question-noise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 4px,
+    #71de71 4px 5px,
+    transparent 5px 11px,
+    #83ff7966 11px 14px,
+    transparent 14px 18px,
+    #afff82 18px 20px,
+    transparent 20px 24px
+  );
+}
+.math-page .equation { color: var(--crt-light); }
+.math-page .stats { justify-content: space-between; }
+.math-page progress {
+  appearance: none;
+  height: .65rem;
+  border: 1px solid var(--crt-border);
+  background: var(--crt-dark);
+}
+.math-page progress::-webkit-progress-bar { background: var(--crt-dark); }
+.math-page progress::-webkit-progress-value { background: var(--crt-light); }
+.math-page progress::-moz-progress-bar { background: var(--crt-light); }
+.math-page .feedback { color: var(--crt-light); }
+.math-page .feedback[data-error="true"] { color: #e6f3ab; }
+.math-page .keypad button { min-height: 44px; font-size: 1.15rem; }
+.math-page .keypad :is([data-digit="clear"], [data-digit="submit"]) { font-size: .9rem; }
 @media (max-width: 440px) {
   .wrap { width: calc(100% - 24px); }
   .site-nav { gap: .6rem; }
+  .arcade-page .hero { background: linear-gradient(180deg, #20233b10, #20233b99 60%, #20233bf2); }
+  .math-games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .math-option { gap: .3rem; padding-inline: .25rem; font-size: .825rem; }
+  .math-option-symbol { flex-basis: 1.25rem; height: 1.25rem; }
+  .math-start #start { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .math-round.round-enter { animation: none; }
 }

@@ -6,7 +6,7 @@
   <title>ゲームセンター | workbooks</title>
   <link rel="stylesheet" href="common/styles.css">
 </head>
-<body>
+<body class="arcade-page">
   <nav class="wrap site-nav" aria-label="サイト">
     <a class="brand" href="../">workbooks</a>
     <a href="../town/">まちにもどる</a>
@@ -16,16 +16,11 @@
       <h1>ゲームセンター</h1>
       <p class="lead">さんすうや アクションで あそぼう。</p>
     </header>
-    <section class="shelf" aria-labelledby="math-title">
-      <h2 id="math-title">さんすう</h2>
-      <ul class="cards">
-      <li><a class="card" href="games/game-plus-10/" aria-label="たして１０であそぶ"><small>１ねんせい</small><strong>たして１０</strong><span>たして10になる かずを えらぼう。</span></a></li>
-      <li><a class="card" href="games/game-plus-single/" aria-label="ヒトケタスであそぶ"><small>１ねんせい</small><strong>ヒトケタス</strong><span>1から9までの かずを くみあわせよう。</span></a></li>
-      <li><a class="card" href="games/game-minus-20/" aria-label="ひきざん２０であそぶ"><small>１ねんせい</small><strong>ひきざん２０</strong><span>20までの かずの ひきざん。</span></a></li>
-      <li><a class="card" href="games/game-mul-99/" aria-label="かけざん９９であそぶ"><small>２ねんせい</small><strong>かけざん９９</strong><span>かける かずを えらんで 九九を れんしゅう。</span></a></li>
-      <li><a class="card" href="games/game-mul-1x/" aria-label="かけざん１ｘであそぶ"><small>３ねんせい</small><strong>かけざん１ｘ</strong><span>10から19までの かけざん。</span></a></li>
-      <li><a class="card" href="games/game-mul-9x/" aria-label="かけざん９ｘであそぶ"><small>３ねんせい</small><strong>かけざん９ｘ</strong><span>91から99までの かけざん。</span></a></li>
-      </ul>
+    <section class="shelf" aria-label="算数ゲーム">
+      <a class="card" href="games/math/">
+        <strong>算数ゲーム</strong>
+        <span>たしざん・ひきざん・かけざん。ぜんぶ まざった「ミックス」も あそべるよ。</span>
+      </a>
     </section>
     <section class="shelf" aria-labelledby="action-title">
       <h2 id="action-title">アクション</h2>
@@ -36,5 +31,6 @@
     </section>
   </main>
   <footer><div class="wrap"><a href="credits.html">クレジット</a></div></footer>
+  <script type="module" src="common/arcade-room.js"></script>
 </body>
 </html>

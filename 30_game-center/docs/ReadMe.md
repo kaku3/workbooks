@@ -36,19 +36,12 @@
 │     ├─ common/
 │     │  ├─ styles.css              # 配色・一覧カード・共通ボタン
 │     │  ├─ storage.js、audio.js   # 端末内の記録と効果音
-│     │  ├─ math-game.js           # 算数の進行・数字パッド・結果表示
-│     │  ├─ math-rules.js          # 算数6種の出題・モード・制限時間
 │     │  ├─ random.js              # ステージ生成用の乱数
 │     │  └─ stage.js               # Three.js・Canvas 2D の描画
 │     └─ games/
-│        ├─ game-plus-10/
-│        │  ├─ index.html           # たして１０の入口
-│        │  └─ game.js              # 共通の算数ゲームを起動
-│        ├─ game-plus-single/       # ヒトケタス
-│        ├─ game-minus-20/          # ひきざん２０
-│        ├─ game-mul-99/            # かけざん９９
-│        ├─ game-mul-1x/            # かけざん１ｘ。howto.html を併設
-│        ├─ game-mul-9x/            # かけざん９ｘ。howto.html を併設
+│        ├─ math/
+│        │  ├─ index.html           # 算数ゲームの入口と「ときかた」
+│        │  └─ game.js              # 6種類とミックスの選択・出題・進行・結果表示
 │        ├─ game-jump-man/          # JUMP MAN。ステージ・操作・キャラクター定義
 │        └─ game-maze-20/           # めいろ２０
 │           ├─ index.html          # ゲームの入口
@@ -60,9 +53,9 @@
    └─ game-center/                  # src/ の中身を同じ階層で配置
 ```
 
-- 各ゲームは `index.html` と `game.js` を入口とする。算数では `common/math-rules.js` のゲーム定義を `common/math-game.js` が読み込む。JUMP MAN とめいろ２０は各ゲームの `rules.js` で状態を更新し、`scene.js` がその状態を描画する。
+- 算数の出題・入力・採点は `games/math/game.js` にまとめ、効果音と記録にはゲームセンター共通のモジュールを使う。JUMP MAN とめいろ２０は各ゲームの `rules.js` で状態を更新し、`scene.js` がその状態を描画する。
 - 既存の `27_town/src/` → `docs/town/` に倣い、`node 30_game-center/build.mjs` で `src/` から `docs/game-center/` へ反映する。`--check` を付けると、公開したファイルと編集元に差分がないか確認できるようにする。方針書とビルドスクリプトはプロジェクト側に置く。
-- 公開時は workbooks 配下の `game-center/` が一覧、`game-center/games/game-plus-10/` などが直接開けるゲーム入口になる。リンクやアセットには相対パスを使う。「まち」との往復は、リポジトリ直下の `docs/` をローカルの静的 HTTP サーバーで配信して確認する。
+- 公開時は workbooks 配下の `game-center/` が一覧、`game-center/games/math/` が算数ゲームの入口になる。`?game=mix` などのクエリで種目を直接開ける。リンクやアセットには相対パスを使う。「まち」との往復は、リポジトリ直下の `docs/` をローカルの静的 HTTP サーバーで配信して確認する。
 
 ## workbooks に合わせる UI
 
