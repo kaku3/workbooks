@@ -12,6 +12,7 @@ const notes = {
 export function gameAudio(button, { iconOnly = false } = {}) {
   let enabled = load('sound', false) === true;
   let context;
+  let pageActive = true;
   function update() {
     const label = enabled ? '音を消す' : '音を出す';
     if (iconOnly) button.title = label;
@@ -24,10 +25,27 @@ export function gameAudio(button, { iconOnly = false } = {}) {
     save('sound', enabled);
     update();
     if (enabled) play('item');
+    else releaseAudio();
   });
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releaseAudio();
+  });
+  window.addEventListener('pagehide', () => {
+    pageActive = false;
+    releaseAudio();
+  });
+  window.addEventListener('pageshow', () => { pageActive = true; });
+
+  function releaseAudio() {
+    if (!context) return;
+    const closing = context;
+    context = undefined;
+    void closing.close().catch(() => {});
+  }
+
   function play(name) {
-    if (!enabled || typeof AudioContext === 'undefined') return;
+    if (!enabled || !pageActive || document.hidden || typeof AudioContext === 'undefined') return;
     try {
       context ??= new AudioContext();
       if (context.state === 'suspended') void context.resume().catch(() => {});

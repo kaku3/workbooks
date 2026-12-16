@@ -78,13 +78,14 @@ export function createWorkbookHelp(contentURL, arcadeItems) {
     const promo = guide.querySelector('video.help-promo');
     const syncPromoAudio = () => {
       if (dialog.open && frame.contentDocument === guide) {
-        audioManager.setSuspended(!!promo && !promo.paused && !promo.ended && !promo.error);
+        audioManager.setSuspended(!!promo && !promo.ended && !promo.error &&
+          (!promo.paused || Boolean(promo.dataset.resumeOnForeground)));
       }
     };
     syncPromoAudio();
     if (promo) {
       const options = {signal: active.controller.signal};
-      for (const event of ['play', 'pause', 'ended', 'error', 'emptied']) {
+      for (const event of ['play', 'pause', 'ended', 'error', 'emptied', 'promo-resume-blocked']) {
         promo.addEventListener(event, syncPromoAudio, options);
       }
     }

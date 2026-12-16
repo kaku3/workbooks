@@ -2,7 +2,7 @@ import {AUDIO_KEY,AUDIO_CONFIG as config} from './audio-config.js';
 
 export function createAudioManager(){
   let settings={...config.defaults},unlocked=false,period=null,screen='street',distance=Infinity,leaving=false,musicReady=true;
-  let timer=null,last=0,silenceUntil=0,context=null,analyser=null,startAttempt=null;
+  let timer=null,last=0,silenceUntil=0,context=null,analyser=null,startAttempt=null,contextPaused=false;
   const failedEffects=new Set();
   const tracks=new Map(),effects=new Set(),listeners=new Set();
   const ambientTargets=new Map(),blockedListeners=new Set();
@@ -15,7 +15,8 @@ export function createAudioManager(){
     if(typeof saved?.enabled==='boolean')settings.enabled=saved.enabled;
     for(const key of ['bgm','se','ambient'])if(Number.isFinite(saved?.[key]))settings[key]=Math.max(0,Math.min(1,saved[key]));
   }catch{}
-  const active=()=>settings.enabled&&unlocked&&!document.hidden&&!leaving&&focusOwned&&!suspended;
+  const foreground=()=>!document.hidden&&!leaving;
+  const active=()=>settings.enabled&&unlocked&&foreground()&&focusOwned&&!suspended;
   function stopEffects(group=null){
     if(group===null)effectVersion++;else groupVersions.set(group,(groupVersions.get(group)??0)+1);
     for(const audio of [...effects])if(group===null||audio.soundGroup===group){audio.pause();audio.release?.();effects.delete(audio);}
@@ -116,8 +117,13 @@ export function createAudioManager(){
   }
   // Retry permission failures only on a new trusted gesture, never each frame.
   function prepareContext(){
-    if(settings.enabled&&!context){try{const AudioContext=window.AudioContext||window.webkitAudioContext;if(AudioContext){context=new AudioContext();analyser=context.createAnalyser();analyser.fftSize=256;analyser.connect(context.destination);for(const name of (programMode?config.drillPreload:period?config.entrance.preload:[]))loadEffectBuffer(name);}}catch{}}
-    if(context&&context.state!=='running'&&context.state!=='closed')return context.resume().then(()=>true,()=>false);
+    if(!settings.enabled||!foreground())return Promise.resolve(false);
+    if(!context){try{const AudioContext=window.AudioContext||window.webkitAudioContext;if(AudioContext){context=new AudioContext();analyser=context.createAnalyser();analyser.fftSize=256;analyser.connect(context.destination);for(const name of (programMode?config.drillPreload:period?config.entrance.preload:[]))loadEffectBuffer(name);}}catch{}}
+    // Resume even when a just-requested suspend has yet to change the reported state.
+    if(context&&context.state!=='closed'&&(contextPaused||context.state!=='running')){
+      contextPaused=false;
+      return context.resume().then(()=>true,()=>false);
+    }
     return Promise.resolve(context?.state==='running');
   }
   function startPlayback(){
@@ -132,14 +138,26 @@ export function createAudioManager(){
     })().finally(()=>{startAttempt=null;});
     return startAttempt;
   }
-  function unlock(event){if(!event.isTrusted)return;prepareContext();unlocked=true;sync();midnightWake();}
+  function unlock(event){if(!event.isTrusted||!foreground())return;prepareContext();unlocked=true;sync();midnightWake();}
   document.addEventListener('pointerdown',unlock,{capture:true,passive:true});
   document.addEventListener('pointerup',unlock,{capture:true,passive:true});
   document.addEventListener('click',unlock,true);
   document.addEventListener('keydown',unlock,true);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopEffects();else prepareContext();sync();midnightWake();});
-  addEventListener('pagehide',()=>{leaving=true;stopEffects();sync();midnightWake();});
-  addEventListener('pageshow',()=>{leaving=false;sync();midnightWake();});
+  function pausePlayback(){
+    stopEffects();sync();midnightWake();
+    if(context&&context.state!=='closed'&&!contextPaused){
+      contextPaused=true;
+      void context.suspend().catch(()=>{});
+    }
+  }
+  function restorePlayback(){
+    if(!foreground())return;
+    if(context)void prepareContext();
+    claimFocus();midnightWake();
+  }
+  document.addEventListener('visibilitychange',()=>{if(foreground())restorePlayback();else pausePlayback();});
+  addEventListener('pagehide',()=>{leaving=true;pausePlayback();});
+  addEventListener('pageshow',()=>{leaving=false;restorePlayback();});
   // A single wake-up handles the deliberate midnight gap; no rendering work is needed.
   let midnightTimer=null;
   const midnightWake=()=>{clearTimeout(midnightTimer);midnightTimer=null;
@@ -179,7 +197,7 @@ export function createAudioManager(){
   const focusId=globalThis.crypto?.randomUUID?.()??`${Date.now()}-${performance.now()}`;
   let channel;
   try{channel=new BroadcastChannel('workbooks-town:audio-focus-v1');channel.onmessage=event=>{if(event.data?.owner!==focusId){focusOwned=false;stopEffects();sync();}};}catch{}
-  function claimFocus(){focusOwned=true;channel?.postMessage({owner:focusId});sync();}
+  function claimFocus(){if(!foreground())return;focusOwned=true;channel?.postMessage({owner:focusId});sync();}
   addEventListener('focus',claimFocus);
   document.addEventListener('pointerdown',event=>{if(event.isTrusted)claimFocus();},{capture:true,passive:true});
   return {
@@ -197,7 +215,7 @@ export function createAudioManager(){
     setScreen(value){if(screen===value)return;const gacha=screen==='gacha'||value==='gacha';screen=value;sync(gacha?config.gachaFade:config.volumeFade);midnightWake();},
     setDistance(value){if(Math.abs(value-distance)<.1)return;distance=value;if(screen==='street')sync();},
     setSuspended(value){if(suspended===value)return;suspended=value;if(suspended)stopEffects();sync();midnightWake();},
-    pause(){leaving=true;stopEffects();sync();midnightWake();},
+    pause(){leaving=true;pausePlayback();},
     setAmbient(name,gain=0,rate=1){
       if(!config.ambient[name])return;
       gain=Math.max(0,Math.min(1,Number.isFinite(gain)?gain:0));rate=Math.max(.5,Math.min(2,Number.isFinite(rate)?rate:1));

@@ -92,8 +92,6 @@ export function installDrillAudio(options){
  const select=event=>{if(!event.target.closest('[data-audio], [data-audio-test]'))sound.playEvent('ui.activate');};
  document.querySelectorAll('#drillMenu button,#guideMenu button,[data-list-tab],[data-collection]').forEach(button=>button.addEventListener('click',select));
  sound.enter();
- addEventListener('pagehide',()=>{sound.leave();},{once:false});
- addEventListener('pageshow',event=>{if(event.persisted){const id=sound.snapshot().current;if(id)void audioManager.setProgramMusic(id);}});
  const dispose=sound.dispose;sound.dispose=()=>{observer.disconnect();cleanup();dispose();installed=null;};
  // Explicit debug access supports listening checks without advancing real work.
  if(new URLSearchParams(location.search).get('debug')==='1')globalThis.workbookSoundDebug=sound;
