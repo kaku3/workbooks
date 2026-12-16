@@ -1,4 +1,5 @@
 import {createBooks} from './books.js';
+import {directSource} from './content-base.js';
 import {workbookId} from './progress-adapters.js';
 import {REWARD_RULES,REWARD_COINS,REWARD_CHAPTERS,workbookRewardInfo} from './gacha-state.js';
 import {createWorkbookHelp} from './workbook-help.js';
@@ -57,17 +58,34 @@ function makeProduct(i,j) {
   card.append(product,makeHelpButton(item,product));
   return card;
 }
-function makeBookshopEntry(index) {
-  const entrance=document.createElement('button');entrance.type='button';entrance.className='bookshop-entry';
-  entrance.setAttribute('aria-haspopup','dialog');entrance.setAttribute('aria-controls','bookshop');
+function makeEntrance(tag,label) {
+  const entrance=document.createElement(tag);entrance.className='shop-entry';
   const icon=document.createElement('span');icon.className='bookshop-entry-icon';icon.setAttribute('aria-hidden','true');
   icon.innerHTML='<svg viewBox="0 0 64 64" fill="none"><path d="M13 55V9h27v46M40 16h10v39H13M21 9v46m6-22h3M44 26h10m-4-4 4 4-4 4"/><path d="M7 55h50"/></svg>';
-  const copy=document.createElement('span'),title=document.createElement('strong'),hint=document.createElement('small');
-  title.textContent='本屋に入る';hint.textContent='SES・IT・教育・AIに関するQiita・note記事';
+  const copy=document.createElement('span'),title=document.createElement('strong');
+  title.textContent=label;
   copy.append(title);entrance.append(icon,copy);
+  return entrance;
+}
+function makeBookshopEntry(index) {
+  const entrance=makeEntrance('button','本屋に入る');
+  entrance.classList.add('bookshop-entry');entrance.type='button';
+  entrance.setAttribute('aria-haspopup','dialog');entrance.setAttribute('aria-controls','bookshop');
+  const hint=document.createElement('small');
+  hint.textContent='SES・IT・教育・AIに関するQiita・note記事';
   entrance.onclick=()=>onSelect(index,books.openShop);
   const entry=document.createElement('div');entry.className='bookshop-entrance';hint.className='bookshop-entry-caption';entry.append(entrance,hint);
   return entry;
+}
+function makeArcadeEntry(index) {
+  const entrance=makeEntrance('a','ゲームセンターに入る');
+  entrance.href=directSource?'../../30_game-center/src/':'../game-center/';
+  entrance.onclick=event=>{
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    onSelect(index,()=>location.assign(entrance.href));
+  };
+  return entrance;
 }
 function addRoomArtwork(card,shop){
   card.dataset.room=shop.en.toLowerCase();
@@ -105,10 +123,11 @@ const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';docume
   panel.innerHTML=`<div class="plate-head"><h2></h2></div><div class="products"></div>`;
   setShopTitle(panel.querySelector('h2'),s);
   const products=panel.querySelector('.products');
-  if(s.kind==='books'){panel.classList.add('is-bookshop-entry');products.append(makeBookshopEntry(i));}
+  if(s.kind==='books'){panel.classList.add('is-shop-entry');products.append(makeBookshopEntry(i));}
+  else if(s.kind==='arcade'){panel.classList.add('is-shop-entry');products.append(makeArcadeEntry(i));}
   else s.items.forEach((_,j)=>products.append(makeProduct(i,j)));
   ribbon.append(panel);
-  if(s.items.length)addRoomArtwork(panel,s);
+  if(s.items.length||s.kind==='arcade')addRoomArtwork(panel,s);
   else{panel.classList.add('is-scenic','is-'+s.kind);panel.inert=true;}
   return panel;
 });let ribbonCenters=[],ribbonViewportWidth=0,lastRibbon=-1;

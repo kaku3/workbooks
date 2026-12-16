@@ -34,13 +34,36 @@ const stages = [
 export const stageCount = stages.length;
 export const stageNames = ['VILLAGE', 'TOWN', 'CITY', 'MOUNTAIN', 'FOREST', 'DESERT', 'COAST'];
 
+export function unlockProgress(character) {
+  const { mode, field, cond, value: target } = character;
+  let current;
+  let unit;
+  let lower = false;
+  if (mode === 'maze20') {
+    current = load('maze:best', 0);
+    if (!Number.isFinite(current)) current = 0;
+    unit = '階';
+  } else {
+    const record = mathRecord(mode);
+    if (field === 'count') {
+      current = record.count;
+      unit = '回';
+    } else if (cond === 'LE') {
+      current = record.best === null ? null : Math.floor(record.best / 1000);
+      lower = true;
+      unit = '秒';
+    } else {
+      current = record.best ?? 0;
+      unit = '点';
+    }
+  }
+  const reached = current !== null && (lower ? current <= target : current >= target);
+  const ratio = reached ? 1 : current === null ? 0 : lower ? target / current : Math.max(0, current / target);
+  return { current, target, unit, lower, reached, ratio };
+}
+
 export function unlocked(character) {
-  if (!character.mode) return true;
-  if (character.mode === 'maze20') return (load('maze:best', 0) || 0) >= character.value;
-  const record = mathRecord(character.mode);
-  if (character.field === 'count') return record.count >= character.value;
-  if (record.best === null) return false;
-  return character.cond === 'LE' ? Math.floor(record.best / 1000) <= character.value : record.best >= character.value;
+  return !character.mode || unlockProgress(character).reached;
 }
 
 function makeRow(random, count, maxWidth, offset) {
@@ -103,11 +126,12 @@ function chargedJump(game) {
   const min = Math.min(max - 1, MIN_JUMP_SPEED * cardMultiplier(cardEffect(game, 'tap')));
   const duration = cardMultiplier(cardEffect(game, 'charge') + (cardEffect(game, 'wet') ? .2 : 0)
     - (game.hardLanding && cardEffect(game, 'soft') ? .25 : 0));
-  const level = Math.min(1, game.charge * game.character.jp / (3 * duration * (max - min)));
+  const level = Math.min(1, game.charge * game.character.jp / (3 * duration * (MAX_JUMP_SPEED - MIN_JUMP_SPEED)));
   const boost = (cardEffect(game, 'wind') ? .12 : 0)
     + (game.walkDistance - game.landingWalkDistance >= 36 ? cardEffect(game, 'runup') : 0)
     + (game.landingAge <= .28 ? cardEffect(game, 'quick') : 0);
-  return { level, velocity: (min + (max - min) * level) * cardMultiplier(boost) };
+  const speed = (min + (max - min) * level) * cardMultiplier(boost);
+  return { level, velocity: Math.min(MAX_JUMP_SPEED * 1.4, speed) };
 }
 
 export function jumpChargeLevel(game) {
@@ -206,9 +230,11 @@ export function stepJump(game, seconds) {
     const fromY = game.y;
     game.y -= game.velocity * seconds * (game.velocity < 0 ? cardMultiplier(cardEffect(game, 'fall')) : 1);
     game.velocity -= GRAVITY * seconds;
-    if (game.roll && game.velocity < ROLL_SPEED_WINDOW) {
-      game.roll.direction ??= game.direction;
-      game.roll.progress = (ROLL_SPEED_WINDOW - game.velocity) / (2 * ROLL_SPEED_WINDOW);
+    if (game.roll && (game.roll.direction !== null || game.velocity < ROLL_SPEED_WINDOW)) {
+      if (game.roll.direction === null) {
+        game.roll.direction = game.direction;
+        game.roll.progress = (ROLL_SPEED_WINDOW - game.velocity) / (2 * ROLL_SPEED_WINDOW);
+      } else game.roll.progress += GRAVITY * seconds / (2 * ROLL_SPEED_WINDOW);
       if (game.roll.progress >= 1) {
         game.rolled = true;
         game.roll = null;

@@ -31,6 +31,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       await page.waitForSelector('#catalog-groups .catalog-stop');
       assert(dataResponses.length>responsesBeforeVisit);
       const production=pathname.startsWith('/docs/');
+      const gameCenterURL=origin+(production?'/docs/game-center/':'/30_game-center/src/');
       if(production)await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{timeout:60000});
       assert.ok(await page.evaluate(()=>Array.isArray(window.workbooksContent.categories)));
       await page.waitForFunction(()=>!document.body.classList.contains('town-loading'));
@@ -50,10 +51,15 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       assert.equal(new Set(rooms.map(room=>room.backgroundImage+room.backgroundPosition)).size,rooms.length);
       assert(rooms.every(room=>room.backgroundImage.includes(room.id==='office'?'/assets/office-room.webp':'/assets/catalog-rooms.webp')));
       assert.deepEqual(await page.$$eval('#nav [data-destination]',buttons=>buttons.map(button=>button.dataset.destination).slice(-3)),['OFFICE','BOOKS','ARCADE']);
-      assert(await page.$('.ribbon-panel[data-shop="ARCADE"].is-scenic'));
-      assert.equal(await page.$('a[href*="/game-center/"]'),null);
+      assert.equal(await page.$('header .quick a[href*="game-center"]'),null);
+      const arcadeCard='.ribbon-panel[data-shop="ARCADE"]';
+      assert.equal(await page.$eval(arcadeCard+' h2',heading=>heading.textContent),'ゲームセンター');
+      assert.deepEqual(await page.$eval(arcadeCard+' a',link=>[link.textContent,link.href]),['ゲームセンターに入る',gameCenterURL]);
+      const gameCenterPage=await (await fetch(gameCenterURL)).text();
+      const exit=gameCenterPage.match(/href="([^"]+)" aria-label="まちに戻る"/);
+      assert.equal(new URL(exit?.[1],gameCenterURL).href,new URL('./',origin+pathname).href);
       assert.deepEqual(await page.$$eval('#catalog-groups [data-room="office"] a[data-workbook-id]',links=>links.map(link=>link.dataset.workbookId)),['clearer-explanation-drill','report-drill','design-block-drill']);
-      const ribbon=await page.$$eval('.ribbon-panel:not(.is-scenic)',cards=>cards.map(card=>({
+      const ribbon=await page.$$eval('.ribbon-panel:not(.is-scenic):not([data-shop="ARCADE"])',cards=>cards.map(card=>({
         location:card.querySelector('.plate-head p, .plate-head h2').textContent,
         backgroundPosition:getComputedStyle(card.querySelector('.room-art'),'::before').backgroundPosition,
       })));
@@ -222,7 +228,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       await waitGuide(arcadeGuides['clearer-explanation-drill']);
       await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.click('#workbook-help-start')]);
       assert.equal(page.url(),arcadeDestination);
-      console.log(`PASS ${pathname}: data JS MIME, catalog, workbook/thumb/index URLs, return source and arcade help launch`);
+      console.log(`PASS ${pathname}: catalog, workbook links, arcade help and GAME CENTER URLs`);
     }
     assert(dataResponses.every(res=>res.status===200&&res.type.startsWith('application/javascript')));
     assert.deepEqual(errors,[]);

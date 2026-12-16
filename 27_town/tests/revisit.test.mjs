@@ -4,6 +4,7 @@ import {beginVisit,acknowledgeWelcome,DAILY_KEY,DEPARTURE_KEY,VIEW_KEY,saveDepar
 import {recentOpens,rememberOpen,recentWorkbooks,compactDate,RECENT_KEY} from '../src/scripts/progress-history.js';
 import {readLowPower,QUALITY_KEY} from '../src/scripts/settings.js';
 import {contentBaseFor} from '../src/scripts/content-base.js';
+import {LEFT_EDGE} from '../src/scripts/movement.js';
 const store=()=>{const map=new Map();return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value),removeItem:key=>map.delete(key)};};
 const date=(day,hour=12)=>new Date(2026,11,day,hour);
 test('shared content paths work with direct Live Server sources and hosted town paths',()=>{
@@ -44,6 +45,10 @@ test('same-tab departure matches the returning workbook, ignores age and is cons
   assert.equal(takeDeparture(storage,null,false,ids,8),null);
   assert.equal(takeDeparture(storage,null,true,ids,8).scroll,573);
   saveView(storage,VIEW_KEY,{...view,position:Infinity});
+  assert.equal(readView(storage,VIEW_KEY,ids,8),null);
+  saveView(storage,VIEW_KEY,{...view,position:LEFT_EDGE});
+  assert.equal(readView(storage,VIEW_KEY,ids,8).position,LEFT_EDGE);
+  saveView(storage,VIEW_KEY,{...view,position:LEFT_EDGE-1});
   assert.equal(readView(storage,VIEW_KEY,ids,8),null);
   storage.setItem(DEPARTURE_KEY,'{"screen":"catalog"}');
   assert.equal(takeDeparture(storage,null,true,ids,8),null);

@@ -174,7 +174,7 @@ export function createJobCollection(storage, session) {
     pickup.setAttribute('aria-disabled',String(claiming || !available.pickup));
     bonus.setAttribute('aria-disabled',String(claiming || !available.bonus));
     status.textContent = failure || (!state ? '職業カードを読み込んでいます。' : available.pickup ? 'ベンチの近くにカードが落ちています。' :
-      `次のカードは ${dateLabel.format(available.nextPickup)} ごろ（日本時間）`);
+      `次のカードは ${dateLabel.format(available.nextPickup)} ごろ`);
     retry.hidden = !failure;
     get('job-sunday').hidden = !available.sunday;
     bonus.hidden = !available.bonus;

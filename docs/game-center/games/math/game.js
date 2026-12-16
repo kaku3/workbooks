@@ -562,9 +562,13 @@ function mountMathGame() {
     if (!event.repeat) input(action);
   });
 
-  return (selected, fromHistory) => {
-    if (selected === game && fromHistory && selection.hidden) returnToSelection();
-    else selectGame(selected);
+  return (selected, requestedCount, fromHistory) => {
+    const option = Array.from(modes.querySelectorAll('input')).find(input => input.value === requestedCount);
+    const changedCount = Boolean(option && !option.checked);
+    if (option) option.checked = true;
+    if (selected !== game) selectGame(selected);
+    else if (fromHistory && selection.hidden) returnToSelection();
+    else if (changedCount) showRecords();
   };
 }
 
@@ -608,7 +612,8 @@ function closeGuide() {
 }
 
 function syncSelection(fromHistory = false) {
-  const requested = new URLSearchParams(location.search).get('game');
+  const params = new URLSearchParams(location.search);
+  const requested = params.get('game');
   const selected = Object.hasOwn(choices, requested) ? requested : first;
   for (const link of menu.children) {
     const active = link.dataset.game === selected;
@@ -618,7 +623,7 @@ function syncSelection(fromHistory = false) {
   const activeGuide = [...guides].find(guide => guide.id === 'guide-' + selected);
   for (const guide of guides) guide.hidden = guide !== activeGuide;
   guideButton.hidden = !activeGuide;
-  selectGame(choices[selected], fromHistory);
+  selectGame(choices[selected], params.get('count'), fromHistory);
   if (activeGuide && location.hash === '#' + activeGuide.id) openGuide();
   else if (guideDialog.open) guideDialog.close();
 }

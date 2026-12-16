@@ -1,15 +1,52 @@
 import { createStage, drawPixels } from '../../common/stage.js';
 import { drawJumpBackground } from './background.js';
+import { hasCardPower } from './cards.js';
+import { characterFrame, FRAME_WIDTH, FRAME_HEIGHT } from './character-art.js';
+import { characterPalette } from './characters.js';
 import { HEIGHT, START_SCROLL, WIDTH, jumpChargeHeight, jumpChargeLevel } from './rules.js';
 
-const costumes = ['#67d6a3', '#f18abe', '#ffae65', '#67a4f5', '#f17177', '#a1c957'];
-const figureBody = ['..111..', '.1122..', '.12221.', '..3333.', '.3333..'];
-const standing = ['..333..', '..3.3..', '.44.44.'];
-const walking = [standing, ['.3333..', '.3..3..', '44..44.'],
-  ['..333..', '..33...', '..44...'], ['..3333.', '..3..3.', '.44..44']];
-const airborne = ['..333..', '.43.3..', '....44.'];
-const chargedPalette = { 1: '#ffe987', 2: '#fff0b6', 3: '#fcffcb', 4: '#ffd266' };
+const spriteSize = 3;
+const spriteHalfWidth = Math.floor(FRAME_WIDTH * spriteSize / 2);
+const chargedPalette = { 1: '#ffe987', 2: '#fff0b6', 3: '#fcffcb', 4: '#d49835',
+  5: '#ffbc40', 6: '#fff8d6', 7: '#745130' };
 const chargeColors = ['#529b9c', '#abf9ff', '#e3fff5'];
+
+export function jumpPreview(canvas) {
+  const context = canvas.getContext('2d');
+  const scenery = document.createElement('canvas');
+  scenery.width = canvas.width = WIDTH;
+  scenery.height = canvas.height = 128;
+  const background = scenery.getContext('2d');
+  if (!context || !background) return () => {};
+
+  const ground = canvas.height - 12;
+  let lastStage;
+  const paint = context => (x, y, w, h, color) => {
+    context.fillStyle = color;
+    context.fillRect(x, y, w, h);
+  };
+  const land = paint(background);
+  const sprite = paint(context);
+  return (stage, character, time) => {
+    if (stage !== lastStage) {
+      drawJumpBackground(land, land, { stage, ascent: 0, reducedMotion: true, height: ground });
+      land(0, ground, WIDTH, 12, stage === 5 ? '#a66e40' : '#1d2b26');
+      land(0, ground, WIDTH, 2, stage === 5 ? '#edbe76' : '#60795f');
+      for (let x = 5; x < WIDTH; x += 18) land(x, ground + 6, 7, 2, stage === 5 ? '#bc8952' : '#31443a');
+      lastStage = stage;
+    }
+    context.drawImage(scenery, 0, 0);
+    const edge = 26;
+    const lane = WIDTH - edge * 2;
+    const distance = Math.floor(time * .042);
+    const offset = distance % (lane * 2);
+    const x = time ? edge + Math.min(offset, lane * 2 - offset) : WIDTH / 2;
+    const direction = offset < lane ? 1 : -1;
+    const pattern = characterFrame(character, 'walk', direction, distance);
+    drawPixels(sprite, pattern, x - spriteHalfWidth, ground - FRAME_HEIGHT * spriteSize,
+      spriteSize, characterPalette(character));
+  };
+}
 
 const materials = [
   { ceiling: 144, fill: '#384854', rim: '#a9bac3', detail: '#28343e',
@@ -24,9 +61,13 @@ const materials = [
     pattern: ['..1...1.', '.1.1.1.1', '1...1...', '.1.1.1.1', '..1...1.'] },
 ];
 
-function drawPlatform(rect, platform, y) {
+const sandPlatform = { fill: '#a66e40', rim: '#edbe76', detail: '#c39560',
+  pattern: ['.1......', '.....1..', '...1....', '.......1', '1....1..'] };
+
+function drawPlatform(rect, platform, y, stage) {
   const { x, w, h } = platform;
-  const material = materials.find(({ ceiling }) => -platform.y < ceiling);
+  const material = stage === 5 && -platform.y < materials[0].ceiling
+    ? sandPlatform : materials.find(({ ceiling }) => -platform.y < ceiling);
   rect(x, y, w, h, material.fill);
   rect(x, y, w, 4, material.rim);
   const palette = { 1: material.detail };
@@ -59,8 +100,16 @@ function drawChargeArc(rect, x, y, radius, color) {
     const lower = y - Math.round(inset * .72);
     rect(x - inset, upper, size, size, color);
     rect(x + inset, upper, size, size, color);
-    rect(x - reach, lower, size, size, color);
-    rect(x + reach, lower, size, size, color);
+    // Thinner, spaced pixels taper the tips and let the scene show through.
+    const tip = inset < radius / 5 ? 1 : size;
+    rect(x - reach, lower, tip, tip, color);
+    rect(x + reach, lower, tip, tip, color);
+  }
+  const curl = Math.round(radius * .16);
+  for (let tail = 2; tail <= curl; tail += 2) {
+    const spread = Math.round(Math.sqrt(radius ** 2 - (tail / .72) ** 2));
+    rect(x - spread + 1, y + tail, 1, 1, color);
+    rect(x + spread, y + tail, 1, 1, color);
   }
 }
 
@@ -98,14 +147,14 @@ function drawRollingFigure(rect, pattern, x, headY, palette, roll) {
   const horizontal = Math.cos(angle);
   const vertical = Math.sin(angle);
   const centerX = x + .5;
-  const centerY = headY + 12;
+  const centerY = headY + FRAME_HEIGHT * spriteSize / 2;
   drawPixels((px, py, w, h, fill) => {
     const offsetX = px + w / 2 - centerX;
     const offsetY = py + h / 2 - centerY;
     const rotatedX = centerX + offsetX * horizontal - offsetY * vertical;
     const rotatedY = centerY + offsetX * vertical + offsetY * horizontal;
     rect(Math.round(rotatedX) - 2, Math.round(rotatedY) - 2, 4, 4, fill);
-  }, pattern, x - 10, headY, 3, palette);
+  }, pattern, x - spriteHalfWidth, headY, spriteSize, palette);
 }
 
 function drawWallKick(rect, { side, y, progress }, scroll, reducedMotion) {
@@ -134,7 +183,7 @@ export function jumpFramePosition(game, reducedMotion) {
   }
   return {
     x: Math.round(game.x),
-    headY: Math.round(game.y + game.scroll) - (game.phase === 'charge' ? 21 : 25),
+    headY: Math.round(game.y + game.scroll) - FRAME_HEIGHT * spriteSize - (game.phase === 'charge' ? -3 : 1),
     dx,
     dy,
   };
@@ -142,18 +191,39 @@ export function jumpFramePosition(game, reducedMotion) {
 
 export function jumpScene(element, currentGame) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let lastGame;
+  let previousScroll = 0;
+  const trail = [];
   return createStage(element, WIDTH, HEIGHT, screenRect => {
     const game = currentGame();
     if (!game) return;
+    if (game !== lastGame) {
+      trail.length = 0;
+      previousScroll = game.scroll;
+      lastGame = game;
+    }
     const reduced = reducedMotion.matches;
     const { x, headY, dx, dy } = jumpFramePosition(game, reduced);
     const rect = dx || dy ? (x, y, w, h, fill) => screenRect(x + dx, y + dy, w, h, fill) : screenRect;
     drawJumpBackground(rect, screenRect, { stage: game.stage,
       ascent: Math.max(0, game.scroll - START_SCROLL), reducedMotion: reduced });
+    const boost = game.powerFlash;
+    const powered = boost > 0 || hasCardPower(game);
+    const scroll = game.scroll - previousScroll;
+    if (powered && !reduced && (scroll > .1 || boost > 0)) {
+      const length = Math.min(120, Math.round(12 + scroll * 9 + boost * 42));
+      for (let index = 0; index < 13; index++) {
+        const lineX = (index * 71 + 12) % WIDTH;
+        const top = (Math.round(game.scroll * (1 + boost)) + index * 91) % HEIGHT;
+        rect(lineX, top, index % 3 === 0 ? 2 : 1, length, boost ? '#376665' : '#294956');
+        if (boost) rect(lineX, top + Math.round(length * .35), 1, Math.round(length * .45), '#61abad');
+      }
+    }
+    previousScroll = game.scroll;
     for (const platform of game.platforms) {
       const y = Math.round(platform.y + game.scroll);
       if (y > HEIGHT || y + platform.h < 0) continue;
-      drawPlatform(rect, platform, y);
+      drawPlatform(rect, platform, y, game.stage);
     }
     if (game.takeoff) drawTakeoff(rect, game.takeoff, game.scroll, reduced);
     const charging = game.phase === 'charge';
@@ -161,21 +231,28 @@ export function jumpScene(element, currentGame) {
     const fullCharge = chargeLevel === 1;
     if (charging) drawCharge(rect, game, x, chargeLevel, reduced);
 
-    let legs = standing;
-    if (game.phase === 'air') legs = airborne;
-    else if (game.phase === 'walk' && !reduced) {
-      legs = walking[Math.floor(game.walkDistance / 8) % walking.length];
-    }
-    const figure = [...figureBody, ...legs];
     const roll = !reduced && game.roll?.progress ? game.roll : null;
     const direction = roll?.direction ?? game.direction;
-    const pattern = direction < 0 ? figure.map(line => [...line].reverse().join('')) : figure;
+    const walkDistance = game.phase === 'walk' && !reduced ? game.walkDistance : 0;
+    const pattern = characterFrame(game.character.id, game.phase, direction, walkDistance);
     const tremble = fullCharge && !reduced ? Math.round(Math.sin(game.charge / 18) * 1.5) : 0;
-    const palette = fullCharge ? chargedPalette : {
-      1: '#79a1bd', 2: '#ffbd8a', 3: costumes[game.character.id % costumes.length], 4: '#7b93c0',
-    };
+    const palette = fullCharge ? chargedPalette : characterPalette(game.character.id);
+    if (boost && !fullCharge) {
+      palette[1] = '#caffee';
+      palette[3] = '#a3ffe2';
+    }
+    if (powered && !reduced) {
+      trail.push({ x, worldY: headY - game.scroll });
+      if (trail.length > 12) trail.shift();
+      for (let index = 0; index < trail.length - 1; index += 2) {
+        const echo = trail[index];
+        const color = index < 4 ? '#264551' : index < 8 ? '#3e6976' : '#66a7a1';
+        drawPixels(rect, pattern, echo.x - spriteHalfWidth, Math.round(echo.worldY + game.scroll), spriteSize,
+          { 1: color, 2: color, 3: color, 4: color, 5: color, 6: color, 7: color });
+      }
+    } else trail.length = 0;
     if (roll) drawRollingFigure(rect, pattern, x, headY, palette, roll);
-    else drawPixels(rect, pattern, x - 10 + tremble, headY, 3, palette);
+    else drawPixels(rect, pattern, x - spriteHalfWidth + tremble, headY, spriteSize, palette);
     if (game.wallKick) drawWallKick(rect, game.wallKick, game.scroll, reduced);
   });
 }

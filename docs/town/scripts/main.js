@@ -95,7 +95,7 @@ try {
 } catch (error) {
   status.textContent = '街の3D表示を読み込めませんでした。教材一覧、または通常版からご利用ください。';
   document.body.classList.add('town-unavailable');
-  navigate=index=>{ui.update(shops[index].x,false);if(shops[index].kind==='station')gacha.open();else if(shops[index].kind==='park')ui.openParkBoard();else{ui.openCatalog();document.querySelector(`#catalog-stop-${index}`)?.scrollIntoView({block:'start'});}};
+  navigate=index=>{ui.update(shops[index].x,false);if(shops[index].kind==='station')gacha.open();else if(shops[index].kind==='park')ui.openParkBoard();else if(shops[index].kind!=='arcade'){ui.openCatalog();document.querySelector(`#catalog-stop-${index}`)?.scrollIntoView({block:'start'});}};
   document.querySelector('#park-tools').hidden = false;
   console.error('WORKBOOKS TOWN:', error);
 } finally {

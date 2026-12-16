@@ -1,3 +1,15 @@
+const costumes = [
+  '#67d6a3', '#f18abe', '#ffae65', '#67a4f5', '#f17177', '#a1c957',
+  '#d895fa', '#7e83d6', '#32ac73', '#6a64cb', '#e6d4ff', '#d4504c',
+  '#82bac7', '#668193', '#9bb4a9', '#64ddf6', '#ead754', '#f1b9ad',
+  '#c28da6', '#dcc2d8', '#ff8edb', '#b658cb', '#e58441', '#d9aa36',
+];
+
+export const characterPalette = id => ({
+  1: '#799db9', 2: '#ffbd8a', 3: costumes[id], 4: '#57719e',
+  5: '#ffd66d', 6: '#edf0ef', 7: '#242738',
+});
+
 export const characters = [
   {"id":0,"name":"FORK","spx":1,"spy":1,"jp":1,"life":1,"mode":"","field":"","condition":"なし","cond":"GE","value":0},
   {"id":1,"name":"HERALD","spx":0.95,"spy":1,"jp":1,"life":1,"mode":"modeSprint-30","field":"count","condition":"たしテン：３０問モードを10回","cond":"GE","value":10},

@@ -1,4 +1,5 @@
 import {dayKey,parseDay} from './calendar.js';
+import {LEFT_EDGE} from './movement.js';
 
 export const DAILY_KEY='workbooks-town:visit-day-v1';
 export const DEPARTURE_KEY='workbooks-town:departure-v1';
@@ -30,7 +31,7 @@ export function acknowledgeWelcome(storage) {
 
 export function cleanView(value,knownIds,shopCount) {
   if(value?.version!==1||!['street','catalog','records','park-board'].includes(value.screen)||
-    !Number.isFinite(value.position)||value.position<0||value.position>(shopCount-1)*12)return null;
+    !Number.isFinite(value.position)||value.position<LEFT_EDGE||value.position>(shopCount-1)*12)return null;
   return {version:1,screen:value.screen,position:value.position,
     catalogOpen:value.catalogOpen===true,query:typeof value.query==='string'?value.query.slice(0,200):'',
     scroll:Number.isFinite(value.scroll)?Math.max(0,Math.min(value.scroll,100000)):0,

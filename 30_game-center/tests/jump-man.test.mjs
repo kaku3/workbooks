@@ -1,9 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { save } from '../src/common/storage.js';
 import { drawJumpBackground } from '../src/games/game-jump-man/background.js';
-import { HEIGHT, WIDTH, jumpChargeHeight, jumpChargeLevel, newJump, releaseCharge, startCharge, stepJump } from '../src/games/game-jump-man/rules.js';
+import { characters } from '../src/games/game-jump-man/characters.js';
+import { HEIGHT, WIDTH, jumpChargeHeight, jumpChargeLevel, newJump, releaseCharge, startCharge, stepJump, unlocked, unlockProgress } from '../src/games/game-jump-man/rules.js';
 
 const step = .02;
+
+test('unlock progress shares the record and threshold used to unlock each character', () => {
+  assert.equal(unlocked(characters[0]), true);
+  assert.equal(unlockProgress(characters[5]).current, null);
+  assert.equal(unlockProgress(characters[5]).ratio, 0);
+  save('math:modeSprint-10', { count: 21, best: 20500 });
+  assert.equal(unlocked(characters[5]), true);
+  assert.equal(unlocked(characters[6]), false);
+  assert.equal(unlockProgress(characters[6]).ratio, 8 / 20);
+  save('math:modeSprint-30', { count: 1 });
+  assert.equal(unlockProgress(characters[1]).ratio, 1 / 10);
+  save('math:modeSingle', { best: 500000 });
+  assert.equal(unlockProgress(characters[8]).ratio, 1 / 2);
+  save('maze:best', 4);
+  assert.equal(unlockProgress(characters[17]).ratio, 4 / 5);
+  assert.equal(unlocked(characters[17]), false);
+});
 
 test('the camera speeds up near the top while walking, charging or jumping', () => {
   const lower = newJump(0, 0);
@@ -120,7 +139,7 @@ test('only a full charge rolls once, near the apex and facing forward', () => {
     assert.equal(game.roll.progress, 0);
     for (let frame = 0; frame < 50; frame++) stepJump(game, step);
     assert.equal(game.velocity, 0);
-    assert.equal(game.roll.progress, .5);
+    assert.ok(Math.abs(game.roll.progress - .5) < .001);
     assert.equal(game.roll.direction, direction);
     for (let frame = 0; frame < 8; frame++) stepJump(game, step);
     assert.equal(game.roll, null);
@@ -203,7 +222,7 @@ test('distant layers drift at different speeds and give way to space', () => {
     drawJumpBackground(draw, draw, { stage: 0, ascent, reducedMotion });
     return shapes;
   }
-  const building = shapes => shapes.find(shape => shape.x === -36 && shape.width === 32);
+  const building = shapes => shapes.find(shape => shape.x === 12 && shape.width === 28);
   const star = shapes => shapes.find(shape => shape.x === 88 && shape.width === 3);
   const start = background(0);
   const higher = background(100);

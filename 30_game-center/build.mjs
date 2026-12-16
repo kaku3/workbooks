@@ -26,7 +26,10 @@ const staleFiles = publishedFiles.filter(name => !sourceFiles.has(name));
 const differences = check ? [...staleFiles] : [];
 
 for (const name of sourceFiles) {
-  const contents = await readFile(join(source, name));
+  let contents = await readFile(join(source, name));
+  if (name === 'index.html') {
+    contents = Buffer.from(contents.toString('utf8').replace('href="../../27_town/src/"', 'href="../town/"'));
+  }
   const target = join(output, name);
   const existing = await readFile(target).catch(error => {
     if (error.code === 'ENOENT') return null;

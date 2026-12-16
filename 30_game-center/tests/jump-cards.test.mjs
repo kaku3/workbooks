@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { cards, CARD_HEIGHT, stepCards } from '../src/games/game-jump-man/cards.js';
+import { HEIGHT, newJump, jumpChargeHeight, jumpChargeLevel, releaseCharge, startCharge, stepJump } from '../src/games/game-jump-man/rules.js';
+
+function prepare(seed = 12) {
+  const game = newJump(0, 0, seed);
+  game.y = -370;
+  game.scroll = 600;
+  stepCards(game, 0, { x: game.x, y: game.y, air: false }, HEIGHT);
+  return game;
+}
+
+function pass(game, entry, toY = entry.y + 33) {
+  game.x = entry.x;
+  game.y = toY;
+  stepCards(game, 0, { x: entry.x, y: entry.y + 75, air: true }, HEIGHT);
+}
+
+test('three different cards descend to one row, with useful cards in the first draw', () => {
+  const game = prepare();
+  const row = game.cardRow;
+  const start = row.options.map(card => card.y);
+  assert.equal(new Set(start).size, 3);
+  assert(new Set(row.options.map(entry => entry.card)).size === 3);
+  assert(row.options.filter(entry => entry.card.kind === '+').length >= 2);
+  stepCards(game, 1, { x: game.x, y: game.y, air: false }, HEIGHT);
+  assert(row.options.every(entry => entry.y === row.y));
+  for (const entry of row.options) {
+    assert(game.platforms.some(platform => platform.y === row.y + CARD_HEIGHT / 2 + 5 && platform.x <= entry.x &&
+      entry.x <= platform.x + platform.w));
+  }
+  assert.deepEqual(prepare(9).platforms, game.platforms);
+});
+
+test('untaken cards stay after climbing past them until the whole card scrolls offscreen', () => {
+  const straight = prepare();
+  stepCards(straight, 1, { x: straight.x, y: straight.y, air: false }, HEIGHT);
+  const row = straight.cardRow;
+  pass(straight, row.options[0], row.y - 100);
+  assert.equal(straight.collected.size, 1);
+  assert.equal(straight.cardRow, row);
+  straight.scroll = HEIGHT - row.y + CARD_HEIGHT / 2 - 1;
+  const wait = () => stepCards(straight, 0, { x: straight.x, y: straight.y, air: false }, HEIGHT);
+  wait();
+  assert.equal(straight.cardRow, row);
+  straight.scroll++;
+  wait();
+  assert.equal(straight.cardRow, null);
+});
+
+test('returning to a row allows several unique pickups', () => {
+  const looping = prepare();
+  stepCards(looping, 1, { x: looping.x, y: looping.y, air: false }, HEIGHT);
+  const loop = looping.cardRow;
+  pass(looping, loop.options[0]);
+  pass(looping, loop.options[0]);
+  assert.equal(looping.collected.size, 1);
+  pass(looping, loop.options[1]);
+  pass(looping, loop.options[2]);
+  assert.equal(looping.collected.size, 3);
+  assert.equal(looping.cardRow, null);
+  assert.equal(newJump(0, 0).collected.size, 0);
+});
+
+test('card effects use the same charge model as the actual jump and a shield consumes one hit', () => {
+  assert.equal(cards.length, 36);
+  const game = newJump(0, 0);
+  startCharge(game);
+  game.charge = 465;
+  game.cardEffects.max = .2;
+  game.cardEffects.shield = 1;
+  assert.equal(jumpChargeLevel(game), 1);
+  assert.equal(jumpChargeHeight(game), 288);
+  releaseCharge(game);
+  assert.equal(game.velocity, 480);
+  game.y = HEIGHT + 100 - game.scroll;
+  assert.equal(stepJump(game, .02), 'hit');
+  assert.equal(game.lives, 1);
+  assert.equal(game.cardEffects.shield, 0);
+});
+
+test('pickups stay in order and each notice expires independently', () => {
+  const game = prepare();
+  const wait = seconds => stepCards(game, seconds, { x: game.x, y: game.y, air: false }, HEIGHT);
+  wait(1);
+  const [first, second] = game.cardRow.options;
+  pass(game, first);
+  wait(1);
+  pass(game, second);
+  assert.deepEqual(game.cardNotices.map(notice => notice.card), [first.card, second.card]);
+  wait(3);
+  assert.deepEqual(game.cardNotices.map(notice => notice.card), [second.card]);
+  wait(1);
+  assert.deepEqual(game.cardNotices, []);
+  assert.equal(game.collected.size, 2);
+});
