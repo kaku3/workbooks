@@ -29,7 +29,7 @@ function cameraOffset(position, length, visible) {
 
 export function mazeScene(element, currentGame) {
   return createStage(element, columns * size, rows * size, rect => {
-    rect(0, 0, columns * size, rows * size, '#242e30');
+    rect(0, 0, columns * size, rows * size, '#10152a');
     const game = currentGame();
     if (!game) return;
     const offsetX = cameraOffset(game.x, game.map[0].length, columns);
@@ -41,11 +41,11 @@ export function mazeScene(element, currentGame) {
         const x = col * size;
         const y = row * size;
         if (tile === TILE.WALL) {
-          rect(x, y, size - 1, size - 1, '#4d625e');
-          rect(x + 2, y + 2, size - 5, 4, '#70837a');
-          rect(x + (row % 2 ? 10 : 21), y + 7, 2, size - 9, '#405451');
+          rect(x, y, size - 1, size - 1, '#285762');
+          rect(x + 2, y + 2, size - 5, 4, '#57a89a');
+          rect(x + (row % 2 ? 10 : 21), y + 7, 2, size - 9, '#1a3b48');
         } else {
-          rect(x, y, size - 1, size - 1, '#344741');
+          rect(x, y, size - 1, size - 1, '#172d30');
           if (icon[tile]) {
             const [pattern, color] = icon[tile];
             drawPixels(rect, pattern, x + 6, y + 6, 4, { 1: '#524937', 2: color });
@@ -58,6 +58,6 @@ export function mazeScene(element, currentGame) {
       }
     }
     drawPixels(rect, player, (game.x - offsetX) * size + 6, (game.y - offsetY) * size + 6, 4,
-      { 1: '#e5eee9', 2: '#e7ba8a', 3: '#82b8af' });
+      { 1: '#ecfff9', 2: '#ffbd8a', 3: '#75ded3' });
   });
 }

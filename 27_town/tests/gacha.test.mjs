@@ -129,6 +129,41 @@ test('simultaneous low and perfect daily scores serialize to twice the base rewa
   assert.equal(readGacha(storage).coins,8);
 });
 
+test('math rewards use the mode target and count only complete timed runs',()=>{
+  const short={mode:'modeSprint-10',correct:10,value:20000};
+  const endless={mode:'modeSingle',correct:4,value:5000};
+  const state=initialGacha(first);
+  for(const score of [
+    {...short,value:20006}, {...short,correct:9}, {...short,mode:'modeSingleSprint-10'},
+    {...endless,value:4999}, {...endless,correct:0}, {...endless,value:Infinity},
+  ])assert.equal(step(state,'math-reward',first,score).state.coins,2);
+  assert.equal(step(state,'math-reward',first,short).state.coins,3);
+  assert.equal(step(state,'math-reward',first,{...short,value:20004}).state.coins,3);
+  assert.equal(step(state,'math-reward',first,endless).state.coins,3);
+  assert.equal(step(state,'math-reward',first,{mode:'mixSprint-30',correct:30,value:195000}).state.coins,3);
+});
+
+test('math rewards share the wallet and serialize once per mode and local day',async()=>{
+  const storage=memory(),locks=serialLock(),options={storage,locks,date:first,notify:false};
+  const short={type:'math-reward',id:'brain-number-game',mode:'modeSprint-10',correct:10,value:20000};
+  await transactGacha({type:'visit'},options);
+  const write=storage.setItem;
+  storage.setItem=()=>{throw Error('quota');};
+  await assert.rejects(transactGacha(short,options));
+  assert.equal(readGacha(storage).coins,2);
+  storage.setItem=write;
+  const results=await Promise.all(Array.from({length:5},()=>transactGacha(short,options)));
+  assert.deepEqual(results.map(result=>result.reward?.amount??0),[1,0,0,0,0]);
+  assert.equal(readGacha(storage).coins,3);
+  await transactGacha({type:'draw'},options);
+  assert.equal((await transactGacha(short,options)).reward,null);
+  assert.equal((await transactGacha({...short,mode:'modeSprint-30',correct:30,value:60000},options)).reward.amount,1);
+  assert.equal((await transactGacha(short,{...options,date:tomorrow})).reward.amount,1);
+  const state=readGacha(storage);
+  assert.equal(state.coins,2);
+  assert.equal(state.owned.construction,1);
+});
+
 test('ThinkLab catalog matches all published problem levels',async()=>{
   const constants=await readFile(new URL('../../14_バグコードで学ぶ論理的思考/30_src/src/constants/index.ts',import.meta.url),'utf8');
   const files=[...constants.matchAll(/'problems\/([^']+)\.json'/g)].map(match=>match[1]);

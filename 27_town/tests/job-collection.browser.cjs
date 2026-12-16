@@ -152,7 +152,7 @@ async function run() {
     assert.equal(await read(mobile,'#job-bonus-label'),'本日分はいただきました');
     await mobile.click('#job-pickup'); await dialog(mobile,'job-detail');
     await mobile.keyboard.press('Escape'); await dialog(mobile,'job-detail',false);
-    assert.match(await read(mobile,'#job-park-status'),/08:00/);
+    assert.match(await read(mobile,'#job-park-status'),/06:00/);
     await mobile.click('#job-park-bookshop'); await dialog(mobile,'park-board',false);
     await dialog(mobile,'catalog');
     assert.equal(await mobile.$eval('[data-destination="BOOKS"]',node=>node.getAttribute('aria-current')),'location');

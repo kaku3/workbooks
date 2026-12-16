@@ -1,40 +1,53 @@
 import { gameAudio } from '../../common/audio.js';
 import { load, save } from '../../common/storage.js';
 import { characters } from './characters.js';
-import { newJump, releaseCharge, stageCount, startCharge, stepJump, unlocked } from './rules.js';
-import { jumpScene } from './scene.js';
+import { HEIGHT, WIDTH, newJump, releaseCharge, stageCount, startCharge, stepJump, unlocked } from './rules.js';
+import { jumpFramePosition, jumpScene } from './scene.js';
 
 const root = document.querySelector('#game');
 root.innerHTML = `
   <section class="panel stack" id="setup">
-    <p>スペース、または ジャンプボタンを おして はなすと ジャンプ。長めに おすと 高く とべます。</p>
-    <div class="actions">
-      <label for="stage">ステージ</label><select id="stage"></select>
-      <label for="character">キャラ</label><select id="character"></select>
+    <h2 lang="en">HOW TO PLAY</h2>
+    <p>スペースキーか「JUMP」を押して、はなすとジャンプ。長く押すほど高くとべます。</p>
+    <div class="arcade-fields">
+      <label><span lang="en">STAGE</span><select id="stage" lang="en"></select></label>
+      <label><span lang="en">CHARACTER</span><select id="character" lang="en"></select></label>
     </div>
-    <p class="muted" id="best"></p>
+    <p class="arcade-hud" id="best" lang="en"></p>
     <div class="actions">
-      <button type="button" class="primary" id="start">はじめる</button>
-      <button type="button" id="sound"></button>
+      <button type="button" class="primary" id="start" lang="en">START</button>
     </div>
     <p role="status" id="launch-status"></p>
-    <details><summary>キャラが ふえる じょうけん</summary><ul id="collection"></ul></details>
+    <details class="arcade-help"><summary>キャラが ふえる じょうけん</summary><ul id="collection"></ul></details>
   </section>
   <section class="panel stack" id="play" hidden>
-    <p class="stats" id="score"></p>
-    <div class="cabinet jump-screen" id="screen"></div>
-    <div class="actions">
-      <button type="button" class="primary" id="jump">ジャンプ</button>
-      <button type="button" id="stop">おわる</button>
+    <p class="arcade-hud" id="score" lang="en"></p>
+    <div class="cabinet jump-screen">
+      <div class="jump-display">
+        <div id="screen"></div>
+        <div class="jump-praise" id="praise" lang="en" role="status" aria-atomic="true">
+          <strong id="praise-rank"></strong>
+          <span id="praise-combo" hidden></span>
+        </div>
+      </div>
+    </div>
+    <div class="actions arcade-play-actions">
+      <button type="button" id="stop" lang="en">STOP</button>
+      <button type="button" class="primary" id="jump" lang="en">JUMP</button>
     </div>
   </section>
   <section class="panel stack" id="result" hidden>
-    <h2 id="result-title" tabindex="-1">けっか</h2>
-    <p id="summary"></p>
-    <div class="actions">
-      <button type="button" class="primary" id="again">もういちど</button>
-      <button type="button" id="back">ステージを えらぶ</button>
-      <a class="button" href="../../">ゲームいちらん</a>
+    <h2 id="result-title" tabindex="-1" lang="en"></h2>
+    <div class="arcade-result-display" lang="en">
+      <p id="summary"></p>
+      <p id="result-best"></p>
+    </div>
+    <div class="actions arcade-play-actions">
+      <a class="button" href="../../" lang="en">EXIT</a>
+      <div class="actions">
+        <button type="button" id="back" lang="en">BACK</button>
+        <button type="button" class="primary" id="again" lang="en">RETRY</button>
+      </div>
     </div>
   </section>`;
 
@@ -43,17 +56,27 @@ const stage = find('#stage');
 const character = find('#character');
 const jump = find('#jump');
 const screen = find('#screen');
+const praise = find('#praise');
+const praiseRank = find('#praise-rank');
+const praiseCombo = find('#praise-combo');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const startButton = find('#start');
 const plays = find('#play');
-const audio = gameAudio(find('#sound'));
+const audio = gameAudio(document.querySelector('#sound'), { iconOnly: true });
 let game;
 let render;
 let frame = 0;
 let lastTime = 0;
 let busy = false;
 let pointer = null;
+let displayedPraise = null;
 
-for (let i = 0; i < stageCount; i++) stage.add(new Option(`ステージ ${i + 1}`, i));
+new ResizeObserver(([{ contentRect }]) => {
+  praise.style.setProperty('--praise-edge', `${contentRect.width / 2 + 4}px`);
+  praise.style.setProperty('--praise-min-top', `${contentRect.height + 4}px`);
+}).observe(praise);
+
+for (let i = 0; i < stageCount; i++) stage.add(new Option(`STAGE ${i + 1}`, i));
 for (const entry of characters) {
   const available = unlocked(entry);
   if (available) character.add(new Option(entry.name, entry.id));
@@ -68,12 +91,30 @@ function best() {
 }
 
 function showBest() {
-  find('#best').textContent = `ステージ ${Number(stage.value) + 1} の じこベスト  ${best()}点`;
+  find('#best').textContent = `BEST ${best()} PTS`;
 }
 
 function score() {
-  const value = `スコア ${game.score}　のこり ${game.lives}`;
+  const value = `SCORE ${game.score} · LEFT ${game.lives}`;
   if (find('#score').textContent !== value) find('#score').textContent = value;
+  const result = game.praise;
+  if (result !== displayedPraise) {
+    displayedPraise = result;
+    praiseRank.textContent = result ? `${result.rank}!` : '';
+    praiseCombo.hidden = !result?.bonus;
+    praiseCombo.textContent = result?.bonus ? `COMBO ${result.combo} · +${result.bonus} PTS` : '';
+    if (result) praise.dataset.rank = result.rank;
+    else delete praise.dataset.rank;
+  }
+  if (!result) return;
+
+  const reduced = reducedMotion.matches;
+  const progress = reduced ? 0 : result.progress;
+  const rise = 36 * (1 - (1 - progress) ** 2);
+  const { x, headY, dx, dy } = jumpFramePosition(game, reduced);
+  praise.style.setProperty('--praise-x', `${(x + dx) / WIDTH * 100}%`);
+  praise.style.setProperty('--praise-y', `${(headY + dy - 6 - rise) / HEIGHT * 100}%`);
+  praise.style.opacity = String(Math.min(1, (1 - progress) / .55));
 }
 
 async function start() {
@@ -114,7 +155,7 @@ function tick(now) {
   if (effect) audio(effect);
   score();
   render();
-  if (game.phase === 'over') finish('ゲームオーバー');
+  if (game.phase === 'over') finish('GAME OVER');
   else frame = requestAnimationFrame(tick);
 }
 
@@ -128,7 +169,9 @@ function finish(message) {
   pointer = null;
   plays.hidden = true;
   find('#result').hidden = false;
-  find('#summary').textContent = `${message}　${points}点　じこベスト ${record}点`;
+  find('#result-title').textContent = message;
+  find('#summary').textContent = `${points} PTS`;
+  find('#result-best').textContent = `BEST ${record} PTS`;
   find('#result-title').focus();
 }
 
@@ -140,7 +183,7 @@ function release() {
   if (game && releaseCharge(game)) audio('jump');
 }
 
-for (const target of [jump, screen]) {
+for (const target of [jump, screen.closest('.jump-screen')]) {
   target.addEventListener('pointerdown', event => {
     if (!game || event.button !== 0 || pointer !== null) return;
     event.preventDefault();
@@ -175,7 +218,7 @@ document.addEventListener('keyup', event => {
 window.addEventListener('blur', release);
 startButton.onclick = start;
 find('#again').onclick = start;
-find('#stop').onclick = () => finish('ここで おわり');
+find('#stop').onclick = () => finish('GAME END');
 find('#back').onclick = () => {
   find('#result').hidden = true;
   find('#setup').hidden = false;

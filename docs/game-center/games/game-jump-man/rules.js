@@ -5,7 +5,20 @@ import { characters } from './characters.js';
 export const WIDTH = 320;
 export const HEIGHT = 448;
 const GROUND_HEIGHT = 64;
+export const START_SCROLL = HEIGHT - GROUND_HEIGHT;
 const ROW_HEIGHT = 48;
+const GRAVITY = 400;
+const MIN_JUMP_SPEED = 245;
+const MAX_JUMP_SPEED = 400;
+const ROLL_SPEED_WINDOW = 56;
+const FAST_SCROLL_LINE = HEIGHT * .4;
+const HEAVY_LANDING_DROP = ROW_HEIGHT * 4;
+const landingRanks = [
+  { rise: 176, label: 'EXCELLENT', points: 3 },
+  { rise: 144, label: 'GREAT', points: 2 },
+  { rise: 96, label: 'COOL', points: 1 },
+  { rise: 32, label: 'NICE', points: 0 },
+];
 
 const stages = [
   [[3, 3, 1, 0, 3, 3, 1, 2, 3, 0, 2], [4, 3, 6, 0, 5, 4, 12, 6, 4, 0, 6]],
@@ -65,8 +78,10 @@ export function newJump(stage, characterId) {
   const game = {
     stage, character: characters[characterId], random: new Random(stage),
     x: WIDTH / 4, y: 0, direction: 1, velocity: 0,
-    scroll: HEIGHT - GROUND_HEIGHT, scrollSpeed: 0, mapHeight: 56,
-    phase: 'walk', charge: 0, score: 0, lives: characters[characterId].life,
+    scroll: START_SCROLL, scrollSpeed: 0, mapHeight: 56,
+    phase: 'walk', charge: 0, score: 0, heightScore: 0, lives: characters[characterId].life,
+    combo: 0, bonusScore: 0, praise: null,
+    walkDistance: 0, airborneTop: 0, launchY: null, takeoff: null, roll: null, wallKick: null, shake: null,
     platforms: [{ x: 0, y: 0, w: WIDTH, h: GROUND_HEIGHT }],
   };
   extendPlatforms(game);
@@ -79,10 +94,27 @@ export function startCharge(game) {
   game.phase = 'charge';
 }
 
+function chargedSpeed(game) {
+  return Math.min(MAX_JUMP_SPEED, MIN_JUMP_SPEED + game.charge * game.character.jp / 3);
+}
+
+export function jumpChargeLevel(game) {
+  return (chargedSpeed(game) - MIN_JUMP_SPEED) / (MAX_JUMP_SPEED - MIN_JUMP_SPEED);
+}
+
+export function jumpChargeHeight(game) {
+  return chargedSpeed(game) ** 2 / (2 * GRAVITY);
+}
+
 export function releaseCharge(game) {
   if (game.phase !== 'charge') return false;
   // A tap still reaches the first row. Holding raises the jump toward the original cap.
-  game.velocity = Math.min(400, 245 + game.charge * game.character.jp / 3);
+  game.velocity = chargedSpeed(game);
+  game.airborneTop = game.y;
+  game.launchY = game.y;
+  // Jump height is proportional to the square of the launch speed.
+  game.takeoff = { x: game.x, y: game.y, strength: (game.velocity / MAX_JUMP_SPEED) ** 2, progress: 0 };
+  game.roll = game.velocity === MAX_JUMP_SPEED ? { progress: 0, direction: null } : null;
   game.phase = 'air';
   return true;
 }
@@ -91,11 +123,36 @@ function supports(platform, x) {
   return platform.x <= x && x <= platform.x + platform.w;
 }
 
+function advanceEffect(effect, seconds, duration) {
+  if (!effect) return null;
+  effect.progress += seconds / duration;
+  return effect.progress < 1 ? effect : null;
+}
+
+function scoreLanding(game) {
+  const rise = game.launchY === null ? 0 : game.launchY - game.y;
+  const rank = landingRanks.find(entry => rise >= entry.rise);
+  game.launchY = null;
+  game.combo = rank?.points ? game.combo + 1 : 0;
+  const bonus = rank ? rank.points * game.combo : 0;
+  game.bonusScore += bonus;
+  game.heightScore = Math.max(game.heightScore, Math.floor(-game.y / 32));
+  game.score = game.heightScore + game.bonusScore;
+  game.praise = rank ? { rank: rank.label, combo: game.combo, bonus, progress: 0 } : null;
+}
+
 export function stepJump(game, seconds) {
   if (game.phase === 'over') return;
+  game.takeoff = advanceEffect(game.takeoff, seconds, .36);
+  game.wallKick = advanceEffect(game.wallKick, seconds, .28);
+  game.shake = advanceEffect(game.shake, seconds, .32);
+  game.praise = advanceEffect(game.praise, seconds, 1.25);
+
   const oldScroll = game.scroll;
-  const hurry = game.phase === 'walk' && -game.y > game.scroll - HEIGHT / 2;
-  game.scroll += (hurry ? 72 : game.scrollSpeed * game.character.spy) * seconds;
+  const screenY = game.y + oldScroll;
+  const normalSpeed = game.phase === 'walk' && screenY < HEIGHT / 2 ? 72 : game.scrollSpeed * game.character.spy;
+  const fastSpeed = Math.min(240, Math.max(0, FAST_SCROLL_LINE - screenY) * 5);
+  game.scroll += Math.max(normalSpeed, fastSpeed) * seconds;
   if (Math.floor(oldScroll / HEIGHT) !== Math.floor(game.scroll / HEIGHT)) extendPlatforms(game);
 
   const speed = 56 * game.character.spx * game.direction * seconds;
@@ -104,35 +161,57 @@ export function stepJump(game, seconds) {
     const x = game.x + speed;
     if (x < 8 || x > WIDTH - 8 || !game.platforms.some(p => p.y === game.y && supports(p, x))) {
       game.direction *= -1;
-    } else game.x = x;
+    } else {
+      game.x = x;
+      game.walkDistance += Math.abs(speed);
+    }
   }
   if (game.phase === 'air') {
     const x = game.x + speed * 2;
-    if (x < 8 || x > WIDTH - 8) game.direction *= -1;
-    else game.x = x;
+    if (x < 8 || x > WIDTH - 8) {
+      game.wallKick = { side: x < 8 ? -1 : 1, y: game.y - 13, progress: 0 };
+      game.direction *= -1;
+    } else game.x = x;
     const fromY = game.y;
     game.y -= game.velocity * seconds;
-    game.velocity -= 400 * seconds;
+    game.velocity -= GRAVITY * seconds;
+    if (game.roll && game.velocity < ROLL_SPEED_WINDOW) {
+      game.roll.direction ??= game.direction;
+      game.roll.progress = (ROLL_SPEED_WINDOW - game.velocity) / (2 * ROLL_SPEED_WINDOW);
+      if (game.roll.progress >= 1) game.roll = null;
+    }
+    game.airborneTop = Math.min(game.airborneTop, game.y);
     if (game.y >= fromY) {
       const surface = game.platforms
         .filter(p => fromY <= p.y && p.y <= game.y && supports(p, game.x))
         .reduce((nearest, p) => !nearest || p.y < nearest.y ? p : nearest, null);
       if (surface) {
+        const drop = surface.y - game.airborneTop;
+        if (drop >= HEAVY_LANDING_DROP) {
+          game.shake = { strength: Math.min(8, 3 + (drop - HEAVY_LANDING_DROP) / 36), progress: 0 };
+        }
         game.y = surface.y;
         game.phase = 'walk';
-        game.score = Math.max(game.score, Math.floor(-game.y / 32));
+        game.roll = null;
+        scoreLanding(game);
         game.scrollSpeed = Math.min(-game.y / 120, 36);
         return 'land';
       }
     }
   }
-  if (game.scroll - (HEIGHT - GROUND_HEIGHT) - 96 > -game.y) {
+  if (game.scroll - START_SCROLL - 96 > -game.y) {
     game.lives--;
+    game.combo = 0;
+    game.praise = null;
+    game.launchY = null;
+    game.roll = null;
     if (!game.lives) game.phase = 'over';
     else {
       game.y = -game.scroll - 32;
+      game.airborneTop = game.y;
       game.velocity = 0;
       game.phase = 'air';
+      game.takeoff = game.wallKick = game.shake = null;
     }
     return 'hit';
   }

@@ -6,28 +6,27 @@ import { mazeScene } from './scene.js';
 const root = document.querySelector('#game');
 root.innerHTML = `
   <section class="panel stack" id="setup">
-    <h2 id="setup-title" tabindex="-1">あそびかた</h2>
-    <p>矢じるしで いどう。金のかぎを ひろい、とびらの マスで「あける」を おすと、つぎの かいへ。つるはしが あれば かべを こわせます。</p>
+    <h2 id="setup-title" tabindex="-1" lang="en">HOW TO PLAY</h2>
+    <p>矢じるしで いどう。金のかぎを ひろい、とびらの マスで「OPEN」を おすと、つぎの かいへ。つるはしが あれば かべを こわせます。</p>
     <p>銀のかぎは たからばこに つかいます。あるくと たいりょくが へるので、くすりで かいふくできます。</p>
     <div class="actions">
-      <button class="primary" id="start" type="button">はじめる</button>
-      <button id="resume" type="button" hidden>つづきから</button>
-      <button id="sound" type="button"></button>
+      <button class="primary" id="start" type="button" lang="en">START</button>
+      <button id="resume" type="button" lang="en" hidden>CONTINUE</button>
     </div>
     <p role="status" id="launch-status"></p>
   </section>
   <section class="panel stack" id="shop" hidden>
-    <h2 id="shop-title" tabindex="-1"></h2>
-    <p id="wallet"></p>
+    <h2 id="shop-title" tabindex="-1" lang="en"></h2>
+    <p id="wallet" class="arcade-hud" lang="en"></p>
     <div id="goods" class="actions"></div>
-    <div class="actions">
-      <button class="primary" id="enter" type="button">このかいへ</button>
-      <button id="shop-stop" type="button">おわる</button>
+    <div class="actions arcade-play-actions">
+      <button id="shop-stop" type="button" lang="en">BACK</button>
+      <button class="primary" id="enter" type="button" lang="en">ENTER</button>
     </div>
   </section>
   <section class="panel stack" id="play" hidden>
-    <h2 id="floor" tabindex="-1"></h2>
-    <p id="stats" class="stats"></p>
+    <h2 id="floor" tabindex="-1" lang="en"></h2>
+    <p id="stats" class="arcade-hud" lang="en"></p>
     <progress id="hp" aria-label="たいりょく"></progress>
     <p id="inventory"></p>
     <div class="cabinet maze-screen" id="screen"></div>
@@ -40,23 +39,26 @@ root.innerHTML = `
       <button type="button" data-direction="right" aria-label="みぎ">→</button>
     </div>
     <div class="actions">
-      <button id="open" type="button">あける</button>
-      <button id="heal" type="button">くすりを つかう</button>
-      <button id="stop" type="button">おわる</button>
+      <button id="open" type="button" lang="en">OPEN</button>
+      <button id="heal" type="button" lang="en">HEAL</button>
+      <button id="stop" type="button" lang="en">STOP</button>
     </div>
     <p class="muted">キーボード  矢じるしで いどう、Enterで あける、Hで くすり</p>
   </section>
   <section class="panel stack" id="result" hidden>
-    <h2 id="result-title" tabindex="-1">けっか</h2>
-    <p id="summary"></p>
-    <div class="actions">
-      <button id="back" class="primary" type="button">タイトルにもどる</button>
-      <a class="button" href="../../">ゲームいちらん</a>
+    <h2 id="result-title" tabindex="-1" lang="en"></h2>
+    <div class="arcade-result-display" lang="en">
+      <p id="summary"></p>
+      <p id="result-coins"></p>
+    </div>
+    <div class="actions arcade-play-actions">
+      <a class="button" href="../../" lang="en">EXIT</a>
+      <button id="back" class="primary" type="button" lang="en">BACK</button>
     </div>
   </section>`;
 
 const find = selector => root.querySelector(selector);
-const audio = gameAudio(find('#sound'));
+const audio = gameAudio(document.querySelector('#sound'), { iconOnly: true });
 let phase = 'setup';
 let run;
 let game;
@@ -96,7 +98,7 @@ function title() {
   const saved = checkpoint();
   show('setup');
   find('#resume').hidden = !saved;
-  if (saved) find('#resume').textContent = `${saved.floor}かいの おみせから`;
+  if (saved) find('#resume').textContent = `CONTINUE · ${saved.floor}F SHOP`;
 }
 
 for (const [key] of goods) {
@@ -114,8 +116,8 @@ for (const [key] of goods) {
 }
 
 function updateShop() {
-  find('#shop-title').textContent = `${run.floor}かいの おみせ`;
-  find('#wallet').textContent = `コイン ${run.coin}　たいりょく ${run.hp} / ${run.hpMax}`;
+  find('#shop-title').textContent = `${run.floor}F SHOP`;
+  find('#wallet').textContent = `COIN ${run.coin} · HP ${run.hp} / ${run.hpMax}`;
   for (const button of find('#goods').children) {
     const key = button.dataset.item;
     const cost = price(run, key);
@@ -142,7 +144,7 @@ async function enter() {
     render ??= await mazeScene(find('#screen'), () => game);
     show('play');
     find('#message').textContent = run.floor === 0 ? 'れんしゅうの かい。右に すすんでみよう。' : '';
-    find('#floor').textContent = run.floor === 0 ? 'れんしゅう' : `${run.floor}かい`;
+    find('#floor').textContent = run.floor === 0 ? 'PRACTICE' : `FLOOR ${run.floor}`;
     updatePlay();
     find('#floor').focus();
     find('#launch-status').textContent = '';
@@ -157,7 +159,7 @@ async function enter() {
 }
 
 function updatePlay() {
-  find('#stats').textContent = `たいりょく ${run.hp} / ${run.hpMax}　コイン ${run.coin}`;
+  find('#stats').textContent = `HP ${run.hp} / ${run.hpMax} · COIN ${run.coin}`;
   find('#hp').max = run.hpMax;
   find('#hp').value = run.hp;
   find('#inventory').textContent = Object.entries(items).map(([key, item]) => `${item.label} ${run[key]}`).join('　');
@@ -170,7 +172,7 @@ function updatePlay() {
 function respond(result) {
   if (result.sound) audio(result.sound);
   if (result.advance) {
-    if (run.floor >= 21) finish('20かい クリア！');
+    if (run.floor >= 21) finish('CLEAR!');
     else {
       saveCheckpoint();
       shop();
@@ -178,7 +180,7 @@ function respond(result) {
     return;
   }
   if (run.hp <= 0) {
-    finish('ゲームオーバー');
+    finish('GAME OVER');
     return;
   }
   find('#message').textContent = result.message;
@@ -189,7 +191,9 @@ function finish(message) {
   const previous = load('maze:best', 0);
   save('maze:best', Math.max(run.floor, Number.isFinite(previous) ? previous : 0));
   save('maze:checkpoint', null);
-  find('#summary').textContent = `${message}　${Math.min(20, run.floor)}かい　コイン ${run.coin}`;
+  find('#result-title').textContent = message;
+  find('#summary').textContent = `FLOOR ${Math.min(20, run.floor)}`;
+  find('#result-coins').textContent = `COIN ${run.coin}`;
   game = null;
   show('result');
   find('#result-title').focus();

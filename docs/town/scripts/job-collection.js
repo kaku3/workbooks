@@ -1,5 +1,5 @@
 export const JOB_COLLECTION_KEY = 'workbooks-town:job-collection-v1';
-export const PICKUP_INTERVAL = 8 * 60 * 60 * 1000;
+export const PICKUP_INTERVAL = 6 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 const TOKYO_OFFSET = 9 * 60 * 60 * 1000;
 

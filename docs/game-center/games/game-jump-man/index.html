@@ -3,19 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>JUMP MAN | ゲームセンター</title>
+  <title lang="en">JUMP MAN | GAME CENTER</title>
   <link rel="stylesheet" href="../../common/styles.css">
 </head>
-<body>
-  <nav class="wrap narrow site-nav" aria-label="ゲームセンター">
-    <a class="brand" href="../../">← ゲームいちらん</a>
-  </nav>
+<body class="arcade-page crt-page arcade-play-page">
   <main class="wrap narrow">
-    <h1>JUMP MAN</h1>
-    <p class="lead">ジャンプで 足場を のぼろう。</p>
+    <header class="crt-page-header">
+      <h1 lang="en">JUMP MAN</h1>
+      <div class="crt-header-actions">
+        <button type="button" class="crt-sound" id="sound" aria-label="効果音"><span aria-hidden="true">♪</span></button>
+        <a class="button" href="../../" lang="en">EXIT</a>
+      </div>
+    </header>
     <div id="game"></div>
     <noscript><p class="panel">あそぶには JavaScript を有効にしてください。</p></noscript>
   </main>
   <script type="module" src="game.js"></script>
+  <script type="module" src="../../common/arcade-room.js"></script>
 </body>
 </html>

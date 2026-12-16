@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>クレジット | ゲームセンター</title>
+  <title lang="en">CREDITS | GAME CENTER</title>
   <link rel="stylesheet" href="common/styles.css">
 </head>
-<body>
-  <nav class="wrap narrow site-nav"><a class="brand" href="./">← ゲームいちらん</a></nav>
+<body class="arcade-page crt-page arcade-play-page">
   <main class="wrap narrow">
-    <h1>クレジット</h1>
-    <div class="panel stack">
-      <p>原作「小１からのさんすうゲーム」・企画／プログラム kaku3</p>
-      <p><a href="https://github.com/kaku3/e1-math-plus-10">原作リポジトリと素材クレジット</a></p>
-      <p>ゲーム画面の図形と効果音は、この移植版で描画・合成しています。</p>
-      <p>3D描画ライブラリ <a href="https://github.com/mrdoob/three.js/tree/r160">Three.js r160</a>
-        （<a href="common/three.LICENSE.txt">MIT License</a>）</p>
+    <header class="crt-page-header">
+      <h1 lang="en">CREDITS</h1>
+      <a class="button" href="./" lang="en">BACK</a>
+    </header>
+    <div class="panel stack" id="credits-content">
+      <ul class="credits-list" lang="en">
+        <li><a href="https://github.com/mrdoob/three.js/tree/r160">Three.js r160</a> (<a href="common/three.LICENSE.txt">MIT License</a>)</li>
+        <li><a href="https://github.com/fontworks-fonts/DotGothic16">DotGothic16</a> (<a href="common/DotGothic16.OFL.txt">SIL Open Font License 1.1</a>)</li>
+      </ul>
     </div>
   </main>
 </body>

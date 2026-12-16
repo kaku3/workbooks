@@ -31,6 +31,31 @@ export function qualifiesForCoin({correct,count}={}){
 export function localDay(date=new Date()){
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
+
+const mathCoinTargets = new Map([['modeSingle', {count:0,value:5000}]]);
+for (const [mode, shortSeconds, longSeconds, endlessPoints] of [
+  ['mode', 20, 60, 2000],
+  ['minus', 25, 75, 2000],
+  ['mul99', 25, 75, 2000],
+  ['mul1x', 90, 270, 2500],
+  ['mul9x', 150, 450, 3500],
+  ['mix', 65, 195, 2500],
+]) {
+  mathCoinTargets.set(`${mode}Sprint-10`, {count:10,value:shortSeconds*1000});
+  mathCoinTargets.set(`${mode}Sprint-30`, {count:30,value:longSeconds*1000});
+  mathCoinTargets.set(`${mode}Endress`, {count:0,value:endlessPoints});
+}
+
+export function mathCoinTarget(mode){return mathCoinTargets.get(mode);}
+
+export function qualifiesForMathCoin({mode,correct,value}={}){
+  const target=mathCoinTarget(mode);
+  if(!target||!Number.isSafeInteger(correct)||correct<1||!Number.isFinite(value)||value<0)return false;
+  return target.count
+    ? correct===target.count&&Number((value/1000).toFixed(2))<=target.value/1000
+    : Number.isSafeInteger(value)&&value>=target.value;
+}
+
 export function workbookRewardedToday(state,id,date=new Date()){
   return state?.grants?.[localDay(date)]?.workbooks?.includes(id)===true;
 }
@@ -65,6 +90,7 @@ export function readGacha(storage){
   const state=JSON.parse(raw);
   if(state?.thinkLabRewards!==undefined&&(!Array.isArray(state.thinkLabRewards)||state.thinkLabRewards.some(id=>typeof id!=='string')))throw new Error('問題報酬の保存データを読み取れません。');
   if(state?.grants&&Object.values(state.grants).some(grants=>grants.workbookCoins!==undefined&&(!grants.workbookCoins||typeof grants.workbookCoins!=='object'||Array.isArray(grants.workbookCoins)||Object.values(grants.workbookCoins).some(amount=>!Number.isSafeInteger(amount)||amount<0))))throw new Error('日次報酬の保存データを読み取れません。');
+  if(state?.grants&&Object.values(state.grants).some(grants=>grants.mathModes!==undefined&&(!Array.isArray(grants.mathModes)||grants.mathModes.some(mode=>typeof mode!=='string'))))throw new Error('ゲーム報酬の保存データを読み取れません。');
   if(state?.chapterRewards!==undefined&&(!state.chapterRewards||typeof state.chapterRewards!=='object'||Array.isArray(state.chapterRewards)||Object.values(state.chapterRewards).some(chapters=>!Array.isArray(chapters)||chapters.some(chapter=>typeof chapter!=='string'))))throw new Error('章報酬の保存データを読み取れません。');
   if(state?.version!==1||!Number.isSafeInteger(state.coins)||state.coins<0||
     !/^\d{4}-\d{2}-\d{2}$/.test(state.firstDay)||!state.grants||!state.owned||!Array.isArray(state.history)||
@@ -94,6 +120,14 @@ export function changeGacha(state,action,date=new Date(),random=Math.random){
     const rewards=next.chapterRewards??={},chapters=rewards[action.id]??=[];
     if(!chapters.includes(action.chapter)){chapters.push(action.chapter);next.coins+=REWARD_COINS[action.id];}
   }
+  if(action.type==='math-reward'&&qualifiesForMathCoin(action)){
+    const modes=grants.mathModes??=[];
+    if(!modes.includes(action.mode)){
+      if(!Number.isSafeInteger(next.coins+1))throw new Error('コイン残高が上限に達しています。');
+      modes.push(action.mode);
+      next.coins++;
+    }
+  }
   if(action.type==='open'){
     result={intro:!next.introSeen,bonus:!!grants.login&&next.bonusLineDay!==day};
     next.introSeen=true;
@@ -120,7 +154,7 @@ export async function transactGacha(action,{storage=globalThis.localStorage,lock
     const changed=changeGacha(previous,action,date,random);
     storage.setItem(GACHA_KEY,JSON.stringify(changed.state));
     const amount=changed.state.coins-previous.coins;
-    changed.reward=['reward','chapter-reward','problem-reward'].includes(action.type)&&amount>0
+    changed.reward=['reward','chapter-reward','problem-reward','math-reward'].includes(action.type)&&amount>0
       ?{eventId:globalThis.crypto?.randomUUID?.()??`${Date.now()}-${++receiptSequence}`,workbookId:action.id,amount,balanceAfter:changed.state.coins,kind:action.type}:null;
     return changed;
   });
@@ -141,4 +175,7 @@ export function rewardWorkbook(id,score,date=new Date(),{notify=true}={}){
 }
 export function rewardChapter(id,chapter,{notify=true}={}){return transactGacha({type:'chapter-reward',id,chapter:String(chapter),completed:true},{notify});}
 export function rewardThinkLabProblem(problem,{notify=true}={}){return transactGacha({type:'problem-reward',id:'think-lab-from-buggy-code',problem,completed:true},{notify});}
+export function rewardMathMode({mode,correct,value},date=new Date()){
+  return transactGacha({type:'math-reward',id:'brain-number-game',mode,correct,value},{date,notify:false});
+}
 

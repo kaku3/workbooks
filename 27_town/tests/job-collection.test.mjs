@@ -41,11 +41,12 @@ test('all 54 cards retain unique IDs, valid links, correct weights and probabili
   assert.equal(drawPickup(jobs,()=>1-Number.EPSILON),jobs.at(-1));
 });
 
-test('pickup waits eight hours from the last successful pickup, without stockpiling', () => {
+test('pickup waits six hours from the last successful pickup, without stockpiling', () => {
+  const nextPickup = sunday + 6 * 60 * 60 * 1000;
   const picked = acquireJob(jobs,empty(),'pickup',sunday,first);
   assert.equal(picked.copies,1);
-  assert.equal(jobAvailability(picked.state,sunday+PICKUP_INTERVAL-1).pickup,false);
-  assert.equal(jobAvailability(picked.state,sunday+PICKUP_INTERVAL).pickup,true);
+  assert.equal(jobAvailability(picked.state,nextPickup-1).pickup,false);
+  assert.equal(jobAvailability(picked.state,nextPickup).pickup,true);
   const later = sunday+10*PICKUP_INTERVAL;
   const again = acquireJob(jobs,picked.state,'pickup',later,first);
   assert.equal(again.copies,2);
