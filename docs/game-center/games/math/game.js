@@ -142,7 +142,7 @@ function mountMathGame() {
             <p id="input-hint" class="math-input-hint"></p>
           </div>
         </div>
-        <div class="stack">
+        <div class="stack math-controls">
           <p id="entered" class="math-entry" lang="en"></p>
           <p class="feedback math-feedback" id="feedback" role="status" aria-atomic="true">
             <span class="math-feedback-icon" aria-hidden="true"></span><span id="feedback-text"></span>
