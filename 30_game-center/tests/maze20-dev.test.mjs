@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buy, canBreakWall, enterFloor, LANTERN, LAMP_STEPS, lightLamp, move, newSave, open,
-  TILE, sightRadius, tileKey, updateSight, validSave,
+  OPEN_CHEST1, OPEN_CHEST2, TILE, sightRadius, tileKey, updateSight, validSave,
 } from '../dev/maze20/rules.js';
 
 test('picking up and lighting a lantern consumes one item and only successful steps burn fuel', () => {
@@ -21,6 +21,26 @@ test('picking up and lighting a lantern consumes one item and only successful st
   for (let step = 0; step < LAMP_STEPS; step++) move(game, step % 2 ? 'right' : 'left');
   assert.equal(game.fuel, 0);
   assert.equal(sightRadius(game), 2.5);
+});
+
+test('both types of chest remain open after use and cannot award their contents twice', () => {
+  for (const [closed, opened] of [[TILE.CHEST1, OPEN_CHEST1], [TILE.CHEST2, OPEN_CHEST2]]) {
+    const game = enterFloor(newSave(7));
+    game.x = 11;
+    game.map[1][11] = closed;
+    open(game, () => .5);
+    assert.equal(game.map[1][11], closed);
+    game.save.key1 = 2;
+    open(game, () => .5);
+    assert.equal(game.save.key1, 1);
+    assert.equal(game.map[1][11], opened);
+    const afterOpening = structuredClone(game.save);
+    open(game, () => .5);
+    assert.deepEqual(game.save, afterOpening);
+    move(game, 'right');
+    move(game, 'left');
+    assert.equal(game.map[1][11], opened);
+  }
 });
 
 test('walls block hidden objects and remembered terrain does not keep their identities', () => {

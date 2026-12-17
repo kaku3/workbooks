@@ -1,12 +1,14 @@
 import Random from '../../src/common/random.js';
 import {
-  buy as buyOriginal, enterFloor as originalFloor, items as originalItems, move as moveOriginal,
-  newSave as originalSave, price as originalPrice, TILE, validSave as validOriginalSave,
+  buy as buyOriginal, directions, enterFloor as originalFloor, items as originalItems, move as moveOriginal,
+  newSave as originalSave, open as openOriginal, price as originalPrice, TILE, validSave as validOriginalSave,
 } from '../../src/games/game-maze-20/rules.js';
 
-export { directions, heal, open, TILE } from '../../src/games/game-maze-20/rules.js';
+export { directions, heal, TILE } from '../../src/games/game-maze-20/rules.js';
 
 export const LANTERN = 60;
+export const OPEN_CHEST1 = 61;
+export const OPEN_CHEST2 = 62;
 export const LAMP_STEPS = 16;
 export const items = { ...originalItems, lantern: { label: 'ランタン', price: () => 20 } };
 
@@ -53,6 +55,8 @@ export function enterFloor(save) {
 
 export function move(game, direction, random) {
   const { x, y } = game;
+  const [dx, dy] = directions[direction];
+  const target = game.map[y + dy]?.[x + dx];
   const result = moveOriginal(game, direction, random);
   if (game.x === x && game.y === y) return result;
   const messages = [];
@@ -64,7 +68,8 @@ export function move(game, direction, random) {
     result.sound = 'item';
   }
   if (game.fuel > 0 && --game.fuel === 0) messages.push('ランタンの火が消えた。');
-  return { ...result, message: messages.join(' ') };
+  return { ...result, message: messages.join(' '), step: { x, y },
+    trap: target === TILE.PEAK, brokeWall: target === TILE.WALL };
 }
 
 export function lightLamp(game) {
@@ -73,6 +78,18 @@ export function lightLamp(game) {
   game.save.lantern--;
   game.fuel = LAMP_STEPS;
   return { message: `ランタンをつけた。あと ${LAMP_STEPS} 歩。`, sound: 'item', light: true };
+}
+
+export function open(game, random) {
+  const row = game.map[game.y];
+  const tile = row[game.x];
+  if (tile === OPEN_CHEST1 || tile === OPEN_CHEST2) return { message: 'たからばこは もう開いている。' };
+  const result = openOriginal(game, random);
+  if (row[game.x] === TILE.FLOOR) {
+    if (tile === TILE.CHEST1) row[game.x] = OPEN_CHEST1;
+    if (tile === TILE.CHEST2) row[game.x] = OPEN_CHEST2;
+  }
+  return result;
 }
 
 export const sightRadius = game => game.fuel ? 4 : 2.5;

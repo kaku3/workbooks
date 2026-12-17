@@ -2,9 +2,9 @@ import { gameAudio } from '../../src/common/audio.js';
 import { load, save } from '../../src/common/storage.js';
 import {
   buy, canBreakWall, directions, enterFloor, heal, items, LANTERN, lightLamp, move, newSave,
-  open, price, TILE, tileKey, updateSight, validSave,
+  open, price, TILE, updateSight, validSave,
 } from './rules.js';
-import { itemIcon, mazeScene } from './scene.js';
+import { itemIcon, mazePoint, mazeScene } from './scene.js';
 
 const find = id => document.getElementById(id);
 const checkpointKey = 'maze-dev:checkpoint';
@@ -12,17 +12,13 @@ const bestKey = 'maze-dev:best';
 const audio = gameAudio(find('sound'), { iconOnly: true });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const flash = find('flash');
+const effects = find('effects');
+const pendingStock = new Map();
 const log = find('message');
 const logTimers = new Map();
 const itemTiles = {
   mattock: TILE.MATTOCK, portion: TILE.PLUS_PORTION, key1: TILE.KEY1,
   sword: TILE.SWORD, key2: TILE.KEY2, lantern: LANTERN,
-};
-const tileNames = {
-  [TILE.FLOOR]: '通路', [TILE.WALL]: '壁', [TILE.COIN]: 'コイン', [TILE.PEAK]: 'トゲ',
-  [TILE.KEY1]: '銀のかぎ', [TILE.KEY2]: '金のかぎ', [TILE.PLUS0_PORTION]: '回復',
-  [TILE.RANDOM0_PORTION]: 'ふしぎな くすり', [TILE.PLUS_PORTION]: 'くすり', [TILE.MATTOCK]: 'つるはし',
-  [TILE.SWORD]: 'けん', [TILE.CHEST1]: '宝箱', [TILE.CHEST2]: '金の宝箱', [TILE.DOOR]: '扉', [LANTERN]: 'ランタン',
 };
 
 let phase;
@@ -30,14 +26,38 @@ let run;
 let game;
 let render;
 let reaction;
+let motion;
+let spikeTrap;
+let healAura = null;
+let frame;
+let finishTimer;
 
 function show(next) {
   phase = next;
+  document.body.dataset.mazeView = next;
+  const inMaze = next === 'play' || next === 'result';
   for (const panel of ['setup', 'shop', 'play']) find(panel).hidden = panel !== (next === 'result' ? 'play' : next);
+  find('frame-title').hidden = next !== 'setup';
+  find('title-actions').hidden = next !== 'setup';
+  find('exit').hidden = next !== 'setup';
+  find(inMaze ? 'play-tools' : next === 'shop' ? 'shop-tools' : 'title-tools').append(find('sound'));
+  find('start').hidden = next !== 'setup';
   find('result').hidden = find('retry').hidden = next !== 'result';
   find('controls').hidden = next !== 'play';
   find('map-hud').hidden = log.hidden = next !== 'play';
-  if (next !== 'play') for (const entry of logTimers.keys()) removeLog(entry);
+  if (next !== 'play') {
+    for (const entry of logTimers.keys()) removeLog(entry);
+    clearTimeout(finishTimer);
+    finishTimer = null;
+    cancelAnimationFrame(frame);
+    frame = null;
+    motion = null;
+    spikeTrap = null;
+    healAura = null;
+    reaction?.cancel();
+    effects.replaceChildren();
+    pendingStock.clear();
+  }
 }
 
 function removeLog(entry) {
@@ -80,25 +100,15 @@ function title() {
 
 const inventory = new Map();
 const goods = new Map();
-const nearbyTiles = new Map();
 const directionButtons = new Map();
-for (const [direction, arrow, label] of [['up', '↑', '上'], ['right', '→', '右'], ['down', '↓', '下'], ['left', '←', '左']]) {
-  const entry = document.createElement('li');
-  const marker = document.createElement('span');
-  const name = document.createElement('span');
-  marker.textContent = arrow;
-  marker.setAttribute('aria-hidden', 'true');
-  entry.append(marker, name);
-  find('nearby').append(entry);
-  nearbyTiles.set(direction, { entry, name, label });
-
+for (const [direction, label] of [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']]) {
   const button = document.querySelector(`[data-direction="${direction}"]`);
   const hint = itemIcon(TILE.MATTOCK);
   hint.className = 'maze-break-hint';
   hint.hidden = true;
   button.append(hint);
   button.onclick = () => action(game => move(game, direction));
-  directionButtons.set(direction, { button, hint });
+  directionButtons.set(direction, { button, hint, label });
 }
 for (const [key, item] of Object.entries(items)) {
   const entry = document.createElement('li');
@@ -180,19 +190,24 @@ function updateAction(id, key, enabled, label) {
   button.disabled = !enabled;
 }
 
+function updateStock() {
+  const shown = key => Math.max(0, run[key] - (pendingStock.get(key) ?? 0));
+  find('coins').textContent = `COIN ${shown('coin')}`;
+  for (const [key, { entry, count }] of inventory) {
+    count.textContent = shown(key);
+    entry.setAttribute('aria-label', `${items[key].label} ${shown(key)}`);
+    entry.title = items[key].label;
+  }
+}
+
 function updatePlay() {
   updateSight(game);
   find('hp-count').textContent = `HP ${run.hp}/${run.hpMax}`;
   find('hp').max = run.hpMax;
   find('hp').value = run.hp;
-  find('coins').textContent = `COIN ${run.coin}`;
+  updateStock();
   find('lamp-fuel').textContent = game.fuel ? `あと ${game.fuel} 歩` : '消灯中';
   find('lamp-fuel').classList.toggle('is-lit', game.fuel > 0);
-  for (const [key, { entry, count }] of inventory) {
-    count.textContent = run[key];
-    entry.setAttribute('aria-label', `${items[key].label} ${run[key]}`);
-    entry.title = items[key].label;
-  }
   const tile = game.map[game.y][game.x];
   const requiredKey = tile === TILE.DOOR ? 'key2' : tile === TILE.CHEST1 || tile === TILE.CHEST2 ? 'key1' : null;
   const shownKey = requiredKey ?? (run.key2 ? 'key2' : 'key1');
@@ -202,21 +217,119 @@ function updatePlay() {
   for (const [direction, [dx, dy]] of Object.entries(directions)) {
     const x = game.x + dx;
     const y = game.y + dy;
-    const type = game.visible.has(tileKey(x, y)) ? game.map[y][x] : undefined;
-    const nearby = nearbyTiles.get(direction);
-    const name = type >= TILE.ENEMY0 ? '敵' : tileNames[type];
-    nearby.name.textContent = name ?? '—';
-    nearby.entry.setAttribute('aria-label', `${nearby.label} ${name ?? '見えない'}`);
-    nearby.entry.classList.toggle('is-danger', type === TILE.PEAK || type >= TILE.ENEMY0);
-    const { button, hint } = directionButtons.get(direction);
+    const { button, hint, label } = directionButtons.get(direction);
     const breakable = canBreakWall(game, x, y);
     hint.hidden = !breakable;
-    button.setAttribute('aria-label', breakable ? `${nearby.label}の壁をつるはしで壊す` : nearby.label);
+    button.setAttribute('aria-label', breakable ? `${label}の壁をつるはしで壊す` : label);
   }
-  render(game);
+  if (!frame) drawFrame(performance.now());
 }
 
-function respond(result) {
+function playerPosition(now, destination = game) {
+  if (!motion) return destination;
+  const progress = Math.max(0, Math.min(1, (now - motion.start) / 115));
+  const fraction = progress * (2 - progress);
+  return {
+    x: motion.x + (destination.x - motion.x) * fraction,
+    y: motion.y + (destination.y - motion.y) * fraction,
+    bob: Math.sin(progress * Math.PI) * 3,
+    done: progress === 1,
+  };
+}
+
+function drawFrame(now) {
+  frame = null;
+  const position = playerPosition(now);
+  let trap;
+  if (spikeTrap) {
+    const elapsed = now - spikeTrap.start;
+    if (elapsed >= 265) spikeTrap = null;
+    else if (elapsed >= 0) trap = {
+      ...spikeTrap, extension: Math.min(elapsed / 55, 1, (265 - elapsed) / 85),
+      blood: (elapsed - 42) / 223,
+    };
+  }
+  const aura = healAura === null ? -1 : (now - healAura) / 540;
+  if (aura >= 1) healAura = null;
+  render(game, position, position.bob, trap, aura);
+  if (position.done) motion = null;
+  if (motion || spikeTrap || healAura !== null) frame = requestAnimationFrame(drawFrame);
+}
+
+function sceneEffect(node, point, keyframes, options, done) {
+  node.classList.add('maze-effect');
+  node.style.left = `${point.x * 100}%`;
+  node.style.top = `${point.y * 100}%`;
+  effects.append(node);
+  node.animate(keyframes, options).onfinish = () => {
+    if (!node.isConnected) return;
+    node.remove();
+    done?.();
+  };
+}
+
+function effectText(text, className) {
+  const node = document.createElement('span');
+  node.textContent = text;
+  node.className = className;
+  return node;
+}
+
+function collectAnimation(key, amount, point, delay) {
+  const slot = key === 'coin' ? find('coins') : inventory.get(key).entry;
+  const area = effects.getBoundingClientRect();
+  const target = slot.getBoundingClientRect();
+  const x = target.left + target.width / 2 - area.left - point.x * area.width;
+  const y = target.top + target.height / 2 - area.top - point.y * area.height;
+  pendingStock.set(key, (pendingStock.get(key) ?? 0) + amount);
+  sceneEffect(itemIcon(key === 'coin' ? TILE.COIN : itemTiles[key]), point, [
+    { transform: 'translateY(0) scale(1)', opacity: 1 },
+    { transform: 'translateY(-24px) scale(1.18)', opacity: 1, offset: .36 },
+    { transform: `translate(${x}px, ${y}px) scale(.45)`, opacity: 0 },
+  ], { duration: 470, delay, fill: 'backwards', easing: 'ease-out' }, () => {
+    const pending = pendingStock.get(key) - amount;
+    if (pending) pendingStock.set(key, pending);
+    else pendingStock.delete(key);
+    updateStock();
+  });
+}
+
+function playEffects(result, before) {
+  if (reducedMotion.matches) return;
+  const delay = result.step ? 105 : 0;
+  const point = mazePoint(game);
+  if (result.trap) spikeTrap = { x: game.x, y: game.y, start: performance.now() + delay };
+  if (result.brokeWall) {
+    sceneEffect(itemIcon(TILE.MATTOCK), point, [
+      { transform: 'translate(-13px,-20px) rotate(-70deg)', opacity: 1 },
+      { transform: 'translate(3px,-2px) rotate(38deg)', opacity: 1, offset: .45 },
+      { transform: 'translate(10px,7px) rotate(52deg)', opacity: 0 },
+    ], { duration: 265 });
+    sceneEffect(effectText('▪ ✦ ▪', 'maze-debris'), point, [
+      { transform: 'scale(.5)', opacity: 0 }, { transform: 'translateY(-8px) scale(1)', opacity: 1 },
+      { transform: 'translateY(9px) scale(1.55)', opacity: 0 },
+    ], { delay: 95, duration: 220, fill: 'backwards' });
+  }
+  const recovered = run.hp - before.hp;
+  if (recovered > 0) {
+    healAura = performance.now() + delay;
+    sceneEffect(effectText(`+${recovered} HP`, 'maze-heal-effect'), point, [
+      { transform: 'translateY(1px)', opacity: .2 },
+      { transform: 'translateY(-17px)', opacity: 1, offset: .34 },
+      { transform: 'translateY(-35px)', opacity: 0 },
+    ], { delay, duration: 540, fill: 'backwards' });
+  }
+  for (const key of ['coin', ...inventory.keys()]) {
+    if (run[key] > before[key]) collectAnimation(key, run[key] - before[key], point, delay);
+  }
+  if (result.light || result.sound === 'hit' || recovered > 0) {
+    flash.dataset.effect = result.sound === 'hit' ? 'hit' : recovered > 0 ? 'heal' : 'lamp';
+    reaction?.cancel();
+    reaction = flash.animate([{ opacity: .6 }, { opacity: 0 }], { delay, duration: 230 });
+  }
+}
+
+function respond(result, before) {
   if (result.sound) audio(result.sound);
   if (result.advance) {
     if (run.floor >= 21) finish('CLEAR!');
@@ -227,15 +340,16 @@ function respond(result) {
     return;
   }
   if (result.message) appendLog(result.message);
+  if (result.step && !reducedMotion.matches) {
+    const now = performance.now();
+    const from = motion ? playerPosition(now, before) : result.step;
+    motion = { x: from.x, y: from.y, start: now };
+  }
+  playEffects(result, before);
   updatePlay();
   if (run.hp <= 0) {
-    finish('GAME OVER');
-    return;
-  }
-  if (!reducedMotion.matches && (result.light || result.sound === 'item' || result.sound === 'hit')) {
-    flash.dataset.effect = result.light ? 'lamp' : result.sound;
-    reaction?.cancel();
-    reaction = flash.animate([{ opacity: .35 }, { opacity: 0 }], { duration: 220 });
+    if (reducedMotion.matches) finish('GAME OVER');
+    else finishTimer = setTimeout(() => finish('GAME OVER'), 390);
   }
 }
 
@@ -261,7 +375,9 @@ function leave() {
 }
 
 function action(handler) {
-  if (phase === 'play') respond(handler(game));
+  if (phase !== 'play' || finishTimer) return;
+  const before = { ...run, x: game.x, y: game.y };
+  respond(handler(game), before);
 }
 
 function useMedicine() {
@@ -280,7 +396,10 @@ find('resume').onclick = () => {
 find('enter').onclick = enter;
 find('retry').onclick = start;
 find('quit').onclick = leave;
-find('shop-back').onclick = leave;
+find('shop-back').onclick = () => {
+  saveCheckpoint();
+  leave();
+};
 find('open').onclick = () => action(open);
 find('heal').onclick = () => action(useMedicine);
 find('lamp').onclick = () => action(lightLamp);
