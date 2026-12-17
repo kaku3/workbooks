@@ -38,6 +38,7 @@ export const cards = [
   ['ぬれた靴','wetBoot','−', '次の3ジャンプ 溜め時間 +20%', { wet: 3 }],
   ['逆風','headwind','−', '空中横速度 −12%', { air: -.12 }],
   ['あせり','hurry','−', '次のカード列まで通常スクロール +15%', { hurry: .15 }],
+  ['床バリアー','floorBarrier','+', '5秒間フィーバー！上の足場が全段、横いっぱいに広がる', { barrier: 5 }],
 ].map(([name, icon, kind, text, effects, storageName = name]) => ({ name, icon, kind, text, effects, storageName }));
 
 const counterKeys = ['wind', 'soft', 'heel', 'highWall', 'shield', 'recovery', 'net', 'safe', 'keep', 'wet'];
@@ -48,6 +49,11 @@ const halfHeight = CARD_HEIGHT / 2;
 
 export const cardEffect = (game, key) => game.cardEffects[key] ?? 0;
 export const cardMultiplier = amount => Math.max(.7, Math.min(1.4, 1 + amount));
+
+export function barrierWarning(seconds, reducedMotion) {
+  return seconds > 0 && seconds <= .8 && (reducedMotion || seconds > .58 || seconds <= .22);
+}
+
 export function hasCardPower(game) {
   for (const card of game.collected.keys()) {
     if (card.kind === '−') continue;
@@ -66,7 +72,7 @@ export function useCardEffect(game, key) {
 
 export function newCardRun(seed) {
   return { cardRandom: new Random(seed), cardEffects: {}, collected: new Map(), cardNotices: [],
-    cardRow: null, nextCardHeight: 512, powerFlash: 0, cardVersion: 0 };
+    cardRow: null, nextCardHeight: 512, powerFlash: 0, cardVersion: 0, barrierBaseY: null };
 }
 
 function addPoints(game, points) {
@@ -82,7 +88,10 @@ function takeCard(game, entry) {
   for (const [key, value] of Object.entries(card.effects)) {
     const current = cardEffect(game, key);
     if (key === 'life') game.lives = Math.max(1, Math.min(5, game.lives + value));
-    else if (key === 'double') game.cardEffects[key] = 1;
+    else if (key === 'barrier') {
+      game.cardEffects.barrier = value;
+      game.barrierBaseY = Math.max(game.barrierBaseY ?? game.y, game.y);
+    } else if (key === 'double') game.cardEffects[key] = value;
     else if (counterKeys.includes(key)) game.cardEffects[key] = Math.min(5, current + value);
     else if (modifierKeys.includes(key)) game.cardEffects[key] = cardMultiplier(current + value) - 1;
     else game.cardEffects[key] = current + value;
@@ -108,7 +117,9 @@ function startRow(game) {
       game.platforms.push({ x: x - 27, y: ledgeY, w: 54, h: 18 });
     }
     const available = first && index < 2 ? pool.filter(card => card.kind === '+') : pool;
-    const card = available[game.cardRandom.nextInt(0, available.length - 1)];
+    const card = first && game.stage === 0 && index === 0
+      ? available.find(card => card.icon === 'floorBarrier')
+      : available[game.cardRandom.nextInt(0, available.length - 1)];
     pool.splice(pool.indexOf(card), 1);
     return { x, y: Math.min(y - 110, -game.scroll - 18) - index * 27, card, taken: false };
   });
@@ -143,7 +154,9 @@ export function stepCards(game, seconds, previous, screenHeight) {
   if (cardEffect(game, 'breath')) game.cardEffects.breath = Math.max(0, game.cardEffects.breath - seconds);
   for (const notice of game.cardNotices) notice.time -= seconds;
   if (game.cardNotices[0]?.time <= 0) game.cardNotices = game.cardNotices.filter(notice => notice.time > 0);
-  if (!game.cardRow && -game.y >= game.nextCardHeight - 150) startRow(game);
+  if (!game.cardRow && game.nextCardHeight + 120 < game.goalHeight && -game.y >= game.nextCardHeight - 150) {
+    startRow(game);
+  }
   const row = game.cardRow;
   if (!row) return;
 

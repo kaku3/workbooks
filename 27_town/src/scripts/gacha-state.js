@@ -91,6 +91,8 @@ export function readGacha(storage){
   if(state?.thinkLabRewards!==undefined&&(!Array.isArray(state.thinkLabRewards)||state.thinkLabRewards.some(id=>typeof id!=='string')))throw new Error('問題報酬の保存データを読み取れません。');
   if(state?.grants&&Object.values(state.grants).some(grants=>grants.workbookCoins!==undefined&&(!grants.workbookCoins||typeof grants.workbookCoins!=='object'||Array.isArray(grants.workbookCoins)||Object.values(grants.workbookCoins).some(amount=>!Number.isSafeInteger(amount)||amount<0))))throw new Error('日次報酬の保存データを読み取れません。');
   if(state?.grants&&Object.values(state.grants).some(grants=>grants.mathModes!==undefined&&(!Array.isArray(grants.mathModes)||grants.mathModes.some(mode=>typeof mode!=='string'))))throw new Error('ゲーム報酬の保存データを読み取れません。');
+  if(state?.jumpClears!==undefined&&(!Array.isArray(state.jumpClears)||state.jumpClears.some(clear=>typeof clear!=='string'||!/^\d+:\d+$/.test(clear))))throw new Error('JUMP MANの初クリア報酬を読み取れません。');
+  if(state?.grants&&Object.values(state.grants).some(grants=>grants.jumpStages!==undefined&&(!Array.isArray(grants.jumpStages)||grants.jumpStages.some(stage=>!Number.isSafeInteger(stage)||stage<0))))throw new Error('JUMP MANの日次報酬を読み取れません。');
   if(state?.chapterRewards!==undefined&&(!state.chapterRewards||typeof state.chapterRewards!=='object'||Array.isArray(state.chapterRewards)||Object.values(state.chapterRewards).some(chapters=>!Array.isArray(chapters)||chapters.some(chapter=>typeof chapter!=='string'))))throw new Error('章報酬の保存データを読み取れません。');
   if(state?.version!==1||!Number.isSafeInteger(state.coins)||state.coins<0||
     !/^\d{4}-\d{2}-\d{2}$/.test(state.firstDay)||!state.grants||!state.owned||!Array.isArray(state.history)||
@@ -128,6 +130,18 @@ export function changeGacha(state,action,date=new Date(),random=Math.random){
       next.coins++;
     }
   }
+  if(action.type==='jump-clear-reward'&&action.completed===true&&
+    Number.isSafeInteger(action.stage)&&action.stage>=0&&Number.isSafeInteger(action.character)&&action.character>=0){
+    const clears=next.jumpClears??=[];
+    const stages=grants.jumpStages??=[];
+    const clear=`${action.stage}:${action.character}`;
+    const firstClear=!clears.includes(clear),dailyClear=!stages.includes(action.stage);
+    const amount=Number(firstClear)+Number(dailyClear);
+    if(!Number.isSafeInteger(next.coins+amount))throw new Error('コイン残高が上限に達しています。');
+    if(firstClear)clears.push(clear);
+    if(dailyClear)stages.push(action.stage);
+    next.coins+=amount;
+  }
   if(action.type==='open'){
     result={intro:!next.introSeen,bonus:!!grants.login&&next.bonusLineDay!==day};
     next.introSeen=true;
@@ -154,7 +168,7 @@ export async function transactGacha(action,{storage=globalThis.localStorage,lock
     const changed=changeGacha(previous,action,date,random);
     storage.setItem(GACHA_KEY,JSON.stringify(changed.state));
     const amount=changed.state.coins-previous.coins;
-    changed.reward=['reward','chapter-reward','problem-reward','math-reward'].includes(action.type)&&amount>0
+    changed.reward=['reward','chapter-reward','problem-reward','math-reward','jump-clear-reward'].includes(action.type)&&amount>0
       ?{eventId:globalThis.crypto?.randomUUID?.()??`${Date.now()}-${++receiptSequence}`,workbookId:action.id,amount,balanceAfter:changed.state.coins,kind:action.type}:null;
     return changed;
   });
@@ -177,6 +191,9 @@ export function rewardChapter(id,chapter,{notify=true}={}){return transactGacha(
 export function rewardThinkLabProblem(problem,{notify=true}={}){return transactGacha({type:'problem-reward',id:'think-lab-from-buggy-code',problem,completed:true},{notify});}
 export function rewardMathMode({mode,correct,value},date=new Date()){
   return transactGacha({type:'math-reward',id:'brain-number-game',mode,correct,value},{date,notify:false});
+}
+export function rewardJumpClear({stage,character},date=new Date()){
+  return transactGacha({type:'jump-clear-reward',id:'jump-man',stage,character,completed:true},{date,notify:false});
 }
 
 // @development-start

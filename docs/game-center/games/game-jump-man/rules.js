@@ -21,18 +21,13 @@ const landingRanks = [
   { rise: 32, label: 'NICE', points: 0 },
 ];
 
-const stages = [
-  [[3, 3, 1, 0, 3, 3, 1, 2, 3, 0, 2], [4, 3, 6, 0, 5, 4, 12, 6, 4, 0, 6]],
-  [[3, 2, 1, 0, 2, 3, 1, 2, 3, 0, 2], [4, 8, 6, 0, 5, 4, 12, 6, 4, 0, 6]],
-  [[2, 2, 1, 0, 2, 3, 1, 3, 1, 0, 3], [4, 8, 6, 0, 5, 4, 8, 4, 4, 0, 6]],
-  [[3, 2, 1, 0, 2, 3, 1, 2, 3, 1, 2], [4, 8, 6, 0, 5, 4, 12, 6, 4, 2, 6]],
-  [[3, 2, 1, 0, 2, 3, 1, 2, 3, 0, 2], [4, 8, 6, 0, 5, 4, 12, 6, 4, 0, 6]],
-  [[3, 2, 1, 0, 2, 3, 1, 2, 3, 0, 2], [4, 7, 6, 0, 5, 4, 4, 6, 4, 0, 4]],
-  [[3, 2, 1, 0, 2, 3, 1, 2, 3, 0, 2], [4, 8, 6, 0, 5, 4, 12, 6, 4, 0, 6]],
-];
-
-export const stageCount = stages.length;
 export const stageNames = ['VILLAGE', 'TOWN', 'CITY', 'MOUNTAIN', 'FOREST', 'DESERT', 'COAST'];
+export const stageCount = stageNames.length;
+const goalHeights = [2000, 1920, 2400, 3000, 2280, 3800, 7200];
+export const stageGoalHeight = stage => goalHeights[stage];
+const rowCounts = [2, 3, 2, 1, 2, 3];
+const coverageAfterVillage = [65, 61, 58, 54, 46, 40];
+const stageGapSteps = [[1], [1, 2], [1, 2, 2], [1, 2, 2, 2]];
 
 export function unlockProgress(character) {
   const { mode, field, cond, value: target } = character;
@@ -66,36 +61,40 @@ export function unlocked(character) {
   return !character.mode || unlockProgress(character).reached;
 }
 
-function makeRow(random, count, maxWidth, offset) {
-  const [start, end, gap] = [[0, 0, 0], [20 / 3, 40 / 3, 0], [5, 15, 3], [0, 20, 1]][count];
-  // The original samples layouts until it finds the right number of platforms.
-  for (let attempt = 0; attempt < 256; attempt++) {
-    const platforms = [];
-    for (let x = start + offset; x < end; x += 2) {
-      if (random.nextFloat1() >= .6) continue;
-      let width = maxWidth > 3 ? random.nextInt(3, maxWidth) : maxWidth;
-      if (count === 3 && platforms.length === 2) width = end - x;
-      platforms.push([x, width]);
-      x += width + gap;
-    }
-    if (platforms.length === count) return platforms;
-  }
-  return Array.from({ length: count }, (_, i) => [4 + i * 5, 4]);
-}
-
 function extendPlatforms(game) {
-  const [steps, widths] = stages[game.stage];
-  let height = 0;
-  for (let row = 0; height < HEIGHT; row++) {
-    const index = row % steps.length;
-    if (steps[index]) {
-      for (const [x, w] of makeRow(game.random, steps[index], widths[index], row % 2)) {
-        game.platforms.push({ x: x * 16, y: -game.mapHeight - height, w: w * 16, h: 18 });
+  const { random, stage, goalHeight } = game;
+  const gapSteps = stageGapSteps[stage] ?? stageGapSteps[0];
+  const extraGap = stage === 1 ? 5 : 0;
+  const minGap = stage === 0 ? 44 : ROW_HEIGHT + stage * 4 + extraGap;
+  const maxGap = stage === 0 ? 52 : ROW_HEIGHT + 12 + stage * 6 + extraGap;
+  const limit = game.mapHeight + HEIGHT;
+  while (game.mapHeight < limit && game.mapHeight < goalHeight) {
+    const row = game.row++;
+    const y = -game.mapHeight;
+    if (stage === 0) {
+      const wide = random.nextInt(194, 206);
+      const narrow = random.nextInt(42, 48);
+      const margin = random.nextInt(8, 12);
+      const [left, right] = row % 2 === 0 ? [wide, narrow] : [narrow, wide];
+      game.platforms.push({ x: margin, y, w: left, h: 18 }, { x: WIDTH - margin - right, y, w: right, h: 18 });
+    } else {
+      const count = rowCounts[row % rowCounts.length];
+      const slot = Math.floor(WIDTH / count);
+      for (let index = 0; index < count; index++) {
+        const coverage = (coverageAfterVillage[stage - 1] + random.nextInt(-6, 6)) / 100;
+        const width = Math.round(slot * coverage);
+        const shift = Math.min(40, Math.floor((slot - width) / 2) - 2);
+        const x = index * slot + Math.floor((slot - width) / 2) + random.nextInt(-shift, shift);
+        game.platforms.push({ x, y, w: width, h: 18 });
       }
     }
-    height += ROW_HEIGHT + game.random.nextInt(0, 4) * ROW_HEIGHT / 4;
+    const steps = gapSteps[row % gapSteps.length];
+    game.mapHeight += random.nextInt(minGap, maxGap) * steps;
+    if (goalHeight - game.mapHeight < ROW_HEIGHT / 2) {
+      game.platforms.push({ x: 0, y: -goalHeight, w: WIDTH, h: 18, goal: true });
+      game.mapHeight = goalHeight;
+    }
   }
-  game.mapHeight += height;
   game.platforms = game.platforms.filter(platform => platform.y + game.scroll < HEIGHT * 1.5);
 }
 
@@ -103,7 +102,7 @@ export function newJump(stage, characterId, cardSeed = Math.floor(Math.random() 
   const game = {
     stage, character: characters[characterId], random: new Random(stage),
     x: WIDTH / 4, y: 0, direction: 1, velocity: 0,
-    scroll: START_SCROLL, scrollSpeed: 0, mapHeight: 56,
+    scroll: START_SCROLL, scrollSpeed: 0, mapHeight: 56, row: 0, goalHeight: stageGoalHeight(stage),
     phase: 'walk', charge: 0, score: 0, heightScore: 0, lives: characters[characterId].life,
     combo: 0, bonusScore: 0, praise: null,
     walkDistance: 0, airborneTop: 0, launchY: null, takeoff: null, roll: null, wallKick: null, shake: null,
@@ -164,6 +163,10 @@ function supports(platform, x, reach = 0) {
   return platform.x - reach <= x && x <= platform.x + platform.w + reach;
 }
 
+export function hasFloorBarrier(game, platform) {
+  return game.barrierBaseY !== null && platform.y < game.barrierBaseY && !platform.goal;
+}
+
 function advanceEffect(effect, seconds, duration) {
   if (!effect) return null;
   effect.progress += seconds / duration;
@@ -190,8 +193,7 @@ function scoreLanding(game) {
 }
 
 export function stepJump(game, seconds) {
-  if (game.phase === 'over') return;
-  const previous = { x: game.x, y: game.y, air: game.phase === 'air' };
+  if (game.phase === 'over' || game.phase === 'clear') return;
   game.takeoff = advanceEffect(game.takeoff, seconds, .36);
   game.wallKick = advanceEffect(game.wallKick, seconds, .28);
   game.shake = advanceEffect(game.shake, seconds, .32);
@@ -202,15 +204,30 @@ export function stepJump(game, seconds) {
   const screenY = game.y + oldScroll;
   const normalSpeed = game.phase === 'walk' && screenY < HEIGHT / 2 ? 72 : game.scrollSpeed * game.character.spy;
   const fastSpeed = Math.min(240, Math.max(0, FAST_SCROLL_LINE - screenY) * 5);
+  const stageSpeed = game.stage === 2 ? 1.12 : 1;
   const scrollModifier = cardMultiplier(cardEffect(game, 'hurry') - (cardEffect(game, 'breath') ? .3 : 0));
-  game.scroll += Math.max(normalSpeed * scrollModifier, fastSpeed) * seconds;
+  game.scroll += Math.max(normalSpeed * stageSpeed * scrollModifier, fastSpeed) * seconds;
   if (Math.floor(oldScroll / HEIGHT) !== Math.floor(game.scroll / HEIGHT)) extendPlatforms(game);
 
+  const onPlatform = x => game.platforms.some(p => p.y === game.y && (hasFloorBarrier(game, p) || supports(p, x)));
+  if (game.barrierBaseY !== null) {
+    game.cardEffects.barrier = Math.max(0, cardEffect(game, 'barrier') - seconds);
+    if (!game.cardEffects.barrier) {
+      game.barrierBaseY = null;
+      if (game.phase !== 'air' && !onPlatform(game.x)) {
+        game.phase = 'air';
+        game.velocity = 0;
+        game.airborneTop = game.y;
+      }
+    }
+  }
+
+  const previous = { x: game.x, y: game.y, air: game.phase === 'air' };
   const speed = 56 * game.character.spx * game.direction * seconds;
   if (game.phase === 'charge') game.charge += seconds * 1000;
   if (game.phase === 'walk') {
     const x = game.x + speed * cardMultiplier(cardEffect(game, 'walk'));
-    if (x < 8 || x > WIDTH - 8 || !game.platforms.some(p => p.y === game.y && supports(p, x))) {
+    if (x < 8 || x > WIDTH - 8 || !onPlatform(x)) {
       game.direction *= -1;
     } else {
       game.walkDistance += Math.abs(x - game.x);
@@ -243,8 +260,12 @@ export function stepJump(game, seconds) {
     game.airborneTop = Math.min(game.airborneTop, game.y);
     if (game.y >= fromY) {
       const crossed = game.platforms.filter(p => fromY <= p.y && p.y <= game.y);
-      const grip = Math.max(-8, Math.min(16, cardEffect(game, 'grip')));
-      const nearest = reach => crossed.reduce((top, p) => supports(p,game.x,reach) && (!top || p.y < top.y) ? p : top, null);
+      const stageGrip = game.stage === 0 ? 14 : (stageCount - 1 - game.stage) * 2;
+      const grip = Math.max(-8, Math.min(16, stageGrip + cardEffect(game, 'grip')));
+      const nearest = reach => crossed.reduce((top, p) => {
+        const reachable = hasFloorBarrier(game, p) || supports(p, game.x, reach);
+        return reachable && (!top || p.y < top.y) ? p : top;
+      }, null);
       let surface = nearest(grip);
       if (!surface && cardEffect(game, 'heel')) {
         surface = nearest(12);
@@ -257,15 +278,17 @@ export function stepJump(game, seconds) {
           game.shake = { strength: Math.min(8, 3 + (drop - HEAVY_LANDING_DROP) / 36), progress: 0 };
         }
         game.y = surface.y;
-        game.x = Math.max(8, Math.min(WIDTH - 8, Math.max(surface.x, Math.min(surface.x + surface.w, game.x))));
-        game.phase = 'walk';
+        if (!hasFloorBarrier(game, surface)) {
+          game.x = Math.max(8, Math.min(WIDTH - 8, Math.max(surface.x, Math.min(surface.x + surface.w, game.x))));
+        }
+        game.phase = surface.goal ? 'clear' : 'walk';
         game.landingAge = 0;
         game.landingWalkDistance = game.walkDistance;
         game.roll = null;
         stepCards(game, seconds, previous, HEIGHT);
         scoreLanding(game);
         game.scrollSpeed = Math.min(-game.y / 120, 36);
-        return 'land';
+        return surface.goal ? 'clear' : 'land';
       }
     }
   }

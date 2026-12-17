@@ -8,6 +8,22 @@ const step=(state,type,date=first,extra={},random=()=>0)=>changeGacha(state,{typ
 function memory(){const map=new Map();return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value)};}
 function serialLock(){let pending=Promise.resolve();return {request(key,fn){const result=pending.then(fn);pending=result.catch(()=>{});return result;}};}
 
+test('Jump Man rewards the first clear per character and stage, and one daily clear per stage',async()=>{
+  const storage=memory();
+  storage.setItem(GACHA_KEY,JSON.stringify(initialGacha(first)));
+  const locks=serialLock();
+  const claim=(stage,character,date=first,completed=true)=>transactGacha({
+    type:'jump-clear-reward',id:'jump-man',stage,character,completed,
+  },{storage,locks,date,notify:false});
+  assert.equal((await claim(0,0,first,false)).reward,null);
+  const results=await Promise.all([claim(0,0),claim(0,0),claim(0,1)]);
+  assert.deepEqual(results.map(result=>result.reward?.amount??0),[2,0,1]);
+  assert.equal((await claim(1,0)).reward.amount,2);
+  assert.equal((await claim(0,1,tomorrow)).reward.amount,1);
+  assert.equal((await claim(0,0,tomorrow)).reward,null);
+  assert.equal(readGacha(storage).coins,8);
+});
+
 test('receipts describe persisted increments only; subscribers run outside the lock',async()=>{
   const storage=memory();let locked=false,calls=0;
   const locks={async request(key,fn){locked=true;try{return fn();}finally{locked=false;}}};

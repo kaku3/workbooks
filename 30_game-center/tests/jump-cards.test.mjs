@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cards, CARD_HEIGHT, stepCards } from '../src/games/game-jump-man/cards.js';
-import { HEIGHT, newJump, jumpChargeHeight, jumpChargeLevel, releaseCharge, startCharge, stepJump } from '../src/games/game-jump-man/rules.js';
+import { HEIGHT, hasFloorBarrier, newJump, jumpChargeHeight, jumpChargeLevel, releaseCharge, startCharge, stepJump } from '../src/games/game-jump-man/rules.js';
 
 function prepare(seed = 12) {
   const game = newJump(0, 0, seed);
@@ -64,7 +64,7 @@ test('returning to a row allows several unique pickups', () => {
 });
 
 test('card effects use the same charge model as the actual jump and a shield consumes one hit', () => {
-  assert.equal(cards.length, 36);
+  assert.equal(cards.length, 37);
   const game = newJump(0, 0);
   startCharge(game);
   game.charge = 465;
@@ -78,6 +78,42 @@ test('card effects use the same charge model as the actual jump and a shield con
   assert.equal(stepJump(game, .02), 'hit');
   assert.equal(game.lives, 1);
   assert.equal(game.cardEffects.shield, 0);
+});
+
+test('the floor barrier extends every platform row above the pickup for five seconds', () => {
+  const game = prepare();
+  const entry = game.cardRow.options[0];
+  assert.equal(entry.card.icon, 'floorBarrier');
+  pass(game, entry);
+  assert.equal(game.cardEffects.barrier, 5);
+  assert.equal(game.barrierBaseY, game.y);
+  game.cardRow = null;
+  game.nextCardHeight = Infinity;
+  const rows = [16, -48, -96, -144].map(offset => ({ x: 120, y: game.y + offset - .5, w: 52, h: 18 }));
+  game.platforms = rows;
+  assert.deepEqual(rows.map(row => hasFloorBarrier(game, row)), [false, true, true, true]);
+
+  for (const { y } of rows.slice(1)) {
+    game.phase = 'air';
+    game.x = 8;
+    game.direction = 1;
+    game.y = game.airborneTop = y - 3;
+    game.scroll = 200 - y;
+    game.velocity = -400;
+    assert.equal(stepJump(game, .02), 'land');
+    assert.equal(game.y, y);
+    assert.ok(game.x < 30);
+  }
+
+  startCharge(game);
+  for (let frame = 0; frame < 240; frame++) stepJump(game, .02);
+  assert.equal(game.phase, 'charge');
+  assert.equal(game.y, rows.at(-1).y);
+  for (let frame = 0; frame < 8; frame++) stepJump(game, .02);
+  assert.equal(game.barrierBaseY, null);
+  assert.ok(rows.every(row => !hasFloorBarrier(game, row)));
+  assert.equal(game.phase, 'air');
+  assert.equal(game.lives, 1);
 });
 
 test('pickups stay in order and each notice expires independently', () => {

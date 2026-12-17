@@ -3,9 +3,88 @@ import test from 'node:test';
 import { save } from '../src/common/storage.js';
 import { drawJumpBackground } from '../src/games/game-jump-man/background.js';
 import { characters } from '../src/games/game-jump-man/characters.js';
-import { HEIGHT, WIDTH, jumpChargeHeight, jumpChargeLevel, newJump, releaseCharge, startCharge, stepJump, unlocked, unlockProgress } from '../src/games/game-jump-man/rules.js';
+import { HEIGHT, WIDTH, jumpChargeHeight, jumpChargeLevel, newJump, releaseCharge, stageNames, startCharge, stepJump, unlocked, unlockProgress } from '../src/games/game-jump-man/rules.js';
 
 const step = .02;
+
+function generateCourse(game) {
+  const platforms = new Set(game.platforms);
+  game.nextCardHeight = Infinity;
+  for (let scroll = HEIGHT; scroll < game.goalHeight; scroll += HEIGHT) {
+    game.scroll = scroll - 1;
+    game.y = -scroll + 200;
+    stepJump(game, step);
+    for (const platform of game.platforms) platforms.add(platform);
+  }
+  return [...platforms];
+}
+
+test('VILLAGE alternates large platforms between the left and right, with a gap on each row', () => {
+  const game = newJump(0, 0);
+  const rows = Map.groupBy(game.platforms.filter(platform => platform.y < 0), platform => platform.y);
+  for (const [index, [left, right]] of [...rows.values()].entries()) {
+    const [wide, narrow] = index % 2 === 0 ? [left, right] : [right, left];
+    assert.ok(wide.w > WIDTH / 2);
+    assert.ok(narrow.w < WIDTH / 5);
+    assert.ok(right.x - (left.x + left.w) >= 40);
+  }
+});
+
+test('TOWN, CITY, and MOUNTAIN skip progressively more platform rows', () => {
+  for (const [stage, minGap, maxGap, pattern] of [
+    [1, 57, 71, [1, 2]],
+    [2, 56, 72, [1, 2, 2]],
+    [3, 60, 78, [1, 2, 2, 2]],
+  ]) {
+    const platforms = generateCourse(newJump(stage, 0));
+    const rows = [...new Set(platforms.filter(platform => platform.y < 0 && !platform.goal).map(platform => platform.y))];
+    assert.ok(rows.length > pattern.length);
+    for (let index = 1; index < rows.length; index++) {
+      const gap = rows[index - 1] - rows[index];
+      const steps = pattern[(index - 1) % pattern.length];
+      assert.ok(gap >= minGap * steps && gap <= maxGap * steps, `${stageNames[stage]}, gap ${index}: ${gap}`);
+    }
+  }
+});
+
+test('TOWN and FOREST have shorter climbs, COAST is the longest, and average platform coverage decreases', () => {
+  const heights = stageNames.map((_, stage) => newJump(stage, 0).goalHeight);
+  assert.ok(heights[1] < heights[0] && heights[1] < heights[2]);
+  assert.ok(heights[4] < heights[3] && heights[4] < heights[5]);
+  assert.ok(heights[6] > Math.max(...heights.slice(0, 6)) * 1.5);
+  let previousWidth = WIDTH;
+  for (const [stage] of stageNames.entries()) {
+    const game = newJump(stage, 0);
+    const platforms = generateCourse(game).filter(platform => platform.y < 0 && !platform.goal);
+    const width = platforms.reduce((sum, platform) => sum + platform.w, 0) / new Set(platforms.map(p => p.y)).size;
+    assert.ok(width < previousWidth);
+    assert.ok(platforms.every(p => p.x >= 0 && p.x + p.w <= WIDTH));
+    previousWidth = width;
+  }
+});
+
+test('each stage generates one goal floor and ends only after landing on it', () => {
+  for (const [stage] of stageNames.entries()) {
+    const game = newJump(stage, 0);
+    const platforms = generateCourse(game);
+    const [goal, extra] = platforms.filter(platform => platform.goal);
+    assert.equal(extra, undefined);
+    assert.equal(goal?.y, -game.goalHeight);
+    assert.ok(platforms.every(p => p.y >= goal.y));
+    game.phase = 'air';
+    game.scroll = game.goalHeight + 200;
+    game.y = goal.y + 2;
+    game.velocity = 200;
+    stepJump(game, step);
+    assert.equal(game.phase, 'air');
+    game.velocity = -200;
+    assert.equal(stepJump(game, .04), 'clear');
+    assert.equal(game.phase, 'clear');
+    assert.equal(game.y, goal.y);
+    assert.equal(stepJump(game, step), undefined);
+    assert.equal(game.y, goal.y);
+  }
+});
 
 test('unlock progress shares the record and threshold used to unlock each character', () => {
   assert.equal(unlocked(characters[0]), true);
@@ -24,12 +103,16 @@ test('unlock progress shares the record and threshold used to unlock each charac
   assert.equal(unlocked(characters[17]), false);
 });
 
-test('the camera speeds up near the top while walking, charging or jumping', () => {
+test('CITY has faster normal scrolling and the camera speeds up near the top in every phase', () => {
   const lower = newJump(0, 0);
   lower.scrollSpeed = 24;
   const start = lower.scroll;
   stepJump(lower, step);
   assert.ok(Math.abs(lower.scroll - start - 24 * step) < .001);
+  const city = newJump(2, 0);
+  city.scrollSpeed = 24;
+  stepJump(city, step);
+  assert.ok(Math.abs(city.scroll - start - 24 * 1.12 * step) < .001);
 
   for (const phase of ['walk', 'charge', 'air']) {
     const upper = newJump(0, 0);

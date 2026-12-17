@@ -40,6 +40,7 @@ const designs = {
   wetBoot: 'M6 4v9l-3 2v4h15v-3h-6V4Zm13 0c-1 3-3 4-3 6a3 3 0 0 0 6 0c0-2-2-3-3-6Z',
   headwind: gust + 'M6 9l-3 3 3 3',
   hurry: 'M12 6a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm0 3v4l3 2M10 3h4m4 3 2-2M3 8h3m-5 4h4',
+  floorBarrier: 'M3 15h18v5H3Zm3 0v5m6-5v5m6-5v5M12 3v8m-3-3 3 3 3-3M5 6v5m14-5v5',
 };
 
 export function cardIcon(design) {
