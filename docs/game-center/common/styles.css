@@ -353,6 +353,7 @@ fieldset { min-inline-size: 0; }
     0 0 18px #36f9ee91,
     inset 0 0 10px #36f9ee69;
   font-size: clamp(2rem, 7vw, 3.75rem);
+  font-weight: 700;
   letter-spacing: .06em;
   text-align: center;
   text-shadow: 0 0 3px #fff, 0 0 8px #ff57b2, 0 0 17px #ff168c, 0 0 28px #ff168c9c;
@@ -1050,15 +1051,29 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-old(jump-pr
   align-content: center;
   min-height: 6.5rem;
   padding: .55rem .35rem;
+  overflow-x: clip;
 }
-.math-page :is(.equation, .math-entry, #result-metric, .math-result-record dd, .math-keypad button[data-digit]:not([data-digit="clear"], [data-digit="submit"])) {
+.math-page :is(.equation, #result-metric, .math-result-record dd, .math-keypad button[data-digit]:not([data-digit="clear"], [data-digit="submit"])) {
   font-family: var(--crt-digits);
   font-variant-numeric: tabular-nums;
 }
 .math-page .equation { color: var(--crt-light); font-size: clamp(1.45rem, 7vw, 3.1rem); }
+.math-answer {
+  display: inline-block;
+  min-inline-size: 1.42em;
+  max-inline-size: 100%;
+  padding: .06em .22em;
+  border: 2px solid var(--crt-light);
+  background: var(--crt-screen);
+  font-size: 1.2em;
+  line-height: 1.2;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.math-answer[data-empty] { color: transparent; }
+.math-answer[data-wrong] { border-color: currentColor; }
 .math-page .stats { justify-content: space-between; font-weight: 700; }
 .math-input-hint { color: var(--crt-text); font-size: .875rem; }
-.math-entry { min-height: 1.65em; color: var(--crt-muted); }
 .crt-page progress {
   appearance: none;
   height: .65rem;
@@ -1075,7 +1090,8 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-old(jump-pr
   min-height: 1.65em;
   color: var(--crt-light);
 }
-.math-page .math-feedback[data-reaction="wrong"] { color: var(--crt-amber); }
+.math-answer[data-wrong],
+.math-page .math-feedback[data-reaction="wrong"] { color: #ff827d; }
 .math-feedback-icon { display: none; flex: 0 0 1rem; block-size: 1rem; background: currentColor; }
 .math-feedback[data-reaction] .math-feedback-icon { display: block; }
 .math-feedback[data-reaction="correct"] .math-feedback-icon {
@@ -1097,7 +1113,7 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-old(jump-pr
   );
 }
 .math-round .math-controls,
-.math-controls > :is(.math-feedback, .math-keypad) { margin-block-start: .25rem; }
+.math-controls > .math-keypad { margin-block-start: .25rem; }
 .math-keypad button { min-height: clamp(54px, 8vh, 64px); font-size: 1.5rem; }
 .math-keypad button:enabled:active { transform: translateY(2px); box-shadow: inset 0 -1px var(--crt-dark); }
 .math-keypad :is([data-digit="clear"], [data-digit="submit"]) { font-size: .9rem; }

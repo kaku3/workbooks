@@ -138,12 +138,11 @@ function mountMathGame() {
           </div>
           <div id="problem" hidden>
             <p class="question-kind math-game-name muted" id="question-kind" hidden></p>
-            <p class="equation" id="question" tabindex="-1" aria-describedby="question-kind input-hint"></p>
+            <p class="equation" id="question" tabindex="-1" aria-describedby="question-kind input-hint"><span></span><span class="math-answer" data-empty aria-live="polite">□</span><span></span></p>
             <p id="input-hint" class="math-input-hint"></p>
           </div>
         </div>
         <div class="stack math-controls">
-          <p id="entered" class="math-entry" lang="en"></p>
           <p class="feedback math-feedback" id="feedback" role="status" aria-atomic="true">
             <span class="math-feedback-icon" aria-hidden="true"></span><span id="feedback-text"></span>
           </p>
@@ -168,13 +167,9 @@ function mountMathGame() {
         </dl>
         <p id="record-status" class="muted" hidden></p>
         <p id="coin-status" class="math-coin-status" role="status"></p>
-        <button type="button" id="coin-retry" lang="en" hidden>RETRY COIN</button>
         <div class="actions math-menu-actions math-result-actions" id="result-actions">
-          <a class="button" href="../../" lang="en">EXIT</a>
-          <div class="actions">
-            <button type="button" id="back" lang="en">BACK</button>
-            <button type="button" class="primary" id="again" lang="en">RETRY</button>
-          </div>
+          <button type="button" id="back" lang="en">BACK</button>
+          <button type="button" class="primary" id="again" lang="en">RETRY</button>
         </div>
       </div>
     </section>
@@ -191,6 +186,7 @@ function mountMathGame() {
   const round = find('#round');
   const ready = find('#ready');
   const questionText = find('#question');
+  const [questionBefore, answerBox, questionAfter] = questionText.children;
   const questionKind = find('#question-kind');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const progress = find('#progress');
@@ -201,10 +197,8 @@ function mountMathGame() {
   const resultTitle = find('#result-title');
   const resultActions = find('#result-actions');
   const coinStatus = find('#coin-status');
-  const coinRetry = find('#coin-retry');
   const stopDialog = find('#stop-dialog');
   const pad = find('#pad');
-  const entered = find('#entered');
   const audio = gameAudio(document.querySelector('#sound'), { iconOnly: true });
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'clear', 0, 'submit'];
   const labels = { clear: 'CLEAR', submit: 'OK' };
@@ -217,6 +211,7 @@ function mountMathGame() {
   let frame = 0;
   let readyTimer;
   let pausedAt = null;
+  let answerAnimation;
   let reactionAnimation;
   let coinResult;
 
@@ -284,7 +279,7 @@ function mountMathGame() {
     delete feedback.dataset.reaction;
     feedbackText.textContent = '';
     updatePad(firstQuestion.game.input, true);
-    showEntered(firstQuestion.game.input);
+    syncInput(firstQuestion.game.input);
     progressText.textContent = count ? `CORRECT 0 / ${count}` : 'CORRECT 0 · 0 PTS';
     timeText.textContent = count ? 'TIME 0.00s' : 'LEFT 0.0s';
     find('#round-title').textContent = game.title;
@@ -320,15 +315,17 @@ function mountMathGame() {
     state.deadline = performance.now() + state.duration;
     state.entry = '';
     state.selected.clear();
-    questionText.textContent = state.question.text;
+    const [before, after] = question.text.split('□');
+    questionBefore.textContent = before;
+    questionAfter.textContent = after;
     questionKind.textContent = state.question.game.title;
     questionKind.hidden = game !== mixGame;
     questionText.setAttribute('aria-describedby', game === mixGame ? 'question-kind input-hint' : 'input-hint');
     const inputType = question.game.input;
     find('#input-hint').textContent = inputHints[inputType ?? 'choice'];
     updatePad(inputType);
+    syncInput(inputType);
     if (game === mixGame && state.correct && previousInput !== inputType) questionText.focus();
-    showEntered(inputType);
   }
 
   function updatePad(inputType, disabled = false) {
@@ -336,13 +333,19 @@ function mountMathGame() {
     for (const button of pad.children) button.disabled = disabled;
   }
 
-  function showEntered(inputType) {
-    entered.textContent = '';
-    if (inputType === 'number') entered.textContent = `INPUT ${state?.entry || '—'}`;
-    if (inputType === 'sum') {
-      const values = [...(state?.selected ?? [])];
-      entered.textContent = values.length ? values.join('+') + ' = ' + sum() : 'SUM —';
-    }
+  function showAnswer(value, wrong = false) {
+    const text = value || '□';
+    answerBox.toggleAttribute('data-empty', !value);
+    answerBox.toggleAttribute('data-wrong', wrong);
+    if (answerBox.textContent !== text) answerBox.textContent = text;
+  }
+
+  function sumExpression() {
+    return state ? [...state.selected].join(' + ') : '';
+  }
+
+  function syncInput(inputType) {
+    showAnswer(inputType === 'sum' ? sumExpression() : state?.entry);
     const canSubmit = inputType === 'number' && Boolean(state?.entry);
     if (!canSubmit && document.activeElement === submitButton) questionText.focus();
     submitButton.disabled = !canSubmit;
@@ -357,7 +360,7 @@ function mountMathGame() {
   }
 
   function input(action) {
-    if (!state || pausedAt !== null) return;
+    if (!state || pausedAt !== null || answerAnimation) return;
     const now = performance.now();
     if (!count && now >= state.deadline) {
       finish('timeout', now);
@@ -368,45 +371,83 @@ function mountMathGame() {
       if (action === 'clear') state.entry = '';
       else if (action === 'delete') state.entry = state.entry.slice(0, -1);
       else if (action === 'submit') {
-        if (state.entry) answer(Number(state.entry), now);
+        if (state.entry) void answer(Number(state.entry), now);
+        return;
       } else if (state.entry.length < String(state.question.answer).length + 1) state.entry += action;
     } else if (inputType === 'sum') {
       if (state.selected.has(action)) state.selected.delete(action);
       else state.selected.add(action);
       const total = sum();
-      if (total >= state.question.answer) answer(total, now);
-    } else answer(action, now);
+      if (total >= state.question.answer) {
+        void answer(total, now);
+        return;
+      }
+    } else {
+      void answer(action, now);
+      return;
+    }
 
-    if (state) showEntered(state.question.game.input);
+    syncInput(inputType);
   }
 
-  function answer(value, now) {
+  async function answer(value, now) {
     const correct = value === state.question.answer;
     const sumGame = state.question.game.input === 'sum';
+    cancelAnimationFrame(frame);
+    showAnswer(sumGame ? sumExpression() : state.entry || String(value), !correct);
     feedbackText.lang = !correct && sumGame ? 'ja' : 'en';
     feedbackText.textContent = correct ? `${value} · CORRECT!`
       : sumGame ? '合計が目標を超えたよ。' : 'TRY AGAIN';
     audio(correct ? 'correct' : 'wrong');
+    showReaction(feedback, correct ? 'correct' : 'wrong');
+
+    let resumedAt = now;
+    if (!reducedMotion.matches) {
+      const movement = correct ? [
+        { opacity: 1, transform: 'scale(1)' },
+        { opacity: 1, transform: 'scale(1.08)', offset: .35 },
+        { opacity: 0, transform: 'scale(1.22)' },
+      ] : [
+        { opacity: 1, transform: 'translate(0, 0)' },
+        { opacity: 1, transform: 'translate(-4px, 0)', offset: .16 },
+        { opacity: 1, transform: 'translate(4px, 0)', offset: .32 },
+        { opacity: 1, transform: 'translate(-2px, 0)', offset: .47 },
+        { opacity: 1, transform: 'translate(0, 0)', offset: .6, easing: 'ease-in' },
+        { opacity: 0, transform: 'translate(0, 18px)' },
+      ];
+      answerAnimation = answerBox.animate(movement, { duration: correct ? 240 : 320, easing: correct ? 'ease-out' : 'linear' });
+      try {
+        await answerAnimation.finished;
+      } catch {
+        return;
+      }
+      answerAnimation = null;
+      resumedAt = performance.now();
+    }
+
     if (!correct) {
-      showReaction(feedback, 'wrong');
       state.entry = '';
       state.selected.clear();
       state.penalty += 1000;
-      state.deadline -= 1000;
-      return;
-    }
-    state.correct++;
-    const remaining = Math.max(0, state.deadline - now);
-    if (!count) {
-      state.points += sumGame
-        ? Math.floor(state.correct + remaining / 50) * (2 ** state.selected.size)
-        : Math.floor(remaining / 20);
-    }
-    if (count && state.correct === count) finish('clear', now);
-    else {
-      showReaction(feedback, 'correct');
+      state.deadline += resumedAt - now - 1000;
+      syncInput(state.question.game.input);
+    } else {
+      state.correct++;
+      const remaining = Math.max(0, state.deadline - now);
+      if (!count) {
+        state.points += sumGame
+          ? Math.floor(state.correct + remaining / 50) * (2 ** state.selected.size)
+          : Math.floor(remaining / 20);
+      }
+      if (count && state.correct === count) {
+        finish('clear', now);
+        return;
+      }
       nextQuestion();
     }
+    // Keep the answer animation out of the measured play time.
+    state.started += resumedAt - now;
+    tick();
   }
 
   function showReaction(target, reaction) {
@@ -466,10 +507,9 @@ function mountMathGame() {
     void showCoinResult(coinResult);
   }
 
-  async function showCoinResult(result) {
+  async function showCoinResult(result, retry = true) {
     resultActions.inert = result.recordable;
     coinStatus.textContent = result.recordable ? 'ガチャコインを確認中…' : '';
-    coinRetry.hidden = true;
     try {
       const wallet = await loadCoinWallet();
       if (coinResult !== result) return;
@@ -487,8 +527,8 @@ function mountMathGame() {
       }
     } catch {
       if (coinResult === result) {
+        if (retry) return await showCoinResult(result, false);
         coinStatus.textContent = 'ガチャコインを保存できませんでした。';
-        coinRetry.hidden = false;
       }
     } finally {
       if (coinResult === result) resultActions.inert = false;
@@ -496,7 +536,7 @@ function mountMathGame() {
   }
 
   function openStopDialog() {
-    if (!state || pausedAt !== null) return;
+    if (!state || pausedAt !== null || answerAnimation) return;
     const now = performance.now();
     if (!count && now >= state.deadline) {
       finish('timeout', now);
@@ -523,6 +563,8 @@ function mountMathGame() {
     clearTimeout(readyTimer);
     cancelAnimationFrame(frame);
     reactionAnimation?.cancel();
+    answerAnimation?.cancel();
+    answerAnimation = null;
     pending = null;
     state = null;
     coinResult = null;
@@ -545,9 +587,6 @@ function mountMathGame() {
   });
   find('#again').onclick = () => prepareRound(count);
   find('#back').onclick = () => returnToSelection();
-  coinRetry.onclick = () => {
-    if (coinResult) void showCoinResult(coinResult);
-  };
   document.addEventListener('visibilitychange', scheduleStart);
   document.addEventListener('keydown', event => {
     if (!state || pausedAt !== null || event.altKey || event.ctrlKey || event.metaKey) return;

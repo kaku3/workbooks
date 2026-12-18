@@ -71,7 +71,7 @@
             <path d="M12 24h15v4H12a2 2 0 0 1 0-4Z" fill="#fffaf0" stroke="none"/>
             <path d="M13 7v15m4-10h6m-6 4h6m-10 9h14"/>
           </svg></span>
-          <span>うんちく書店で図鑑を見る</span>
+          <span>うんちく書房で図鑑を見る</span>
         </button>
         <button id="job-park-retry" type="button" hidden>もう一度読み込む</button>
       </div>
@@ -162,24 +162,28 @@
 <dialog id="job-detail" class="job-dialog" aria-labelledby="job-detail-title">
   <div class="job-head">
     <h2 id="job-detail-title">職業カード</h2>
-    <div class="job-detail-tools">
-      <div id="job-detail-actions" class="job-detail-actions" role="group" aria-label="カードを移動する">
-        <button id="job-prev" type="button" aria-label="前のカード" title="前のカード"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
-        <button id="job-next" type="button" aria-label="次のカード" title="次のカード"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
-      </div>
-      <button id="job-detail-close" class="job-close" type="button" aria-label="カードを閉じる" autofocus><span aria-hidden="true"></span></button>
-    </div>
+    <button id="job-detail-close" class="job-close" type="button" aria-label="カードを閉じる" autofocus><span aria-hidden="true"></span></button>
   </div>
   <p id="job-card-status" class="sr-only" role="status"></p>
-  <div class="job-card-stage">
-    <button id="job-flip" type="button" aria-label="裏を見る" title="裏を見る">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="9" width="10" height="11" rx="1.5"/><path d="M5 7Q12 1 19 7m-1.5-4.2L19 7l-4.4-.8"/></svg>
-    </button>
-    <div id="job-card-turn">
-      <div id="job-front" class="job-card-side" tabindex="0" role="region" aria-label="カードの表"></div>
-      <div id="job-back" class="job-card-side" tabindex="0" role="region" aria-label="カードの裏" inert aria-hidden="true"></div>
+  <div class="job-detail-view">
+    <div class="job-card-stage">
+      <button id="job-flip" type="button" aria-label="裏を見る" title="裏を見る">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="9" width="10" height="11" rx="1.5"/><path d="M5 7Q12 1 19 7m-1.5-4.2L19 7l-4.4-.8"/></svg>
+      </button>
+      <div class="job-card-motion">
+        <div id="job-card-turn">
+          <div id="job-front" class="job-card-side" tabindex="0" role="region" aria-label="カードの表"></div>
+          <div id="job-back" class="job-card-side" tabindex="0" role="region" aria-label="カードの裏" inert aria-hidden="true"></div>
+        </div>
+      </div>
+      <button id="job-prev" class="job-neighbor" type="button" aria-label="前のカード" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+      <button id="job-next" class="job-neighbor" type="button" aria-label="次のカード" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <p id="job-card-announcement" aria-hidden="true" hidden></p>
     </div>
-    <p id="job-card-announcement" aria-hidden="true" hidden></p>
   </div>
 </dialog>
 

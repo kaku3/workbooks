@@ -5,6 +5,24 @@ export function jobElement(tag, text, className) {
   return element;
 }
 
+const jobNameSegmenter = typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter('ja',{granularity:'word'}) : null;
+
+export function jobNameElement(tag, name) {
+  const element = jobElement(tag,undefined,'job-name');
+  if (!jobNameSegmenter) {
+    element.textContent = name;
+    return element;
+  }
+  for (const {index,segment} of jobNameSegmenter.segment(name)) {
+    if (index && !/^[・)）]/.test(segment) && !/^[の者士師員工]$/.test(segment) && !/[(（]/.test(name[index-1])) {
+      element.append(document.createElement('wbr'));
+    }
+    element.append(segment);
+  }
+  return element;
+}
+
 export const jobNumber = job => `蔵書 No.${String(job.no).padStart(3,'0')}`;
 export function jobStars(job) {
   const stars = jobElement('span','★'.repeat(job.rarity),'job-stars');
@@ -73,7 +91,7 @@ export function renderJobCard(job, copies, data, {back, related}) {
   const face = jobElement('article',undefined,'job-face');
   const meta = jobElement('div',undefined,'job-face-meta');
   meta.append(jobElement('span',jobNumber(job)),jobStars(job),jobElement('strong',`所持 ${copies}枚`));
-  face.append(meta,jobElement('h3',job.name));
+  face.append(meta,jobNameElement('h3',job.name));
   if (!back) {
     const tags = jobElement('div',undefined,'job-tags');
     tags.append(jobElement('span',job.nature),jobElement('span',job.tag));

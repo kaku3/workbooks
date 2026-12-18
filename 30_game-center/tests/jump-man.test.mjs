@@ -47,20 +47,20 @@ test('TOWN, CITY, and MOUNTAIN skip progressively more platform rows', () => {
   }
 });
 
-test('TOWN and FOREST have shorter climbs, COAST is the longest, and average platform coverage decreases', () => {
+test('TOWN and FOREST have shorter climbs, COAST is the longest, and platform coverage varies by stage', () => {
   const heights = stageNames.map((_, stage) => newJump(stage, 0).goalHeight);
   assert.ok(heights[1] < heights[0] && heights[1] < heights[2]);
   assert.ok(heights[4] < heights[3] && heights[4] < heights[5]);
   assert.ok(heights[6] > Math.max(...heights.slice(0, 6)) * 1.5);
-  let previousWidth = WIDTH;
-  for (const [stage] of stageNames.entries()) {
+  const widths = stageNames.map((_, stage) => {
     const game = newJump(stage, 0);
     const platforms = generateCourse(game).filter(platform => platform.y < 0 && !platform.goal);
-    const width = platforms.reduce((sum, platform) => sum + platform.w, 0) / new Set(platforms.map(p => p.y)).size;
-    assert.ok(width < previousWidth);
     assert.ok(platforms.every(p => p.x >= 0 && p.x + p.w <= WIDTH));
-    previousWidth = width;
-  }
+    return platforms.reduce((sum, platform) => sum + platform.w, 0) / new Set(platforms.map(p => p.y)).size;
+  });
+  const [village, town, city, mountain, forest, desert, coast] = widths;
+  assert.ok(village < WIDTH && village > town && town > city && mountain > city);
+  assert.ok(mountain > forest && forest > desert && desert > coast);
 });
 
 test('each stage generates one goal floor and ends only after landing on it', () => {

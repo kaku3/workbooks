@@ -53,8 +53,11 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       assert.deepEqual(await page.$$eval('#nav [data-destination]',buttons=>buttons.map(button=>button.dataset.destination).slice(-3)),['OFFICE','BOOKS','ARCADE']);
       assert.equal(await page.$('header .quick a[href*="game-center"]'),null);
       const arcadeCard='.ribbon-panel[data-shop="ARCADE"]';
-      assert.equal(await page.$eval(arcadeCard+' h2',heading=>heading.textContent),'ゲームセンター');
-      assert.deepEqual(await page.$eval(arcadeCard+' a',link=>[link.textContent,link.href]),['ゲームセンターに入る',gameCenterURL]);
+      assert.equal(await page.$eval(arcadeCard+' h2',heading=>heading.textContent),'ゲームセンター MONACa');
+      assert.deepEqual(await page.$eval(arcadeCard+' a',link=>[link.textContent,link.href]),['MONACaに入る',gameCenterURL]);
+      const arcadeLabels=await page.$$eval('#nav [data-destination="ARCADE"] span',labels=>labels.map(label=>[label.textContent,parseFloat(getComputedStyle(label).fontSize)]));
+      assert.deepEqual(arcadeLabels.map(([text])=>text),['ゲームセンター','MONACa']);
+      assert(arcadeLabels[0][1]<arcadeLabels[1][1]);
       const gameCenterPage=await (await fetch(gameCenterURL)).text();
       const exit=gameCenterPage.match(/href="([^"]+)" aria-label="まちに戻る"/);
       assert.equal(new URL(exit?.[1],gameCenterURL).href,new URL('./',origin+pathname).href);

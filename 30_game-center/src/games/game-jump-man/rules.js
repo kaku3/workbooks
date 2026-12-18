@@ -64,6 +64,7 @@ export function unlocked(character) {
 function extendPlatforms(game) {
   const { random, stage, goalHeight } = game;
   const gapSteps = stageGapSteps[stage] ?? stageGapSteps[0];
+  const widthScale = stage === 1 ? .9 : stage === 2 ? .8 : 1;
   const extraGap = stage === 1 ? 5 : 0;
   const minGap = stage === 0 ? 44 : ROW_HEIGHT + stage * 4 + extraGap;
   const maxGap = stage === 0 ? 52 : ROW_HEIGHT + 12 + stage * 6 + extraGap;
@@ -85,7 +86,8 @@ function extendPlatforms(game) {
         const width = Math.round(slot * coverage);
         const shift = Math.min(40, Math.floor((slot - width) / 2) - 2);
         const x = index * slot + Math.floor((slot - width) / 2) + random.nextInt(-shift, shift);
-        game.platforms.push({ x, y, w: width, h: 18 });
+        const narrowedWidth = Math.round(width * widthScale);
+        game.platforms.push({ x: x + Math.floor((width - narrowedWidth) / 2), y, w: narrowedWidth, h: 18 });
       }
     }
     const steps = gapSteps[row % gapSteps.length];

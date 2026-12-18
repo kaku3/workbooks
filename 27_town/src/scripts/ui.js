@@ -68,7 +68,7 @@ function makeEntrance(tag,label) {
   return entrance;
 }
 function makeBookshopEntry(index) {
-  const entrance=makeEntrance('button','本屋に入る');
+  const entrance=makeEntrance('button','書房に入る');
   entrance.classList.add('bookshop-entry');entrance.type='button';
   entrance.setAttribute('aria-haspopup','dialog');entrance.setAttribute('aria-controls','bookshop');
   const hint=document.createElement('small');
@@ -78,7 +78,7 @@ function makeBookshopEntry(index) {
   return entry;
 }
 function makeArcadeEntry(index) {
-  const entrance=makeEntrance('a','ゲームセンターに入る');
+  const entrance=makeEntrance('a',shops[index].name+'に入る');
   entrance.href=directSource?'../../30_game-center/src/':'../game-center/';
   entrance.onclick=event=>{
     if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
@@ -92,22 +92,25 @@ function addRoomArtwork(card,shop){
   const artwork=document.createElement('div');artwork.className='room-art';artwork.setAttribute('aria-hidden','true');
   card.prepend(artwork);
 }
+const shopCaption=shop=>shop.kind==='arcade'?'ゲームセンター':shop.company;
 function setShopTitle(heading,shop){
-  if(shop.company){
-    const company=document.createElement('small');company.className='shop-company';company.textContent=shop.company;
-    heading.append(company,' ');
+  const caption=shopCaption(shop);
+  if(caption){
+    const label=document.createElement('small');label.className='shop-company';label.textContent=caption;
+    heading.append(label,' ');
   }
   heading.append(shop.name);
 }
 const nav=document.querySelector('#nav'),mapToggle=document.querySelector('#map-open');
 mapToggle.onclick=()=>{const open=mapToggle.getAttribute('aria-expanded')!=='true';mapToggle.setAttribute('aria-expanded',String(open));nav.classList.toggle('map-open',open);};
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&nav.classList.contains('map-open')){nav.classList.remove('map-open');mapToggle.setAttribute('aria-expanded','false');mapToggle.focus();}});
-const mapLabels={STATION:['駅'],WORKSHOP:['学びの','アトリエ'],CAFE:['喫茶','じっくり'],LAB:['町の','研究所'],PARK:['まちの','広場'],HALL:['市民会館'],ARCADE:['ゲーム','センター'],BOOKS:['うんちく','書房']};
+const mapLabels={STATION:['駅'],WORKSHOP:['学びの','アトリエ'],CAFE:['喫茶','じっくり'],LAB:['町の','研究所'],PARK:['まちの','広場'],HALL:['市民会館'],BOOKS:['うんちく','書房']};
 shops.forEach((shop,index)=>{
   const button=document.createElement('button');button.type='button';
   const lines=mapLabels[shop.en]||[shop.name];
-  for(const text of [...(shop.company?[shop.company]:[]),...lines]){const line=document.createElement('span');line.className=text===shop.company?'map-label-line shop-company':'map-label-line';line.textContent=text;line.setAttribute('aria-hidden','true');button.append(line);}
-  button.title=(shop.company||'')+shop.name;
+  const caption=shopCaption(shop);
+  for(const text of [...(caption?[caption]:[]),...lines]){const line=document.createElement('span');line.className=text===caption?'map-label-line shop-company':'map-label-line';line.textContent=text;line.setAttribute('aria-hidden','true');button.append(line);}
+  button.title=caption?caption+' '+shop.name:shop.name;
   button.style.setProperty('--label-length',Math.max(...lines.map(line=>line.length)));
   button.style.setProperty('--block-width',(shop.width*7)+'px');
   button.dataset.destination=shop.en;button.setAttribute('aria-label',button.title);

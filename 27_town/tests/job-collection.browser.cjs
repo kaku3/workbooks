@@ -25,6 +25,7 @@ const sunday = Date.parse('2026-12-20T00:00:00+09:00');
 const key = 'workbooks-town:job-collection-v1';
 const read = (page,selector) => page.$eval(selector,node=>node.textContent);
 const dialog = (page,id,open=true) => page.waitForFunction((id,open)=>document.getElementById(id).open===open,{},id,open);
+const waitForCardSlide = page => page.waitForFunction(()=>!document.getElementById('job-detail').hasAttribute('data-sliding'));
 const save = page => page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
 
 async function prepare(page,{width,source,failData=false}) {
@@ -116,7 +117,7 @@ async function run() {
     await mobile.click('#all'); await mobile.click('#catalog-park-open');
     await dialog(mobile,'park-board');
     assert.equal((await read(mobile,'#job-pickup')).trim(),'カードを拾う');
-    assert.equal((await read(mobile,'#job-park-bookshop')).trim(),'うんちく書店で図鑑を見る');
+    assert.equal((await read(mobile,'#job-park-bookshop')).trim(),'うんちく書房で図鑑を見る');
     assert.equal(await mobile.$$eval('.job-park-action .job-park-icon svg',icons=>icons.length),2);
     await mobile.waitForSelector('#job-park-retry',{visible:true});
     await mobile.click('#job-park-retry');
@@ -173,10 +174,16 @@ async function run() {
     assert.equal(await mobile.$$eval('.job-probabilities li',items=>items.length),54);
     await mobile.click('#job-grid button'); await dialog(mobile,'job-detail');
     assert(await mobile.evaluate(()=>{
-      const [previous,next,close] = ['job-prev','job-next','job-detail-close'].map(id=>document.getElementById(id).getBoundingClientRect());
-      return previous.right < next.left && next.right < close.left && previous.top === close.top && next.top === close.top;
+      const [previous,card,next] = ['job-prev','job-card-turn','job-next'].map(id=>document.getElementById(id).getBoundingClientRect());
+      return card.left <= previous.left && next.right <= card.right && previous.right < next.left && previous.top === next.top;
     }));
-    await mobile.click('#job-next');
+    assert(await mobile.$eval('#job-next',button=>{
+      button.click();
+      const [animation] = document.querySelector('.job-card-motion').getAnimations();
+      const frames = animation?.effect.getKeyframes();
+      return frames?.some(frame=>frame.transform==='translateX(-24px)' && frame.filter==='blur(5px)');
+    }));
+    await waitForCardSlide(mobile);
     assert.equal(await mobile.$eval('#job-next',node=>node.disabled),true);
     await mobile.keyboard.press('Escape'); await dialog(mobile,'job-detail',false);
 
@@ -207,8 +214,39 @@ async function run() {
     await mobile.click('#job-grid button'); await dialog(mobile,'job-detail');
     assert.equal(await read(mobile,'#job-front h3'),longJob.name);
     assert.equal(await read(mobile,'#job-front h3 + .job-official-name'),`(${longJob.officialName})`);
-    const cardHeights = await mobile.$$eval('.job-card-side',sides=>sides.map(side=>[side.clientHeight,side.scrollHeight]));
-    assert(cardHeights.every(([height,content])=>height===content),JSON.stringify(cardHeights));
+    assert(await mobile.$$eval('.job-card-side',sides=>sides.every(side=>side.clientWidth===side.scrollWidth)));
+    assert(await mobile.$eval('#job-front',side=>side.clientHeight===side.scrollHeight));
+    const nextName = await mobile.$$eval('#job-grid button strong',titles=>titles[1].textContent);
+    assert.equal((await read(mobile,'#job-next')).trim(),'');
+    assert.equal(await mobile.$eval('#job-next',node=>node.getAttribute('aria-label')),'次のカード');
+    assert(await mobile.$('#job-front h3 wbr'));
+    assert(await mobile.evaluate(async()=>{
+      const {jobNameElement} = await import('./scripts/job-card.js');
+      const name = jobNameElement('p','ソフトウェアエンジニア');
+      name.style.width = '6em';
+      document.querySelector('#job-front article').prepend(name);
+      const lines = [...name.childNodes].filter(node=>node.nodeType===Node.TEXT_NODE).map(node=>{
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return [...range.getClientRects()];
+      });
+      name.remove();
+      return lines.length===2 && lines.every(rects=>rects.length===1) && lines[0][0].top<lines[1][0].top;
+    }));
+    const client = await mobile.target().createCDPSession();
+    const {x,y} = await mobile.$eval('#job-front',card=>{
+      const bounds = card.getBoundingClientRect();
+      return {x:Math.round(bounds.left+bounds.width*.75),y:Math.round(bounds.top+bounds.height*.5)};
+    });
+    await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-96,y}]});
+    await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await waitForCardSlide(mobile);
+    assert.equal(await read(mobile,'#job-front h3'),nextName);
+    await mobile.keyboard.press('ArrowLeft');
+    await waitForCardSlide(mobile);
+    assert.equal(await read(mobile,'#job-front h3'),longJob.name);
+    await client.detach();
     await mobile.setViewport({width:320,height:360,isMobile:true,hasTouch:true});
     await mobile.click('#job-flip');
     assert(await mobile.$eval('#job-back',node=>node.scrollWidth===node.clientWidth && node.scrollHeight>node.clientHeight));

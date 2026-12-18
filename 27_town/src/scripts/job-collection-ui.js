@@ -1,6 +1,6 @@
 import {audioManager} from './audio/audio-manager.js';
 import {JOB_COLLECTION_KEY, bonusRarity, copiesOf, createJobTransactions, jobAvailability, readJobCollection, totalCopies} from './job-collection.js';
-import {jobElement, jobNumber, jobStars, renderJobCard, renderJobSources} from './job-card.js';
+import {jobElement, jobNameElement, jobNumber, jobStars, renderJobCard, renderJobSources} from './job-card.js';
 
 const dateLabel = new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const dataURL = new URL('../data/workbooks-town-jobs-2026-v3.json',import.meta.url);
@@ -13,6 +13,9 @@ export function createJobCollection(storage, session) {
   const retry = get('job-park-retry'), atlasRetry = get('job-atlas-retry');
   const grid = get('job-grid'), sort = get('job-sort'), flip = get('job-flip');
   const frontFace = get('job-front'), backFace = get('job-back'), turn = get('job-card-turn');
+  const stage = turn.closest('.job-card-stage');
+  const motion = turn.parentElement;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const announcement = get('job-card-announcement'), cardStatus = get('job-card-status');
   const shelfCount = get('job-shelf-count');
   const guideNotice = get('guide-job-notice');
@@ -20,6 +23,8 @@ export function createJobCollection(storage, session) {
   const readFailure = 'カードの記録を読み込めませんでした。もう一度お試しください。';
   let data, transact, state, timer, loading, failure = '', claiming = false;
   let current = null, back = false, ordered = [], lastCounts = '', snapshot = {}, announcementTimer;
+  let swipeStart;
+  let slideAnimation;
   const listeners = new Set();
   let acknowledged = {}, shown = {};
   try { acknowledged = JSON.parse(session?.getItem(noticeKey) || '{}') || {}; } catch { /* Keep the notice state in memory. */ }
@@ -85,7 +90,7 @@ export function createJobCollection(storage, session) {
       }
       tile.type = 'button'; tile.dataset.jobId = job.id;
       const title = jobElement('span',undefined,'job-tile-title');
-      title.append(jobStars(job),jobElement('strong',job.name));
+      title.append(jobStars(job),jobNameElement('strong',job.name));
       const footer = jobElement('span',undefined,'job-tile-footer');
       if (axis) {
         const metric = jobElement('span',undefined,'job-tile-metric');
@@ -101,23 +106,27 @@ export function createJobCollection(storage, session) {
     if (focused) [...grid.querySelectorAll('button')].find(button => button.dataset.jobId === focused)?.focus({preventScroll:true});
   }
 
+  function setNeighbor(button, job) {
+    button.hidden = current.acquired;
+    button.disabled = !job;
+    button.onclick = () => slideToNeighbor(job,button);
+  }
+
   function renderDetail() {
     if (!current || !state || !copiesOf(state,current.job)) return;
     const owned = ordered.filter(job => copiesOf(state,job) > 0);
     const index = owned.indexOf(current.job);
-    get('job-detail-actions').hidden = current.acquired;
-    previous.disabled = index <= 0;
-    next.disabled = index < 0 || index === owned.length - 1;
-    previous.onclick = () => selectRelated(owned[index-1],previous);
-    next.onclick = () => selectRelated(owned[index+1],next);
+    detail.toggleAttribute('data-browsing',!current.acquired);
+    setNeighbor(previous,owned[index-1]);
+    setNeighbor(next,owned[index+1]);
     const copies = copiesOf(state,current.job);
     frontFace.replaceChildren(renderJobCard(current.job,copies,data,{back:false}));
     backFace.replaceChildren(renderJobCard(current.job,copies,data,{back:true,related:name => {
       const job = data.JOBS.find(entry => entry.name === name);
-      if (!job || !copiesOf(state,job)) return jobElement('span',`${name}（未取得）`);
-      const button = jobElement('button',name); button.type = 'button';
+      if (!job || !copiesOf(state,job)) return jobNameElement('span',`${name}（未取得）`);
+      const button = jobNameElement('button',name); button.type = 'button';
       button.dataset.relatedJob = job.id;
-      button.onclick = () => selectRelated(job);
+      button.onclick = () => { if (!slideAnimation) selectRelated(job); };
       return button;
     }}));
   }
@@ -139,7 +148,39 @@ export function createJobCollection(storage, session) {
     if (!job) return;
     current.job = job;
     renderDetail(); showSide(false);
+    if (!current.acquired) cardStatus.textContent = `${jobNumber(job)}、${job.name}`;
     (control.disabled ? flip : control).focus({preventScroll:true});
+  }
+
+  async function slideToNeighbor(job, button) {
+    if (!job || slideAnimation) return;
+    if (reducedMotion.matches) {
+      selectRelated(job,button);
+      return;
+    }
+    const distance = button === next ? 24 : -24;
+    const resting = {transform:'translateX(0)',filter:'blur(0px)',opacity:1};
+    const blurred = offset => ({transform:`translateX(${offset}px)`,filter:'blur(5px)',opacity:0});
+    detail.setAttribute('data-sliding','');
+    let animation = motion.animate([resting,blurred(-distance)],{duration:110,easing:'ease-in',fill:'forwards'});
+    slideAnimation = animation;
+    try {
+      await animation.finished;
+      if (!detail.open || !state || !copiesOf(state,job)) return;
+      selectRelated(job,button);
+      animation.cancel();
+      animation = motion.animate([blurred(distance),resting],{duration:160,easing:'ease-out'});
+      slideAnimation = animation;
+      await animation.finished;
+    } catch (error) {
+      if (error.name !== 'AbortError') throw error;
+    } finally {
+      if (slideAnimation === animation) {
+        animation.cancel();
+        slideAnimation = null;
+        detail.removeAttribute('data-sliding');
+      }
+    }
   }
 
   function clearAnnouncement() {
@@ -258,9 +299,32 @@ export function createJobCollection(storage, session) {
   bonus.onclick = () => claim('bonus');
   retry.onclick = atlasRetry.onclick = load;
   sort.onchange = renderAtlas;
-  flip.onclick = () => showSide(!back);
+  flip.onclick = () => { if (!slideAnimation) showSide(!back); };
+  detail.addEventListener('keydown',event => {
+    if (current?.acquired || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const button = event.key === 'ArrowLeft' ? previous : event.key === 'ArrowRight' ? next : null;
+    if (!button) return;
+    event.preventDefault();
+    button.click();
+  });
+  stage.addEventListener('pointerdown',event => {
+    if (event.pointerType !== 'touch' || current?.acquired) return;
+    swipeStart = event.isPrimary && !event.target.closest('button,a')
+      ? {id:event.pointerId,x:event.clientX,y:event.clientY}
+      : undefined;
+  });
+  stage.addEventListener('pointerup',event => {
+    if (swipeStart?.id !== event.pointerId) return;
+    const x = event.clientX - swipeStart.x;
+    const y = event.clientY - swipeStart.y;
+    swipeStart = undefined;
+    if (Math.abs(x) >= 40 && Math.abs(x) > Math.abs(y)*1.5) (x < 0 ? next : previous).click();
+  });
+  stage.addEventListener('pointercancel',() => { swipeStart = undefined; });
   get('job-detail-close').onclick = () => detail.close();
   detail.addEventListener('close',() => {
+    swipeStart = undefined;
+    slideAnimation?.cancel();
     clearAnnouncement();
     if (current?.acquired && park.open && document.activeElement === document.body) pickup.focus({preventScroll:true});
     current = null;
