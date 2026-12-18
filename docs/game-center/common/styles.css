@@ -997,6 +997,9 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-old(jump-pr
 .crt-page :is(button:enabled, .button, .math-option):active { transform: translateY(1px); }
 .crt-page :focus-visible,
 .math-modes input:focus-visible + span { outline: 2px dashed var(--crt-amber); outline-offset: 3px; }
+.math-page :focus-visible,
+.math-page .math-modes input:focus-visible + span { outline-style: solid; }
+.math-page :is(h2, p)[tabindex="-1"]:focus-visible { outline: none; }
 .crt-page .jump-play:focus, .crt-page .jump-play[data-space-input] #jump:focus { outline: none; }
 .math-menu-actions,
 .round-header {

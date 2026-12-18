@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TOWER 20 | 開発版</title>
+  <link rel="stylesheet" href="../../common/styles.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body class="arcade-page crt-page arcade-play-page">
+  <main class="wrap narrow">
+    <div class="panel stack maze-frame">
+      <section class="maze-title-screen" id="setup" aria-labelledby="title">
+        <p class="maze-title-record" id="best" lang="en"></p>
+        <h1 id="title" lang="en">TOWER 20</h1>
+        <div class="maze-title-actions">
+          <button id="resume" type="button" lang="en" hidden>CONTINUE</button>
+          <button class="primary" id="start" type="button" lang="en" hidden>START</button>
+        </div>
+        <p role="status" id="launch-status"></p>
+        <div class="maze-title-tools" id="title-tools">
+          <a class="button" id="exit" href="../../" lang="en">EXIT</a>
+          <p class="maze-help">矢印キーで移動。Zで開く、Xで回復。</p>
+          <button type="button" class="crt-sound" id="sound" aria-label="効果音"><span aria-hidden="true">♪</span></button>
+        </div>
+      </section>
+
+      <div class="maze-status" id="maze-status" hidden>
+        <ul id="inventory" class="maze-inventory" aria-label="道具"></ul>
+        <p id="coins" lang="en"></p>
+        <div class="maze-health" lang="en">
+          <span id="hp-count"></span>
+          <div class="maze-health-bar">
+            <progress id="hp" aria-label="HP"></progress>
+            <div class="maze-health-trail" aria-hidden="true"><span id="hp-loss"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <section class="stack" id="shop" hidden>
+        <canvas class="maze-shop-art" id="shop-art" aria-hidden="true"></canvas>
+        <div class="maze-shop-header">
+          <h2 id="shop-title" lang="en"></h2>
+        </div>
+        <ul id="goods" class="maze-goods"></ul>
+        <p class="maze-shop-toast" role="status" aria-atomic="true" id="shop-note"></p>
+        <div class="actions arcade-play-actions maze-shop-actions">
+          <div class="actions" id="shop-tools">
+            <button id="shop-back" type="button" lang="en">SAVE AND QUIT</button>
+          </div>
+          <button class="primary" id="enter" type="button" lang="en">NExT</button>
+        </div>
+      </section>
+
+      <section class="stack" id="play" hidden>
+        <div class="maze-hud arcade-hud">
+          <div class="actions" id="play-tools">
+            <button id="quit" type="button" lang="en">QUIT</button>
+          </div>
+          <h2 id="floor" lang="en"></h2>
+        </div>
+        <div class="maze-board-area">
+          <div class="cabinet maze-screen">
+            <canvas id="board" aria-hidden="true"></canvas>
+            <div id="flash" class="maze-flash" aria-hidden="true"></div>
+            <div id="effects" class="maze-effects" aria-hidden="true"></div>
+            <p class="maze-practice-message" id="practice-message" role="status" aria-atomic="true"></p>
+            <div class="maze-map-log" id="message" role="log" aria-label="探索ログ"></div>
+            <div class="maze-result" id="result" hidden>
+              <div class="arcade-result-display" lang="en">
+                <h2 id="result-title" aria-describedby="summary result-coins"></h2>
+                <p id="summary"></p>
+                <p id="result-coins"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="controls" class="maze-controls">
+          <div class="maze-dpad" role="group" aria-label="移動">
+            <button type="button" data-direction="up" aria-label="上">↑</button>
+            <button type="button" data-direction="left" aria-label="左">←</button>
+            <button type="button" data-direction="right" aria-label="右">→</button>
+            <button type="button" data-direction="down" aria-label="下">↓</button>
+          </div>
+          <div class="maze-actions" role="group" aria-label="行動">
+            <button id="open" type="button" aria-keyshortcuts="Z">
+              <span lang="en">OPEN <kbd>Z</kbd></span>
+              <span class="maze-action-stock"><span class="maze-action-icon"></span><span id="open-stock"></span></span>
+            </button>
+            <button id="heal" type="button" aria-keyshortcuts="X">
+              <span lang="en">HEAL <kbd>X</kbd></span>
+              <span class="maze-action-stock"><span class="maze-action-icon"></span><span id="heal-stock"></span></span>
+            </button>
+            <p id="lamp-fuel" class="maze-fuel"></p>
+          </div>
+        </div>
+        <button class="primary" id="retry" type="button" lang="en" hidden>RETRY</button>
+      </section>
+      <noscript><p>遊ぶにはJavaScriptを有効にしてください。</p></noscript>
+    </div>
+  </main>
+  <div class="maze-effects maze-stock-effects" id="stock-effects" aria-hidden="true"></div>
+  <div class="maze-door-fade" id="door-fade" aria-hidden="true"></div>
+  <script type="module" src="./game.js"></script>
+  <script type="module" src="../../common/arcade-room.js"></script>
+</body>
+</html>

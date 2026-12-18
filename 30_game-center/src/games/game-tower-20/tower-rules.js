@@ -1,41 +1,29 @@
-import Random from '../../src/common/random.js';
+import Random from '../../common/random.js';
 import {
   buy as buyOriginal, directions, enterFloor as originalFloor, items as originalItems, move as moveOriginal,
-  newSave as originalSave, open as openOriginal, price as originalPrice, TILE, validSave as validOriginalSave,
-} from '../../src/games/game-maze-20/rules.js';
+  newSave as originalSave, open as openOriginal, TILE, validSave as validOriginalSave,
+} from './rules.js';
 
-export { directions, heal, TILE } from '../../src/games/game-maze-20/rules.js';
+export { directions, heal, price, TILE } from './rules.js';
 
 export const LANTERN = 60;
 export const OPEN_CHEST1 = 61;
 export const OPEN_CHEST2 = 62;
 export const LAMP_STEPS = 16;
-export const items = { ...originalItems, lantern: { label: 'ランタン', price: () => 20 } };
+export const items = { ...originalItems, lantern: { label: 'ランタン' } };
 
 export function newSave(seed) {
   const save = originalSave(seed);
   save.lantern = 0;
-  save.purchases.lantern = 0;
   return save;
 }
 
 export function validSave(save) {
-  return validOriginalSave(save) && [save.lantern, save.purchases.lantern]
-    .every(value => Number.isSafeInteger(value) && value >= 0);
-}
-
-export function price(save, item) {
-  return item === 'lantern' ? items.lantern.price() : originalPrice(save, item);
+  return validOriginalSave(save) && Number.isSafeInteger(save.lantern) && save.lantern >= 0;
 }
 
 export function buy(save, item) {
-  if (item !== 'lantern') return buyOriginal(save, item);
-  const cost = price(save, item);
-  if (save.coin < cost) return false;
-  save.coin -= cost;
-  save.lantern++;
-  save.purchases.lantern++;
-  return true;
+  return Object.hasOwn(items, item) && Boolean(items[item].price) && buyOriginal(save, item);
 }
 
 export function enterFloor(save) {
@@ -50,34 +38,44 @@ export function enterFloor(save) {
     }
     game.map[1][1] = TILE.FLOOR;
   }
-  return { ...game, fuel: 0, visible: new Set(), lit: new Set(), seen: new Map() };
+  const floor = { ...game, fuel: 0, visible: new Set(), lit: new Set(), seen: new Map() };
+  useSpareLantern(floor);
+  return floor;
+}
+
+function useSpareLantern(game) {
+  if (!game.save.lantern) return false;
+  game.save.lantern--;
+  game.fuel += LAMP_STEPS;
+  return true;
 }
 
 export function move(game, direction, random) {
   const { x, y } = game;
   const [dx, dy] = directions[direction];
   const target = game.map[y + dy]?.[x + dx];
+  const swords = game.save.sword;
   const result = moveOriginal(game, direction, random);
   if (game.x === x && game.y === y) return result;
   const messages = [];
-  if (result.message) messages.push(result.message);
+  if (target === TILE.PLUS0_PORTION) messages.push(`肉を たべた。 ${result.message}`);
+  else if (target === TILE.RANDOM0_PORTION) messages.push(result.message.replace('ふしぎな くすり。', 'ふしぎな 肉。'));
+  else if (result.message) messages.push(result.message);
+  const ranOut = game.fuel > 0 && --game.fuel === 0;
+  let light = false;
   if (game.map[game.y][game.x] === LANTERN) {
     game.map[game.y][game.x] = TILE.FLOOR;
-    game.save.lantern++;
-    messages.push('ランタンを 1こ ひろった。');
-    result.sound = 'item';
+    game.fuel += LAMP_STEPS;
+    light = true;
+    messages.push(`ランタンを ひろって点灯。あと ${game.fuel} 歩。`);
+  } else if (ranOut) {
+    light = useSpareLantern(game);
+    messages.push(light ? '予備のランタンを 点灯。' : 'ランタンの火が消えた。');
   }
-  if (game.fuel > 0 && --game.fuel === 0) messages.push('ランタンの火が消えた。');
-  return { ...result, message: messages.join(' '), step: { x, y },
-    trap: target === TILE.PEAK, brokeWall: target === TILE.WALL };
-}
-
-export function lightLamp(game) {
-  if (game.fuel) return { message: 'ランタンは 点灯中。' };
-  if (!game.save.lantern) return { message: 'ランタンを もっていないよ。' };
-  game.save.lantern--;
-  game.fuel = LAMP_STEPS;
-  return { message: `ランタンをつけた。あと ${LAMP_STEPS} 歩。`, sound: 'item', light: true };
+  return { ...result, message: messages.join(' '), sound: result.sound || (light ? 'item' : ''), light, step: { x, y },
+    trap: target === TILE.PEAK, brokeWall: target === TILE.WALL,
+    meat: target === TILE.PLUS0_PORTION || target === TILE.RANDOM0_PORTION ? target : undefined,
+    slashedEnemy: target >= TILE.ENEMY0 && game.save.sword < swords ? target : undefined };
 }
 
 export function open(game, random) {

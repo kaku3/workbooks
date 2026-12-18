@@ -263,7 +263,7 @@ function showCharacterFeatures(entry, event) {
 }
 
 function unlockDestination(mode) {
-  if (mode === 'maze20') return '../game-maze-20/';
+  if (mode === 'maze20') return '../game-tower-20/';
   const [game, count] = mode.split('Sprint-');
   const games = { mode: 'game-plus-10', modeSingle: 'game-plus-single', minus: 'game-minus-20', mul99: 'game-mul-99' };
   const params = new URLSearchParams({ game: games[game] });
