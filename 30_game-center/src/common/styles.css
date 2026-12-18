@@ -1055,6 +1055,36 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-old(jump-pr
   font-size: .875rem;
 }
 .math-selection-record > span { white-space: nowrap; }
+html:has(.math-page.math-playing) { overflow: hidden; }
+.math-page.math-playing { min-height: 100dvh; }
+.math-playing > .wrap {
+  width: min(52rem, 100%);
+  height: 100dvh;
+  padding-block: max(.35rem, env(safe-area-inset-top)) max(.35rem, env(safe-area-inset-bottom));
+  padding-inline: max(.35rem, env(safe-area-inset-left)) max(.35rem, env(safe-area-inset-right));
+}
+.math-playing :is(.crt-page-header, .round-header) { display: none; }
+.math-playing :is(#game, .math-round) { height: 100%; }
+.math-playing .math-round { margin: 0; padding: clamp(.35rem, 1.8vmin, .85rem); }
+.math-play {
+  display: grid;
+  height: 100%;
+  grid-template:
+    "stats" auto
+    "question" minmax(0, 1fr)
+    "feedback" auto
+    "pad" auto
+    "actions" auto / minmax(0, 1fr);
+  gap: clamp(.2rem, 1dvh, .55rem);
+}
+.math-play .math-stats { grid-area: stats; }
+.math-play .math-stats progress { display: block; }
+.math-page .math-play .question-display {
+  grid-area: question;
+  min-height: 0;
+  padding-block: clamp(.15rem, 1dvh, .55rem);
+}
+.math-play .math-feedback { grid-area: feedback; }
 .math-page .round-header {
   align-items: baseline;
   padding-block: 0 .45rem;
@@ -1110,6 +1140,20 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-old(jump-pr
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
+.math-page .equation[data-sum] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6ch;
+  min-block-size: calc(1.65em + 4px);
+  container-type: inline-size;
+  white-space: nowrap;
+}
+.math-page .equation[data-sum] > :empty { display: none; }
+.math-page .equation[data-sum] .math-answer {
+  /* Leave space for the equals sign, two-digit target, and answer border. */
+  font-size: min(1.2em, calc((100cqi - 5ch - 6px) / (.62 * var(--answer-length, 1) + .44)));
+}
 .math-answer[data-empty] { color: transparent; }
 .math-answer[data-wrong] { border-color: currentColor; }
 .math-page .stats { justify-content: space-between; font-weight: 700; }
@@ -1152,12 +1196,38 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-old(jump-pr
     12.5% 62.5%, 25% 62.5%, 25% 37.5%, 12.5% 37.5%, 12.5% 25%, 0 25%
   );
 }
-.math-round .math-controls,
-.math-controls > .math-keypad { margin-block-start: .25rem; }
-.math-keypad button { min-height: clamp(54px, 8vh, 64px); font-size: 1.5rem; }
+.math-keypad { grid-area: pad; gap: clamp(.2rem, 1dvh, .4rem); }
+.math-page .math-keypad button {
+  min-height: clamp(1.75rem, 10dvh, 5.75rem);
+  padding-block: 0;
+  font-size: clamp(1.1rem, 4.5dvh, 1.75rem);
+}
 .math-keypad button:enabled:active { transform: translateY(2px); box-shadow: inset 0 -1px var(--crt-dark); }
-.math-keypad :is([data-digit="clear"], [data-digit="submit"]) { font-size: .9rem; }
-.math-round-actions { display: flex; justify-content: flex-end; padding-top: .5rem; }
+.math-page .math-keypad :is([data-digit="clear"], [data-digit="submit"]) { font-size: .9rem; }
+.math-round-actions { grid-area: actions; display: flex; justify-content: space-between; gap: .5rem; }
+@media (max-height: 29rem) {
+  .math-play .stats,
+  .math-page .math-play .math-feedback { min-height: 1.25em; line-height: 1.25; }
+  .math-page .math-play .equation {
+    font-size: clamp(1.15rem, min(6vw, 6dvh), 2.5rem);
+    line-height: 1.2;
+  }
+  .math-play :is(.question-kind, .math-input-hint) { font-size: .75rem; line-height: 1.25; }
+}
+@media (max-width: 30rem) and (max-height: 22rem) {
+  .math-page .math-keypad button { min-height: clamp(1.5rem, 8dvh, 1.75rem); line-height: 1.2; }
+}
+@media (orientation: landscape) and (min-width: 30rem) and (max-height: 34rem) {
+  .math-play {
+    grid-template:
+      "stats pad" auto
+      "question pad" minmax(0, 1fr)
+      "feedback pad" auto
+      "actions actions" auto / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .math-keypad { grid-auto-rows: minmax(0, 1fr); }
+  .math-page .math-keypad button { min-height: 0; }
+}
 .math-result-screen { text-align: center; padding: 1rem .5rem; }
 .math-page .math-result-screen h2 { justify-content: center; border: 0; padding: 0; }
 .math-result-screen #result-metric {

@@ -127,7 +127,7 @@ function mountMathGame() {
         <h2 id="round-title" class="math-game-name"></h2>
         <p id="round-mode" lang="en"></p>
       </header>
-      <div class="stack" id="play" hidden>
+      <div class="math-play" id="play" hidden>
         <div class="math-stats" id="round-stats">
           <p class="stats" lang="en"><span id="progress-text"></span><span id="time"></span></p>
           <progress id="progress"></progress>
@@ -142,15 +142,13 @@ function mountMathGame() {
             <p id="input-hint" class="math-input-hint"></p>
           </div>
         </div>
-        <div class="stack math-controls">
-          <p class="feedback math-feedback" id="feedback" role="status" aria-atomic="true">
-            <span class="math-feedback-icon" aria-hidden="true"></span><span id="feedback-text"></span>
-          </p>
-          <div class="keypad math-keypad" id="pad" role="group" aria-label="数字の入力ボタン"></div>
-          <div class="math-round-actions">
-            <button type="button" id="cancel" lang="en" hidden>BACK</button>
-            <button type="button" id="stop" lang="en" hidden>STOP</button>
-          </div>
+        <p class="feedback math-feedback" id="feedback" role="status" aria-atomic="true">
+          <span class="math-feedback-icon" aria-hidden="true"></span><span id="feedback-text"></span>
+        </p>
+        <div class="keypad math-keypad" id="pad" role="group" aria-label="数字の入力ボタン"></div>
+        <div class="math-round-actions">
+          <button type="button" id="cancel" lang="en" hidden>BACK</button>
+          <button type="button" id="stop" lang="en" hidden>STOP</button>
         </div>
       </div>
       <div class="stack" id="result" hidden>
@@ -199,7 +197,10 @@ function mountMathGame() {
   const coinStatus = find('#coin-status');
   const stopDialog = find('#stop-dialog');
   const pad = find('#pad');
-  const audio = gameAudio(document.querySelector('#sound'), { iconOnly: true });
+  const sound = document.querySelector('#sound');
+  const soundHome = sound.parentElement;
+  const roundActions = find('.math-round-actions');
+  const audio = gameAudio(sound, { iconOnly: true });
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'clear', 0, 'submit'];
   const labels = { clear: 'CLEAR', submit: 'OK' };
   const numberButtons = [];
@@ -230,13 +231,17 @@ function mountMathGame() {
   function show(view) {
     const choosing = view === 'setup';
     const waiting = view === 'ready';
+    const playing = waiting || view === 'play';
+    document.body.classList.toggle('math-playing', playing);
+    const soundHost = playing ? roundActions : soundHome;
+    if (sound.parentElement !== soundHost) soundHost.prepend(sound);
     selection.hidden = !choosing;
     round.hidden = choosing;
     round.classList.toggle('round-ready', waiting);
     ready.hidden = !waiting;
     find('#round-stats').setAttribute('aria-hidden', String(waiting));
     find('#problem').hidden = view !== 'play';
-    find('#play').hidden = !waiting && view !== 'play';
+    find('#play').hidden = !playing;
     find('#result').hidden = view !== 'result';
     find('#cancel').hidden = !waiting;
     find('#stop').hidden = view !== 'play';
@@ -338,6 +343,7 @@ function mountMathGame() {
     answerBox.toggleAttribute('data-empty', !value);
     answerBox.toggleAttribute('data-wrong', wrong);
     if (answerBox.textContent !== text) answerBox.textContent = text;
+    answerBox.style.setProperty('--answer-length', text.length);
   }
 
   function sumExpression() {
@@ -345,6 +351,7 @@ function mountMathGame() {
   }
 
   function syncInput(inputType) {
+    questionText.toggleAttribute('data-sum', inputType === 'sum');
     showAnswer(inputType === 'sum' ? sumExpression() : state?.entry);
     const canSubmit = inputType === 'number' && Boolean(state?.entry);
     if (!canSubmit && document.activeElement === submitButton) questionText.focus();
