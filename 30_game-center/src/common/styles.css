@@ -283,6 +283,13 @@ fieldset { min-inline-size: 0; }
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Lilita One";
+  src: url("./LilitaOne-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
 :is(.crt-page, .arcade-menu-page) {
   --crt-light: #afff82;
   --crt-text: #d2efc4;
@@ -299,7 +306,6 @@ fieldset { min-inline-size: 0; }
 }
 .math-page .math-game-name,
 .arcade-play-page h1,
-.arcade-menu-page h1,
 .arcade-game-copy strong {
   font-family: "DotGothic16", sans-serif;
   font-weight: 400;
@@ -353,15 +359,31 @@ fieldset { min-inline-size: 0; }
     0 0 18px #36f9ee91,
     inset 0 0 10px #36f9ee69;
   font-size: clamp(2rem, 7vw, 3.75rem);
-  font-weight: 700;
-  letter-spacing: .06em;
+  font-family: "Lilita One", "Arial Black", sans-serif;
+  font-weight: 400;
+  letter-spacing: .105em;
   text-align: center;
-  text-shadow: 0 0 3px #fff, 0 0 8px #ff57b2, 0 0 17px #ff168c, 0 0 28px #ff168c9c;
 }
-.arcade-menu-main { flex: 1; padding-block: 1rem 1.4rem; }
+.arcade-marquee h1 span {
+  color: var(--letter-color);
+  text-shadow: 0 0 4px var(--letter-glow), 0 0 10px var(--letter-glow), 0 0 20px var(--letter-glow);
+}
+.arcade-marquee h1 span:nth-child(1) { --letter-color: #ffb2dd; --letter-glow: #ff4396; }
+.arcade-marquee h1 span:nth-child(2) { --letter-color: #a4faf5; --letter-glow: #40d5e3; }
+.arcade-marquee h1 span:nth-child(3) { --letter-color: #ffeb9d; --letter-glow: #ffb43a; }
+.arcade-marquee h1 span:nth-child(4) { --letter-color: #cafea8; --letter-glow: #7cf840; }
+.arcade-marquee h1 span:nth-child(5) { --letter-color: #e1c6ff; --letter-glow: #9c68ff; }
+.arcade-marquee h1 span:nth-child(6) { --letter-color: #ffc398; --letter-glow: #ff754c; }
+.arcade-menu-main {
+  flex: 1;
+  display: grid;
+  grid-template-rows: auto minmax(min-content, 1fr);
+  padding-block: 1rem 0;
+}
 .arcade-menu-page .arcade-cabinet {
+  align-self: center;
   max-width: 48rem;
-  margin-top: clamp(1.25rem, 4vw, 2.75rem);
+  margin-block: clamp(1.25rem, 4vw, 2.75rem);
   padding: clamp(.28rem, 1vw, .55rem);
   border: clamp(.5rem, 1.3vw, 1rem) solid #343e38;
   border-top-color: #535f56;
@@ -644,6 +666,7 @@ fieldset { min-inline-size: 0; }
   color: var(--crt-dark);
   box-shadow: inset 0 -3px #579747;
 }
+.crt-page .jump-stage-select button[data-locked]:not([aria-selected="true"]) { color: var(--crt-amber); }
 .jump-stage-preview {
   margin-top: 0;
   border: 1px solid var(--crt-border);
@@ -678,6 +701,20 @@ fieldset { min-inline-size: 0; }
 }
 .jump-stage-label#stage-best { inset-block-start: .38rem; }
 .jump-stage-label#stage-goal { inset-block-end: .38rem; }
+.jump-stage-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: .3rem;
+  padding: .6rem;
+  background: #09130dbb;
+  color: var(--crt-amber);
+  text-align: center;
+  font-size: clamp(.85rem, 3.5vw, 1.1rem);
+  font-weight: 700;
+}
+#stage-unlock-count { color: var(--crt-text); font-size: .85em; }
 .jump-clear-coins { color: var(--crt-amber); font-size: .8rem; }
 .jump-clear-coins:empty { display: none; }
 .jump-stage-help {

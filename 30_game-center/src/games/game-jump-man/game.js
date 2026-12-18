@@ -5,7 +5,7 @@ import { cardIcon } from './card-art.js';
 import { barrierWarning, cardEffect, cards, CARD_WIDTH, CARD_HEIGHT } from './cards.js';
 import { characterFrame, FRAME_WIDTH, FRAME_HEIGHT } from './character-art.js';
 import { characterPalette, characters } from './characters.js';
-import { HEIGHT, WIDTH, newJump, releaseCharge, stageGoalHeight, stageNames, startCharge, stepJump, unlocked, unlockProgress } from './rules.js';
+import { HEIGHT, WIDTH, characterClearKey, characterKey, clearKey, jumpStageProgress, newJump, releaseCharge, stageGoalHeight, stageKey, stageNames, startCharge, stepJump, unlocked, unlockProgress } from './rules.js';
 import { jumpFramePosition, jumpPreview, jumpScene } from './scene.js';
 
 const root = document.querySelector('#game');
@@ -18,6 +18,10 @@ root.innerHTML = `
         <h1 class="jump-title" lang="en">JUMP MAN</h1>
         <p class="jump-stage-label" id="stage-best" lang="en"></p>
         <p class="jump-stage-label" id="stage-goal" lang="en"></p>
+        <div class="jump-stage-lock" id="stage-lock" hidden>
+          <p id="stage-unlock-condition"></p>
+          <p id="stage-unlock-count"></p>
+        </div>
       </div>
       <p class="jump-stage-help">スペースキーか「JUMP」を長く押すほど高くとべます。</p>
     </div>
@@ -171,7 +175,9 @@ const selectionKey = 'jump:selection';
 const previousSelection = load(selectionKey, {});
 const savedStage = previousSelection.stage;
 const savedCharacter = previousSelection.character;
-let selectedStage = Number.isInteger(savedStage) && stageNames[savedStage] ? savedStage : 0;
+let requestedStage = Number.isInteger(savedStage) && stageNames[savedStage] ? savedStage : 0;
+let selectedStage = 0;
+let stageProgress;
 let selectedCharacter = Number.isInteger(savedCharacter) && characters[savedCharacter] &&
   unlocked(characters[savedCharacter]) ? savedCharacter : 0;
 let toastTimer;
@@ -184,11 +190,6 @@ const characterTiles = [];
 let rewardedClears = new Set();
 let cardTiles = [];
 
-const stageKey = stage => `jump:stage:${stage}`;
-const characterKey = (stage, id) => `${stageKey(stage)}:character:${id}`;
-const clearKey = stage => `${stageKey(stage)}:clear`;
-const characterClearKey = (stage, id) => `${characterKey(stage, id)}:clear`;
-
 new ResizeObserver(([{ contentRect }]) => {
   praise.style.setProperty('--praise-edge', `${contentRect.width / 2 + 4}px`);
   praise.style.setProperty('--praise-min-top', `${contentRect.height + 4}px`);
@@ -200,6 +201,7 @@ function selectTile(group, button) {
 }
 
 function saveSelection() {
+  requestedStage = selectedStage;
   save(selectionKey, { stage: selectedStage, character: selectedCharacter });
 }
 
@@ -303,29 +305,23 @@ stageNames.forEach((name, index) => {
   clear.setAttribute('role', 'img');
   clear.setAttribute('aria-label', 'クリア済み');
   clear.textContent = '✓';
-  clear.hidden = load(clearKey(index), false) !== true;
+  clear.hidden = true;
   button.append(clear);
   button.id = `jump-stage-${index}`;
   button.dataset.stage = index;
   button.setAttribute('role', 'tab');
   button.setAttribute('aria-controls', preview.id);
-  button.setAttribute('aria-selected', String(index === selectedStage));
-  button.tabIndex = index === selectedStage ? 0 : -1;
   button.addEventListener('click', () => {
+    if (index > stageProgress.lastVisible) return;
     hideCharacterToast();
-    const previous = stage.children[selectedStage];
-    previous.setAttribute('aria-selected', 'false');
-    previous.tabIndex = -1;
     selectedStage = index;
     saveSelection();
-    button.setAttribute('aria-selected', 'true');
-    button.tabIndex = 0;
     refreshSetup();
   });
   stage.append(button);
 });
 stage.addEventListener('keydown', event => {
-  const count = stageNames.length;
+  const count = stageProgress.lastVisible + 1;
   const next = { ArrowLeft: (selectedStage + count - 1) % count,
     ArrowRight: (selectedStage + 1) % count, Home: 0, End: count - 1 }[event.key];
   if (next === undefined) return;
@@ -435,17 +431,41 @@ function drawPreview(time) {
 }
 
 function refreshSetup() {
+  stageProgress = jumpStageProgress(rewardedClears);
+  const { stages, lastUnlocked, lastVisible } = stageProgress;
+  selectedStage = Math.min(requestedStage, lastVisible);
+  for (const [index, button] of Array.from(stage.children).entries()) {
+    const selected = index === selectedStage;
+    const locked = index > lastUnlocked;
+    button.hidden = index > lastVisible;
+    button.tabIndex = selected ? 0 : -1;
+    button.setAttribute('aria-selected', String(selected));
+    button.toggleAttribute('data-locked', locked);
+    button.querySelector('.jump-stage-clear').hidden = !stages[index].cleared;
+    if (locked) button.setAttribute('aria-describedby', 'stage-unlock-condition stage-unlock-count');
+    else button.removeAttribute('aria-describedby');
+  }
+  const locked = selectedStage > lastUnlocked;
+  const nextStage = lastUnlocked + 1;
+  if (nextStage <= lastVisible) {
+    const required = stages[nextStage].required;
+    const cleared = stages[lastUnlocked];
+    const count = Math.max(Number(cleared.cleared), cleared.clearedCharacters.size);
+    find('#stage-unlock-condition').textContent = `${stageNames[lastUnlocked]} を ${required}キャラでクリア`;
+    find('#stage-unlock-count').textContent = `${count} / ${required} キャラ`;
+  }
+  find('#stage-lock').hidden = !locked;
+  startButton.disabled = locked;
   preview.setAttribute('aria-labelledby', stage.children[selectedStage].id);
   find('#stage-best').textContent = `HI ${best(stageKey(selectedStage))}`;
   find('#stage-goal').textContent = `GOAL ${stageGoalHeight(selectedStage)} PX`;
-  refreshClearBadges();
+  refreshClearBadges(stages[selectedStage].clearedCharacters);
   drawPreview(performance.now());
 }
 
-function refreshClearBadges() {
+function refreshClearBadges(clearedCharacters) {
   for (const { button, badge, label, id } of characterTiles) {
-    const cleared = load(characterClearKey(selectedStage, id), false) === true ||
-      rewardedClears.has(`${selectedStage}:${id}`);
+    const cleared = clearedCharacters.has(id);
     badge.hidden = !cleared;
     button.setAttribute('aria-label', cleared ? `${label}、${stageNames[selectedStage]} クリア済み` : label);
   }
@@ -455,7 +475,7 @@ async function loadRewardedClears() {
   try {
     const { readGacha } = await import(coinWallet.href);
     rewardedClears = new Set(readGacha(localStorage)?.jumpClears);
-    refreshClearBadges();
+    if (!busy && !setup.hidden) refreshSetup();
   } catch {
     // Locally recorded clears remain available even if the shared wallet cannot be read.
   }
@@ -587,7 +607,8 @@ async function transitionScreen(direction, update) {
 }
 
 async function start() {
-  if (busy || game) return;
+  if (busy || game || selectedStage > stageProgress.lastUnlocked) return;
+  requestedStage = selectedStage;
   hideCharacterToast();
   const fromTitle = !setup.hidden;
   busy = true;

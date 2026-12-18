@@ -23,11 +23,34 @@ const landingRanks = [
 
 export const stageNames = ['VILLAGE', 'TOWN', 'CITY', 'MOUNTAIN', 'FOREST', 'DESERT', 'COAST'];
 export const stageCount = stageNames.length;
+const requiredClears = [0, 1, 2, 4, 8, 12, 16];
+export const stageKey = stage => `jump:stage:${stage}`;
+export const characterKey = (stage, id) => `${stageKey(stage)}:character:${id}`;
+export const clearKey = stage => `${stageKey(stage)}:clear`;
+export const characterClearKey = (stage, id) => `${characterKey(stage, id)}:clear`;
 const goalHeights = [2000, 1920, 2400, 3000, 2280, 3800, 7200];
 export const stageGoalHeight = stage => goalHeights[stage];
 const rowCounts = [2, 3, 2, 1, 2, 3];
 const coverageAfterVillage = [65, 61, 58, 54, 46, 40];
 const stageGapSteps = [[1], [1, 2], [1, 2, 2], [1, 2, 2, 2]];
+
+export function jumpStageProgress(rewardedClears = new Set()) {
+  const stages = stageNames.map((_, stage) => {
+    const clearedCharacters = new Set(characters.filter(({ id }) =>
+      load(characterClearKey(stage, id), false) === true || rewardedClears.has(`${stage}:${id}`)
+    ).map(({ id }) => id));
+    const cleared = clearedCharacters.size > 0 || load(clearKey(stage), false) === true;
+    return { cleared, clearedCharacters, required: requiredClears[stage] };
+  });
+
+  // A stage cleared before progression was added remains playable.
+  let lastUnlocked = Math.max(0, stages.findLastIndex(stage => stage.cleared));
+  while (lastUnlocked < stageCount - 1 &&
+    Math.max(Number(stages[lastUnlocked].cleared), stages[lastUnlocked].clearedCharacters.size) >= stages[lastUnlocked + 1].required) {
+    lastUnlocked++;
+  }
+  return { stages, lastUnlocked, lastVisible: Math.min(lastUnlocked + 1, stageCount - 1) };
+}
 
 export function unlockProgress(character) {
   const { mode, field, cond, value: target } = character;

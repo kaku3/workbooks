@@ -3,9 +3,35 @@ import test from 'node:test';
 import { save } from '../src/common/storage.js';
 import { drawJumpBackground } from '../src/games/game-jump-man/background.js';
 import { characters } from '../src/games/game-jump-man/characters.js';
-import { HEIGHT, WIDTH, jumpChargeHeight, jumpChargeLevel, newJump, releaseCharge, stageNames, startCharge, stepJump, unlocked, unlockProgress } from '../src/games/game-jump-man/rules.js';
+import { HEIGHT, WIDTH, characterClearKey, clearKey, jumpChargeHeight, jumpChargeLevel, jumpStageProgress, newJump, releaseCharge, stageNames, startCharge, stepJump, unlocked, unlockProgress } from '../src/games/game-jump-man/rules.js';
 
 const step = .02;
+
+test('stage progression shows one locked stage and counts distinct characters across clear records', () => {
+  const first = jumpStageProgress();
+  assert.deepEqual([first.lastUnlocked, first.lastVisible], [0, 1]);
+  assert.deepEqual(first.stages.map(({ required }) => required), [0, 1, 2, 4, 8, 12, 16]);
+
+  const rewarded = new Set();
+  for (let stage = 0; stage < stageNames.length - 1; stage++) {
+    const needed = first.stages[stage + 1].required;
+    for (let id = 0; id < needed - 1; id++) rewarded.add(`${stage}:${id}`);
+    const progress = jumpStageProgress(rewarded);
+    assert.equal(progress.lastUnlocked, stage);
+    assert.equal(progress.lastVisible, stage + 1);
+    rewarded.add(`${stage}:${needed - 1}`);
+    assert.equal(jumpStageProgress(rewarded).lastUnlocked, stage + 1);
+  }
+  assert.equal(jumpStageProgress(rewarded).lastVisible, stageNames.length - 1);
+
+  save(characterClearKey(1, 0), true);
+  const merged = jumpStageProgress(new Set(['0:0', '1:0', '1:999']));
+  assert.equal(merged.stages[1].clearedCharacters.size, 1);
+  assert.equal(merged.lastUnlocked, 1);
+  assert.equal(jumpStageProgress(new Set(['0:0', '1:1'])).lastUnlocked, 2);
+  save(clearKey(4), true);
+  assert.equal(jumpStageProgress().lastUnlocked, 4);
+});
 
 function generateCourse(game) {
   const platforms = new Set(game.platforms);

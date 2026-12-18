@@ -110,7 +110,7 @@ function loadCoinWallet() {
 const readyDuration = 1800;
 const inputHints = {
   choice: '数字パッドで、□に入る数字を選択。',
-  sum: '足して合計の数字になるようにできるだけ多くの数字を選択。',
+  sum: 'たして答えになる数字を選択。',
   number: '数を入力して「OK」を押す。',
 };
 
