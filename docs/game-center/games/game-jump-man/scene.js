@@ -1,5 +1,6 @@
 import { createStage, drawPixels } from '../../common/stage.js';
 import { drawJumpBackground } from './background.js';
+import { drawHazards } from './hazard-art.js';
 import { barrierWarning, cardEffect, hasCardPower } from './cards.js';
 import { characterFrame, FRAME_WIDTH, FRAME_HEIGHT } from './character-art.js';
 import { characterPalette } from './characters.js';
@@ -198,6 +199,19 @@ function drawWallKick(rect, { side, y, progress }, scroll, reducedMotion) {
   rect(side < 0 ? 0 : WIDTH - 2, centerY - size, 2, size * 2, '#f7ffdc');
 }
 
+function drawImpact(rect, x, y, blocked) {
+  const edge = blocked ? '#83e8ff' : '#ff796b';
+  const center = blocked ? '#e2fbff' : '#fff0a8';
+  for (const side of [-1, 1]) {
+    rect(x + side * 22 - 3, y - 1, 6, 3, edge);
+    rect(x + side * 20 - 2, y - 1, 4, 2, center);
+    for (const vertical of [-1, 1]) {
+      rect(x + side * 15 - 2, y + vertical * 12, 4, 3, center);
+      rect(x + side * 19 - 1, y + vertical * 16, 2, 2, edge);
+    }
+  }
+}
+
 export function jumpFramePosition(game, reducedMotion) {
   let dx = 0;
   let dy = 0;
@@ -207,9 +221,12 @@ export function jumpFramePosition(game, reducedMotion) {
     dx = Math.round(Math.sin(progress * 29) * amplitude);
     dy = Math.round(Math.cos(progress * 37) * amplitude);
   }
+  const footY = game.y + game.scroll;
+  const fallDistance = Math.max(64, HEIGHT - footY + FRAME_HEIGHT * spriteSize + 4);
+  const fall = reducedMotion ? 0 : fallDistance * (game.defeatProgress ?? 0) ** 1.7;
   return {
     x: Math.round(game.x),
-    headY: Math.round(game.y + game.scroll) - FRAME_HEIGHT * spriteSize - (game.phase === 'charge' ? -3 : 1),
+    headY: Math.round(footY + fall) - FRAME_HEIGHT * spriteSize - (game.phase === 'charge' ? -3 : 1),
     dx,
     dy,
   };
@@ -269,6 +286,15 @@ export function jumpScene(element, currentGame) {
         rect(0, y + 6, WIDTH, 2, '#ffe28e');
       }
     }
+    drawHazards(rect, game, HEIGHT, reduced);
+    if (game.hitStop || game.defeatProgress !== null) {
+      const body = characterFrame(game.character.id, game.hitStop?.phase ?? 'air', game.direction);
+      if (!game.hitStop) body.reverse();
+      drawPixels(rect, body, x - spriteHalfWidth, headY, spriteSize, characterPalette(game.character.id));
+      if (game.hitStop) drawImpact(rect, x, headY + 15, game.hitStop.blocked);
+      trail.length = 0;
+      return;
+    }
     if (game.takeoff) drawTakeoff(rect, game.takeoff, game.scroll, reduced);
     const charging = game.phase === 'charge';
     const chargeLevel = charging ? jumpChargeLevel(game) : 0;
@@ -297,6 +323,11 @@ export function jumpScene(element, currentGame) {
     } else trail.length = 0;
     if (roll) drawRollingFigure(rect, pattern, x, headY, palette, roll);
     else drawPixels(rect, pattern, x - spriteHalfWidth + tremble, headY, spriteSize, palette);
+    if (game.hazardGrace > 0) {
+      const color = '#fff1ac';
+      rect(x - 15, headY + 7, 2, 15, color);
+      rect(x + 13, headY + 7, 2, 15, color);
+    }
     if (game.wallKick) drawWallKick(rect, game.wallKick, game.scroll, reduced);
   });
 }

@@ -2,6 +2,7 @@ import Random from '../../common/random.js';
 import { load, mathRecord } from '../../common/storage.js';
 import { characters } from './characters.js';
 import { cardEffect, cardMultiplier, newCardRun, stepCards, useCardEffect } from './cards.js';
+import { addHazardRow, stepHazards } from './hazards.js';
 
 export const WIDTH = 320;
 export const HEIGHT = 448;
@@ -14,6 +15,7 @@ const MAX_JUMP_SPEED = 400;
 const ROLL_SPEED_WINDOW = 56;
 const FAST_SCROLL_LINE = HEIGHT * .4;
 const HEAVY_LANDING_DROP = ROW_HEIGHT * 4;
+const DEFEAT_DURATION = .65;
 const landingRanks = [
   { rise: 176, label: 'EXCELLENT', points: 3 },
   { rise: 144, label: 'GREAT', points: 2 },
@@ -95,6 +97,7 @@ function extendPlatforms(game) {
   while (game.mapHeight < limit && game.mapHeight < goalHeight) {
     const row = game.row++;
     const y = -game.mapHeight;
+    const rowStart = game.platforms.length;
     if (stage === 0) {
       const wide = random.nextInt(194, 206);
       const narrow = random.nextInt(42, 48);
@@ -113,6 +116,7 @@ function extendPlatforms(game) {
         game.platforms.push({ x: x + Math.floor((width - narrowedWidth) / 2), y, w: narrowedWidth, h: 18 });
       }
     }
+    addHazardRow(game, game.platforms.slice(rowStart), WIDTH);
     const steps = gapSteps[row % gapSteps.length];
     game.mapHeight += random.nextInt(minGap, maxGap) * steps;
     if (goalHeight - game.mapHeight < ROW_HEIGHT / 2) {
@@ -133,6 +137,7 @@ export function newJump(stage, characterId, cardSeed = Math.floor(Math.random() 
     walkDistance: 0, airborneTop: 0, launchY: null, takeoff: null, roll: null, wallKick: null, shake: null,
     landingWalkDistance: 0, landingAge: 0, hardLanding: false, rolled: false, kicked: false,
     ...newCardRun(cardSeed),
+    hazards: [], hazardCount: 0, hazardGrace: 0, hitStop: null, defeatProgress: null,
     platforms: [{ x: 0, y: 0, w: WIDTH, h: GROUND_HEIGHT }],
   };
   extendPlatforms(game);
@@ -217,8 +222,57 @@ function scoreLanding(game) {
   game.praise = rank ? { rank: rank.label, combo: game.combo, bonus, progress: 0 } : null;
 }
 
+function takeHit(game) {
+  const blocked = useCardEffect(game, 'shield');
+  if (!blocked) game.lives--;
+  delete game.cardEffects.clean;
+  game.combo = 0;
+  game.praise = null;
+  game.launchY = null;
+  game.roll = null;
+  return !blocked;
+}
+
+function recoverFromHazard(game) {
+  game.hazardGrace = 1.6;
+  game.velocity = 205;
+  game.airborneTop = game.y;
+  game.phase = 'air';
+  game.defeatProgress = null;
+}
+
+function hitHazard(game, seconds, previous) {
+  if (!stepHazards(game, seconds, previous, HEIGHT)) return false;
+  game.charge = 0;
+  game.takeoff = game.wallKick = game.shake = null;
+  const lostLife = takeHit(game);
+  game.hitStop = { remaining: lostLife ? .5 : .08, blocked: !lostLife, phase: previous.air ? 'air' : 'walk' };
+  if (lostLife) {
+    game.phase = 'defeat';
+    game.defeatProgress = 0;
+  } else recoverFromHazard(game);
+  return true;
+}
+
 export function stepJump(game, seconds) {
   if (game.phase === 'over' || game.phase === 'clear') return;
+  if (game.hitStop) {
+    const remaining = game.hitStop.remaining - seconds;
+    if (remaining > 0) {
+      game.hitStop.remaining = remaining;
+      return;
+    }
+    game.hitStop = null;
+    seconds = -remaining;
+  }
+  if (game.phase === 'defeat') {
+    game.defeatProgress = Math.min(1, game.defeatProgress + seconds / DEFEAT_DURATION);
+    if (game.defeatProgress === 1) {
+      if (game.lives) recoverFromHazard(game);
+      else game.phase = 'over';
+    }
+    return;
+  }
   game.takeoff = advanceEffect(game.takeoff, seconds, .36);
   game.wallKick = advanceEffect(game.wallKick, seconds, .28);
   game.shake = advanceEffect(game.shake, seconds, .32);
@@ -311,6 +365,7 @@ export function stepJump(game, seconds) {
         game.landingWalkDistance = game.walkDistance;
         game.roll = null;
         stepCards(game, seconds, previous, HEIGHT);
+        if (hitHazard(game, seconds, previous)) return 'hit';
         scoreLanding(game);
         game.scrollSpeed = Math.min(-game.y / 120, 36);
         return surface.goal ? 'clear' : 'land';
@@ -318,6 +373,7 @@ export function stepJump(game, seconds) {
     }
   }
   stepCards(game, seconds, previous, HEIGHT);
+  if (hitHazard(game, seconds, previous)) return 'hit';
   if (game.scroll - START_SCROLL - 96 > -game.y) {
     if (useCardEffect(game, 'net')) {
       game.y = HEIGHT - 25 - game.scroll;
@@ -328,14 +384,10 @@ export function stepJump(game, seconds) {
       game.roll = null;
       return 'jump';
     }
-    if (!useCardEffect(game, 'shield')) game.lives--;
-    delete game.cardEffects.clean;
-    game.combo = 0;
-    game.praise = null;
-    game.launchY = null;
-    game.roll = null;
+    takeHit(game);
     if (!game.lives) game.phase = 'over';
     else {
+      game.hazardGrace = Math.max(game.hazardGrace, 1.6);
       const recovery = useCardEffect(game, 'recovery');
       game.y = -game.scroll - (recovery ? 64 : 32);
       if (recovery) game.x = WIDTH / 2;

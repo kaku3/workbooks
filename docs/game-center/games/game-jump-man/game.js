@@ -5,6 +5,7 @@ import { cardIcon } from './card-art.js';
 import { barrierWarning, cardEffect, cards, CARD_WIDTH, CARD_HEIGHT } from './cards.js';
 import { characterFrame, FRAME_WIDTH, FRAME_HEIGHT } from './character-art.js';
 import { characterPalette, characters } from './characters.js';
+import { hazardHints } from './hazards.js';
 import { HEIGHT, WIDTH, characterClearKey, characterKey, clearKey, jumpStageProgress, newJump, releaseCharge, stageGoalHeight, stageKey, stageNames, startCharge, stepJump, unlocked, unlockProgress } from './rules.js';
 import { jumpFramePosition, jumpPreview, jumpScene } from './scene.js';
 
@@ -23,7 +24,7 @@ root.innerHTML = `
           <p id="stage-unlock-count"></p>
         </div>
       </div>
-      <p class="jump-stage-help">スペースキーか「JUMP」を長く押すほど高くとべます。</p>
+      <p class="jump-stage-help">スペースキーか「JUMP」を長く押すほど高くとべます。<br><span id="stage-hazard"></span></p>
     </div>
     <div class="actions arcade-play-actions jump-title-actions">
       <div class="actions" id="title-tools">
@@ -65,6 +66,7 @@ root.innerHTML = `
           <span id="score"></span>
           <span id="fever" hidden></span>
           <span id="left"></span>
+          <span id="life-loss" role="status" hidden>LIFE &minus;1</span>
         </div>
         <span class="jump-goal" id="goal" lang="en" hidden>GOAL</span>
         <div class="jump-goal-gauge" id="goal-gauge" role="meter" aria-label="ゴールまでの残り距離" aria-valuemin="0">
@@ -128,6 +130,7 @@ const screen = find('#screen');
 const cabinet = screen.closest('.jump-screen');
 const scoreLabel = find('#score');
 const leftLabel = find('#left');
+const lifeLoss = find('#life-loss');
 const fever = find('#fever');
 const goal = find('#goal');
 const goalGauge = find('#goal-gauge');
@@ -458,6 +461,7 @@ function refreshSetup() {
   startButton.disabled = locked;
   preview.setAttribute('aria-labelledby', stage.children[selectedStage].id);
   find('#stage-best').textContent = `HI ${best(stageKey(selectedStage))}`;
+  find('#stage-hazard').textContent = hazardHints[selectedStage];
   find('#stage-goal').textContent = `GOAL ${stageGoalHeight(selectedStage)} PX`;
   refreshClearBadges(stages[selectedStage].clearedCharacters);
   drawPreview(performance.now());
@@ -488,6 +492,7 @@ function score() {
     [fever, `FEVER ${barrierTime}s`]]) {
     if (label.textContent !== text) label.textContent = text;
   }
+  lifeLoss.hidden = game.phase !== 'defeat';
   fever.hidden = !barrierTime;
   fever.toggleAttribute('data-fever-ending', barrierWarning(barrierSeconds, reducedMotion.matches));
   cabinet.toggleAttribute('data-fever', barrierTime > 0);

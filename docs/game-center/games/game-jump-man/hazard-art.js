@@ -1,0 +1,100 @@
+import { drawPixels } from '../../common/stage.js';
+
+const sprites = {
+  crow: {
+    frames: [
+      ['..1.........', '..111...11..', '...111.12213', '....11111233', '1..1111111..', '11111111....', '..111.......'],
+      ['.........1..', '.......12213', '1....1111233', '1111111111..', '..111111....', '....121.....', '.....11.....'],
+    ],
+    palette: { 1: '#292538', 2: '#9295bc', 3: '#ffe58b' },
+  },
+  spikes: {
+    frames: [['.2...2...2.', '.11..11..11', '121.121.121', '11111111111']],
+    palette: { 1: '#ea756f', 2: '#fff2c1' },
+  },
+  drone: {
+    frames: [['111....111', '..112211..', '.12333321.', '1233443321', '.12222221.', '..4....4..']],
+    palette: { 1: '#383658', 2: '#b3bfea', 3: '#655ba2', 4: '#7ffff3' },
+  },
+  rock: {
+    frames: [['..1111...', '.122221..', '12233221.', '123332221', '122322321', '121123321', '.1222221.', '..11111..']],
+    palette: { 1: '#4e3040', 2: '#ad6a5f', 3: '#eda777' },
+  },
+  dragon: {
+    frames: [
+      ['...1.......1....', '..121.....121...', '..1231...122211.', '.122331..1292221', '.122333111222111', '..123222222211..', '1112222224441...', '.122222224441...', '..1112244441....', '....1221111.....', '....111..111....'],
+      ['...1.......1....', '..121.....121...', '..1231...122211.', '.122331..1292221', '.122333111222111', '..123222222211..', '1112222224441...', '.122222224441...', '..1112244441....', '.....121121.....', '......11..11....'],
+    ],
+    palette: { 1: '#3a2539', 2: '#cc4d67', 3: '#f78b78', 4: '#edb169', 9: '#fff28c' },
+  },
+  spy: {
+    frames: [
+      ['..1111....', '.12221....', '1111111...', '..1331....', '..1391....', '..1111....', '.12212111.', '.12224441.', '.12221....', '.1111.....', '..11.1....', '.111.11...'],
+      ['..1111....', '.12221....', '1111111...', '..1331....', '..1391....', '..1111....', '.12212111.', '.12224441.', '.12221....', '.1111.....', '..1.11....', '..11.11...'],
+    ],
+    palette: { 1: '#251d3c', 2: '#786ca4', 3: '#f9ad83', 4: '#b0b9d5', 9: '#fff2bd' },
+  },
+  crab: {
+    frames: [
+      ['11.........11', '121.......121', '1221.....1221', '.11.1...1.11.', '...1211121...', '...1232321...', '..112222211..', '.11.11.11.11.'],
+      ['.11.......11.', '121.......121', '121.......121', '..11.1.1.11..', '...1211121...', '...1232321...', '..112222211..', '..11.1.1.11..'],
+    ],
+    palette: { 1: '#5a284a', 2: '#fb795e', 3: '#fff9d6' },
+  },
+};
+
+for (const sprite of Object.values(sprites)) {
+  sprite.mirrored = sprite.frames.map(frame => frame.map(row => [...row].reverse().join('')));
+}
+
+function drawWarning(rect, warning, scroll, vertical) {
+  const y = Math.round(warning.y + scroll);
+  if (vertical) {
+    for (let offset = -warning.h / 2; offset < warning.h / 2; offset += 9) {
+      rect(warning.x - 1, Math.round(y + offset), 2, 4, '#ffc563');
+    }
+    rect(warning.x - 8, Math.round(y + warning.h / 2) - 2, 16, 3, '#ffe990');
+    return;
+  }
+  for (let offset = -warning.w / 2; offset < warning.w / 2; offset += 9) {
+    rect(Math.round(warning.x + offset), y, 4, 2, '#ffc563');
+  }
+}
+
+function drawAttack(rect, kind, attack, direction, scroll, phase) {
+  const x = Math.round(attack.x - attack.w / 2);
+  const y = Math.round(attack.y - attack.h / 2 + scroll);
+  if (kind === 'spy') {
+    rect(x, y + 1, attack.w, 3, '#ffa151');
+    rect(x + (direction === 1 ? 5 : 0), y, 6, 5, '#fff1b1');
+    return;
+  }
+  rect(x, y + 3, attack.w, attack.h - 6, '#ee653d');
+  rect(x, y + 5, attack.w, 4, '#ffe371');
+  for (let offset = 4; offset < attack.w - 6; offset += 10) {
+    const rise = (offset + phase) % 5;
+    rect(x + offset, y + rise, 6, attack.h - rise, '#f87940');
+    rect(x + offset, y + 4 + rise, 4, 4, '#fff0a5');
+  }
+}
+
+export function drawHazards(rect, game, height, reducedMotion) {
+  const scroll = game.scroll;
+  for (const hazard of game.hazards) {
+    if (hazard.floor + scroll < -35 || hazard.floor + scroll > height + 80) continue;
+    const { kind, pose } = hazard;
+    const { body, direction, attack, warning } = pose;
+    if (warning) drawWarning(rect, warning, scroll, kind === 'rock');
+    if (attack) drawAttack(rect, kind, attack, direction, scroll, reducedMotion ? 0 : Math.floor(hazard.age * 18));
+    if (!body) continue;
+    const sprite = sprites[kind];
+    const frames = direction === 1 ? sprite.frames : sprite.mirrored;
+    const frame = frames[reducedMotion ? 0 : Math.floor(hazard.age * 9) % frames.length];
+    const x = Math.round(body.x - frame[0].length);
+    const y = Math.round(body.y + body.h / 2 + scroll - frame.length * 2);
+    drawPixels(rect, frame, x, y, 2, sprite.palette);
+    if (warning && kind !== 'rock') {
+      rect(Math.round(warning.x - direction * warning.w / 2) - 2, Math.round(warning.y + scroll) - 2, 5, 5, '#fff4a2');
+    }
+  }
+}
