@@ -20,7 +20,7 @@
         <p role="status" id="launch-status"></p>
         <div class="maze-title-tools" id="title-tools">
           <a class="button" id="exit" href="../../src/" lang="en">EXIT</a>
-          <p class="maze-help">矢印キーで移動。Zで開く、Xで回復。</p>
+          <p class="maze-help">矢印キーで移動。<br>Zで開く、Xで回復。</p>
           <button type="button" class="crt-sound" id="sound" aria-label="効果音"><span aria-hidden="true">♪</span></button>
         </div>
       </section>
@@ -76,12 +76,6 @@
           </div>
         </div>
         <div id="controls" class="maze-controls">
-          <div class="maze-dpad" role="group" aria-label="移動">
-            <button type="button" data-direction="up" aria-label="上">↑</button>
-            <button type="button" data-direction="left" aria-label="左">←</button>
-            <button type="button" data-direction="right" aria-label="右">→</button>
-            <button type="button" data-direction="down" aria-label="下">↓</button>
-          </div>
           <div class="maze-actions" role="group" aria-label="行動">
             <button id="open" type="button" aria-keyshortcuts="Z">
               <span lang="en">OPEN <kbd>Z</kbd></span>
@@ -92,6 +86,12 @@
               <span class="maze-action-stock"><span class="maze-action-icon"></span><span id="heal-stock"></span></span>
             </button>
             <p id="lamp-fuel" class="maze-fuel"></p>
+          </div>
+          <div class="maze-dpad" role="group" aria-label="移動">
+            <button type="button" data-direction="up" aria-label="上"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
+            <button type="button" data-direction="left" aria-label="左"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
+            <button type="button" data-direction="right" aria-label="右"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
+            <button type="button" data-direction="down" aria-label="下"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
           </div>
         </div>
         <button class="primary" id="retry" type="button" lang="en" hidden>RETRY</button>
