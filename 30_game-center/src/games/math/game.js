@@ -163,22 +163,13 @@ function mountMathGame() {
           <div lang="en"><dt>BEST</dt><dd id="best"></dd></div>
           <div><dt lang="en">COIN GOAL</dt><dd id="result-coin-goal"></dd></div>
         </dl>
-        <p id="record-status" class="muted" hidden></p>
         <p id="coin-status" class="math-coin-status" role="status"></p>
         <div class="actions math-menu-actions math-result-actions" id="result-actions">
           <button type="button" id="back" lang="en">BACK</button>
           <button type="button" class="primary" id="again" lang="en">RETRY</button>
         </div>
       </div>
-    </section>
-    <dialog class="panel stack math-stop-dialog" id="stop-dialog" aria-labelledby="stop-title" aria-describedby="stop-description">
-      <h2 id="stop-title" lang="en">STOP?</h2>
-      <p id="stop-description">プレイに戻ると、同じ問題から続けられます。</p>
-      <div class="actions">
-        <button type="button" class="primary" id="resume" lang="en" autofocus>CONTINUE</button>
-        <button type="button" id="confirm-stop" lang="en">STOP</button>
-      </div>
-    </dialog>`;
+    </section>`;
 
   const find = selector => root.querySelector(selector);
   const round = find('#round');
@@ -195,7 +186,6 @@ function mountMathGame() {
   const resultTitle = find('#result-title');
   const resultActions = find('#result-actions');
   const coinStatus = find('#coin-status');
-  const stopDialog = find('#stop-dialog');
   const pad = find('#pad');
   const sound = document.querySelector('#sound');
   const soundHome = sound.parentElement;
@@ -211,7 +201,6 @@ function mountMathGame() {
   let count;
   let frame = 0;
   let readyTimer;
-  let pausedAt = null;
   let answerAnimation;
   let reactionAnimation;
   let coinResult;
@@ -367,7 +356,7 @@ function mountMathGame() {
   }
 
   function input(action) {
-    if (!state || pausedAt !== null || answerAnimation) return;
+    if (!state || answerAnimation) return;
     const now = performance.now();
     if (!count && now >= state.deadline) {
       finish('timeout', now);
@@ -475,7 +464,7 @@ function mountMathGame() {
   }
 
   function tick(now = performance.now()) {
-    if (!state || pausedAt !== null) return;
+    if (!state) return;
     const remaining = Math.max(0, state.deadline - now);
     progressText.textContent = count ? `CORRECT ${state.correct} / ${count}` : `CORRECT ${state.correct} · ${state.points} PTS`;
     progress.max = count || state.duration;
@@ -488,42 +477,43 @@ function mountMathGame() {
   }
 
   function finish(outcome, now) {
-    const outcomes = { clear: 'CLEAR!', timeout: 'TIME UP', stopped: 'GAME END' };
+    const outcomes = { clear: 'CLEAR!', timeout: 'TIME UP' };
     const elapsed = now - state.started + state.penalty;
     const points = count ? elapsed : state.points;
     const key = modeKey(game, count);
     const recordable = count ? state.correct === count : state.points > 0;
     const record = recordable ? recordMath(key, points, Boolean(count)) : mathRecord(key);
     cancelAnimationFrame(frame);
-    const stopped = outcome === 'stopped';
+    const result = { mode: key, correct: state.correct, value: points, date: new Date(), recordable };
+    if (outcome === 'stopped') {
+      returnToSelection();
+      if (recordable) void showCoinResult(result);
+      return;
+    }
     find('#result-outcome').textContent = outcomes[outcome];
     find('#result-metric').textContent = formatScore(points, count);
     find('#result-correct').textContent = `CORRECT ${state.correct}${count ? ` / ${count}` : ''}`;
     find('#best').textContent = formatScore(record.best, count);
     find('#result-coin-goal').textContent = '—';
-    coinResult = { mode: key, correct: state.correct, value: points, date: new Date(), recordable };
-    const recordStatus = find('#record-status');
-    recordStatus.hidden = !stopped;
-    recordStatus.textContent = recordable ? '今回の得点は記録の対象です。' : '今回は記録の対象外です。';
     state = null;
-    pausedAt = null;
+    coinResult = result;
     show('result');
-    if (stopDialog.open) stopDialog.close();
     showReaction(resultTitle, outcome === 'clear' ? 'correct' : null);
     resultTitle.focus();
     void showCoinResult(coinResult);
   }
 
   async function showCoinResult(result, retry = true) {
-    resultActions.inert = result.recordable;
-    coinStatus.textContent = result.recordable ? 'ガチャコインを確認中…' : '';
+    if (coinResult === result) {
+      resultActions.inert = result.recordable;
+      coinStatus.textContent = result.recordable ? 'ガチャコインを確認中…' : '';
+    }
     try {
       const wallet = await loadCoinWallet();
-      if (coinResult !== result) return;
-      find('#result-coin-goal').textContent = formatCoinGoal(wallet?.mathCoinTarget(result.mode));
+      if (coinResult === result) find('#result-coin-goal').textContent = formatCoinGoal(wallet?.mathCoinTarget(result.mode));
       if (result.recordable && !wallet) throw new Error('ガチャコインを保存できませんでした。');
       if (!result.recordable || !wallet.qualifiesForMathCoin(result)) {
-        coinStatus.textContent = '';
+        if (coinResult === result) coinStatus.textContent = '';
         return;
       }
       const { reward } = await wallet.rewardMathMode(result, result.date);
@@ -533,37 +523,13 @@ function mountMathGame() {
           : 'このモードのガチャコインは本日獲得済みです。';
       }
     } catch {
+      if (retry) return await showCoinResult(result, false);
       if (coinResult === result) {
-        if (retry) return await showCoinResult(result, false);
         coinStatus.textContent = 'ガチャコインを保存できませんでした。';
       }
     } finally {
       if (coinResult === result) resultActions.inert = false;
     }
-  }
-
-  function openStopDialog() {
-    if (!state || pausedAt !== null || answerAnimation) return;
-    const now = performance.now();
-    if (!count && now >= state.deadline) {
-      finish('timeout', now);
-      return;
-    }
-    pausedAt = now;
-    cancelAnimationFrame(frame);
-    stopDialog.showModal();
-  }
-
-  function resumeRound() {
-    if (!state || pausedAt === null) return;
-    const now = performance.now();
-    const pause = now - pausedAt;
-    state.started += pause;
-    state.deadline += pause;
-    pausedAt = null;
-    stopDialog.close();
-    questionText.focus();
-    tick(now);
   }
 
   function returnToSelection(moveFocus = true) {
@@ -575,9 +541,7 @@ function mountMathGame() {
     pending = null;
     state = null;
     coinResult = null;
-    pausedAt = null;
     show('setup');
-    if (stopDialog.open) stopDialog.close();
     showRecords();
     if (moveFocus) startButton.focus();
   }
@@ -585,18 +549,14 @@ function mountMathGame() {
   startButton.onclick = () => prepareRound(selectedCount());
   modes.addEventListener('change', showRecords);
   find('#cancel').onclick = () => returnToSelection();
-  find('#stop').onclick = openStopDialog;
-  find('#resume').onclick = resumeRound;
-  find('#confirm-stop').onclick = () => finish('stopped', pausedAt);
-  stopDialog.addEventListener('cancel', event => {
-    event.preventDefault();
-    resumeRound();
-  });
+  find('#stop').onclick = () => {
+    if (state) finish('stopped', performance.now());
+  };
   find('#again').onclick = () => prepareRound(count);
   find('#back').onclick = () => returnToSelection();
   document.addEventListener('visibilitychange', scheduleStart);
   document.addEventListener('keydown', event => {
-    if (!state || pausedAt !== null || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!state || event.altKey || event.ctrlKey || event.metaKey) return;
     const numberGame = state.question.game.input === 'number';
     let action;
     if (/^[0-9]$/.test(event.key) && (numberGame || event.key !== '0')) action = Number(event.key);

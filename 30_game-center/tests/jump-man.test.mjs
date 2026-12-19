@@ -3,6 +3,8 @@ import test from 'node:test';
 import { save } from '../src/common/storage.js';
 import { drawJumpBackground } from '../src/games/game-jump-man/background.js';
 import { characters } from '../src/games/game-jump-man/characters.js';
+import { stepHazards } from '../src/games/game-jump-man/hazards.js';
+import { jumpFramePosition } from '../src/games/game-jump-man/scene.js';
 import { HEIGHT, WIDTH, characterClearKey, clearKey, jumpChargeHeight, jumpChargeLevel, jumpStageProgress, newJump, releaseCharge, stageNames, startCharge, stepJump, unlocked, unlockProgress } from '../src/games/game-jump-man/rules.js';
 
 const step = .02;
@@ -284,6 +286,7 @@ function landJump(game, startY, rise) {
   game.scroll = 300 - surfaceY;
   game.velocity = -200;
   game.platforms = [{ x: 0, y: surfaceY, w: WIDTH, h: 18 }];
+  game.hazards = [];
   assert.equal(stepJump(game, step), 'land');
 }
 
@@ -348,4 +351,122 @@ test('distant layers drift at different speeds and give way to space', () => {
   assert.equal(space[0].color, 'rgb(7, 10, 32)');
   assert.equal(building(space), undefined);
   assert(space.some(shape => shape.x === 51 && shape.width === 9));
+});
+
+test('each course introduces its signature obstacle away from the start and goal with a second platform on its row', () => {
+  const expected = ['crow', 'spikes', 'drone', 'rock', 'dragon', 'spy', 'crab'];
+  expected.forEach((kind, stage) => {
+    const game = newJump(stage, 0);
+    const hazards = new Set(game.hazards);
+    const platforms = new Set(game.platforms);
+    for (let scroll = HEIGHT; scroll < game.goalHeight; scroll += HEIGHT) {
+      game.scroll = scroll - 1;
+      game.y = -scroll + 200;
+      stepJump(game, step);
+      for (const hazard of game.hazards) hazards.add(hazard);
+      for (const platform of game.platforms) platforms.add(platform);
+    }
+    assert.equal([...hazards][0].kind, kind);
+    for (const hazard of hazards) {
+      assert.ok(hazard.floor <= -330 && hazard.floor >= 190 - game.goalHeight);
+      assert.ok([...platforms].filter(platform => platform.y === hazard.floor).length >= 2);
+    }
+  });
+});
+
+test('dragon and spy warn before attacking and only hit in their displayed range', () => {
+  for (const stage of [4, 5]) {
+    const game = newJump(stage, 0);
+    const hazard = game.hazards[0];
+    game.scroll = 240 - hazard.floor;
+    game.hazards = [hazard];
+    game.x = 160;
+    game.y = hazard.floor + 100;
+    const advance = () => stepHazards(game, .04, game, HEIGHT);
+    for (let i = 0; i < 100 && !hazard.pose.warning; i++) advance();
+    const { warning } = hazard.pose;
+    assert.ok(warning);
+    game.x = warning.x;
+    game.y = warning.y + 13;
+    assert.equal(stepHazards(game, 0, game, HEIGHT), false);
+    for (let i = 0; i < 100 && !hazard.pose.attack; i++) advance();
+    const first = hazard.pose.attack;
+    assert.ok(first);
+    advance();
+    const attack = hazard.pose.attack;
+    if (stage === 4) assert.equal(attack.w, 72);
+    else assert.notEqual(first.x, attack.x);
+    game.x = attack.x;
+    game.y = attack.y + 13;
+    assert.equal(stepHazards(game, 0, game, HEIGHT), true);
+    game.y += 24;
+    assert.equal(stepHazards(game, 0, game, HEIGHT), false);
+  }
+});
+
+test('a shield absorbs an obstacle hit and recovery prevents another hit on the same obstacle', () => {
+  const game = newJump(1, 0);
+  const hazard = game.hazards[0];
+  const placeOnSpikes = () => {
+    game.x = hazard.center;
+    game.y = hazard.floor;
+    game.phase = 'charge';
+  };
+  game.scroll = 220 - hazard.floor;
+  game.cardEffects.shield = 1;
+  placeOnSpikes();
+  assert.equal(stepJump(game, step), 'hit');
+  assert.equal(game.lives, 1);
+  assert.equal(game.cardEffects.shield, 0);
+  assert.equal(game.phase, 'air');
+  assert.equal(game.hitStop.blocked, true);
+  const hazardAge = hazard.age;
+  stepJump(game, .04);
+  assert.equal(hazard.age, hazardAge);
+  stepJump(game, .04);
+  assert.equal(game.hitStop, null);
+  placeOnSpikes();
+  assert.equal(stepJump(game, step), undefined);
+  game.hazardGrace = 0;
+  assert.equal(stepJump(game, step), 'hit');
+  assert.equal(game.phase, 'defeat');
+  assert.equal(game.lives, 0);
+  const head = jumpFramePosition(game, false).headY;
+  assert.deepEqual([game.hitStop.remaining, game.hitStop.blocked], [.5, false]);
+  stepJump(game, .25);
+  assert.equal(jumpFramePosition(game, false).headY, head);
+  assert.equal(game.defeatProgress, 0);
+  assert.equal(hazard.age, hazardAge + 2 * step);
+  stepJump(game, .25);
+  assert.equal(game.hitStop, null);
+  stepJump(game, .32);
+  assert.equal(game.phase, 'defeat');
+  assert.ok(jumpFramePosition(game, false).headY > head);
+  assert.equal(jumpFramePosition(game, true).headY, head);
+  stepJump(game, .34);
+  assert.equal(game.phase, 'over');
+  assert.ok(jumpFramePosition(game, false).headY >= HEIGHT);
+});
+
+test('losing one of several lives freezes play during defeat and then resumes with hit protection', () => {
+  const game = newJump(1, 9);
+  const hazard = game.hazards[0];
+  game.x = hazard.center;
+  game.y = hazard.floor;
+  game.scroll = 220 - hazard.floor;
+  startCharge(game);
+  assert.equal(stepJump(game, step), 'hit');
+  assert.equal(game.lives, 1);
+  assert.equal(game.phase, 'defeat');
+  const position = [game.x, game.y, game.scroll];
+  startCharge(game);
+  assert.equal(releaseCharge(game), false);
+  for (let i = 0; i < 20; i++) stepJump(game, step);
+  assert.equal(game.phase, 'defeat');
+  assert.deepEqual([game.x, game.y, game.scroll], position);
+  stepJump(game, .76);
+  assert.equal(game.phase, 'air');
+  assert.equal(game.defeatProgress, null);
+  assert.ok(game.hazardGrace > 0);
+  assert.equal(game.lives, 1);
 });

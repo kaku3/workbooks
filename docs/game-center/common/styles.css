@@ -92,6 +92,7 @@ progress { display: block; width: 100%; accent-color: var(--green); }
 }
 .jump-hud #score { justify-self: start; }
 .jump-hud #left { grid-column: 3; justify-self: end; }
+.jump-hud #life-loss { grid-area: 2 / 3; justify-self: end; color: #ff9a8d; }
 .jump-hud #fever {
   color: #fffbe4;
   background: #421b63;
