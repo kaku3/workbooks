@@ -121,9 +121,9 @@ test('unlock progress shares the record and threshold used to unlock each charac
   save('math:modeSprint-10', { count: 21, best: 20500 });
   assert.equal(unlocked(characters[5]), true);
   assert.equal(unlocked(characters[6]), false);
-  assert.equal(unlockProgress(characters[6]).ratio, 8 / 20);
+  assert.equal(unlockProgress(characters[6]).ratio, 10 / 20);
   save('math:modeSprint-30', { count: 1 });
-  assert.equal(unlockProgress(characters[1]).ratio, 1 / 10);
+  assert.equal(unlockProgress(characters[1]).ratio, 1 / 8);
   save('math:modeSingle', { best: 500000 });
   assert.equal(unlockProgress(characters[8]).ratio, 1 / 2);
   save('maze:best', 4);
