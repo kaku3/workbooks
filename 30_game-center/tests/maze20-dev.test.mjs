@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  buy, canBreakWall, enterFloor, LANTERN, LAMP_STEPS, move, newSave, open,
+  buy, canBreakWall, enterFloor, isRockWall, LANTERN, LAMP_STEPS, move, newSave, open,
   OPEN_CHEST1, OPEN_CHEST2, TILE, sightRadius, tileKey, updateSight, validSave,
 } from '../dev/tower20/rules.js';
+import { enterFloor as originalFloor } from '../src/games/game-tower-20/rules.js';
 
 test('picking up a lantern lights it immediately and only successful steps burn fuel', () => {
   const game = enterFloor(newSave(7));
@@ -33,13 +34,13 @@ test('lantern pickups add fuel and a spare lights when the current lantern runs 
   assert.equal(game.save.lantern, 0);
 });
 
-test('enemy collisions report a slash only when combat spends a sword', () => {
+test('enemy collisions identify sword attacks and bare-handed attacks', () => {
   for (const swords of [0, 1]) {
     const game = enterFloor(newSave(7));
     game.save.sword = swords;
     game.map[1][2] = TILE.ENEMY2;
     const result = move(game, 'right');
-    assert.equal(result.slashedEnemy, swords ? TILE.ENEMY2 : undefined);
+    assert.deepEqual(result.combat, { tile: TILE.ENEMY2, weapon: swords ? 'sword' : 'bare' });
     assert.equal(game.save.sword, 0);
     assert.equal(game.map[1][2], TILE.FLOOR);
     assert.equal(game.x, 2);
@@ -90,6 +91,41 @@ test('walls block hidden objects and remembered terrain does not keep their iden
   assert.equal(game.seen.get(tileKey(3, 1)), false);
 });
 
+test('a lit lantern reveals objects through one wall but not through a second wall or a sealed corner', () => {
+  const game = enterFloor(newSave(1));
+  game.map = [
+    [TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL],
+    [TILE.WALL, TILE.FLOOR, TILE.WALL, TILE.KEY2, TILE.WALL, TILE.COIN, TILE.WALL],
+    [TILE.WALL, TILE.WALL, TILE.MATTOCK, TILE.FLOOR, TILE.FLOOR, TILE.FLOOR, TILE.WALL],
+    [TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL],
+  ];
+  updateSight(game);
+  assert(!game.visible.has(tileKey(3, 1)));
+  game.fuel = 1;
+  updateSight(game);
+  assert(game.visible.has(tileKey(3, 1)));
+  assert(!game.lit.has(tileKey(5, 1)));
+  assert(!game.lit.has(tileKey(2, 2)));
+  game.fuel = 0;
+  updateSight(game);
+  assert(!game.visible.has(tileKey(3, 1)));
+  assert.equal(game.seen.get(tileKey(3, 1)), false);
+});
+
+test('each generated floor has a lantern placed only on a free tile outside the starting position', () => {
+  for (const seed of [7, 19, 1234]) {
+    for (let floor = 1; floor <= 20; floor++) {
+      const save = { ...newSave(seed), floor };
+      const { map } = enterFloor(save);
+      const original = originalFloor(save).map;
+      assert(map.flat().includes(LANTERN));
+      assert.equal(map[1][1], TILE.FLOOR);
+      assert.deepEqual(map.map(row => row.map(tile => tile === LANTERN ? TILE.FLOOR : tile)), original);
+      assert.deepEqual(enterFloor(save).map, map);
+    }
+  }
+});
+
 test('the pickaxe hint follows breakable inner walls and the number of tools left', () => {
   const game = enterFloor(newSave(1));
   game.x = 13;
@@ -97,6 +133,15 @@ test('the pickaxe hint follows breakable inner walls and the number of tools lef
   game.save.mattock = 1;
   assert.equal(canBreakWall(game, 14, 1), true);
   assert.equal(canBreakWall(game, 13, 0), false);
+  game.x = 12;
+  assert.equal(isRockWall(game, 12, 2), true);
+  assert.equal(canBreakWall(game, 12, 2), false);
+  move(game, 'down');
+  assert.equal(game.y, 1);
+  assert.equal(game.map[2][12], TILE.WALL);
+  assert.equal(game.save.mattock, 1);
+  game.x = 13;
+  assert.equal(isRockWall(game, 14, 1), false);
   move(game, 'right');
   assert.equal(game.save.mattock, 0);
   assert.equal(canBreakWall(game, 14, 2), false);

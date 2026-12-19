@@ -32,7 +32,7 @@
           <span id="hp-count"></span>
           <div class="maze-health-bar">
             <progress id="hp" aria-label="HP"></progress>
-            <div class="maze-health-trail" aria-hidden="true"><span id="hp-loss"></span></div>
+            <div class="maze-health-trail" aria-hidden="true"><span id="hp-change"></span></div>
           </div>
         </div>
       </div>
@@ -53,18 +53,12 @@
       </section>
 
       <section class="stack" id="play" hidden>
-        <div class="maze-hud arcade-hud">
-          <div class="actions" id="play-tools">
-            <button id="quit" type="button" lang="en">QUIT</button>
-          </div>
-          <h2 id="floor" lang="en"></h2>
-        </div>
         <div class="maze-board-area">
           <div class="cabinet maze-screen">
             <canvas id="board" aria-hidden="true"></canvas>
             <div id="flash" class="maze-flash" aria-hidden="true"></div>
             <div id="effects" class="maze-effects" aria-hidden="true"></div>
-            <p class="maze-practice-message" id="practice-message" role="status" aria-atomic="true"></p>
+            <p class="maze-hint" id="maze-hint" role="status" aria-atomic="true"></p>
             <div class="maze-map-log" id="message" role="log" aria-label="探索ログ"></div>
             <div class="maze-result" id="result" hidden>
               <div class="arcade-result-display" lang="en">
@@ -75,7 +69,11 @@
             </div>
           </div>
         </div>
+        <h2 id="floor" lang="en"></h2>
         <div id="controls" class="maze-controls">
+          <div id="lamp-fuel" class="maze-fuel" role="group" aria-label="ランタンの残り歩数" hidden>
+            <span id="lamp-steps"></span>
+          </div>
           <div class="maze-actions" role="group" aria-label="行動">
             <button id="open" type="button" aria-keyshortcuts="Z">
               <span lang="en">OPEN <kbd>Z</kbd></span>
@@ -85,7 +83,6 @@
               <span lang="en">HEAL <kbd>X</kbd></span>
               <span class="maze-action-stock"><span class="maze-action-icon"></span><span id="heal-stock"></span></span>
             </button>
-            <p id="lamp-fuel" class="maze-fuel"></p>
           </div>
           <div class="maze-dpad" role="group" aria-label="移動">
             <button type="button" data-direction="up" aria-label="上"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
@@ -93,6 +90,9 @@
             <button type="button" data-direction="right" aria-label="右"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
             <button type="button" data-direction="down" aria-label="下"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
           </div>
+        </div>
+        <div class="actions" id="play-tools">
+          <button id="quit" type="button" lang="en">QUIT</button>
         </div>
         <button class="primary" id="retry" type="button" lang="en" hidden>RETRY</button>
       </section>

@@ -75,6 +75,13 @@ function combat(save, enemy) {
   return `てきを たおした。けん ${used}こ、ダメージ ${damage}、コイン +${reward}。`;
 }
 
+export function isRockWall({ map, save }, x, y) {
+  const row = map[y];
+  return row?.[x] === tile.WALL && (x === 0 || y === 0 || x === row.length - 1 || y === map.length - 1
+    // The lower edge of the practice corridor is bedrock. The key room wall stays breakable.
+    || (save.floor === 0 && y === 2 && x < 13));
+}
+
 export function move(game, direction, random = Math.random) {
   const [dx, dy] = directions[direction];
   const x = game.x + dx;
@@ -83,10 +90,11 @@ export function move(game, direction, random = Math.random) {
   const target = map[y]?.[x];
   const inside = y > 0 && x > 0 && y < map.length - 1 && x < map[y].length - 1;
   let message = '';
+  let hint = '';
   let sound = '';
-  if (!inside) return { message: 'ここは とおれない。' };
+  if (!inside || isRockWall(game, x, y)) return { hint: 'ここは とおれない。' };
   if (target === tile.WALL) {
-    if (!save.mattock) return { message: 'かべには つるはしが いるよ。' };
+    if (!save.mattock) return { hint: 'かべには つるはしが いるよ。' };
     save.mattock--;
     map[y][x] = tile.FLOOR;
     message = 'つるはしで かべを こわした。';
@@ -125,13 +133,13 @@ export function move(game, direction, random = Math.random) {
     sound = 'hit';
   } else {
     consumed = false;
-    if (target === tile.DOOR) message = '金のかぎで とびらを あけよう。';
-    if (target === tile.CHEST1 || target === tile.CHEST2) message = '銀のかぎで たからばこを あけよう。';
+    if (target === tile.DOOR) hint = '金のかぎで とびらを あけよう。';
+    if (target === tile.CHEST1 || target === tile.CHEST2) hint = '銀のかぎで たからばこを あけよう。';
   }
   if (consumed) map[y][x] = tile.FLOOR;
   game.x = x;
   game.y = y;
-  return { message, sound };
+  return { message, hint, sound };
 }
 
 export function heal(save, random = Math.random) {
@@ -146,13 +154,13 @@ export function open(game, random = Math.random) {
   const { map, x, y, save } = game;
   const target = map[y][x];
   if (target === tile.DOOR) {
-    if (!save.key2) return { message: '金のかぎが いるよ。' };
+    if (!save.key2) return { hint: '金のかぎが いるよ。' };
     save.key2--;
     save.floor++;
     return { advance: true, sound: 'item' };
   }
-  if (target !== tile.CHEST1 && target !== tile.CHEST2) return { message: 'とびらか たからばこの マスで つかえるよ。' };
-  if (!save.key1) return { message: '銀のかぎが いるよ。' };
+  if (target !== tile.CHEST1 && target !== tile.CHEST2) return { hint: 'とびらか たからばこの マスで つかえるよ。' };
+  if (!save.key1) return { hint: '銀のかぎが いるよ。' };
   save.key1--;
   map[y][x] = tile.FLOOR;
   const roll = random();

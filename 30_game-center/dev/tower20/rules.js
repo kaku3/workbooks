@@ -1,10 +1,10 @@
 import Random from '../../src/common/random.js';
 import {
-  buy as buyOriginal, directions, enterFloor as originalFloor, items as originalItems, move as moveOriginal,
+  buy as buyOriginal, directions, enterFloor as originalFloor, isRockWall, items as originalItems, move as moveOriginal,
   newSave as originalSave, open as openOriginal, TILE, validSave as validOriginalSave,
 } from '../../src/games/game-tower-20/rules.js';
 
-export { directions, heal, price, TILE } from '../../src/games/game-tower-20/rules.js';
+export { directions, heal, isRockWall, price, TILE } from '../../src/games/game-tower-20/rules.js';
 
 export const LANTERN = 60;
 export const OPEN_CHEST1 = 61;
@@ -31,12 +31,18 @@ export function enterFloor(save) {
   if (save.floor === 0) game.map[1][2] = LANTERN;
   else {
     const random = new Random(save.seed ^ Math.imul(save.floor, 0x9e3779b9));
-    for (const row of game.map) {
+    const spaces = [];
+    for (let y = 1; y < game.map.length - 1; y++) {
+      const row = game.map[y];
       for (let x = 1; x < row.length - 1; x++) {
-        if (row[x] === TILE.FLOOR && random.nextInt(1, 36) === 1) row[x] = LANTERN;
+        if ((x !== game.x || y !== game.y) && row[x] === TILE.FLOOR) spaces.push({ row, x });
       }
     }
-    game.map[1][1] = TILE.FLOOR;
+    const count = Math.min(spaces.length, Math.max(1, Math.round(spaces.length / 36)));
+    for (let i = 0; i < count; i++) {
+      const [{ row, x }] = spaces.splice(random.nextInt(0, spaces.length - 1), 1);
+      row[x] = LANTERN;
+    }
   }
   const floor = { ...game, fuel: 0, visible: new Set(), lit: new Set(), seen: new Map() };
   useSpareLantern(floor);
@@ -75,13 +81,13 @@ export function move(game, direction, random) {
   return { ...result, message: messages.join(' '), sound: result.sound || (light ? 'item' : ''), light, step: { x, y },
     trap: target === TILE.PEAK, brokeWall: target === TILE.WALL,
     meat: target === TILE.PLUS0_PORTION || target === TILE.RANDOM0_PORTION ? target : undefined,
-    slashedEnemy: target >= TILE.ENEMY0 && game.save.sword < swords ? target : undefined };
+    combat: target >= TILE.ENEMY0 ? { tile: target, weapon: game.save.sword < swords ? 'sword' : 'bare' } : undefined };
 }
 
 export function open(game, random) {
   const row = game.map[game.y];
   const tile = row[game.x];
-  if (tile === OPEN_CHEST1 || tile === OPEN_CHEST2) return { message: 'たからばこは もう開いている。' };
+  if (tile === OPEN_CHEST1 || tile === OPEN_CHEST2) return { hint: 'たからばこは もう開いている。' };
   const result = openOriginal(game, random);
   if (row[game.x] === TILE.FLOOR) {
     if (tile === TILE.CHEST1) row[game.x] = OPEN_CHEST1;
@@ -94,13 +100,11 @@ export const sightRadius = game => game.fuel ? 4 : 2.5;
 export const tileKey = (x, y) => `${x},${y}`;
 
 export function canBreakWall(game, x, y) {
-  const row = game.map[y];
-  return game.save.mattock > 0 && y > 0 && y < game.map.length - 1 &&
-    x > 0 && x < row.length - 1 && row[x] === TILE.WALL;
+  return game.save.mattock > 0 && game.map[y]?.[x] === TILE.WALL && !isRockWall(game, x, y);
 }
 
 // Walk from tile center to tile center, checking each intervening cell.
-function canSee(map, x, y, toX, toY) {
+function canSee(map, x, y, toX, toY, wallsAllowed) {
   const dx = Math.abs(toX - x);
   const dy = Math.abs(toY - y);
   const stepX = Math.sign(toX - x);
@@ -114,7 +118,7 @@ function canSee(map, x, y, toX, toY) {
     if (vertical <= horizontal) { x += stepX; crossedX++; }
     if (horizontal <= vertical) { y += stepY; crossedY++; }
     if (x === toX && y === toY) return true;
-    if (map[y][x] === TILE.WALL) return false;
+    if (map[y][x] === TILE.WALL && wallsAllowed-- === 0) return false;
   }
   return true;
 }
@@ -122,6 +126,7 @@ function canSee(map, x, y, toX, toY) {
 export function updateSight(game) {
   const radius = sightRadius(game);
   const reach = Math.ceil(radius);
+  const wallsAllowed = game.fuel > 0 ? 1 : 0;
   game.visible.clear();
   game.lit.clear();
   for (let y = Math.max(0, game.y - reach); y < game.map.length && y <= game.y + reach; y++) {
@@ -129,7 +134,7 @@ export function updateSight(game) {
       const dx = Math.abs(x - game.x);
       const dy = Math.abs(y - game.y);
       if (Math.hypot(Math.max(0, dx - .5), Math.max(0, dy - .5)) >= radius) continue;
-      if (!canSee(game.map, game.x, game.y, x, y)) continue;
+      if (!canSee(game.map, game.x, game.y, x, y, wallsAllowed)) continue;
       const key = tileKey(x, y);
       game.lit.add(key);
       game.seen.set(key, game.map[y][x] === TILE.WALL);
