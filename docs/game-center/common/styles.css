@@ -1199,6 +1199,7 @@ html:has(.math-page.math-playing) { overflow: hidden; }
 }
 .math-keypad { grid-area: pad; gap: clamp(.2rem, 1dvh, .4rem); }
 .math-page .math-keypad button {
+  touch-action: manipulation;
   min-height: clamp(1.75rem, 10dvh, 5.75rem);
   padding-block: 0;
   font-size: clamp(1.1rem, 4.5dvh, 1.75rem);

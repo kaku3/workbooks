@@ -1,4 +1,5 @@
 import { gameAudio } from '../../common/audio.js';
+import { bindPush } from '../../common/input.js';
 import { mathRecord, recordMath } from '../../common/storage.js';
 
 function integer(min, max, random) {
@@ -213,7 +214,7 @@ function mountMathGame() {
     if (labels[digit]) button.lang = 'en';
     if (labels[digit] || digit === 0) numberButtons.push(button);
     if (digit === 'submit') submitButton = button;
-    button.addEventListener('click', () => input(digit));
+    bindPush(button, () => input(digit));
     pad.append(button);
   }
 
