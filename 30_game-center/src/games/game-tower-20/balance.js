@@ -188,6 +188,24 @@ export function balanceFloor(map, floor, seed) {
       guardians.push(order);
     }
   }
+  if (floor <= 10) {
+    const close = new Set([start, ...neighbors(map, start)]);
+    const candidates = [...connectedTiles()].filter(id => tiles[id] === TILE.FLOOR && !close.has(id));
+    const wide = width * map.length >= 100;
+    const place = (pool, tile, count) => {
+      for (let i = 0; i < count && pool.length; i++) {
+        const [id] = pool.splice(random.nextInt(0, pool.length - 1), 1);
+        setTile(id, tile);
+      }
+    };
+    // Keep the route used to teach traps and poison on 4F and 8F clear of new hazards.
+    const lesson = floor === 4 || floor === 8;
+    const branches = candidates.filter(id => !safeTiles.has(id));
+    place(branches, TILE.PEAK, wide ? 2 : 1);
+    const enemies = candidates.filter(id => tiles[id] === TILE.FLOOR && (!lesson || !safeTiles.has(id)));
+    const enemy = floor >= 7 ? TILE.ENEMY1 : TILE.ENEMY0;
+    place(enemies, enemy, wide ? 3 : floor >= 3 ? 2 : 1);
+  }
   if (floor >= 15) {
     const guards = tiles.flatMap((tile, id) => !safeTiles.has(id) && [TILE.ENEMY2, TILE.ENEMY3, TILE.ENEMY4].includes(tile) ? [id] : []);
     if (guards.length) poisonTiles.add(guards[random.nextInt(0, guards.length - 1)]);

@@ -11,7 +11,12 @@ export const OPEN_CHEST1 = 61;
 export const OPEN_CHEST2 = 62;
 export const LAMP_STEPS = 16;
 export const POISON_STEPS = 6;
-export const items = { ...originalItems, trapKit: { label: '罠解除具', price: () => 60 }, lantern: { label: 'ランタン' } };
+const shopItems = Object.fromEntries(Object.entries(originalItems).map(([key, item]) => {
+  if (!item.price) return [key, item];
+  const firstPrice = item.price(0);
+  return [key, { ...item, price: count => firstPrice + Math.ceil((item.price(count) - firstPrice) * 112 / 100) }];
+}));
+export const items = { ...shopItems, trapKit: { label: '罠解除具', price: () => 60 }, lantern: { label: 'ランタン' } };
 const floorSizes = { 5: [13, 15], 11: [11, 11] };
 
 export function newSave(seed) {

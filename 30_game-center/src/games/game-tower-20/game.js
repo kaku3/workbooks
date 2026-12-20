@@ -1,4 +1,5 @@
 import { gameAudio } from '../../common/audio.js';
+import { bindPush } from '../../common/input.js';
 import { load, save } from '../../common/storage.js';
 import {
   buy, canBuy, directions, enterFloor, heal, items, LANTERN, LAMP_STEPS, move, movementTool, newSave,
@@ -7,6 +8,8 @@ import {
 import { drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
 
 const find = id => document.getElementById(id);
+const coins = find('coins');
+coins.prepend(itemIcon(TILE.COIN));
 const lampFuel = find('lamp-fuel');
 const lampSteps = find('lamp-steps');
 const playerStatus = find('player-status');
@@ -91,7 +94,11 @@ fillHelp('help-enemies', [
   [TILE.ENEMY3, 'オーガ', '大きな棍棒を持った巨体の敵です。剣3本が必要で、深い階ほど強くなります。'],
   [TILE.ENEMY4, 'ドラゴン', '角と翼を持つ、塔の最深部の敵です。剣3本で戦闘ダメージを防げ、倒すと3,000コインを得ます。'],
 ]);
-find('help-open').onclick = () => find('maze-help').showModal();
+const helpDialog = find('maze-help');
+const playHelp = find('play-help');
+for (const button of document.querySelectorAll('[aria-controls="maze-help"]')) {
+  button.onclick = () => helpDialog.showModal();
+}
 
 let phase;
 let run;
@@ -148,6 +155,7 @@ function show(next) {
     doorway = null;
     find('controls').inert = false;
     find('quit').disabled = false;
+    playHelp.disabled = false;
     healAura = null;
     reaction?.cancel();
     screenShake?.cancel();
@@ -187,7 +195,15 @@ function clearHint() {
 function showHint(message) {
   clearHint();
   hintBubble.textContent = message;
+  positionHint(playerPosition(performance.now()));
   hintTimer = setTimeout(clearHint, 4500);
+}
+
+function positionHint(position) {
+  if (!hintBubble.textContent) return;
+  const { y } = mazePoint(game, 5, { camera: position, tile: position });
+  const edge = y < .5 ? 'bottom' : 'top';
+  if (hintBubble.dataset.edge !== edge) hintBubble.dataset.edge = edge;
 }
 
 function checkpoint() {
@@ -243,15 +259,11 @@ function title() {
 const inventory = new Map();
 const goods = new Map();
 const directionButtons = new Map();
+
 for (const [direction, label] of [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']]) {
   const button = document.querySelector(`[data-direction="${direction}"]`);
-  const hint = document.createElement('span');
-  hint.className = 'maze-direction-cost';
-  hint.hidden = true;
-  hint.setAttribute('aria-hidden', 'true');
-  button.prepend(hint);
-  button.onclick = () => action(game => move(game, direction));
-  directionButtons.set(direction, { button, hint, label });
+  bindPush(button, () => action(game => move(game, direction)));
+  directionButtons.set(direction, { button, label });
 }
 for (const [key, item] of Object.entries(items)) {
   if (key === 'lantern') continue;
@@ -363,7 +375,9 @@ function updateAction(id, key, enabled, label) {
 
 function updateStock() {
   const shown = key => Math.max(0, run[key] - (pendingStock.get(key) ?? 0));
-  find('coins').textContent = `COIN ${shown('coin')}`;
+  const coin = shown('coin');
+  find('coin-count').textContent = coin;
+  coins.setAttribute('aria-label', `所持コイン ${coin}枚`);
   for (const [key, { entry, count }] of inventory) {
     count.textContent = shown(key);
     entry.setAttribute('aria-label', `${items[key].label} ${shown(key)}`);
@@ -372,7 +386,7 @@ function updateStock() {
 }
 
 function updateHealth(previous = run.hp, delay = 0) {
-  find('hp-count').textContent = `HP ${run.hp}/${run.hpMax}`;
+  find('hp-count').textContent = `${run.hp}/${run.hpMax}`;
   health.max = run.hpMax;
   health.value = run.hp;
   const remaining = run.hp / run.hpMax;
@@ -413,23 +427,14 @@ function updatePlay(previousHp, delay) {
   for (const [direction, [dx, dy]] of Object.entries(directions)) {
     const x = game.x + dx;
     const y = game.y + dy;
-    const { button, hint, label } = directionButtons.get(direction);
+    const { button, label } = directionButtons.get(direction);
     const tool = movementTool(game, x, y);
-    hint.hidden = !tool;
-    button.toggleAttribute('data-tool-cost', Boolean(tool));
     if (!tool) {
       button.setAttribute('aria-label', label);
       continue;
     }
     const { key, count } = tool;
     const owned = run[key] ?? 0;
-    if (hint.dataset.tool !== key || hint.childElementCount !== count) {
-      hint.dataset.tool = key;
-      hint.replaceChildren(...Array.from({ length: count }, () => itemIcon(itemTiles[key])));
-    }
-    for (const [index, icon] of [...hint.children].entries()) {
-      icon.toggleAttribute('data-short', index >= owned);
-    }
     const unit = key === 'sword' ? '本' : '個';
     button.setAttribute('aria-label', `${label}、${items[key].label}${count}${unit}、所持${owned}${unit}`);
   }
@@ -483,6 +488,7 @@ function drawFrame(now, force = false) {
     trap, aura, bounce, meal, exitProgress, enemyTime: reducedMotion.matches ? null : now,
     fights: fights.map(fight => ({ ...fight, progress: (now - fight.start) / fightDuration })),
   });
+  positionHint(position);
   for (const [reveal, anchor] of mapReveals) positionReveal(reveal, anchor, position);
   if (exitProgress !== null) {
     doorFade.style.opacity = Math.max(0, (exitProgress - .76) / .24);
@@ -778,6 +784,7 @@ function goThroughDoor() {
   doorway = { start: motion ? Math.max(now, motion.start + stepDuration) : now };
   find('controls').inert = true;
   find('quit').disabled = true;
+  playHelp.disabled = true;
   updatePlay();
 }
 
@@ -835,6 +842,7 @@ function respond(result, before) {
   playEffects(result, before, delay);
   updatePlay(before.hp, delay);
   if (run.hp <= 0) {
+    playHelp.disabled = true;
     finishTimer = setTimeout(() => finish('GAME OVER'), delay + healthNumberDuration + healthSettleDuration);
   }
 }
@@ -889,12 +897,12 @@ find('shop-back').onclick = () => {
   saveCheckpoint();
   title();
 };
-find('open').onclick = () => action(open);
-find('heal').onclick = () => action(useMedicine);
+bindPush(find('open'), () => action(open));
+bindPush(find('heal'), () => action(useMedicine));
 
 const arrowKeys = { ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down', ArrowLeft: 'left' };
 document.addEventListener('keydown', event => {
-  if (phase !== 'play' || event.altKey || event.metaKey || event.ctrlKey) return;
+  if (phase !== 'play' || helpDialog.open || event.altKey || event.metaKey || event.ctrlKey) return;
   const direction = arrowKeys[event.key];
   if (direction) {
     event.preventDefault();

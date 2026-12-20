@@ -29,9 +29,9 @@
 
       <div class="maze-status" id="maze-status" hidden>
         <ul id="inventory" class="maze-inventory" aria-label="道具"></ul>
-        <p id="coins" lang="en"></p>
+        <div id="coins" role="group" aria-label="所持コイン"><span id="coin-count"></span></div>
         <div class="maze-health" lang="en">
-          <span id="hp-count"></span>
+          <span><span class="maze-hp-label">HP</span> <span id="hp-count"></span></span>
           <div class="maze-health-bar">
             <progress id="hp" aria-label="HP"></progress>
             <div class="maze-health-trail" aria-hidden="true"><span id="hp-change"></span></div>
@@ -61,7 +61,6 @@
             <div id="flash" class="maze-flash" aria-hidden="true"></div>
             <div id="effects" class="maze-effects" aria-hidden="true"></div>
             <p id="player-status" class="maze-player-status" role="status"></p>
-            <p class="maze-hint" id="maze-hint" role="status" aria-atomic="true"></p>
             <div class="maze-rewards" role="status" aria-label="獲得コイン" aria-atomic="true">
               <span id="coin-chain"></span><span id="perfect-reward"></span>
             </div>
@@ -74,6 +73,7 @@
               </div>
             </div>
           </div>
+          <p class="maze-hint" id="maze-hint" role="status" aria-atomic="true"></p>
         </div>
         <div class="maze-console">
           <h2 id="floor" lang="en"></h2>
@@ -100,6 +100,7 @@
           </div>
           <div class="actions" id="play-tools">
             <button id="quit" type="button" lang="en">QUIT</button>
+            <button id="play-help" type="button" aria-haspopup="dialog" aria-controls="maze-help" lang="en">HELP</button>
           </div>
           <button class="primary" id="retry" type="button" lang="en" hidden>RETRY</button>
         </div>

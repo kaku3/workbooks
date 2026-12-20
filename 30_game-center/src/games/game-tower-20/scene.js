@@ -1,5 +1,5 @@
 import { drawPixels } from '../../common/stage.js';
-import { isRockWall, LANTERN, OPEN_CHEST1, OPEN_CHEST2, sightRadius, TILE, tileKey, TRAP_KIT } from './tower-rules.js';
+import { directions, isRockWall, LANTERN, movementTool, OPEN_CHEST1, OPEN_CHEST2, sightRadius, TILE, tileKey, TRAP_KIT } from './tower-rules.js';
 
 const size = 32;
 const columns = 9;
@@ -304,6 +304,31 @@ function poisonMark(rect, x, y) {
   rect(x, y, 6, 9, '#26301a');
   rect(x + 2, y + 1, 2, 2, '#b7ee73');
   rect(x + 1, y + 3, 4, 4, '#b7ee73');
+}
+
+const previewTiles = { mattock: TILE.MATTOCK, sword: TILE.SWORD, trapKit: TRAP_KIT };
+
+function drawMovementTools(ctx, rect, game, offsetX, offsetY, time) {
+  let visibleTool = false;
+  for (const [dx, dy] of Object.values(directions)) {
+    const x = game.x + dx;
+    const y = game.y + dy;
+    const tool = movementTool(game, x, y);
+    if (!tool) continue;
+    visibleTool = true;
+    const owned = game.save[tool.key] ?? 0;
+    const float = time === null ? 0 : Math.sin(time / 220 + dx - dy) * 2;
+    const centerX = (x - offsetX + .5) * size;
+    const centerY = Math.max(9, (y - offsetY) * size + 5 + float);
+    ctx.save();
+    for (let index = 0; index < tool.count; index++) {
+      ctx.globalAlpha = index < owned ? .66 : .3;
+      const icon = icons[previewTiles[tool.key]];
+      drawCenteredIcon(rect, icon, Math.round(centerX + (index - (tool.count - 1) / 2) * 14), Math.round(centerY), 2);
+    }
+    ctx.restore();
+  }
+  return visibleTool;
 }
 
 function drawSwordCut(ctx, rect, x, y, { tile, facing, progress }) {
@@ -614,7 +639,8 @@ export function mazeScene(canvas) {
       drawTrapSpikes(rect, x, y, trap.extension);
       drawBlood(rect, x, y, trap.blood);
     }
+    const toolsVisible = exitProgress === null && drawMovementTools(ctx, rect, game, offsetX, offsetY, enemyTime);
     ctx.restore();
-    return animatedEnemies || (injured && enemyTime !== null);
+    return animatedEnemies || (enemyTime !== null && (injured || toolsVisible));
   };
 }

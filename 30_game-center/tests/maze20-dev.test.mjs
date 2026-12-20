@@ -138,6 +138,16 @@ test('public movement previews show visible tool costs and use the same sword co
   assert.deepEqual(tower.movementTool(game, 3, 1), { key: 'mattock', count: 1 });
 });
 
+test('public shop raises repeat prices and charges the price shown', () => {
+  const save = { ...tower.newSave(7), floor: 4, coin: 200 };
+  assert.equal(tower.price(save, 'mattock'), 10);
+  save.purchases.mattock = 10;
+  assert.equal(tower.price(save, 'mattock'), 167);
+  assert.equal(tower.buy(save, 'mattock'), true);
+  assert.equal(save.coin, 33);
+  assert.equal(tower.price(save, 'trapKit'), 60);
+});
+
 test('a public trap kit can be bought from 4F and automatically disarms the first trap entered', () => {
   const save = { ...tower.newSave(19), floor: 3, coin: 60 };
   assert.equal(tower.buy(save, 'trapKit'), false);
