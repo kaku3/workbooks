@@ -1,5 +1,5 @@
 import { drawPixels } from '../../common/stage.js';
-import { directions, isRockWall, LANTERN, movementTool, OPEN_CHEST1, OPEN_CHEST2, sightRadius, TILE, tileKey, TRAP_KIT } from './tower-rules.js';
+import { directions, isRockWall, LANTERN, movementTool, OPEN_CHEST1, OPEN_CHEST2, sightRadius, TILE, tileKey, TRAP_KIT, walkingDamage } from './tower-rules.js';
 
 const size = 32;
 const columns = 9;
@@ -14,6 +14,15 @@ const height = rows * size;
 
 const openChest = ['.22222.', '2333332', '2333332', '2222222', '3112113', '3111113', '.33333.'];
 const meat = ['...222.', '..21112', '..21111', '..1111.', '.3111..', '333....', '33.....'];
+const coinStackTop = [
+  '....222222222....',
+  '..2222222111222..',
+  '.222211111111133.',
+  '22221111111111333',
+  '32211111111111333',
+  '33111111111333333',
+];
+const coinStackLayer = ['33444444444444333', '34121111211131433', '34121111211131433'];
 
 // Each icon has an item-specific silhouette, a lit face, and a shaded face.
 const icons = {
@@ -84,21 +93,40 @@ function drawCenteredIcon(rect, icon, x, y, scale) {
   drawIcon(rect, icon, x - pattern[0].length * scale / 2, y - pattern.length * scale / 2, scale);
 }
 
-export function itemIcon(tile) {
+function iconCanvas(width, height, draw) {
   const canvas = document.createElement('canvas');
-  const size = enemies[tile] ? 32 : 24;
-  canvas.width = canvas.height = size;
+  canvas.width = width;
+  canvas.height = height;
   canvas.setAttribute('aria-hidden', 'true');
   const ctx = canvas.getContext('2d');
-  const scale = tile === TILE.COIN ? 2 : 3;
   if (!ctx) return canvas;
-  const rect = (x, y, w, h, fill) => {
+  draw((x, y, w, h, fill) => {
     ctx.fillStyle = fill;
     ctx.fillRect(x, y, w, h);
-  };
-  if (tile === TILE.PEAK) drawTrapHoles(rect, 12, 12);
-  else drawCenteredIcon(rect, iconFor(tile), size / 2, size / 2, scale);
+  });
   return canvas;
+}
+
+export function itemIcon(tile) {
+  const size = enemies[tile] ? 32 : 24;
+  const scale = tile === TILE.COIN ? 2 : 3;
+  return iconCanvas(size, size, rect => {
+    if (tile === TILE.PEAK) drawTrapHoles(rect, 12, 12);
+    else drawCenteredIcon(rect, iconFor(tile), size / 2, size / 2, scale);
+  });
+}
+
+export function coinStackIcon(count) {
+  const [, face, bright, shaded] = icons[TILE.COIN];
+  const pattern = [...coinStackTop];
+  for (let i = 0; i < count; i++) pattern.push(...coinStackLayer);
+  pattern.push('.333333333333333.');
+  const width = 32;
+  const height = Math.max(width, pattern.length + 2);
+  const left = Math.floor((width - pattern[0].length) / 2);
+  return iconCanvas(width, height, rect => {
+    drawIcon(rect, [pattern, face, bright, shaded, '#101416'], left, height - pattern.length - 1, 1);
+  });
 }
 
 function cameraOffset(position, length, visible) {
@@ -111,14 +139,20 @@ export function mazePoint(game, lift = 0, { camera = game, tile = game } = {}) {
     y: (tile.y - cameraOffset(camera.y, game.map.length, rows) + .5 - lift / size) / rows };
 }
 
-function drawStone(ctx, rect, x, y, wall, variation) {
+const shopFloor = { edge: '#343935', faces: ['#5b5a4b', '#62604e'], top: '#777260', left: '#6a6655', seam: '#4a4a40', fleck: '#535247' };
+const floorByDamage = {
+  1: { edge: '#243e3d', faces: ['#42716d', '#4b8079'], top: '#78aaa0', left: '#628d84', seam: '#344f4d', fleck: '#3d5e5a' },
+  2: { edge: '#462b2d', faces: ['#865451', '#975f57'], top: '#c08775', left: '#ab7266', seam: '#623e40', fleck: '#744b48' },
+};
+
+function drawStone(ctx, rect, x, y, wall, variation, floor = shopFloor) {
   if (!wall) {
-    rect(x, y, size, size, '#343935');
-    rect(x + 1, y + 1, size - 2, size - 2, variation ? '#62604e' : '#5b5a4b');
-    rect(x + 2, y + 2, size - 4, 1, '#777260');
-    rect(x + 2, y + 3, 1, size - 5, '#6a6655');
-    rect(x + 3, y + size - 3, size - 6, 1, '#4a4a40');
-    rect(x + (variation ? 8 : 21), y + (variation ? 10 : 21), 3, 1, '#535247');
+    rect(x, y, size, size, floor.edge);
+    rect(x + 1, y + 1, size - 2, size - 2, floor.faces[Number(variation)]);
+    rect(x + 2, y + 2, size - 4, 1, floor.top);
+    rect(x + 2, y + 3, 1, size - 5, floor.left);
+    rect(x + 3, y + size - 3, size - 6, 1, floor.seam);
+    rect(x + (variation ? 8 : 21), y + (variation ? 10 : 21), 3, 1, floor.fleck);
     return;
   }
   rect(x, y, size, size, '#242d30');
@@ -300,12 +334,6 @@ function dangerMark(rect) {
   rect(10, -16, 3, 2, '#fff0be');
 }
 
-function poisonMark(rect, x, y) {
-  rect(x, y, 6, 9, '#26301a');
-  rect(x + 2, y + 1, 2, 2, '#b7ee73');
-  rect(x + 1, y + 3, 4, 4, '#b7ee73');
-}
-
 const previewTiles = { mattock: TILE.MATTOCK, sword: TILE.SWORD, trapKit: TRAP_KIT };
 
 function drawMovementTools(ctx, rect, game, offsetX, offsetY, time) {
@@ -320,11 +348,16 @@ function drawMovementTools(ctx, rect, game, offsetX, offsetY, time) {
     const float = time === null ? 0 : Math.sin(time / 220 + dx - dy) * 2;
     const centerX = (x - offsetX + .5) * size;
     const centerY = Math.max(9, (y - offsetY) * size + 5 + float);
+    const scale = tool.count >= 3 ? 1 : 2;
+    const spacing = scale === 1 ? 9 : 14;
+    const icon = icons[previewTiles[tool.key]];
     ctx.save();
     for (let index = 0; index < tool.count; index++) {
       ctx.globalAlpha = index < owned ? .66 : .3;
-      const icon = icons[previewTiles[tool.key]];
-      drawCenteredIcon(rect, icon, Math.round(centerX + (index - (tool.count - 1) / 2) * 14), Math.round(centerY), 2);
+      const row = Math.floor(index / 3);
+      const rowCount = Math.min(3, tool.count - row * 3);
+      const x = centerX + (index % 3 - (rowCount - 1) / 2) * spacing;
+      drawCenteredIcon(rect, icon, Math.round(x), Math.round(centerY + row * spacing), scale);
     }
     ctx.restore();
   }
@@ -510,6 +543,7 @@ export function mazeScene(canvas) {
     const doorScale = doorMapScale + (targetScale - doorMapScale) * doorGrowth;
     const sill = doorMapSillOffset + (doorSillOffset - doorMapSillOffset) * doorGrowth;
     const radius = sightRadius(game) * size;
+    const floor = floorByDamage[walkingDamage(game.save.floor)];
     const litTiles = [];
     let animatedEnemies = false;
     rect(0, 0, width, height, '#101619');
@@ -542,12 +576,11 @@ export function mazeScene(canvas) {
         const variation = (mapX * 3 + mapY) % 5 < 2;
         if (rock) drawRockWall(ctx, rect, x, y, false, variation);
         else {
-          rect(x, y, size - 1, size - 1, wall ? '#354249' : '#252e30');
+          rect(x, y, size - 1, size - 1, wall ? '#354249' : floor.edge);
           if (wall) rect(x + 1, y + 1, size - 3, 2, '#45545a');
         }
         if (game.lit.has(key)) {
-          litTiles.push({ x, y, rock, tile: game.map[mapY][mapX], showIcon: game.visible.has(key),
-            poisonous: game.poisonTiles.has(mapY * game.map[0].length + mapX),
+          litTiles.push({ x, y, rock, variation, tile: game.map[mapY][mapX], showIcon: game.visible.has(key),
             enemyOffset: mapX * 137 + mapY * 83 });
         }
       }
@@ -561,7 +594,7 @@ export function mazeScene(canvas) {
     ctx.clip();
     for (const { x, y, tile, variation, rock } of litTiles) {
       if (rock) drawRockWall(ctx, rect, x, y, true, variation);
-      else drawStone(ctx, rect, x, y, tile === TILE.WALL, variation);
+      else drawStone(ctx, rect, x, y, tile === TILE.WALL, variation, floor);
     }
     const light = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
     light.addColorStop(0, game.fuel ? 'rgba(255, 190, 92, .38)' : 'rgba(255, 206, 128, .25)');
@@ -571,7 +604,7 @@ export function mazeScene(canvas) {
     ctx.restore();
 
     // Keep visible objects crisp at the edge of the light, and never draw hidden ones.
-    for (const { x, y, tile, showIcon, enemyOffset, poisonous } of litTiles) {
+    for (const { x, y, tile, showIcon, enemyOffset } of litTiles) {
       if (!showIcon) continue;
       if (exitProgress !== null && tile === TILE.DOOR) continue;
       if (tile === TILE.PEAK) {
@@ -599,7 +632,6 @@ export function mazeScene(canvas) {
         }
       }
       drawIcon(rect, icon, x + (size - span) / 2 + sway, floorY - pattern.length * scale - rise, scale);
-      if (poisonous) poisonMark(rect, x + 25, y + 4);
     }
     ctx.restore();
     if (exitProgress !== null) {
@@ -631,7 +663,6 @@ export function mazeScene(canvas) {
     }
     drawRunner(ctx, rect, 0, 0, walkIn ? Math.sin(walkIn * 2 * Math.PI) : stride, meal, attack, injured);
     if (injured) dangerMark(rect);
-    if (game.poisonSteps) poisonMark(rect, -13, -23);
     ctx.restore();
     if (trap) {
       const x = Math.round((trap.x - offsetX + .5) * size);

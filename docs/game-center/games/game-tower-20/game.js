@@ -2,10 +2,10 @@ import { gameAudio } from '../../common/audio.js';
 import { bindPush } from '../../common/input.js';
 import { load, save } from '../../common/storage.js';
 import {
-  buy, canBuy, directions, enterFloor, heal, items, LANTERN, LAMP_STEPS, move, movementTool, newSave,
+  buy, canBuy, coinBundles, directions, enterFloor, heal, items, LANTERN, LAMP_STEPS, move, movementTool, newSave,
   open, price, TILE, TRAP_KIT, updateSight, validSave,
 } from './tower-rules.js';
-import { drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
+import { coinStackIcon, drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
 
 const find = id => document.getElementById(id);
 const coins = find('coins');
@@ -29,7 +29,6 @@ const mapReveals = new Map();
 const log = find('message');
 const hintBubble = find('maze-hint');
 const shopNote = find('shop-note');
-const logTimers = new Map();
 const stepDuration = 145;
 const fightDuration = 360;
 const chainStepLimit = 3;
@@ -90,9 +89,9 @@ fillHelp('help-objects', [
 fillHelp('help-enemies', [
   [TILE.ENEMY0, 'スライム', '小さく跳ねる、いちばん弱い敵です。剣1本で戦闘ダメージを防げます。'],
   [TILE.ENEMY1, 'ゴブリン', '尖った耳と小さな武器が目印です。剣2本で戦闘ダメージを防げます。'],
-  [TILE.ENEMY2, '骸骨騎士', '青い鎧と盾をまとい、ゆらゆらと浮かびます。剣2本で戦闘ダメージを防げます。'],
-  [TILE.ENEMY3, 'オーガ', '大きな棍棒を持った巨体の敵です。剣3本が必要で、深い階ほど強くなります。'],
-  [TILE.ENEMY4, 'ドラゴン', '角と翼を持つ、塔の最深部の敵です。剣3本で戦闘ダメージを防げ、倒すと3,000コインを得ます。'],
+  [TILE.ENEMY2, '骸骨騎士', '青い鎧と盾をまとい、ゆらゆらと浮かびます。剣3本で戦闘ダメージを防げます。'],
+  [TILE.ENEMY3, 'オーガ', '大きな棍棒を持った巨体の敵です。剣4本で戦闘ダメージを防げます。深い階ほど強くなります。'],
+  [TILE.ENEMY4, 'ドラゴン', '角と翼を持つ、塔の最深部の敵です。剣5本で戦闘ダメージを防げ、倒すと3,000コインを得ます。'],
 ]);
 const helpDialog = find('maze-help');
 const playHelp = find('play-help');
@@ -114,6 +113,7 @@ let spikeTrap;
 let eating;
 let doorway;
 let doorReveal;
+let logTimer;
 let healAura = null;
 let frame;
 let lastDrawnAt = -Infinity;
@@ -142,7 +142,7 @@ function show(next) {
     clearHint();
     document.body.removeAttribute('data-low-health');
     if (next !== 'result') healthChangeAnimation?.cancel();
-    for (const entry of logTimers.keys()) removeLog(entry);
+    clearLog();
     clearTimeout(finishTimer);
     finishTimer = null;
     cancelAnimationFrame(frame);
@@ -173,18 +173,17 @@ function show(next) {
   }
 }
 
-function removeLog(entry) {
-  clearTimeout(logTimers.get(entry));
-  logTimers.delete(entry);
-  entry.remove();
+function clearLog() {
+  clearTimeout(logTimer);
+  log.replaceChildren();
 }
 
-function appendLog(message) {
-  if (log.childElementCount === 3) removeLog(log.firstElementChild);
+function showLog(message) {
+  clearTimeout(logTimer);
   const entry = document.createElement('p');
   entry.textContent = message;
-  log.append(entry);
-  logTimers.set(entry, setTimeout(() => removeLog(entry), 4500));
+  log.replaceChildren(entry);
+  logTimer = setTimeout(clearLog, 4500);
 }
 
 function clearHint() {
@@ -353,8 +352,7 @@ function enter() {
     find('floor').textContent = run.floor ? `${run.floor}F` : 'PRACTICE';
     if (!run.floor) showHint('矢印キーか方向ボタンで移動。まずはランタンを拾おう。');
     if (run.floor === 4) showHint('罠解除具を持っていれば、トゲのマスに入ると自動で解除する。');
-    if (run.floor === 8) showHint('緑の印のある敵は毒持ち。戦闘で無傷なら毒も防げる。');
-    if (run.floor === 12) showHint('トゲと毒持ちを見分けて、道具を使う道を選ぼう。');
+    if (run.floor === 10) showHint('赤い床では、移動するたびにHPが2減る。');
     updatePlay();
   } catch {
     title();
@@ -414,10 +412,7 @@ function updatePlay(previousHp, delay) {
   updateStock();
   lampFuel.hidden = game.fuel === 0;
   lampSteps.textContent = game.fuel ? `${game.fuel}歩` : '';
-  const warnings = [];
-  if (run.hp / run.hpMax <= .25) warnings.push('瀕死');
-  if (game.poisonSteps) warnings.push(`毒 あと${game.poisonSteps}歩`);
-  const warning = warnings.join(' · ');
+  const warning = run.hp / run.hpMax <= .25 ? '瀕死' : '';
   if (playerStatus.textContent !== warning) playerStatus.textContent = warning;
   const tile = game.map[game.y][game.x];
   const requiredKey = tile === TILE.DOOR ? 'key2' : tile === TILE.CHEST1 || tile === TILE.CHEST2 ? 'key1' : null;
@@ -628,24 +623,24 @@ function collectAnimation(key, amount, delay, alongsideHealth, swordsUsed) {
 function revealChestLoot(key, amount, now) {
   const coin = key === 'coin';
   const slot = coin ? find('coins') : inventory.get(key).entry;
-  const count = coin ? Math.min(6, Math.ceil(amount / 50)) : amount;
+  const bundles = coin ? coinBundles(amount) : Array.from({ length: amount }, () => ({ value: 1, count: 1 }));
   const reveal = document.createElement('div');
   reveal.className = 'maze-chest-reveal';
-  reveal.style.setProperty('--chest-count', count);
+  reveal.style.setProperty('--chest-count', bundles.length);
   reveal.append(effectText(coin ? `+${amount} COIN` : `×${amount}`, 'maze-chest-total'));
   const row = document.createElement('div');
   row.className = 'maze-chest-row';
   reveal.append(row);
 
   const rewards = [];
-  for (let index = 0; index < count; index++) {
-    const quantity = Math.floor(amount / count) + Number(index < amount % count);
+  for (const { value, count } of bundles) {
+    const quantity = value * count;
     const token = document.createElement('span');
     token.className = 'maze-chest-token';
-    token.append(itemIcon(coin ? TILE.COIN : itemTiles[key]));
     if (coin) {
-      token.classList.add('maze-chest-pile');
-      token.append(effectText(`×${quantity}`, 'maze-chest-quantity'));
+      token.append(coinStackIcon(count), effectText(String(quantity), 'maze-chest-quantity'));
+    } else {
+      token.append(itemIcon(itemTiles[key]));
     }
     row.append(token);
     rewards.push({ token, quantity });
@@ -758,8 +753,8 @@ function playEffects(result, before, delay) {
   const recovered = run.hp - before.hp;
   if (recovered > 0) healAura = now + delay;
   const hit = result.sound === 'hit' && !result.perfectCombat;
-  if (result.light || hit || recovered > 0 || result.poisonTick) {
-    flash.dataset.effect = hit ? 'hit' : recovered > 0 ? 'heal' : result.poisonTick ? 'poison' : 'lamp';
+  if (result.light || hit || recovered > 0) {
+    flash.dataset.effect = hit ? 'hit' : recovered > 0 ? 'heal' : 'lamp';
     reaction?.cancel();
     reaction = flash.animate([{ opacity: .6 }, { opacity: 0 }], { delay, duration: 230 });
   }
@@ -828,7 +823,7 @@ function respond(result, before) {
     goThroughDoor();
     return;
   }
-  if (result.message) appendLog(result.message);
+  if (result.message) showLog(result.message);
   if (result.hint) showHint(result.hint);
   if (result.step && game.x !== result.step.x) facing = Math.sign(game.x - result.step.x);
   if (result.step && !reducedMotion.matches) {

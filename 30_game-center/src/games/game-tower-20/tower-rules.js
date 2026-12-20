@@ -4,13 +4,12 @@ import {
 } from './rules.js';
 import { balanceFloor, LANTERN, TRAP_KIT } from './balance.js';
 
-export { directions, heal, isRockWall, TILE } from './rules.js';
+export { directions, heal, isRockWall, TILE, walkingDamage } from './rules.js';
 export { LANTERN, TRAP_KIT } from './balance.js';
 
 export const OPEN_CHEST1 = 61;
 export const OPEN_CHEST2 = 62;
 export const LAMP_STEPS = 16;
-export const POISON_STEPS = 6;
 const shopItems = Object.fromEntries(Object.entries(originalItems).map(([key, item]) => {
   if (!item.price) return [key, item];
   const firstPrice = item.price(0);
@@ -35,6 +34,18 @@ export function validSave(save) {
 
 export function price(save, item) { return originalPrice(save, item, items); }
 
+export function coinBundles(amount) {
+  const bundles = [];
+  let remaining = amount;
+  for (const value of [500, 100, 50, 10]) {
+    const count = Math.floor(remaining / value);
+    if (count) bundles.push({ value, count });
+    remaining %= value;
+  }
+  if (remaining) bundles.push({ value: remaining, count: 1 });
+  return bundles;
+}
+
 export function canBuy(save, item) {
   if (item === 'trapKit' && (save.floor < 4 || save.trapKitShopFloor === save.floor)) return false;
   return Object.hasOwn(items, item) && Boolean(items[item].price) && save.coin >= price(save, item);
@@ -48,8 +59,8 @@ export function buy(save, item) {
 
 export function enterFloor(save) {
   const game = originalFloor(save, floorSizes[save.floor]);
-  const poisonTiles = balanceFloor(game.map, save.floor, save.seed);
-  const floor = { ...game, poisonTiles, poisonSteps: 0, fuel: 0, visible: new Set(), lit: new Set(), seen: new Map() };
+  balanceFloor(game.map, save.floor, save.seed);
+  const floor = { ...game, fuel: 0, visible: new Set(), lit: new Set(), seen: new Map() };
   useSpareLantern(floor);
   return floor;
 }
@@ -66,23 +77,12 @@ export function move(game, direction, random) {
   const [dx, dy] = directions[direction];
   const target = game.map[y + dy]?.[x + dx];
   const swords = game.save.sword;
-  const result = moveOriginal(game, direction, random, { stepDamage: 0, autoDisarm: true });
+  const result = moveOriginal(game, direction, random, { autoDisarm: true });
   if (game.x === x && game.y === y) return result;
   const messages = [];
   if (target === TILE.PLUS0_PORTION) messages.push(`肉を たべた。 ${result.message}`);
   else if (target === TILE.RANDOM0_PORTION) messages.push(result.message.replace('ふしぎな くすり。', 'ふしぎな 肉。'));
   else if (result.message) messages.push(result.message);
-  const poisonTick = game.poisonSteps > 0 && game.save.hp > 0;
-  if (poisonTick) {
-    game.save.hp--;
-    game.poisonSteps--;
-    if (!game.poisonSteps && game.save.hp > 0) messages.push('毒が抜けた。');
-  }
-  const poisonous = game.poisonTiles.delete(game.y * game.map[0].length + game.x);
-  if (poisonous && result.perfectCombat === false && game.save.hp > 0) {
-    game.poisonSteps = POISON_STEPS;
-    messages.push(`毒を受けた。あと ${POISON_STEPS} 歩。`);
-  }
   if (target === TRAP_KIT) {
     game.map[game.y][game.x] = TILE.FLOOR;
     game.save.trapKit = (game.save.trapKit ?? 0) + 1;
@@ -99,7 +99,7 @@ export function move(game, direction, random) {
     light = useSpareLantern(game);
     messages.push(light ? '予備のランタンを 点灯。' : 'ランタンの火が消えた。');
   }
-  return { ...result, message: messages.join(' '), sound: result.sound || (light || target === TRAP_KIT ? 'item' : ''), light, poisonTick, step: { x, y },
+  return { ...result, message: messages.join(' '), sound: result.sound || (light || target === TRAP_KIT ? 'item' : ''), light, step: { x, y },
     coinPickup: target === TILE.COIN, lanternPickup: target === LANTERN,
     trap: target === TILE.PEAK && !result.disarmed, brokeWall: target === TILE.WALL,
     meat: target === TILE.PLUS0_PORTION || target === TILE.RANDOM0_PORTION ? target : undefined,

@@ -49,10 +49,9 @@ function route(map, start, goal, allowWalls = false) {
 }
 
 export function balanceFloor(map, floor, seed) {
-  const poisonTiles = new Set();
   if (floor === 0) {
     map[1][2] = LANTERN;
-    return poisonTiles;
+    return;
   }
 
   const width = map[0].length;
@@ -141,7 +140,7 @@ export function balanceFloor(map, floor, seed) {
     options.sort((a, b) => Number(b.straight) - Number(a.straight));
     return options[0];
   };
-  const shortcut = (tile, poison = false) => {
+  const shortcut = tile => {
     const options = tiles.flatMap((value, id) => {
       if (value !== TILE.WALL) return [];
       const exits = neighbors(map, id).filter(next => safeTiles.has(next) && pathOrder.has(next));
@@ -166,11 +165,10 @@ export function balanceFloor(map, floor, seed) {
     }
     setTile(id, tile);
     protectedTiles.add(id);
-    if (poison) poisonTiles.add(id);
   };
 
   if ([4, 12, 18, 20].includes(floor)) shortcut(TILE.PEAK);
-  if (floor === 8 || floor === 12) shortcut(floor === 8 ? TILE.ENEMY1 : TILE.ENEMY2, true);
+  if (floor === 8 || floor === 12) shortcut(floor === 8 ? TILE.ENEMY1 : TILE.ENEMY2);
   if (floor === 4) {
     const kitTile = passage.slice(1).find(id => !protectedTiles.has(id) && tiles[id] < TILE.PEAK);
     if (kitTile !== undefined) {
@@ -198,7 +196,7 @@ export function balanceFloor(map, floor, seed) {
         setTile(id, tile);
       }
     };
-    // Keep the route used to teach traps and poison on 4F and 8F clear of new hazards.
+    // Keep the tutorial routes on 4F and 8F clear of new hazards.
     const lesson = floor === 4 || floor === 8;
     const branches = candidates.filter(id => !safeTiles.has(id));
     place(branches, TILE.PEAK, wide ? 2 : 1);
@@ -206,11 +204,6 @@ export function balanceFloor(map, floor, seed) {
     const enemy = floor >= 7 ? TILE.ENEMY1 : TILE.ENEMY0;
     place(enemies, enemy, wide ? 3 : floor >= 3 ? 2 : 1);
   }
-  if (floor >= 15) {
-    const guards = tiles.flatMap((tile, id) => !safeTiles.has(id) && [TILE.ENEMY2, TILE.ENEMY3, TILE.ENEMY4].includes(tile) ? [id] : []);
-    if (guards.length) poisonTiles.add(guards[random.nextInt(0, guards.length - 1)]);
-  }
-
   const branches = branchFloors();
   if (!branches.length) {
     const connected = connectedTiles();
@@ -230,5 +223,4 @@ export function balanceFloor(map, floor, seed) {
     branches.splice(branches.indexOf(id), 1);
     if (leaves.includes(id)) leaves.splice(leaves.indexOf(id), 1);
   }
-  return poisonTiles;
 }

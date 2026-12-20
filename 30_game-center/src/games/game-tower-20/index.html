@@ -50,7 +50,9 @@
           <div class="actions" id="shop-tools">
             <button id="shop-back" type="button" lang="en">SAVE AND QUIT</button>
           </div>
-          <button class="primary" id="enter" type="button" lang="en">NExT</button>
+          <button class="primary" id="enter" type="button" aria-label="次の階へ進む">
+            <span class="maze-shop-door" aria-hidden="true"></span>
+          </button>
         </div>
       </section>
 
@@ -125,12 +127,13 @@
     </header>
     <div class="maze-help-body">
       <p>矢印キーか方向ボタンで移動。<kbd>Z</kbd>／OPENで開き、<kbd>X</kbd>／HEALで回復します。</p>
+      <p>青緑の床（練習階〜9F）は1歩でHP−1、赤い床（10〜20F）は1歩でHP−2です。</p>
       <h3>アイテム</h3>
       <ul class="maze-help-list" id="help-items"></ul>
       <h3>宝箱・扉・罠</h3>
       <ul class="maze-help-list" id="help-objects"></ul>
       <h3>敵</h3>
-      <p>敵のマスに進むと戦います。緑の印がある敵からダメージを受けると毒にかかり、次の6歩は1歩ごとにHPが1減ります。</p>
+      <p>敵のマスに進むと戦います。敵に応じた本数の剣で戦闘ダメージを防げます。</p>
       <ul class="maze-help-list" id="help-enemies"></ul>
     </div>
   </dialog>

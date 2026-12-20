@@ -36,14 +36,14 @@ test('lantern pickups add fuel and a spare lights when the current lantern runs 
 });
 
 test('enemy collisions identify attack types and require enough swords for a perfect win', () => {
-  for (const swords of [0, 1, 2]) {
+  for (const swords of [0, 1, 2, 3]) {
     const game = enterFloor(newSave(7));
     game.save.sword = swords;
     game.map[1][2] = TILE.ENEMY2;
     const result = move(game, 'right');
     assert.deepEqual(result.combat, { tile: TILE.ENEMY2, weapon: swords ? 'sword' : 'bare' });
-    assert.equal(result.perfectCombat, swords === 2);
-    assert.equal(game.save.hp, 99 - (2 - swords) * 10);
+    assert.equal(result.perfectCombat, swords === 3);
+    assert.equal(game.save.hp, 99 - (3 - swords) * 10);
     assert.equal(game.save.sword, 0);
     assert.equal(game.map[1][2], TILE.FLOOR);
     assert.equal(game.x, 2);
@@ -90,44 +90,55 @@ test('public chest rewards report the full quantity, including keys used to open
   assert.equal(game.map[1][1], OPEN_CHEST1);
 });
 
-test('public exploration costs HP only while poisoned and poison expires after six successful moves', () => {
-  const game = tower.enterFloor(tower.newSave(7));
-  const { save, map } = game;
-  assert.equal(tower.move(game, 'right').lanternPickup, true);
-  tower.move(game, 'left');
-  assert.equal(save.hp, 100);
-  map[1][2] = TILE.ENEMY0;
-  game.poisonTiles.add(map[0].length + 2);
-  assert.equal(tower.move(game, 'right').poisonTick, false);
-  assert.equal(save.hp, 90);
-  assert.equal(game.poisonSteps, 6);
-  tower.move(game, 'up');
-  tower.open(game);
-  assert.equal(game.poisonSteps, 6);
-  for (let step = 0; step < 6; step++) assert(tower.move(game, step % 2 ? 'right' : 'left').poisonTick);
-  assert.equal(save.hp, 84);
-  assert.equal(game.poisonSteps, 0);
-  tower.move(game, 'left');
-  assert.equal(save.hp, 84);
+test('coin bundles preserve the amount in descending denominations plus any remainder', () => {
+  assert.deepEqual(tower.coinBundles(0), []);
+  assert.deepEqual(tower.coinBundles(500), [{ value: 500, count: 1 }]);
+  assert.deepEqual(tower.coinBundles(1273), [
+    { value: 500, count: 2 }, { value: 100, count: 2 }, { value: 50, count: 1 },
+    { value: 10, count: 2 }, { value: 3, count: 1 },
+  ]);
+  for (const amount of [7, 10, 50, 100, 499, 3000, 3689]) {
+    assert.equal(tower.coinBundles(amount).reduce((sum, { value, count }) => sum + value * count, 0), amount);
+  }
+});
 
-  save.sword = 1;
-  map[1][2] = TILE.ENEMY0;
-  game.poisonTiles.add(map[0].length + 2);
-  assert(tower.move(game, 'right').perfectCombat);
-  assert.equal(save.hp, 84);
-  assert.equal(game.poisonSteps, 0);
+test('public walking costs one HP until 9F and two HP from 10F, including after combat', () => {
+  for (const [floor, damage] of [[0, 1], [9, 1], [10, 2], [20, 2]]) {
+    const save = { ...tower.newSave(7), floor };
+    const game = tower.enterFloor(save);
+    game.map[1][2] = TILE.FLOOR;
+    game.map[1][3] = TILE.ENEMY0;
+    tower.move(game, 'up');
+    tower.open(game);
+    assert.equal(save.hp, 100);
+    tower.move(game, 'right');
+    assert.equal(save.hp, 100 - damage);
+    tower.move(game, 'right');
+    assert.equal(save.hp, 90 - damage * 2);
+    tower.move(game, 'left');
+    assert.equal(save.hp, 90 - damage * 3);
+  }
 });
 
 test('public movement previews show visible tool costs and use the same sword count as combat', () => {
-  const game = tower.enterFloor(tower.newSave(7));
+  const game = tower.enterFloor({ ...tower.newSave(7), floor: 20 });
   const { map, save } = game;
   map[1][2] = TILE.ENEMY4;
   assert.equal(tower.movementTool(game, 2, 1), null);
   tower.updateSight(game);
-  assert.deepEqual(tower.movementTool(game, 2, 1), { key: 'sword', count: 3 });
-  save.sword = 3;
-  assert.equal(tower.move(game, 'right').perfectCombat, true);
-  assert.equal(save.sword, 0);
+  for (const [enemy, count, damagePerMissingSword] of [[TILE.ENEMY2, 3, 10], [TILE.ENEMY3, 4, 20], [TILE.ENEMY4, 5, 18]]) {
+    for (const swords of [count - 1, count]) {
+      map[1][2] = enemy;
+      assert.deepEqual(tower.movementTool(game, 2, 1), { key: 'sword', count });
+      save.hp = 100;
+      save.sword = swords;
+      assert.equal(tower.move(game, 'right').perfectCombat, swords === count);
+      assert.equal(save.sword, 0);
+      assert.equal(save.hp, 98 - (count - swords) * damagePerMissingSword);
+      tower.move(game, 'left');
+    }
+  }
+  tower.move(game, 'right');
   map[1][3] = TILE.PEAK;
   tower.updateSight(game);
   assert.deepEqual(tower.movementTool(game, 3, 1), { key: 'trapKit', count: 1 });
@@ -170,17 +181,17 @@ test('a public trap kit can be bought from 4F and automatically disarms the firs
   assert.equal(game.map[1][2], TILE.FLOOR);
   tower.move(game, 'left');
   assert.equal(tower.move(game, 'right').trap, false);
-  assert.equal(save.hp, 100);
+  assert.equal(save.hp, 97);
   assert.equal(tower.move(game, 'right').trap, true);
-  assert.equal(save.hp, 80);
+  assert.equal(save.hp, 76);
   assert.equal(game.map[1][3], TILE.PEAK);
 });
 
-test('public layouts connect the key and exit, with a way around traps and poison on trial floors', () => {
+test('public layouts connect the key and exit, with a way around traps on trial floors', () => {
   for (let n = 1; n <= 64; n++) {
     const seed = Math.imul(n, 0x9e3779b1) >>> 0;
     for (let floor = 1; floor <= 20; floor++) {
-      const { map, poisonTiles } = tower.enterFloor({ ...tower.newSave(seed), floor });
+      const { map } = tower.enterFloor({ ...tower.newSave(seed), floor });
       const width = map[0].length;
       if (floor === 5) assert.deepEqual([width, map.length], [13, 15]);
       if (floor === 11) assert.deepEqual([width, map.length], [11, 11]);
@@ -193,7 +204,7 @@ test('public layouts connect the key and exit, with a way around traps and poiso
             const tile = map[y]?.[x];
             const next = y * width + x;
             if (tile === undefined || tile === TILE.WALL) continue;
-            if (avoidDanger && (tile === TILE.PEAK || poisonTiles.has(next))) continue;
+            if (avoidDanger && tile === TILE.PEAK) continue;
             visited.add(next);
           }
         }
@@ -206,7 +217,6 @@ test('public layouts connect the key and exit, with a way around traps and poiso
       assert(visited.has(key) && visited.has(door), `key and exit: ${seed} / ${floor}F`);
       for (const [id, tile] of tiles.entries()) if (tile === tower.LANTERN) assert(visited.has(id), `lantern: ${seed} / ${floor}F`);
       if (floor === 4) assert(tiles.includes(tower.TRAP_KIT), `kit: ${seed}`);
-      if (floor === 8 || floor === 12) assert(poisonTiles.size > 0, `poison enemy: ${seed} / ${floor}F`);
       if ([4, 8, 12, 18, 20].includes(floor)) {
         const safe = reachable(true);
         assert(safe.has(key) && safe.has(door), `safe route: ${seed} / ${floor}F`);

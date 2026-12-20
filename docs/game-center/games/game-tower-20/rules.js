@@ -63,8 +63,10 @@ function pickup(save, item, amount) {
 }
 
 export function swordsRequired(target) {
-  return target >= tile.ENEMY0 && target <= tile.ENEMY4 ? Math.ceil((target - tile.ENEMY0) / 2) + 1 : 0;
+  return target >= tile.ENEMY0 && target <= tile.ENEMY4 ? target - tile.ENEMY0 + 1 : 0;
 }
+
+export const walkingDamage = floor => floor >= 10 ? 2 : 1;
 
 function combat(save, target) {
   const floor = save.floor;
@@ -88,7 +90,7 @@ export function isRockWall({ map, save }, x, y) {
 }
 
 export function move(game, direction, random = Math.random, {
-  stepDamage = Math.min(2, Math.floor(game.save.floor / 10) + 1), autoDisarm = false,
+  stepDamage = walkingDamage(game.save.floor), autoDisarm = false,
 } = {}) {
   const [dx, dy] = directions[direction];
   const x = game.x + dx;
