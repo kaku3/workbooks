@@ -1,50 +1,50 @@
-import Random from '../../common/random.js';
 import {
   buy as buyOriginal, directions, enterFloor as originalFloor, isRockWall, items as originalItems, move as moveOriginal,
-  newSave as originalSave, open as openOriginal, TILE, validSave as validOriginalSave,
+  newSave as originalSave, open as openOriginal, price as originalPrice, swordsRequired, TILE, validSave as validOriginalSave,
 } from './rules.js';
+import { balanceFloor, LANTERN, TRAP_KIT } from './balance.js';
 
-export { directions, heal, isRockWall, price, TILE } from './rules.js';
+export { directions, heal, isRockWall, TILE } from './rules.js';
+export { LANTERN, TRAP_KIT } from './balance.js';
 
-export const LANTERN = 60;
 export const OPEN_CHEST1 = 61;
 export const OPEN_CHEST2 = 62;
 export const LAMP_STEPS = 16;
-export const items = { ...originalItems, lantern: { label: 'ランタン' } };
+export const POISON_STEPS = 6;
+export const items = { ...originalItems, trapKit: { label: '罠解除具', price: () => 60 }, lantern: { label: 'ランタン' } };
+const floorSizes = { 5: [13, 15], 11: [11, 11] };
 
 export function newSave(seed) {
   const save = originalSave(seed);
   save.lantern = 0;
+  save.trapKit = 0;
+  save.trapKitShopFloor = 0;
+  save.purchases.trapKit = 0;
   return save;
 }
 
 export function validSave(save) {
-  return validOriginalSave(save) && Number.isSafeInteger(save.lantern) && save.lantern >= 0;
+  return validOriginalSave(save) && [save.lantern, save.trapKit ?? 0, save.purchases.trapKit ?? 0, save.trapKitShopFloor ?? 0]
+    .every(count => Number.isSafeInteger(count) && count >= 0);
+}
+
+export function price(save, item) { return originalPrice(save, item, items); }
+
+export function canBuy(save, item) {
+  if (item === 'trapKit' && (save.floor < 4 || save.trapKitShopFloor === save.floor)) return false;
+  return Object.hasOwn(items, item) && Boolean(items[item].price) && save.coin >= price(save, item);
 }
 
 export function buy(save, item) {
-  return Object.hasOwn(items, item) && Boolean(items[item].price) && buyOriginal(save, item);
+  if (!canBuy(save, item) || !buyOriginal(save, item, items)) return false;
+  if (item === 'trapKit') save.trapKitShopFloor = save.floor;
+  return true;
 }
 
 export function enterFloor(save) {
-  const game = originalFloor(save);
-  if (save.floor === 0) game.map[1][2] = LANTERN;
-  else {
-    const random = new Random(save.seed ^ Math.imul(save.floor, 0x9e3779b9));
-    const spaces = [];
-    for (let y = 1; y < game.map.length - 1; y++) {
-      const row = game.map[y];
-      for (let x = 1; x < row.length - 1; x++) {
-        if ((x !== game.x || y !== game.y) && row[x] === TILE.FLOOR) spaces.push({ row, x });
-      }
-    }
-    const count = Math.min(spaces.length, Math.max(1, Math.round(spaces.length / 36)));
-    for (let i = 0; i < count; i++) {
-      const [{ row, x }] = spaces.splice(random.nextInt(0, spaces.length - 1), 1);
-      row[x] = LANTERN;
-    }
-  }
-  const floor = { ...game, fuel: 0, visible: new Set(), lit: new Set(), seen: new Map() };
+  const game = originalFloor(save, floorSizes[save.floor]);
+  const poisonTiles = balanceFloor(game.map, save.floor, save.seed);
+  const floor = { ...game, poisonTiles, poisonSteps: 0, fuel: 0, visible: new Set(), lit: new Set(), seen: new Map() };
   useSpareLantern(floor);
   return floor;
 }
@@ -61,12 +61,28 @@ export function move(game, direction, random) {
   const [dx, dy] = directions[direction];
   const target = game.map[y + dy]?.[x + dx];
   const swords = game.save.sword;
-  const result = moveOriginal(game, direction, random);
+  const result = moveOriginal(game, direction, random, { stepDamage: 0, autoDisarm: true });
   if (game.x === x && game.y === y) return result;
   const messages = [];
   if (target === TILE.PLUS0_PORTION) messages.push(`肉を たべた。 ${result.message}`);
   else if (target === TILE.RANDOM0_PORTION) messages.push(result.message.replace('ふしぎな くすり。', 'ふしぎな 肉。'));
   else if (result.message) messages.push(result.message);
+  const poisonTick = game.poisonSteps > 0 && game.save.hp > 0;
+  if (poisonTick) {
+    game.save.hp--;
+    game.poisonSteps--;
+    if (!game.poisonSteps && game.save.hp > 0) messages.push('毒が抜けた。');
+  }
+  const poisonous = game.poisonTiles.delete(game.y * game.map[0].length + game.x);
+  if (poisonous && result.perfectCombat === false && game.save.hp > 0) {
+    game.poisonSteps = POISON_STEPS;
+    messages.push(`毒を受けた。あと ${POISON_STEPS} 歩。`);
+  }
+  if (target === TRAP_KIT) {
+    game.map[game.y][game.x] = TILE.FLOOR;
+    game.save.trapKit = (game.save.trapKit ?? 0) + 1;
+    messages.push('罠解除具を ひろった。');
+  }
   const ranOut = game.fuel > 0 && --game.fuel === 0;
   let light = false;
   if (game.map[game.y][game.x] === LANTERN) {
@@ -78,8 +94,9 @@ export function move(game, direction, random) {
     light = useSpareLantern(game);
     messages.push(light ? '予備のランタンを 点灯。' : 'ランタンの火が消えた。');
   }
-  return { ...result, message: messages.join(' '), sound: result.sound || (light ? 'item' : ''), light, step: { x, y },
-    coinPickup: target === TILE.COIN, trap: target === TILE.PEAK, brokeWall: target === TILE.WALL,
+  return { ...result, message: messages.join(' '), sound: result.sound || (light || target === TRAP_KIT ? 'item' : ''), light, poisonTick, step: { x, y },
+    coinPickup: target === TILE.COIN, lanternPickup: target === LANTERN,
+    trap: target === TILE.PEAK && !result.disarmed, brokeWall: target === TILE.WALL,
     meat: target === TILE.PLUS0_PORTION || target === TILE.RANDOM0_PORTION ? target : undefined,
     combat: target >= TILE.ENEMY0 ? { tile: target, weapon: game.save.sword < swords ? 'sword' : 'bare' } : undefined };
 }
@@ -101,6 +118,15 @@ export const tileKey = (x, y) => `${x},${y}`;
 
 export function canBreakWall(game, x, y) {
   return game.save.mattock > 0 && game.map[y]?.[x] === TILE.WALL && !isRockWall(game, x, y);
+}
+
+export function movementTool(game, x, y) {
+  if (!game.visible.has(tileKey(x, y))) return null;
+  if (canBreakWall(game, x, y)) return { key: 'mattock', count: 1 };
+  const tile = game.map[y]?.[x];
+  if (tile === TILE.PEAK) return { key: 'trapKit', count: 1 };
+  const count = swordsRequired(tile);
+  return count ? { key: 'sword', count } : null;
 }
 
 // Measure the part of the ray inside intervening walls. The destination itself can be a visible wall.

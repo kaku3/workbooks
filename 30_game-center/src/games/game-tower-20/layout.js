@@ -27,7 +27,7 @@ export class Maze {
     this.random = new Random(seed)
   }
 
-  generateFloor(floor) {
+  generateFloor(floor, size) {
     if(floor === 0) {
       const maze = [
         [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ],
@@ -59,8 +59,7 @@ export class Maze {
     ]
     let ix = (floor - 1) % sxs.length
 
-    let sx = sxs[ix]
-    let sy = sys[ix]
+    const [sx, sy] = size ?? [sxs[ix], sys[ix]];
 
     const maze = this.generate(sx, sy)
     this.setObjects(floor, sx, sy, maze)

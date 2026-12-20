@@ -34,20 +34,20 @@ export function validSave(value) {
     && Object.keys(newSave().purchases).every(key => Number.isSafeInteger(value.purchases[key]) && value.purchases[key] >= 0);
 }
 
-export function enterFloor(save) {
-  return { save, map: new Maze(save.seed).generateFloor(save.floor), x: 1, y: 1 };
+export function enterFloor(save, size) {
+  return { save, map: new Maze(save.seed).generateFloor(save.floor, size), x: 1, y: 1 };
 }
 
-export function price(save, item) {
-  return items[item].price(save.purchases[item]);
+export function price(save, item, catalog = items) {
+  return catalog[item].price(save.purchases[item] ?? 0);
 }
 
-export function buy(save, item) {
-  const cost = price(save, item);
+export function buy(save, item, catalog = items) {
+  const cost = price(save, item, catalog);
   if (save.coin < cost) return false;
   save.coin -= cost;
-  save[item]++;
-  save.purchases[item]++;
+  save[item] = (save[item] ?? 0) + 1;
+  save.purchases[item] = (save.purchases[item] ?? 0) + 1;
   return true;
 }
 
@@ -62,9 +62,14 @@ function pickup(save, item, amount) {
   return `${items[item].label}を ${amount}こ ひろった。`;
 }
 
-function combat(save, enemy) {
+export function swordsRequired(target) {
+  return target >= tile.ENEMY0 && target <= tile.ENEMY4 ? Math.ceil((target - tile.ENEMY0) / 2) + 1 : 0;
+}
+
+function combat(save, target) {
   const floor = save.floor;
-  const required = Math.ceil(enemy / 2) + 1;
+  const enemy = target - tile.ENEMY0;
+  const required = swordsRequired(target);
   const reward = [300 + floor * 10, 500 + floor * 20, 200 + floor * 100, 1000 + floor * 50, 3000][enemy];
   const damagePerSword = enemy === 4 ? 10 + Math.max(0, floor - 18) * 4
     : enemy === 3 ? 10 + Math.max(0, floor - 15) * 2 : 10;
@@ -82,7 +87,9 @@ export function isRockWall({ map, save }, x, y) {
     || (save.floor === 0 && y === 2 && x < 13));
 }
 
-export function move(game, direction, random = Math.random) {
+export function move(game, direction, random = Math.random, {
+  stepDamage = Math.min(2, Math.floor(game.save.floor / 10) + 1), autoDisarm = false,
+} = {}) {
   const [dx, dy] = directions[direction];
   const x = game.x + dx;
   const y = game.y + dy;
@@ -93,6 +100,7 @@ export function move(game, direction, random = Math.random) {
   let hint = '';
   let sound = '';
   let battle;
+  let disarmed = false;
   if (!inside || isRockWall(game, x, y)) return { hint: 'ここは とおれない。' };
   if (target === tile.WALL) {
     if (!save.mattock) return { hint: 'かべには つるはしが いるよ。' };
@@ -101,7 +109,7 @@ export function move(game, direction, random = Math.random) {
     message = 'つるはしで かべを こわした。';
   }
 
-  changeHP(save, -Math.min(2, Math.floor(save.floor / 10) + 1));
+  changeHP(save, -stepDamage);
   let consumed = true;
   if (target === tile.COIN) {
     const reward = Math.max(10, save.floor * 10);
@@ -125,12 +133,19 @@ export function move(game, direction, random = Math.random) {
     message = pickup(save, pickups[target], 1);
     sound = 'item';
   } else if (target === tile.PEAK) {
-    const damage = -changeHP(save, -Math.min(20 + Math.floor(save.floor / 5) * 5, 40));
-    message = `トゲで ダメージ ${damage}。`;
-    sound = 'hit';
-    consumed = false;
+    if (autoDisarm && save.trapKit > 0) {
+      save.trapKit--;
+      disarmed = true;
+      message = '罠解除具を使って トゲを解除した。';
+      sound = 'correct';
+    } else {
+      const damage = -changeHP(save, -Math.min(20 + Math.floor(save.floor / 5) * 5, 40));
+      message = `トゲで ダメージ ${damage}。`;
+      sound = 'hit';
+      consumed = false;
+    }
   } else if (target >= tile.ENEMY0) {
-    battle = combat(save, target - tile.ENEMY0);
+    battle = combat(save, target);
     message = battle.message;
     sound = 'hit';
   } else {
@@ -141,7 +156,7 @@ export function move(game, direction, random = Math.random) {
   if (consumed) map[y][x] = tile.FLOOR;
   game.x = x;
   game.y = y;
-  return { message, hint, sound, ...(battle && { perfectCombat: battle.perfect }) };
+  return { message, hint, sound, ...(battle && { perfectCombat: battle.perfect }), ...(disarmed && { disarmed }) };
 }
 
 export function heal(save, random = Math.random) {

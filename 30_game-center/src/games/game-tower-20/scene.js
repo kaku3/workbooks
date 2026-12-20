@@ -1,5 +1,5 @@
 import { drawPixels } from '../../common/stage.js';
-import { isRockWall, LANTERN, OPEN_CHEST1, OPEN_CHEST2, sightRadius, TILE, tileKey } from './tower-rules.js';
+import { isRockWall, LANTERN, OPEN_CHEST1, OPEN_CHEST2, sightRadius, TILE, tileKey, TRAP_KIT } from './tower-rules.js';
 
 const size = 32;
 const columns = 9;
@@ -31,6 +31,7 @@ const icons = {
   [OPEN_CHEST2]: [openChest, '#d4a444', '#fff0a7', '#5c3726'],
   [TILE.DOOR]: [['.22222.', '2211122', '2131312', '2131312', '2131222', '2131312', '2222222'], '#609a83', '#d6f4bc', '#315c56'],
   [LANTERN]: [['..222..', '..232..', '.22222.', '.21212.', '.21212.', '.21112.', '.33333.'], '#ffc254', '#fff5be', '#af612a'],
+  [TRAP_KIT]: [['.......', '.22222.', '2111112', '2131312', '2133312', '2111112', '.22222.'], '#3ea498', '#b4f5df', '#24404b'],
 };
 const doorIcon = icons[TILE.DOOR];
 const [doorPattern, ...doorColors] = doorIcon;
@@ -216,11 +217,18 @@ function shadow(ctx, x, y, radiusX, radiusY) {
   ctx.fill();
 }
 
-function drawRunner(ctx, rect, x, y, stride, meal, attack) {
+function drawRunner(ctx, rect, x, y, stride, meal, attack, injured) {
   ctx.save();
   ctx.translate(x, y);
+  if (injured) {
+    ctx.translate(0, 2);
+    ctx.rotate(-.19 + Math.max(0, stride) * .12);
+    stride *= .42;
+  }
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  const color = injured ? '#ff816e' : '#eaffeb';
+  const outline = injured ? '#482023' : '#152720';
   const bite = meal ? Math.min(1, meal.progress * 3, (1 - meal.progress) * 5) : 0;
   const handX = 6.5 - 4 * bite;
   const handY = 1 - 14 * bite;
@@ -239,10 +247,10 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack) {
     ctx.moveTo(side * 2.1, -1);
     ctx.lineTo(side * (2.1 + Math.abs(stride) * 1.1), 8 - Math.max(0, swing) * 3);
   }
-  ctx.strokeStyle = '#152720';
+  ctx.strokeStyle = outline;
   ctx.lineWidth = 5.4;
   ctx.stroke();
-  ctx.strokeStyle = '#eaffeb';
+  ctx.strokeStyle = color;
   ctx.lineWidth = 3.5;
   ctx.stroke();
 
@@ -253,16 +261,16 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack) {
   ctx.quadraticCurveTo(4.5, -9.8, 4.5, -6.5);
   ctx.lineTo(4.5, 1.5);
   ctx.closePath();
-  ctx.fillStyle = '#eaffeb';
+  ctx.fillStyle = color;
   ctx.fill();
 
   ctx.beginPath();
   ctx.arc(0, -16.2, 5.2, 0, Math.PI * 2);
-  ctx.strokeStyle = '#152720';
+  ctx.strokeStyle = outline;
   ctx.lineWidth = 1.7;
   ctx.stroke();
   ctx.fill();
-  ctx.fillStyle = '#152720';
+  ctx.fillStyle = outline;
   for (const eye of [-1.8, 1.8]) {
     ctx.beginPath();
     ctx.arc(eye, -16.9, .92, 0, Math.PI * 2);
@@ -283,6 +291,19 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack) {
     drawIcon(rect, icons[meal.tile], handX - 1, handY - 4, scale);
   }
   ctx.restore();
+}
+
+function dangerMark(rect) {
+  rect(7, -24, 9, 13, '#37191d');
+  rect(8, -23, 7, 11, '#ff7964');
+  rect(10, -22, 3, 5, '#fff0be');
+  rect(10, -16, 3, 2, '#fff0be');
+}
+
+function poisonMark(rect, x, y) {
+  rect(x, y, 6, 9, '#26301a');
+  rect(x + 2, y + 1, 2, 2, '#b7ee73');
+  rect(x + 1, y + 3, 4, 4, '#b7ee73');
 }
 
 function drawSwordCut(ctx, rect, x, y, { tile, facing, progress }) {
@@ -500,7 +521,8 @@ export function mazeScene(canvas) {
           if (wall) rect(x + 1, y + 1, size - 3, 2, '#45545a');
         }
         if (game.lit.has(key)) {
-          litTiles.push({ x, y, rock, tile: game.map[mapY][mapX], showIcon: game.visible.has(key), variation,
+          litTiles.push({ x, y, rock, tile: game.map[mapY][mapX], showIcon: game.visible.has(key),
+            poisonous: game.poisonTiles.has(mapY * game.map[0].length + mapX),
             enemyOffset: mapX * 137 + mapY * 83 });
         }
       }
@@ -524,7 +546,7 @@ export function mazeScene(canvas) {
     ctx.restore();
 
     // Keep visible objects crisp at the edge of the light, and never draw hidden ones.
-    for (const { x, y, tile, showIcon, enemyOffset } of litTiles) {
+    for (const { x, y, tile, showIcon, enemyOffset, poisonous } of litTiles) {
       if (!showIcon) continue;
       if (exitProgress !== null && tile === TILE.DOOR) continue;
       if (tile === TILE.PEAK) {
@@ -552,6 +574,7 @@ export function mazeScene(canvas) {
         }
       }
       drawIcon(rect, icon, x + (size - span) / 2 + sway, floorY - pattern.length * scale - rise, scale);
+      if (poisonous) poisonMark(rect, x + 25, y + 4);
     }
     ctx.restore();
     if (exitProgress !== null) {
@@ -572,7 +595,18 @@ export function mazeScene(canvas) {
     ctx.translate(centerX, centerY + 3 - bob - bounce - walkIn * 12);
     ctx.scale(1 - walkIn * .5, 1 - walkIn * .5);
     ctx.globalAlpha = 1 - walkIn;
-    drawRunner(ctx, rect, 0, 0, walkIn ? Math.sin(walkIn * 2 * Math.PI) : stride, meal, attack);
+    const injured = game.save.hp / game.save.hpMax <= .25;
+    if (injured) {
+      const pulse = enemyTime === null ? .55 : .52 + Math.sin(enemyTime / 180) * .2;
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 12, 4, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 100, 78, ${pulse})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    drawRunner(ctx, rect, 0, 0, walkIn ? Math.sin(walkIn * 2 * Math.PI) : stride, meal, attack, injured);
+    if (injured) dangerMark(rect);
+    if (game.poisonSteps) poisonMark(rect, -13, -23);
     ctx.restore();
     if (trap) {
       const x = Math.round((trap.x - offsetX + .5) * size);
@@ -581,6 +615,6 @@ export function mazeScene(canvas) {
       drawBlood(rect, x, y, trap.blood);
     }
     ctx.restore();
-    return animatedEnemies;
+    return animatedEnemies || (injured && enemyTime !== null);
   };
 }

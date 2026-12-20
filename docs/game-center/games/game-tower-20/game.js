@@ -1,14 +1,15 @@
 import { gameAudio } from '../../common/audio.js';
 import { load, save } from '../../common/storage.js';
 import {
-  buy, canBreakWall, directions, enterFloor, heal, items, LANTERN, move, newSave,
-  open, price, TILE, updateSight, validSave,
+  buy, canBuy, directions, enterFloor, heal, items, LANTERN, LAMP_STEPS, move, movementTool, newSave,
+  open, price, TILE, TRAP_KIT, updateSight, validSave,
 } from './tower-rules.js';
 import { drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
 
 const find = id => document.getElementById(id);
 const lampFuel = find('lamp-fuel');
 const lampSteps = find('lamp-steps');
+const playerStatus = find('player-status');
 lampFuel.prepend(itemIcon(LANTERN));
 const checkpointKey = 'maze:checkpoint';
 const bestKey = 'maze:best';
@@ -21,7 +22,7 @@ const healthChange = find('hp-change');
 const effects = find('effects');
 const stockEffects = find('stock-effects');
 const pendingStock = new Map();
-const chestReveals = new Map();
+const mapReveals = new Map();
 const log = find('message');
 const hintBubble = find('maze-hint');
 const shopNote = find('shop-note');
@@ -31,18 +32,24 @@ const fightDuration = 360;
 const chainStepLimit = 3;
 const rewardDisplayDuration = 1250;
 const eatDuration = 400;
-const healthNumberDuration = 600;
+const pickupHold = 850;
+const chestHold = 950;
+const healthNumberHold = 1050;
+const stockFlightDuration = 290;
+const healthNumberDuration = healthNumberHold + stockFlightDuration;
 const healthSettleDuration = 360;
 const doorDuration = 1100;
 const itemTiles = {
   mattock: TILE.MATTOCK, portion: TILE.PLUS_PORTION, key1: TILE.KEY1,
   sword: TILE.SWORD, key2: TILE.KEY2,
+  trapKit: TRAP_KIT,
 };
 const shopHelp = {
   mattock: '外周以外の壁に向かって進むと、1個使って壁を壊します。',
   portion: 'XキーかHEALで1個使い、HPを回復します。',
   key1: '宝箱のマスに立ってZキーかOPENで使います。',
   sword: '敵にぶつかると自動で使い、受けるダメージを減らします。',
+  trapKit: 'トゲのマスに入ると自動で1個使い、ダメージを受けずに解除します。',
 };
 
 function fillHelp(id, entries) {
@@ -67,6 +74,7 @@ fillHelp('help-items', [
   [TILE.PLUS_PORTION, items.portion.label, shopHelp.portion],
   [TILE.KEY1, items.key1.label, shopHelp.key1],
   [TILE.KEY2, items.key2.label, '扉のマスに立ってZキーかOPENで使うと、次の階に進めます。'],
+  [TRAP_KIT, items.trapKit.label, shopHelp.trapKit],
   [TILE.PLUS0_PORTION, '肉', '拾った場で食べてHPが回復します。'],
   [TILE.RANDOM0_PORTION, 'ふしぎな肉', '拾った場で食べます。HPが回復することも、減ることもあります。'],
 ]);
@@ -123,6 +131,7 @@ function show(next) {
   find('controls').hidden = next !== 'play';
   log.hidden = next !== 'play';
   if (next !== 'play') {
+    playerStatus.textContent = '';
     clearHint();
     document.body.removeAttribute('data-low-health');
     if (next !== 'result') healthChangeAnimation?.cancel();
@@ -145,7 +154,7 @@ function show(next) {
     effects.replaceChildren();
     stockEffects.replaceChildren();
     pendingStock.clear();
-    chestReveals.clear();
+    mapReveals.clear();
     if (next === 'result') updateStock();
     coinChain = null;
     for (const [label, timer] of rewardTimers) {
@@ -184,7 +193,7 @@ function showHint(message) {
 function checkpoint() {
   const saved = load(checkpointKey, null);
   if (!saved || typeof saved !== 'object') return null;
-  const checkpoint = { lantern: 0, ...saved };
+  const checkpoint = { lantern: 0, trapKit: 0, ...saved };
   return validSave(checkpoint) ? structuredClone(checkpoint) : null;
 }
 
@@ -236,10 +245,11 @@ const goods = new Map();
 const directionButtons = new Map();
 for (const [direction, label] of [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']]) {
   const button = document.querySelector(`[data-direction="${direction}"]`);
-  const hint = itemIcon(TILE.MATTOCK);
-  hint.className = 'maze-break-hint';
+  const hint = document.createElement('span');
+  hint.className = 'maze-direction-cost';
   hint.hidden = true;
-  button.append(hint);
+  hint.setAttribute('aria-hidden', 'true');
+  button.prepend(hint);
   button.onclick = () => action(game => move(game, direction));
   directionButtons.set(direction, { button, hint, label });
 }
@@ -256,9 +266,21 @@ for (const [key, item] of Object.entries(items)) {
   product.className = 'maze-good';
   const description = document.createElement('div');
   const name = document.createElement('strong');
+  const soldLabel = document.createElement('small');
+  soldLabel.className = 'maze-good-sold';
+  soldLabel.textContent = '購入済み';
+  soldLabel.hidden = true;
   const details = document.createElement('small');
+  details.className = 'maze-good-details';
+  const owned = document.createElement('span');
+  const priceTag = document.createElement('span');
+  priceTag.className = 'maze-good-price';
+  priceTag.setAttribute('role', 'group');
+  const amount = document.createElement('span');
+  priceTag.append(itemIcon(TILE.COIN), amount);
+  details.append(owned, priceTag);
   name.textContent = item.label;
-  description.append(name, details);
+  description.append(name, soldLabel, details);
   const help = document.createElement('button');
   help.type = 'button';
   help.className = 'maze-good-help';
@@ -272,7 +294,7 @@ for (const [key, item] of Object.entries(items)) {
   button.textContent = 'BUY';
   product.append(itemIcon(itemTiles[key]), description, help, button);
   find('goods').append(product);
-  goods.set(key, { button, details });
+  goods.set(key, { product, button, owned, priceTag, amount, soldLabel });
   button.addEventListener('click', () => {
     if (phase !== 'shop' || !buy(run, key)) return;
     audio('item');
@@ -292,10 +314,14 @@ function updateShop() {
   find('shop-title').textContent = `${run.floor}F SHOP`;
   updateHealth();
   updateStock();
-  for (const [key, { button, details }] of goods) {
+  for (const [key, { product, button, owned, priceTag, amount, soldLabel }] of goods) {
+    product.hidden = key === 'trapKit' && run.floor < 4;
     const cost = price(run, key);
-    details.textContent = `${cost} COIN · 所持 ${run[key]}`;
-    button.disabled = run.coin < cost;
+    soldLabel.hidden = key !== 'trapKit' || run.trapKitShopFloor !== run.floor;
+    owned.textContent = `所持 ${run[key]}`;
+    amount.textContent = cost;
+    priceTag.setAttribute('aria-label', `価格 ${cost} コイン`);
+    button.disabled = !canBuy(run, key);
     button.setAttribute('aria-label', `${items[key].label}を ${cost} コインで買う`);
   }
 }
@@ -313,7 +339,10 @@ function enter() {
     show('play');
     find('launch-status').textContent = '';
     find('floor').textContent = run.floor ? `${run.floor}F` : 'PRACTICE';
-    if (!run.floor) showHint('矢印キーか十字パッドで移動。まずはランタンを拾おう。');
+    if (!run.floor) showHint('矢印キーか方向ボタンで移動。まずはランタンを拾おう。');
+    if (run.floor === 4) showHint('罠解除具を持っていれば、トゲのマスに入ると自動で解除する。');
+    if (run.floor === 8) showHint('緑の印のある敵は毒持ち。戦闘で無傷なら毒も防げる。');
+    if (run.floor === 12) showHint('トゲと毒持ちを見分けて、道具を使う道を選ぼう。');
     updatePlay();
   } catch {
     title();
@@ -371,6 +400,11 @@ function updatePlay(previousHp, delay) {
   updateStock();
   lampFuel.hidden = game.fuel === 0;
   lampSteps.textContent = game.fuel ? `${game.fuel}歩` : '';
+  const warnings = [];
+  if (run.hp / run.hpMax <= .25) warnings.push('瀕死');
+  if (game.poisonSteps) warnings.push(`毒 あと${game.poisonSteps}歩`);
+  const warning = warnings.join(' · ');
+  if (playerStatus.textContent !== warning) playerStatus.textContent = warning;
   const tile = game.map[game.y][game.x];
   const requiredKey = tile === TILE.DOOR ? 'key2' : tile === TILE.CHEST1 || tile === TILE.CHEST2 ? 'key1' : null;
   const shownKey = requiredKey ?? (run.key2 ? 'key2' : 'key1');
@@ -380,9 +414,24 @@ function updatePlay(previousHp, delay) {
     const x = game.x + dx;
     const y = game.y + dy;
     const { button, hint, label } = directionButtons.get(direction);
-    const breakable = canBreakWall(game, x, y);
-    hint.hidden = !breakable;
-    button.setAttribute('aria-label', breakable ? `${label}の壁をつるはしで壊す` : label);
+    const tool = movementTool(game, x, y);
+    hint.hidden = !tool;
+    button.toggleAttribute('data-tool-cost', Boolean(tool));
+    if (!tool) {
+      button.setAttribute('aria-label', label);
+      continue;
+    }
+    const { key, count } = tool;
+    const owned = run[key] ?? 0;
+    if (hint.dataset.tool !== key || hint.childElementCount !== count) {
+      hint.dataset.tool = key;
+      hint.replaceChildren(...Array.from({ length: count }, () => itemIcon(itemTiles[key])));
+    }
+    for (const [index, icon] of [...hint.children].entries()) {
+      icon.toggleAttribute('data-short', index >= owned);
+    }
+    const unit = key === 'sword' ? '本' : '個';
+    button.setAttribute('aria-label', `${label}、${items[key].label}${count}${unit}、所持${owned}${unit}`);
   }
   if (!frame) drawFrame(performance.now(), true);
 }
@@ -434,7 +483,7 @@ function drawFrame(now, force = false) {
     trap, aura, bounce, meal, exitProgress, enemyTime: reducedMotion.matches ? null : now,
     fights: fights.map(fight => ({ ...fight, progress: (now - fight.start) / fightDuration })),
   });
-  for (const [reveal, tile] of chestReveals) positionChestReveal(reveal, tile, position);
+  for (const [reveal, anchor] of mapReveals) positionReveal(reveal, anchor, position);
   if (exitProgress !== null) {
     doorFade.style.opacity = Math.max(0, (exitProgress - .76) / .24);
     if (exitProgress === 1) {
@@ -451,8 +500,15 @@ function drawFrame(now, force = false) {
 reducedMotion.addEventListener('change', () => {
   if (phase !== 'play') return;
   if (reducedMotion.matches) {
-    for (const reveal of chestReveals.keys()) reveal.remove();
-    chestReveals.clear();
+    for (const reveal of mapReveals.keys()) {
+      if (reveal.matches('.maze-chest-reveal, .maze-stock-pickup')) {
+        reveal.remove();
+        mapReveals.delete(reveal);
+      }
+    }
+    for (const digit of effects.querySelectorAll('.maze-damage-digit')) {
+      for (const animation of digit.getAnimations()) animation.finish();
+    }
     for (const pickup of stockEffects.querySelectorAll('.maze-stock-pickup')) pickup.remove();
     pendingStock.clear();
     updateStock();
@@ -480,13 +536,6 @@ function effectText(text, className) {
   return node;
 }
 
-function hudFlight(point, slot, endFraction = .5) {
-  const area = effects.getBoundingClientRect();
-  const startX = area.left + point.x * area.width;
-  const startY = area.top + point.y * area.height;
-  return stockFlight(startX, startY, slot, endFraction);
-}
-
 function stockFlight(startX, startY, slot, endFraction = .5) {
   const overlay = stockEffects.getBoundingClientRect();
   const target = slot.getBoundingClientRect();
@@ -501,23 +550,73 @@ function receivePickup(key, amount) {
   updateStock();
 }
 
-function collectAnimation(key, amount, point, delay) {
-  const slot = key === 'coin' ? find('coins') : inventory.get(key).entry;
-  const { start, x, y } = hudFlight(point, slot);
-  pendingStock.set(key, (pendingStock.get(key) ?? 0) + amount);
-  const icon = itemIcon(key === 'coin' ? TILE.COIN : itemTiles[key]);
-  icon.classList.add('maze-stock-pickup');
-  sceneEffect(icon, start, [
-    { transform: 'translateY(0) scale(1)', opacity: 1 },
-    { transform: 'translateY(-24px) scale(1.18)', opacity: 1, offset: .36 },
-    { transform: `translate(${x}px, ${y}px) scale(.45)`, opacity: 0 },
-  ], { duration: 470, delay, fill: 'backwards', easing: 'ease-out' }, () => receivePickup(key, amount), stockEffects);
+function positionReveal(reveal, { tile, lift }, camera) {
+  const point = mazePoint(game, lift, { camera, tile });
+  reveal.style.setProperty('--reveal-x', `${point.x * 100}%`);
+  reveal.style.setProperty('--reveal-y', `${point.y * 100}%`);
 }
 
-function positionChestReveal(reveal, tile, camera) {
-  const point = mazePoint(game, 17, { camera, tile });
-  reveal.style.setProperty('--chest-x', `${point.x * 100}%`);
-  reveal.style.setProperty('--chest-y', `${point.y * 100}%`);
+function showHeadEffect(node, lift, duration, delay, done, flightNode = node) {
+  const now = performance.now();
+  const anchor = { tile: { x: game.x, y: game.y }, lift };
+  positionReveal(node, anchor, playerPosition(now));
+  mapReveals.set(node, anchor);
+  effects.append(node);
+  const reduce = reducedMotion.matches;
+  const animation = node.animate(reduce ? [
+    { opacity: 1 }, { opacity: 1, offset: .88 }, { opacity: 0 },
+  ] : [
+    { transform: 'translateY(10px) scale(.78)', opacity: 0 },
+    { transform: 'translateY(0) scale(1.12)', opacity: 1, offset: .12 },
+    { transform: 'translateY(0) scale(1)', opacity: 1, offset: .22 },
+    { transform: 'translateY(0) scale(1)', opacity: 1, offset: .88 },
+    { transform: 'translateY(0) scale(1)', opacity: done ? 1 : 0 },
+  ], { duration, delay, fill: 'both' });
+  animation.onfinish = () => {
+    if (!node.isConnected) return;
+    const bounds = done && flightNode.getBoundingClientRect();
+    mapReveals.delete(node);
+    animation.cancel();
+    node.remove();
+    done?.(bounds);
+  };
+}
+
+function flyFromHead(node, bounds, slot, done, endFraction) {
+  const { start, x, y } = stockFlight(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2, slot, endFraction);
+  node.classList.remove('maze-head-effect');
+  sceneEffect(node, start, [
+    { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+    { transform: `translate(${x}px, ${y}px) scale(.24)`, opacity: 0 },
+  ], { duration: stockFlightDuration, easing: 'ease-in' }, done, stockEffects);
+}
+
+function pickupNotice(tile, text, alongsideHealth) {
+  const node = document.createElement('div');
+  node.className = 'maze-head-effect maze-pickup maze-stock-pickup';
+  if (alongsideHealth) node.classList.add('maze-pickup-with-health');
+  node.append(itemIcon(tile), effectText(text, 'maze-pickup-amount'));
+  return node;
+}
+
+function collectAnimation(key, amount, delay, alongsideHealth, swordsUsed) {
+  const coin = key === 'coin';
+  const slot = coin ? find('coins') : inventory.get(key).entry;
+  const pickup = pickupNotice(coin ? TILE.COIN : itemTiles[key], `+${amount}`, alongsideHealth);
+  let notice = pickup;
+  if (coin && swordsUsed > 0) {
+    const spent = pickupNotice(TILE.SWORD, `−${swordsUsed}`);
+    spent.className = 'maze-pickup maze-sword-spent';
+    notice = document.createElement('div');
+    notice.className = `${pickup.className} maze-pickup-pair`;
+    pickup.classList.remove('maze-head-effect', 'maze-pickup-with-health');
+    notice.append(spent, pickup);
+  }
+  const reduce = reducedMotion.matches;
+  if (!reduce) pendingStock.set(key, (pendingStock.get(key) ?? 0) + amount);
+  showHeadEffect(notice, 27, pickupHold, delay, reduce ? null : bounds => {
+    flyFromHead(pickup, bounds, slot, () => receivePickup(key, amount));
+  }, pickup);
 }
 
 function revealChestLoot(key, amount, now) {
@@ -546,23 +645,31 @@ function revealChestLoot(key, amount, now) {
     rewards.push({ token, quantity });
   }
 
-  const tile = { x: game.x, y: game.y };
-  pendingStock.set(key, (pendingStock.get(key) ?? 0) + amount);
-  chestReveals.set(reveal, tile);
-  positionChestReveal(reveal, tile, playerPosition(now));
+  const anchor = { tile: { x: game.x, y: game.y }, lift: 17 };
+  const reduce = reducedMotion.matches;
+  if (!reduce) pendingStock.set(key, (pendingStock.get(key) ?? 0) + amount);
+  mapReveals.set(reveal, anchor);
+  positionReveal(reveal, anchor, playerPosition(now));
   effects.append(reveal);
-  const appearance = reveal.animate([
+  const appearance = reveal.animate(reduce ? [
+    { opacity: 1 }, { opacity: 1, offset: .88 }, { opacity: 0 },
+  ] : [
     { transform: 'translateY(14px) scale(.75)', opacity: 0 },
-    { transform: 'translateY(0) scale(1)', opacity: 1, offset: .28 },
+    { transform: 'translateY(0) scale(1)', opacity: 1, offset: .18 },
     { transform: 'translateY(0) scale(1)', opacity: 1 },
-  ], { duration: 570, fill: 'forwards' });
+  ], { duration: chestHold, fill: 'forwards' });
   appearance.onfinish = () => {
     if (!reveal.isConnected) return;
+    mapReveals.delete(reveal);
+    if (reduce) {
+      reveal.remove();
+      return;
+    }
     const flights = rewards.map(({ token, quantity }) => {
       const bounds = token.getBoundingClientRect();
+      token.style.setProperty('--chest-token-size', `${bounds.width}px`);
       return { token, quantity, ...stockFlight(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2, slot) };
     });
-    chestReveals.delete(reveal);
     reveal.remove();
     flights.forEach(({ token, quantity, start, x, y }, index) => {
       token.classList.add('maze-stock-pickup');
@@ -576,23 +683,44 @@ function revealChestLoot(key, amount, now) {
 }
 
 function healthNumber(change, delay) {
-  const node = effectText(`${change > 0 ? '+' : '\u2212'}${Math.abs(change)}`, 'maze-hp-number');
-  node.dataset.change = change > 0 ? 'gain' : 'loss';
-  const { start, x, y } = hudFlight(mazePoint(game, 27), health, run.hp / run.hpMax);
-  const keyframes = reducedMotion.matches ? [
-    { opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 },
-  ] : [
-    { transform: 'translateY(1px) scale(.9)', opacity: 0 },
-    { transform: 'translateY(-3px) scale(1.1)', opacity: 1, offset: .13 },
-    { transform: 'translateY(-8px) scale(1)', opacity: 1, offset: .45, easing: 'cubic-bezier(.45, .1, .85, .65)' },
-    { transform: `translate(${x}px, ${y}px) scale(.2)`, opacity: 0 },
-  ];
-  sceneEffect(node, start, keyframes, { duration: healthNumberDuration, delay, fill: 'backwards' }, null, stockEffects);
+  const gain = change > 0;
+  const number = String(Math.abs(change));
+  const reduce = reducedMotion.matches;
+  const node = effectText(gain ? `+${number}` : '−', 'maze-head-effect maze-hp-number');
+  node.dataset.change = gain ? 'gain' : 'loss';
+  for (const [index, digit] of (gain ? [] : [...number]).entries()) {
+    const glyph = effectText(digit, 'maze-damage-digit');
+    node.append(glyph);
+    if (reduce) continue;
+    const angle = index % 2 ? 9 : -9;
+    glyph.animate([
+      { transform: `translateY(-13px) rotate(${angle}deg) scale(1.55)`, opacity: 0 },
+      { transform: `translateY(2px) rotate(${angle / 2}deg) scale(1.2)`, opacity: 1, offset: .34 },
+      { transform: 'translateY(0) rotate(0) scale(1)', opacity: 1 },
+    ], { duration: 165, delay: delay + 60 + index * 75, fill: 'both', easing: 'ease-out' });
+  }
+  showHeadEffect(node, 36, healthNumberHold, delay, reduce ? null : bounds => {
+    if (!reducedMotion.matches) flyFromHead(node, bounds, health, null, run.hp / run.hpMax);
+  });
 }
 
 function playEffects(result, before, delay) {
-  if (reducedMotion.matches) return;
   const now = performance.now();
+  const healthChanged = run.hp !== before.hp;
+  const swordsUsed = result.combat ? before.sword - run.sword : 0;
+  if (result.lanternPickup) {
+    const notice = pickupNotice(LANTERN, `+${LAMP_STEPS}歩`, healthChanged);
+    showHeadEffect(notice, 27, pickupHold, delay);
+  }
+  if (result.chestLoot) {
+    const { key, amount } = result.chestLoot;
+    revealChestLoot(key, amount, now);
+  } else {
+    for (const key of ['coin', ...inventory.keys()]) {
+      if (run[key] > before[key]) collectAnimation(key, run[key] - before[key], delay, healthChanged, swordsUsed);
+    }
+  }
+  if (reducedMotion.matches) return;
   const point = mazePoint(game);
   if (result.trap) {
     spikeTrap = { x: game.x, y: game.y, start: now + delay };
@@ -623,17 +751,9 @@ function playEffects(result, before, delay) {
   }
   const recovered = run.hp - before.hp;
   if (recovered > 0) healAura = now + delay;
-  if (result.chestLoot) {
-    const { key, amount } = result.chestLoot;
-    revealChestLoot(key, amount, now);
-  } else {
-    for (const key of ['coin', ...inventory.keys()]) {
-      if (run[key] > before[key]) collectAnimation(key, run[key] - before[key], point, delay);
-    }
-  }
   const hit = result.sound === 'hit' && !result.perfectCombat;
-  if (result.light || hit || recovered > 0) {
-    flash.dataset.effect = hit ? 'hit' : recovered > 0 ? 'heal' : 'lamp';
+  if (result.light || hit || recovered > 0 || result.poisonTick) {
+    flash.dataset.effect = hit ? 'hit' : recovered > 0 ? 'heal' : result.poisonTick ? 'poison' : 'lamp';
     reaction?.cancel();
     reaction = flash.animate([{ opacity: .6 }, { opacity: 0 }], { delay, duration: 230 });
   }
@@ -746,9 +866,18 @@ function useMedicine() {
   return run.hp > hp ? { message, sound: 'correct' } : { hint: message };
 }
 
+const restartDialog = find('restart-confirm');
 find('start').onclick = () => {
-  if (!checkpoint() || window.confirm('途中の記録を消して、最初から始めますか？')) start();
+  if (!checkpoint()) {
+    start();
+    return;
+  }
+  restartDialog.returnValue = '';
+  restartDialog.showModal();
 };
+restartDialog.addEventListener('close', () => {
+  if (restartDialog.returnValue === 'restart') start();
+});
 find('resume').onclick = () => {
   run = checkpoint();
   if (run) shop();

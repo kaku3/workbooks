@@ -5,7 +5,7 @@ import {
   OPEN_CHEST1, OPEN_CHEST2, TILE, sightRadius, tileKey, updateSight, validSave,
 } from '../dev/tower20/rules.js';
 import { enterFloor as originalFloor } from '../src/games/game-tower-20/rules.js';
-import { enterFloor as enterPublicFloor, open as openPublicChest } from '../src/games/game-tower-20/tower-rules.js';
+import * as tower from '../src/games/game-tower-20/tower-rules.js';
 
 test('picking up a lantern lights it immediately and only successful steps burn fuel', () => {
   const game = enterFloor(newSave(7));
@@ -75,19 +75,134 @@ test('both types of chest remain open after use and cannot award their contents 
 });
 
 test('public chest rewards report the full quantity, including keys used to open the chest', () => {
-  const game = enterPublicFloor(newSave(7));
+  const game = tower.enterFloor(tower.newSave(7));
   game.map[1][1] = TILE.CHEST2;
   game.save.key1 = 1;
   const rolls = [.9, .9, .1];
-  assert.deepEqual(openPublicChest(game, () => rolls.shift()).chestLoot, { key: 'key1', amount: 3 });
+  assert.deepEqual(tower.open(game, () => rolls.shift()).chestLoot, { key: 'key1', amount: 3 });
   assert.equal(game.save.key1, 3);
   assert.equal(game.map[1][1], OPEN_CHEST2);
-  assert.equal(openPublicChest(game).chestLoot, undefined);
+  assert.equal(tower.open(game).chestLoot, undefined);
   assert.equal(game.save.key1, 3);
 
   game.map[1][1] = TILE.CHEST1;
-  assert.equal(openPublicChest(game, () => .99).chestLoot, undefined);
+  assert.equal(tower.open(game, () => .99).chestLoot, undefined);
   assert.equal(game.map[1][1], OPEN_CHEST1);
+});
+
+test('public exploration costs HP only while poisoned and poison expires after six successful moves', () => {
+  const game = tower.enterFloor(tower.newSave(7));
+  const { save, map } = game;
+  assert.equal(tower.move(game, 'right').lanternPickup, true);
+  tower.move(game, 'left');
+  assert.equal(save.hp, 100);
+  map[1][2] = TILE.ENEMY0;
+  game.poisonTiles.add(map[0].length + 2);
+  assert.equal(tower.move(game, 'right').poisonTick, false);
+  assert.equal(save.hp, 90);
+  assert.equal(game.poisonSteps, 6);
+  tower.move(game, 'up');
+  tower.open(game);
+  assert.equal(game.poisonSteps, 6);
+  for (let step = 0; step < 6; step++) assert(tower.move(game, step % 2 ? 'right' : 'left').poisonTick);
+  assert.equal(save.hp, 84);
+  assert.equal(game.poisonSteps, 0);
+  tower.move(game, 'left');
+  assert.equal(save.hp, 84);
+
+  save.sword = 1;
+  map[1][2] = TILE.ENEMY0;
+  game.poisonTiles.add(map[0].length + 2);
+  assert(tower.move(game, 'right').perfectCombat);
+  assert.equal(save.hp, 84);
+  assert.equal(game.poisonSteps, 0);
+});
+
+test('public movement previews show visible tool costs and use the same sword count as combat', () => {
+  const game = tower.enterFloor(tower.newSave(7));
+  const { map, save } = game;
+  map[1][2] = TILE.ENEMY4;
+  assert.equal(tower.movementTool(game, 2, 1), null);
+  tower.updateSight(game);
+  assert.deepEqual(tower.movementTool(game, 2, 1), { key: 'sword', count: 3 });
+  save.sword = 3;
+  assert.equal(tower.move(game, 'right').perfectCombat, true);
+  assert.equal(save.sword, 0);
+  map[1][3] = TILE.PEAK;
+  tower.updateSight(game);
+  assert.deepEqual(tower.movementTool(game, 3, 1), { key: 'trapKit', count: 1 });
+  map[1][3] = TILE.WALL;
+  tower.updateSight(game);
+  assert.equal(tower.movementTool(game, 3, 1), null);
+  save.mattock = 1;
+  assert.deepEqual(tower.movementTool(game, 3, 1), { key: 'mattock', count: 1 });
+});
+
+test('a public trap kit can be bought from 4F and automatically disarms the first trap entered', () => {
+  const save = { ...tower.newSave(19), floor: 3, coin: 60 };
+  assert.equal(tower.buy(save, 'trapKit'), false);
+  save.floor = 4;
+  assert.equal(tower.buy(save, 'trapKit'), true);
+  assert.equal(tower.buy(save, 'lantern'), false);
+  assert.equal(save.coin, 0);
+  save.coin = 60;
+  assert.equal(tower.buy(structuredClone(save), 'trapKit'), false);
+  const game = tower.enterFloor(save);
+  game.map[1][2] = TILE.PEAK;
+  game.map[1][3] = TILE.PEAK;
+  assert.equal(tower.move(game, 'up').disarmed, undefined);
+  assert.equal(save.trapKit, 1);
+  const disarmed = tower.move(game, 'right');
+  assert.equal(disarmed.disarmed, true);
+  assert.equal(disarmed.trap, false);
+  assert.equal(game.x, 2);
+  assert.equal(save.trapKit, 0);
+  assert.equal(game.map[1][2], TILE.FLOOR);
+  tower.move(game, 'left');
+  assert.equal(tower.move(game, 'right').trap, false);
+  assert.equal(save.hp, 100);
+  assert.equal(tower.move(game, 'right').trap, true);
+  assert.equal(save.hp, 80);
+  assert.equal(game.map[1][3], TILE.PEAK);
+});
+
+test('public layouts connect the key and exit, with a way around traps and poison on trial floors', () => {
+  for (let n = 1; n <= 64; n++) {
+    const seed = Math.imul(n, 0x9e3779b1) >>> 0;
+    for (let floor = 1; floor <= 20; floor++) {
+      const { map, poisonTiles } = tower.enterFloor({ ...tower.newSave(seed), floor });
+      const width = map[0].length;
+      if (floor === 5) assert.deepEqual([width, map.length], [13, 15]);
+      if (floor === 11) assert.deepEqual([width, map.length], [11, 11]);
+      const reachable = avoidDanger => {
+        const visited = new Set([width + 1]);
+        for (const id of visited) {
+          for (const [dx, dy] of Object.values(tower.directions)) {
+            const x = id % width + dx;
+            const y = Math.floor(id / width) + dy;
+            const tile = map[y]?.[x];
+            const next = y * width + x;
+            if (tile === undefined || tile === TILE.WALL) continue;
+            if (avoidDanger && (tile === TILE.PEAK || poisonTiles.has(next))) continue;
+            visited.add(next);
+          }
+        }
+        return visited;
+      };
+      const tiles = map.flat();
+      const visited = reachable(false);
+      const key = tiles.indexOf(TILE.KEY2);
+      const door = tiles.indexOf(TILE.DOOR);
+      assert(visited.has(key) && visited.has(door), `key and exit: ${seed} / ${floor}F`);
+      for (const [id, tile] of tiles.entries()) if (tile === tower.LANTERN) assert(visited.has(id), `lantern: ${seed} / ${floor}F`);
+      if (floor === 4) assert(tiles.includes(tower.TRAP_KIT), `kit: ${seed}`);
+      if (floor === 8 || floor === 12) assert(poisonTiles.size > 0, `poison enemy: ${seed} / ${floor}F`);
+      if ([4, 8, 12, 18, 20].includes(floor)) {
+        const safe = reachable(true);
+        assert(safe.has(key) && safe.has(door), `safe route: ${seed} / ${floor}F`);
+      }
+    }
+  }
 });
 
 test('walls block hidden objects and remembered terrain does not keep their identities', () => {

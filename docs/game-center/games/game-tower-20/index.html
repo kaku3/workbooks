@@ -60,6 +60,7 @@
             <canvas id="board" aria-hidden="true"></canvas>
             <div id="flash" class="maze-flash" aria-hidden="true"></div>
             <div id="effects" class="maze-effects" aria-hidden="true"></div>
+            <p id="player-status" class="maze-player-status" role="status"></p>
             <p class="maze-hint" id="maze-hint" role="status" aria-atomic="true"></p>
             <div class="maze-rewards" role="status" aria-label="獲得コイン" aria-atomic="true">
               <span id="coin-chain"></span><span id="perfect-reward"></span>
@@ -74,49 +75,61 @@
             </div>
           </div>
         </div>
-        <h2 id="floor" lang="en"></h2>
-        <div id="controls" class="maze-controls">
-          <div id="lamp-fuel" class="maze-fuel" role="group" aria-label="ランタンの残り歩数" hidden>
-            <span id="lamp-steps"></span>
+        <div class="maze-console">
+          <h2 id="floor" lang="en"></h2>
+          <div id="controls" class="maze-controls">
+            <div id="lamp-fuel" class="maze-fuel" role="group" aria-label="ランタンの残り歩数" hidden>
+              <span id="lamp-steps"></span>
+            </div>
+            <div class="maze-actions" role="group" aria-label="行動">
+              <button id="open" type="button" aria-keyshortcuts="Z">
+                <span lang="en">OPEN <kbd>Z</kbd></span>
+                <span class="maze-action-stock"><span class="maze-action-icon"></span><span id="open-stock"></span></span>
+              </button>
+              <button id="heal" type="button" aria-keyshortcuts="X">
+                <span lang="en">HEAL <kbd>X</kbd></span>
+                <span class="maze-action-stock"><span class="maze-action-icon"></span><span id="heal-stock"></span></span>
+              </button>
+            </div>
+            <div class="maze-dpad" role="group" aria-label="移動">
+              <button type="button" data-direction="up" aria-label="上"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
+              <button type="button" data-direction="left" aria-label="左"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
+              <button type="button" data-direction="right" aria-label="右"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
+              <button type="button" data-direction="down" aria-label="下"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
+            </div>
           </div>
-          <div class="maze-actions" role="group" aria-label="行動">
-            <button id="open" type="button" aria-keyshortcuts="Z">
-              <span lang="en">OPEN <kbd>Z</kbd></span>
-              <span class="maze-action-stock"><span class="maze-action-icon"></span><span id="open-stock"></span></span>
-            </button>
-            <button id="heal" type="button" aria-keyshortcuts="X">
-              <span lang="en">HEAL <kbd>X</kbd></span>
-              <span class="maze-action-stock"><span class="maze-action-icon"></span><span id="heal-stock"></span></span>
-            </button>
+          <div class="actions" id="play-tools">
+            <button id="quit" type="button" lang="en">QUIT</button>
           </div>
-          <div class="maze-dpad" role="group" aria-label="移動">
-            <button type="button" data-direction="up" aria-label="上"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
-            <button type="button" data-direction="left" aria-label="左"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
-            <button type="button" data-direction="right" aria-label="右"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
-            <button type="button" data-direction="down" aria-label="下"><span class="maze-direction" aria-hidden="true">&#9650;</span></button>
-          </div>
+          <button class="primary" id="retry" type="button" lang="en" hidden>RETRY</button>
         </div>
-        <div class="actions" id="play-tools">
-          <button id="quit" type="button" lang="en">QUIT</button>
-        </div>
-        <button class="primary" id="retry" type="button" lang="en" hidden>RETRY</button>
       </section>
       <noscript><p>遊ぶにはJavaScriptを有効にしてください。</p></noscript>
     </div>
   </main>
+  <dialog class="maze-help-dialog maze-restart-dialog" id="restart-confirm" aria-labelledby="restart-title" aria-describedby="restart-description">
+    <header><h2 id="restart-title">最初から始めますか？</h2></header>
+    <div class="maze-help-body">
+      <p id="restart-description">途中のセーブデータを削除して、練習階から始めます。</p>
+      <form class="maze-restart-actions" method="dialog">
+        <button value="cancel" autofocus>やめる</button>
+        <button value="restart">消して始める</button>
+      </form>
+    </div>
+  </dialog>
   <dialog class="maze-help-dialog" id="maze-help" aria-labelledby="maze-help-title">
     <header>
       <h2 id="maze-help-title" lang="en">HELP</h2>
       <form method="dialog"><button type="submit" autofocus lang="en">CLOSE</button></form>
     </header>
     <div class="maze-help-body">
-      <p>矢印キーか十字パッドで移動。<kbd>Z</kbd>／OPENで開き、<kbd>X</kbd>／HEALで回復します。</p>
+      <p>矢印キーか方向ボタンで移動。<kbd>Z</kbd>／OPENで開き、<kbd>X</kbd>／HEALで回復します。</p>
       <h3>アイテム</h3>
       <ul class="maze-help-list" id="help-items"></ul>
       <h3>宝箱・扉・罠</h3>
       <ul class="maze-help-list" id="help-objects"></ul>
       <h3>敵</h3>
-      <p>敵のマスに進むと戦います。剣が足りないとHPが減ります。</p>
+      <p>敵のマスに進むと戦います。緑の印がある敵からダメージを受けると毒にかかり、次の6歩は1歩ごとにHPが1減ります。</p>
       <ul class="maze-help-list" id="help-enemies"></ul>
     </div>
   </dialog>
