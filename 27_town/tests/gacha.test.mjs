@@ -113,28 +113,30 @@ test('daily workbook rewards; deduplication, full-score upgrade and local midnig
     state=step(state,'reward',first,{id,correct:119,count:200}).state;
     for(let i=0;i<2;i++)state=step(state,'reward',first,{id,correct:3,count:5}).state;
   }
-  assert.equal(state.coins,10);
-  state=step(state,'reward',tomorrow,{id:'organize-drill',correct:3,count:5}).state;
   assert.equal(state.coins,11);
-  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,12);
-  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,12);
+  state=step(state,'reward',tomorrow,{id:'organize-drill',correct:3,count:5}).state;
+  assert.equal(state.coins,12);
+  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,13);
+  state=step(state,'visit',tomorrow).state;assert.equal(state.coins,13);
   state=step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:3,count:5}).state;
-  assert.equal(state.coins,15);
+  assert.equal(state.coins,16);
   state=step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:5,count:5}).state;
-  assert.equal(state.coins,18);
-  assert.equal(step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:5,count:5}).state.coins,18);
+  assert.equal(state.coins,19);
+  assert.equal(step(state,'reward',tomorrow,{id:'it-business-mail-typing',correct:5,count:5}).state.coins,19);
 });
 
-test('100 percent doubles daily rewards; lower scores, replay and legacy saves cannot overpay',()=>{
+test('100 percent grants the daily maximum; lower scores, replay and legacy saves cannot overpay',()=>{
   for(const id of REWARD_WORKBOOKS.filter(id=>!REWARD_CHAPTERS[id]&&id!=='think-lab-from-buggy-code')){
     const amount=REWARD_COINS[id];let state=initialGacha(first);
-    state=step(state,'reward',first,{id,correct:5,count:5}).state;assert.equal(state.coins,2+amount*2);
-    state=step(state,'reward',first,{id,correct:3,count:5}).state;assert.equal(state.coins,2+amount*2);
-    state=step(state,'reward',first,{id,correct:5,count:5}).state;assert.equal(state.coins,2+amount*2);
-    assert.equal(dailyRewardCoins(state,id,first),amount*2);
-    const legacy=initialGacha(first);legacy.coins+=amount;legacy.grants['2026-12-08']={workbooks:[id]};
+    const explanation=id==='clearer-explanation-drill';
+    const maximum=explanation?3:amount*2,legacyAmount=explanation?1:amount;
+    state=step(state,'reward',first,{id,correct:5,count:5}).state;assert.equal(state.coins,2+maximum);
+    state=step(state,'reward',first,{id,correct:3,count:5}).state;assert.equal(state.coins,2+maximum);
+    state=step(state,'reward',first,{id,correct:5,count:5}).state;assert.equal(state.coins,2+maximum);
+    assert.equal(dailyRewardCoins(state,id,first),maximum);
+    const legacy=initialGacha(first);legacy.coins+=legacyAmount;legacy.grants['2026-12-08']={workbooks:[id]};
     const upgrade=step(legacy,'reward',first,{id,correct:5,count:5}).state;
-    assert.equal(upgrade.coins,2+amount*2);assert.equal(upgrade.grants['2026-12-08'].workbooks.length,1);
+    assert.equal(upgrade.coins,2+maximum);assert.equal(upgrade.grants['2026-12-08'].workbooks.length,1);
     assert.match(workbookRewardInfo(legacy,id,first).status,/満点で/);
   }
 });

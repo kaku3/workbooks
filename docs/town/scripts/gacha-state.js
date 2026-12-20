@@ -23,7 +23,10 @@ export const REWARD_CHAPTERS={
   'report-drill':['watermark','approval-button','bulk-import'],
 };
 export const REWARD_WORKBOOKS=Object.keys(REWARD_RULES);
-export const REWARD_COINS=Object.fromEntries(REWARD_WORKBOOKS.map(id=>[id,REWARD_CHAPTERS[id]?10:id==='it-business-mail-typing'?3:1]));
+const legacyRewardCoins=Object.fromEntries(REWARD_WORKBOOKS.map(id=>[id,REWARD_CHAPTERS[id]?10:id==='it-business-mail-typing'?3:1]));
+const dailyRewardOverrides={'clearer-explanation-drill':{amount:2,maximum:3}};
+export const REWARD_COINS=Object.fromEntries(REWARD_WORKBOOKS.map(id=>[id,dailyRewardOverrides[id]?.amount??legacyRewardCoins[id]]));
+export function maximumDailyRewardCoins(id){return dailyRewardOverrides[id]?.maximum??REWARD_COINS[id]*2;}
 export function chapterRewardCount(state,id){return (REWARD_CHAPTERS[id]||[]).filter(chapter=>state?.chapterRewards?.[id]?.includes(chapter)).length;}
 export function qualifiesForCoin({correct,count}={}){
   return Number.isSafeInteger(count)&&count>0&&Number.isSafeInteger(correct)&&correct>=0&&correct<=count&&correct/count>=.6;
@@ -61,7 +64,7 @@ export function workbookRewardedToday(state,id,date=new Date()){
 }
 export function dailyRewardCoins(state,id,date=new Date()){
   const grants=state?.grants?.[localDay(date)];
-  return grants?.workbookCoins?.[id]??(grants?.workbooks?.includes(id)?REWARD_COINS[id]:0);
+  return grants?.workbookCoins?.[id]??(grants?.workbooks?.includes(id)?legacyRewardCoins[id]:0);
 }
 export function workbookRewardInfo(state,id,date=new Date()){
   const chapters=REWARD_CHAPTERS[id],amount=REWARD_COINS[id];
@@ -78,8 +81,8 @@ export function workbookRewardInfo(state,id,date=new Date()){
       detail:`${REWARD_RULES[id]}で${amount}枚。各章につき一度だけ獲得できます。クリア済みの記録も対象です。${received?'全章の初回報酬を受け取りました。':''}`};
   }
   const received=workbookRewardedToday(state,id,date);
-  const earned=dailyRewardCoins(state,id,date),maximum=amount*2;
-  const detail=`${REWARD_RULES[id]}で${amount}枚、100%なら${maximum}枚。その日の最高成績に応じて1日最大${maximum}枚。先に${amount}枚を受け取っても、満点で差額の${amount}枚を獲得できます。`;
+  const earned=dailyRewardCoins(state,id,date),maximum=maximumDailyRewardCoins(id);
+  const detail=`${REWARD_RULES[id]}で${amount}枚、100%なら${maximum}枚。その日の最高成績に応じて1日最大${maximum}枚。先に${amount}枚を受け取っても、満点で差額の${maximum-amount}枚を獲得できます。`;
   return {received,status:received?(earned>=maximum?`✓ 本日${earned}枚獲得済み`:`本日${earned}枚獲得・満点で＋${maximum-earned}枚`):`コイン${amount}〜${maximum}枚・未獲得`,
     title:received?`本日のコイン獲得済み（${earned}/${maximum}枚）。${earned>=maximum?'明日また獲得できます。':`満点であと${maximum-earned}枚獲得できます。`}`:detail,
     detail};
@@ -108,7 +111,8 @@ export function changeGacha(state,action,date=new Date(),random=Math.random){
   let result=null;
   if(action.type==='visit'&&day>next.firstDay&&!grants.login){next.coins++;grants.login=true;}
   if(action.type==='reward'&&qualifiesForCoin(action)&&REWARD_WORKBOOKS.includes(action.id)&&!REWARD_CHAPTERS[action.id]&&action.id!=='think-lab-from-buggy-code'){
-    const desired=REWARD_COINS[action.id]*(action.correct===action.count?2:1),previous=dailyRewardCoins(next,action.id,date);
+    const desired=action.correct===action.count?maximumDailyRewardCoins(action.id):REWARD_COINS[action.id];
+    const previous=dailyRewardCoins(next,action.id,date);
     if(desired>previous){
       if(!grants.workbooks.includes(action.id))grants.workbooks.push(action.id);
       (grants.workbookCoins??={})[action.id]=desired;next.coins+=desired-previous;

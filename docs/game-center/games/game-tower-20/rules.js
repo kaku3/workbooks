@@ -72,7 +72,7 @@ function combat(save, enemy) {
   save.sword -= used;
   const damage = -changeHP(save, -(required - used) * damagePerSword);
   save.coin += reward;
-  return `てきを たおした。けん ${used}こ、ダメージ ${damage}、コイン +${reward}。`;
+  return { perfect: used === required, message: `てきを たおした。けん ${used}こ、ダメージ ${damage}、コイン +${reward}。` };
 }
 
 export function isRockWall({ map, save }, x, y) {
@@ -92,6 +92,7 @@ export function move(game, direction, random = Math.random) {
   let message = '';
   let hint = '';
   let sound = '';
+  let battle;
   if (!inside || isRockWall(game, x, y)) return { hint: 'ここは とおれない。' };
   if (target === tile.WALL) {
     if (!save.mattock) return { hint: 'かべには つるはしが いるよ。' };
@@ -129,7 +130,8 @@ export function move(game, direction, random = Math.random) {
     sound = 'hit';
     consumed = false;
   } else if (target >= tile.ENEMY0) {
-    message = combat(save, target - tile.ENEMY0);
+    battle = combat(save, target - tile.ENEMY0);
+    message = battle.message;
     sound = 'hit';
   } else {
     consumed = false;
@@ -139,7 +141,7 @@ export function move(game, direction, random = Math.random) {
   if (consumed) map[y][x] = tile.FLOOR;
   game.x = x;
   game.y = y;
-  return { message, hint, sound };
+  return { message, hint, sound, ...(battle && { perfectCombat: battle.perfect }) };
 }
 
 export function heal(save, random = Math.random) {
@@ -164,19 +166,23 @@ export function open(game, random = Math.random) {
   save.key1--;
   map[y][x] = tile.FLOOR;
   const roll = random();
-  let message;
+  let chestLoot;
   if (target === tile.CHEST1) {
-    if (roll < .4) message = pickup(save, 'mattock', 2 + Math.floor(random() * 3));
-    else if (roll < .7) message = pickup(save, 'portion', 2 + Math.floor(random() * 2));
-    else if (roll < .95) message = pickup(save, 'sword', 3 + Math.floor(random() * 3));
-    else message = 'たからばこは からっぽだった。';
+    if (roll < .4) chestLoot = { key: 'mattock', amount: 2 + Math.floor(random() * 3) };
+    else if (roll < .7) chestLoot = { key: 'portion', amount: 2 + Math.floor(random() * 2) };
+    else if (roll < .95) chestLoot = { key: 'sword', amount: 3 + Math.floor(random() * 3) };
+    else return { message: 'たからばこは からっぽだった。', sound: 'item' };
   } else if (roll < .8) {
-    const reward = Math.floor((Math.floor(save.floor / 10) * 800 + Math.floor(save.floor / 5) * 100 + 50) * (.8 + random()));
-    save.coin += reward;
-    message = `コイン +${reward}`;
+    const amount = Math.floor((Math.floor(save.floor / 10) * 800 + Math.floor(save.floor / 5) * 100 + 50) * (.8 + random()));
+    chestLoot = { key: 'coin', amount };
   } else {
     const amount = 2 + Math.floor(random() * 2);
-    message = pickup(save, random() < .3 ? 'key1' : 'sword', amount);
+    chestLoot = { key: random() < .3 ? 'key1' : 'sword', amount };
   }
-  return { message, sound: 'item' };
+  const { key, amount } = chestLoot;
+  if (key === 'coin') {
+    save.coin += amount;
+    return { message: `コイン +${amount}`, sound: 'item', chestLoot };
+  }
+  return { message: pickup(save, key, amount), sound: 'item', chestLoot };
 }

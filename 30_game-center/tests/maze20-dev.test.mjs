@@ -5,6 +5,7 @@ import {
   OPEN_CHEST1, OPEN_CHEST2, TILE, sightRadius, tileKey, updateSight, validSave,
 } from '../dev/tower20/rules.js';
 import { enterFloor as originalFloor } from '../src/games/game-tower-20/rules.js';
+import { enterFloor as enterPublicFloor, open as openPublicChest } from '../src/games/game-tower-20/tower-rules.js';
 
 test('picking up a lantern lights it immediately and only successful steps burn fuel', () => {
   const game = enterFloor(newSave(7));
@@ -34,17 +35,23 @@ test('lantern pickups add fuel and a spare lights when the current lantern runs 
   assert.equal(game.save.lantern, 0);
 });
 
-test('enemy collisions identify sword attacks and bare-handed attacks', () => {
-  for (const swords of [0, 1]) {
+test('enemy collisions identify attack types and require enough swords for a perfect win', () => {
+  for (const swords of [0, 1, 2]) {
     const game = enterFloor(newSave(7));
     game.save.sword = swords;
     game.map[1][2] = TILE.ENEMY2;
     const result = move(game, 'right');
     assert.deepEqual(result.combat, { tile: TILE.ENEMY2, weapon: swords ? 'sword' : 'bare' });
+    assert.equal(result.perfectCombat, swords === 2);
+    assert.equal(game.save.hp, 99 - (2 - swords) * 10);
     assert.equal(game.save.sword, 0);
     assert.equal(game.map[1][2], TILE.FLOOR);
     assert.equal(game.x, 2);
   }
+  const game = enterFloor(newSave(7));
+  game.save.hp = 1;
+  game.map[1][2] = TILE.ENEMY0;
+  assert.equal(move(game, 'right').perfectCombat, false);
 });
 
 test('both types of chest remain open after use and cannot award their contents twice', () => {
@@ -65,6 +72,22 @@ test('both types of chest remain open after use and cannot award their contents 
     move(game, 'left');
     assert.equal(game.map[1][11], opened);
   }
+});
+
+test('public chest rewards report the full quantity, including keys used to open the chest', () => {
+  const game = enterPublicFloor(newSave(7));
+  game.map[1][1] = TILE.CHEST2;
+  game.save.key1 = 1;
+  const rolls = [.9, .9, .1];
+  assert.deepEqual(openPublicChest(game, () => rolls.shift()).chestLoot, { key: 'key1', amount: 3 });
+  assert.equal(game.save.key1, 3);
+  assert.equal(game.map[1][1], OPEN_CHEST2);
+  assert.equal(openPublicChest(game).chestLoot, undefined);
+  assert.equal(game.save.key1, 3);
+
+  game.map[1][1] = TILE.CHEST1;
+  assert.equal(openPublicChest(game, () => .99).chestLoot, undefined);
+  assert.equal(game.map[1][1], OPEN_CHEST1);
 });
 
 test('walls block hidden objects and remembered terrain does not keep their identities', () => {

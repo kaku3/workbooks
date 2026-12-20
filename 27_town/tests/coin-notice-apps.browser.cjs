@@ -47,7 +47,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      document.querySelector('#submitButton').click();document.querySelector('#nextButton').click();
     });
    }],
-   ['clearer-explanation-drill','28_clearer-explanation-drill/src',1,async()=>{
+   ['clearer-explanation-drill','28_clearer-explanation-drill/src',2,async()=>{
     await page.waitForFunction(()=>typeof data!=='undefined'&&data?.problems);
     await page.evaluate(()=>{
      startCourse(5);stopOpening();course.forEach((index,n)=>{renderProblem(index);state().chosen=n<3?problem.answer:problem.options.find(option=>option.id!==problem.answer).id;state().sentAt=new Date().toISOString();});showCourseResult();

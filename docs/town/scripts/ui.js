@@ -1,7 +1,7 @@
 import {createBooks} from './books.js';
 import {directSource} from './content-base.js';
 import {workbookId} from './progress-adapters.js';
-import {REWARD_RULES,REWARD_COINS,REWARD_CHAPTERS,workbookRewardInfo} from './gacha-state.js';
+import {REWARD_RULES,REWARD_COINS,REWARD_CHAPTERS,maximumDailyRewardCoins,workbookRewardInfo} from './gacha-state.js';
 import {createWorkbookHelp} from './workbook-help.js';
 export function createUI(content,contentURL,shops,goTo,onParkOpen=()=>{},onSelect=(index,open)=>open()){
 const books=createBooks(content,contentURL);
@@ -47,7 +47,7 @@ function makeProduct(i,j) {
       const received=document.createElement('span');received.className='coin-reward-received';received.textContent='✓';received.hidden=true;received.setAttribute('aria-hidden','true');
       badge.append(document.querySelector('#town-coins svg').cloneNode(true),received);product.append(badge);
       const problemReward=product.dataset.workbookId==='think-lab-from-buggy-code';
-      if(amount>1||problemReward){const bonus=document.createElement('span');bonus.className='coin-reward-amount';bonus.textContent=problemReward?'+1〜3':REWARD_CHAPTERS[product.dataset.workbookId]?`+${amount}`:`+${amount}〜${amount*2}`;bonus.setAttribute('aria-hidden','true');badge.append(bonus);badge.classList.add('has-bonus');}
+      if(amount>1||problemReward){const bonus=document.createElement('span');bonus.className='coin-reward-amount';bonus.textContent=problemReward?'+1〜3':REWARD_CHAPTERS[product.dataset.workbookId]?`+${amount}`:`+${amount}〜${maximumDailyRewardCoins(product.dataset.workbookId)}`;bonus.setAttribute('aria-hidden','true');badge.append(bonus);badge.classList.add('has-bonus');}
     }
   }
   const title = document.createElement('strong');

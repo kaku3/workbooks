@@ -79,7 +79,7 @@ export function move(game, direction, random) {
     messages.push(light ? '予備のランタンを 点灯。' : 'ランタンの火が消えた。');
   }
   return { ...result, message: messages.join(' '), sound: result.sound || (light ? 'item' : ''), light, step: { x, y },
-    trap: target === TILE.PEAK, brokeWall: target === TILE.WALL,
+    coinPickup: target === TILE.COIN, trap: target === TILE.PEAK, brokeWall: target === TILE.WALL,
     meat: target === TILE.PLUS0_PORTION || target === TILE.RANDOM0_PORTION ? target : undefined,
     combat: target >= TILE.ENEMY0 ? { tile: target, weapon: game.save.sword < swords ? 'sword' : 'bare' } : undefined };
 }

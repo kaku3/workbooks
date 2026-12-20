@@ -105,9 +105,9 @@ function cameraOffset(position, length, visible) {
   return Math.min(Math.max(position - Math.floor(visible / 2), 0), length - visible);
 }
 
-export function mazePoint(game, lift = 0) {
-  return { x: (game.x - cameraOffset(game.x, game.map[0].length, columns) + .5) / columns,
-    y: (game.y - cameraOffset(game.y, game.map.length, rows) + .5 - lift / size) / rows };
+export function mazePoint(game, lift = 0, { camera = game, tile = game } = {}) {
+  return { x: (tile.x - cameraOffset(camera.x, game.map[0].length, columns) + .5) / columns,
+    y: (tile.y - cameraOffset(camera.y, game.map.length, rows) + .5 - lift / size) / rows };
 }
 
 function drawStone(ctx, rect, x, y, wall, variation) {

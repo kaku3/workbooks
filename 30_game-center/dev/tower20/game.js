@@ -27,6 +27,8 @@ const shopNote = find('shop-note');
 const logTimers = new Map();
 const stepDuration = 145;
 const fightDuration = 360;
+const chainStepLimit = 3;
+const rewardDisplayDuration = 1250;
 const eatDuration = 400;
 const healthNumberDuration = 600;
 const healthSettleDuration = 360;
@@ -102,6 +104,8 @@ let lastDrawnAt = -Infinity;
 let finishTimer;
 let shopNoteTimer;
 let hintTimer;
+let coinChain;
+const rewardTimers = new Map();
 
 function show(next) {
   phase = next;
@@ -140,6 +144,12 @@ function show(next) {
     effects.replaceChildren();
     stockEffects.replaceChildren();
     pendingStock.clear();
+    coinChain = null;
+    for (const [label, timer] of rewardTimers) {
+      clearTimeout(timer);
+      label.textContent = '';
+    }
+    rewardTimers.clear();
   }
 }
 
@@ -534,8 +544,9 @@ function playEffects(result, before, delay) {
   for (const key of ['coin', ...inventory.keys()]) {
     if (run[key] > before[key]) collectAnimation(key, run[key] - before[key], point, delay);
   }
-  if (result.light || result.sound === 'hit' || recovered > 0) {
-    flash.dataset.effect = result.sound === 'hit' ? 'hit' : recovered > 0 ? 'heal' : 'lamp';
+  const hit = result.sound === 'hit' && !result.perfectCombat;
+  if (result.light || hit || recovered > 0) {
+    flash.dataset.effect = hit ? 'hit' : recovered > 0 ? 'heal' : 'lamp';
     reaction?.cancel();
     reaction = flash.animate([{ opacity: .6 }, { opacity: 0 }], { delay, duration: 230 });
   }
@@ -563,8 +574,42 @@ function goThroughDoor() {
   updatePlay();
 }
 
+function showReward(id, text, delay = 0) {
+  const label = find(id);
+  clearTimeout(rewardTimers.get(label));
+  const display = () => {
+    label.textContent = text;
+    rewardTimers.set(label, setTimeout(() => {
+      label.textContent = '';
+      rewardTimers.delete(label);
+    }, rewardDisplayDuration));
+  };
+  if (delay > 0) rewardTimers.set(label, setTimeout(display, delay));
+  else display();
+}
+
+function updateRewards(result, coins) {
+  if (result.step && coinChain && ++coinChain.steps > chainStepLimit) coinChain = null;
+  if (result.coinPickup) {
+    coinChain ??= { count: 0, coins: 0, steps: 0 };
+    coinChain.count++;
+    coinChain.coins += coins;
+    coinChain.steps = 0;
+    const chain = coinChain.count > 1 ? `CHAIN ×${coinChain.count}　` : '';
+    showReward('coin-chain', `${chain}COIN +${coinChain.coins}`);
+  }
+  if (result.perfectCombat) {
+    const delay = reducedMotion.matches ? 0 : stepDuration * .7 + fightDuration;
+    showReward('perfect-reward', `PERFECT　COIN +${coins}`, delay);
+  }
+}
+
 function respond(result, before) {
-  if (result.sound) audio(result.sound);
+  updateRewards(result, run.coin - before.coin);
+  if (result.sound) {
+    const pitch = result.coinPickup ? 2 ** (Math.min(coinChain.count - 1, 6) / 12) : 1;
+    audio(result.sound, pitch);
+  }
   if (result.advance) {
     goThroughDoor();
     return;

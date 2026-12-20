@@ -44,7 +44,7 @@ export function gameAudio(button, { iconOnly = false } = {}) {
     void closing.close().catch(() => {});
   }
 
-  function play(name) {
+  function play(name, pitch = 1) {
     if (!enabled || !pageActive || document.hidden || typeof AudioContext === 'undefined') return;
     try {
       context ??= new AudioContext();
@@ -55,7 +55,7 @@ export function gameAudio(button, { iconOnly = false } = {}) {
         const oscillator = context.createOscillator();
         const gain = context.createGain();
         oscillator.type = 'triangle';
-        oscillator.frequency.value = frequency;
+        oscillator.frequency.value = frequency * pitch;
         gain.gain.setValueAtTime(.055, start);
         gain.gain.exponentialRampToValueAtTime(.001, start + .11);
         oscillator.connect(gain).connect(context.destination);

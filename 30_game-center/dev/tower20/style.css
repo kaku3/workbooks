@@ -164,6 +164,26 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
 }
 .maze-hp-number[data-change="gain"] { color: #70ffe4; }
 .maze-debris { color: #f3c88d; }
+.maze-rewards {
+  position: absolute;
+  inset: 22% .35rem auto;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: .15rem;
+  pointer-events: none;
+  font: 700 clamp(.72rem, 3.8vw, 1.05rem)/1.45 var(--crt-digits);
+  color: var(--crt-amber);
+  text-align: center;
+}
+.maze-rewards span {
+  padding: .15rem .5rem;
+  border: 1px solid currentColor;
+  background: #101b12f2;
+  overflow-wrap: anywhere;
+}
+.maze-rewards span:empty { display: none; }
+.maze-rewards #perfect-reward { color: #a0ffdc; }
 .maze-map-log { position: absolute; z-index: 1; pointer-events: none; }
 .maze-status {
   position: sticky;

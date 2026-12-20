@@ -134,13 +134,20 @@ const server = http.createServer((req, res) => {
       await page.click('#attendance-icon');
       assert.equal(await page.$eval('#course-result',node=>node.hidden),false,'attendance app can be reopened from the menu');
       await page.waitForFunction(()=>$('course-result').getAnimations().every(a=>a.playState==='finished'));
-      for(const width of [320,1366]) {
+      for(const width of [320,390,1366]) {
         await page.setViewport({width,height:844});
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'attendance app fits the viewport');
         assert.equal(await page.evaluate(mobile=>{
           const result=$('course-result').getBoundingClientRect(), dock=$('desktop-dock').getBoundingClientRect();
           return mobile ? Math.abs(dock.bottom-innerHeight)<1 : result.left>=dock.right;
-        },width===320),true,'attendance menu sits at the bottom on mobile and clears the app on desktop');
+        },width<=760),true,'attendance menu sits at the bottom on mobile and clears the app on desktop');
+        if(width<=760) {
+          const gutters=await page.$eval('#course-result',node=>{
+            const {left,right}=node.getBoundingClientRect();
+            return [left,document.documentElement.clientWidth-right];
+          });
+          assert.deepEqual(gutters,[12,12],`attendance has equal side gutters at ${width}px`);
+        }
       }
       await page.screenshot({path:path.join(os.tmpdir(),'explanation-attendance.png'),fullPage:true});
       if(count===5) {
