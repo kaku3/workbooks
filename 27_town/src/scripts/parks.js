@@ -2,7 +2,7 @@ import {createAnalogClock} from './clocks.js';
 import {parkLifeAt} from './life.js';
 import {actorVisibility} from './traffic.js';
 
-export function createPark(T,resources,{x,width=16,id='station-park'}) {
+export function createPark(T,resources,{x,width=16,id='station-park',showNoticeBoard=true}) {
   const {box,mesh,sign}=resources;
   const group=new T.Group();group.name=id;group.position.set(x,0,-.4);
   const ground=[
@@ -62,21 +62,24 @@ export function createPark(T,resources,{x,width=16,id='station-park'}) {
   const clock=createAnalogClock(T,id+'-clock',.5,[.3,2.65,2.45]);
   box(.13,2.3,.13,.3,1.15,2.4,0x586577,group);group.add(clock.group);
 
-  const boardX=-Math.min(1.5,width/2-1.8);
-  for(const dx of [-.7,.7])box(.09,1.65,.09,boardX+dx,.83,2.65,0x586577,group);
-  const board=sign('公園だより',boardX,1.8,2.7,2.2,.9,group);
-  board.userData.action='park-board';
+  const targets=[];
+  if(showNoticeBoard){
+    const boardX=-Math.min(1.5,width/2-1.8);
+    for(const dx of [-.7,.7])box(.09,1.65,.09,boardX+dx,.83,2.65,0x586577,group);
+    const board=sign('公園だより',boardX,1.8,2.7,2.2,.9,group);
+    board.userData.action='park-board';targets.push(board);
+    for(const bx of [-.6,.4]){
+      mesh(new T.SphereGeometry(.1,8,6),0x526477,boardX+bx,2.35,2.65,group);
+      mesh(new T.SphereGeometry(.075,8,6),0x526477,boardX+bx+.08,2.43,2.65,group);
+      const beak=mesh(new T.ConeGeometry(.04,.12,3),0xe3b45c,boardX+bx+.17,2.43,2.65,group);beak.rotation.z=-Math.PI/2;
+    }
+  }
   const cat=new T.Group();cat.userData.dynamic=true;cat.position.set(seats[1]+.3,.24,1.6);group.add(cat);
   box(.45,.23,.22,0,.16,0,0xb58c69,cat);
   mesh(new T.SphereGeometry(.14,8,6),0xb58c69,.24,.28,0,cat);
   for(const z of [-.09,.09])mesh(new T.ConeGeometry(.07,.16,3),0xb58c69,.24,.45,z,cat);
   const tail=mesh(new T.CylinderGeometry(.035,.035,.4,6),0xb58c69,-.32,.3,0,cat);tail.rotation.z=-1;
   for(const z of [-.14,.14])box(.035,.035,.02,.29,.3,z,0x23334d,cat);
-  for(const bx of [-.6,.4]){
-    mesh(new T.SphereGeometry(.1,8,6),0x526477,boardX+bx,2.35,2.65,group);
-    mesh(new T.SphereGeometry(.075,8,6),0x526477,boardX+bx+.08,2.43,2.65,group);
-    const beak=mesh(new T.ConeGeometry(.04,.12,3),0xe3b45c,boardX+bx+.17,2.43,2.65,group);beak.rotation.z=-Math.PI/2;
-  }
   const walker=new T.Group();walker.userData.dynamic=true;group.add(walker);
   box(.31,.48,.23,0,.64,0,0xe3b45c,walker);
   mesh(new T.SphereGeometry(.16,10,8),0xd8b49a,0,1.02,0,walker);
@@ -88,7 +91,7 @@ export function createPark(T,resources,{x,width=16,id='station-park'}) {
     person.visible=actorVisibility(person.visible,desired,initialized,!force&&inView(person.getWorldPosition(worldPoint)));
     person.userData.lifeInitialized=true;
   }
-  return {group,ground,clock,targets:[board],eventArea:{x:.5,z:-1.5,width:3.6,depth:3.6},
+  return {group,ground,clock,targets,eventArea:{x:.5,z:-1.5,width:3.6,depth:3.6},
     life:()=>({id,seated:regulars.filter(person=>person.visible).length,lunch:lunchGuests.filter(person=>person.visible).length,
       walking:walker.visible,requested}),
     update(now,{date,force=false,inView=()=>false}={}){

@@ -87,15 +87,14 @@ async function run() {
     assert.equal(await save(desktop),null);
     await desktop.mouse.click(card.x,card.y);
     await dialog(desktop,'job-detail');
-    assert.equal(await read(desktop,'#job-card-announcement'),'NEW');
-    const dialogHeight = () => desktop.$eval('#job-detail',node=>node.getBoundingClientRect().height);
-    const withNew = await dialogHeight();
-    assert.equal(await desktop.$eval('#job-card-announcement',node=>getComputedStyle(node).position),'absolute');
-    await desktop.waitForSelector('#job-card-announcement',{hidden:true});
-    assert.equal(await dialogHeight(),withNew);
+    assert.equal(await read(desktop,'#job-card-announcement'),'あたらしいカードだ');
+    assert(await desktop.$eval('#job-detail',node=>node.hasAttribute('data-first')&&getComputedStyle(node,'::backdrop').backgroundColor==='rgba(0, 0, 0, 0.733)'));
+    assert.equal(await desktop.$eval('.job-card-motion',node=>getComputedStyle(node).animationName),'job-card-reveal');
+    assert(await desktop.$eval('#job-card-announcement',node=>node.getBoundingClientRect().top>=document.querySelector('.job-card-stage').getBoundingClientRect().bottom));
     const crate = await project('bonus');
     await desktop.keyboard.press('Escape');
     await dialog(desktop,'job-detail',false);
+    assert.equal(await desktop.$eval('#job-card-announcement',node=>node.hidden),true);
     await desktop.mouse.click(crate.x,crate.y);
     await dialog(desktop,'job-detail');
     const desktopSave = await save(desktop);
@@ -211,6 +210,10 @@ async function run() {
     }
     await mobile.select('#job-sort','copies');
     assert.equal(await mobile.$eval('#job-grid button',button=>button.dataset.jobId),longJob.id);
+    assert(await mobile.$$eval('#job-grid .job-tile strong',names=>names.every(name=>{
+      const lineHeight=parseFloat(getComputedStyle(name).lineHeight);
+      return Math.abs(name.getBoundingClientRect().height-2*lineHeight)<1;
+    })));
     await mobile.click('#job-grid button'); await dialog(mobile,'job-detail');
     assert.equal(await read(mobile,'#job-front h3'),longJob.name);
     assert.equal(await read(mobile,'#job-front h3 + .job-official-name'),`(${longJob.officialName})`);
@@ -219,6 +222,7 @@ async function run() {
     const nextName = await mobile.$$eval('#job-grid button strong',titles=>titles[1].textContent);
     assert.equal((await read(mobile,'#job-next')).trim(),'');
     assert.equal(await mobile.$eval('#job-next',node=>node.getAttribute('aria-label')),'次のカード');
+    assert.equal(await mobile.$eval('#job-next svg',node=>getComputedStyle(node).animationName),'job-arrow-drift');
     assert(await mobile.$('#job-front h3 wbr'));
     assert(await mobile.evaluate(async()=>{
       const {jobNameElement} = await import('./scripts/job-card.js');
@@ -246,6 +250,12 @@ async function run() {
     await mobile.keyboard.press('ArrowLeft');
     await waitForCardSlide(mobile);
     assert.equal(await read(mobile,'#job-front h3'),longJob.name);
+    await mobile.keyboard.press('ArrowRight');
+    await waitForCardSlide(mobile);
+    assert.equal(await read(mobile,'#job-front h3'),nextName);
+    await mobile.keyboard.press('ArrowLeft');
+    await waitForCardSlide(mobile);
+    assert.equal(await read(mobile,'#job-front h3'),longJob.name);
     await client.detach();
     await mobile.setViewport({width:320,height:360,isMobile:true,hasTouch:true});
     await mobile.click('#job-flip');
@@ -260,6 +270,25 @@ async function run() {
     await mobile.click('#park-menu-open'); await dialog(mobile,'park-board');
     assert(await mobile.$eval('#job-sunday',node=>node.hidden));
     assert.equal(await mobile.$eval('#job-pickup',node=>node.getAttribute('aria-disabled')),'false');
+    await mobile.evaluate((key,ids)=>{
+      const state=JSON.parse(localStorage.getItem(key));
+      state.countsById=Object.fromEntries(ids.map(id=>[id,1]));
+      state.completedAtMs=Date.now();
+      localStorage.setItem(key,JSON.stringify(state));
+      window.dispatchEvent(new Event('focus'));
+    },key,JOBS.map(job=>job.id));
+    await mobile.click('#job-pickup'); await dialog(mobile,'job-detail');
+    assert.equal(await read(mobile,'#job-card-announcement'),'これ、持ってるやつだ……');
+    assert(await mobile.$eval('#job-card-announcement',node=>{
+      const bubble=node.getBoundingClientRect(),stage=document.querySelector('.job-card-stage').getBoundingClientRect();
+      return bubble.top>=stage.bottom&&bubble.bottom<=innerHeight&&!node.closest('dialog').hasAttribute('data-first');
+    }));
+    const acquiredName=await read(mobile,'#job-front h3');
+    const shortcut=await mobile.$eval('.job-neighbor:enabled',button=>button.getAttribute('aria-keyshortcuts'));
+    await mobile.keyboard.press(shortcut);
+    await waitForCardSlide(mobile);
+    assert.notEqual(await read(mobile,'#job-front h3'),acquiredName);
+    assert.equal(await mobile.$eval('#job-detail',node=>node.hasAttribute('data-acquired')),false);
     await context.close();
     console.log('PASS 320px: 2D access, card sides, sorting, job notice, bookshop, focus and cross-tab updates');
   } finally {

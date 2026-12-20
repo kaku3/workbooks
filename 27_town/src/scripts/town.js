@@ -140,7 +140,7 @@ for(const x of [-6,6,18,30,42,54,66]){
   streetFixtures.push([seat,...legs]);
 }
 for(let x=-10;x<96;x+=5){let h=2+Math.sin(x)*.6;gachaBackdrop(box(4,h,3,x,h/2,-15,0xc9cbd0));}
-const leftPark=createPark(T,resources,{x:-14,width:16});
+const leftPark=createPark(T,resources,{x:-14,width:16,showNoticeBoard:false});
 const park=leftPark.group;scene.add(park);parks.push(leftPark);clocks.push(leftPark.clock);
 for(const park of parks)park.ground.forEach(gachaBackdrop);
 // Street details: utility poles, flower boxes, vending machine and distant hills.
@@ -183,7 +183,6 @@ for(const [index,group] of groups.entries()){
   hit.position.set(0,height/2,-.2-(model===3?hallSetback:0));hit.userData.shop=index;
   group.add(hit);targets.push(hit);
 }
-targets.push(...leftPark.targets);
 function batch(parent,recursive){
   const lists=new Map();
   const objects=[];

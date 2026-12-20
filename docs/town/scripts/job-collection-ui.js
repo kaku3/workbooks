@@ -22,7 +22,7 @@ export function createJobCollection(storage, session) {
   const previous = get('job-prev'), next = get('job-next');
   const readFailure = 'カードの記録を読み込めませんでした。もう一度お試しください。';
   let data, transact, state, timer, loading, failure = '', claiming = false;
-  let current = null, back = false, ordered = [], lastCounts = '', snapshot = {}, announcementTimer;
+  let current = null, back = false, ordered = [], lastCounts = '', snapshot = {};
   let swipeStart;
   let slideAnimation;
   const listeners = new Set();
@@ -107,7 +107,6 @@ export function createJobCollection(storage, session) {
   }
 
   function setNeighbor(button, job) {
-    button.hidden = current.acquired;
     button.disabled = !job;
     button.onclick = () => slideToNeighbor(job,button);
   }
@@ -117,6 +116,7 @@ export function createJobCollection(storage, session) {
     const owned = ordered.filter(job => copiesOf(state,job) > 0);
     const index = owned.indexOf(current.job);
     detail.toggleAttribute('data-browsing',!current.acquired);
+    detail.toggleAttribute('data-acquired',current.acquired);
     setNeighbor(previous,owned[index-1]);
     setNeighbor(next,owned[index+1]);
     const copies = copiesOf(state,current.job);
@@ -146,9 +146,14 @@ export function createJobCollection(storage, session) {
 
   function selectRelated(job, control=flip) {
     if (!job) return;
+    if (current.acquired) {
+      clearAnnouncement();
+      current.acquired = false;
+      get('job-detail-title').textContent = '職業カード';
+    }
     current.job = job;
     renderDetail(); showSide(false);
-    if (!current.acquired) cardStatus.textContent = `${jobNumber(job)}、${job.name}`;
+    cardStatus.textContent = `${jobNumber(job)}、${job.name}`;
     (control.disabled ? flip : control).focus({preventScroll:true});
   }
 
@@ -184,8 +189,8 @@ export function createJobCollection(storage, session) {
   }
 
   function clearAnnouncement() {
-    clearTimeout(announcementTimer);
     announcement.hidden = true;
+    detail.removeAttribute('data-first');
     cardStatus.textContent = '';
   }
 
@@ -198,13 +203,10 @@ export function createJobCollection(storage, session) {
     if (!result) return;
     const isNew = result.copies === 1;
     const completion = result.completed ? '　職業図鑑がそろいました' : '';
-    const duration = result.completed ? 4000 : 1800;
-    cardStatus.textContent = `${isNew ? '初めて手に入れたカードです' : `これで${result.copies}枚目`}${completion}`;
-    announcement.textContent = `${isNew ? 'NEW' : `これで${result.copies}枚目`}${completion}`;
-    announcement.classList.toggle('is-new',isNew);
-    announcement.style.setProperty('--job-notice-duration',`${duration}ms`);
+    const line = isNew ? 'あたらしいカードだ' : 'これ、持ってるやつだ……';
+    cardStatus.textContent = announcement.textContent = `${line}${completion}`;
+    detail.toggleAttribute('data-first',isNew);
     announcement.hidden = false;
-    announcementTimer = setTimeout(() => { announcement.hidden = true; },duration);
   }
 
   function render() {
@@ -301,7 +303,7 @@ export function createJobCollection(storage, session) {
   sort.onchange = renderAtlas;
   flip.onclick = () => { if (!slideAnimation) showSide(!back); };
   detail.addEventListener('keydown',event => {
-    if (current?.acquired || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!current || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const button = event.key === 'ArrowLeft' ? previous : event.key === 'ArrowRight' ? next : null;
     if (!button) return;
     event.preventDefault();
@@ -326,7 +328,8 @@ export function createJobCollection(storage, session) {
     swipeStart = undefined;
     slideAnimation?.cancel();
     clearAnnouncement();
-    if (current?.acquired && park.open && document.activeElement === document.body) pickup.focus({preventScroll:true});
+    detail.removeAttribute('data-acquired');
+    if (park.open && !atlas.open && document.activeElement === document.body) pickup.focus({preventScroll:true});
     current = null;
   });
   get('job-atlas-close').onclick = () => atlas.close();
