@@ -37,8 +37,28 @@ const [doorPattern, ...doorColors] = doorIcon;
 const doorFrame = [doorPattern.map((row, index) =>
   index === 0 || index === doorPattern.length - 1 ? row : row[0] + '.'.repeat(row.length - 2) + row.at(-1)), ...doorColors];
 const doorLeaf = [doorPattern.slice(1, -1).map(row => row.slice(1, -1)), ...doorColors];
-const enemy = ['2.....2', '21...12', '.11111.', '1121211', '1111111', '.33333.', '.3...3.'];
-const enemyColors = ['#ff806b', '#d596e7', '#99a9f9', '#f7a27b', '#fcac73'];
+const enemies = {
+  [TILE.ENEMY0]: [
+    ['..222..', '.22111.', '.21111.', '1141411', '3333333'],
+    '#ed7468', '#ffbba3', '#a73d55', '#481e35',
+  ],
+  [TILE.ENEMY1]: [
+    ['2..22..2', '11.11.11', '.111111.', '..1414..', '..1111.2', '.33333.2', '.3.333.2', '..3..3..'],
+    '#7ca951', '#c8df84', '#6d4733', '#2c3924',
+  ],
+  [TILE.ENEMY2]: [
+    ['...222..4', '..22122.4', '..24242.4', '...222..2', '.11331112', '111131112', '.132231..', '.133331..', '..3..3...'],
+    '#668ccb', '#dbebd3', '#34486a', '#f5cb64',
+  ],
+  [TILE.ENEMY3]: [
+    ['..222..33', '.21112.33', '.14141.33', '.21112.13', '311111113', '31133311.', '33333333.', '.33...33.'],
+    '#bd8052', '#e6bb82', '#694637', '#fff0b8',
+  ],
+  [TILE.ENEMY4]: [
+    ['2..3.3..2.', '23.331.234', '2333112344', '.333111124', '..3111111.', '..31122213', '.311111331', '331..33.31', '.33..3..3.'],
+    '#ca7735', '#ffe095', '#803b39', '#ffefad',
+  ],
+};
 const compactIcons = new Set([TILE.CHEST1, TILE.CHEST2, OPEN_CHEST1, OPEN_CHEST2]);
 const trapHoles = [[-9, -8], [9, -8], [0, 0], [-9, 8], [9, 8]];
 
@@ -54,17 +74,29 @@ function drawIcon(rect, [pattern, face, bright, shaded, accent], x, y, scale) {
   sprite(rect, pattern, x, y, scale, { 1: face, 2: bright, 3: shaded, 4: accent });
 }
 
+function iconFor(tile) {
+  return enemies[tile] ?? icons[tile];
+}
+
+function drawCenteredIcon(rect, icon, x, y, scale) {
+  const [pattern] = icon;
+  drawIcon(rect, icon, x - pattern[0].length * scale / 2, y - pattern.length * scale / 2, scale);
+}
+
 export function itemIcon(tile) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 24;
+  const size = enemies[tile] ? 32 : 24;
+  canvas.width = canvas.height = size;
   canvas.setAttribute('aria-hidden', 'true');
   const ctx = canvas.getContext('2d');
   const scale = tile === TILE.COIN ? 2 : 3;
-  const inset = (24 - scale * 7) / 2;
-  if (ctx) drawIcon((x, y, w, h, fill) => {
+  if (!ctx) return canvas;
+  const rect = (x, y, w, h, fill) => {
     ctx.fillStyle = fill;
     ctx.fillRect(x, y, w, h);
-  }, icons[tile], inset, inset, scale);
+  };
+  if (tile === TILE.PEAK) drawTrapHoles(rect, 12, 12);
+  else drawCenteredIcon(rect, iconFor(tile), size / 2, size / 2, scale);
   return canvas;
 }
 
@@ -254,11 +286,13 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack) {
 }
 
 function drawSwordCut(ctx, rect, x, y, { tile, facing, progress }) {
-  const palette = { 1: enemyColors[tile - TILE.ENEMY0], 2: '#fff5c8', 3: '#733648' };
+  const icon = enemies[tile], [pattern] = icon;
   if (progress < 0) {
-    sprite(rect, enemy, x - 10.5, y - 10.5, 3, palette);
+    drawCenteredIcon(rect, icon, x, y, 3);
     return;
   }
+  const halfWidth = pattern[0].length * 1.5 + 1;
+  const halfHeight = pattern.length * 1.5 + 1;
   const spread = 1 - (1 - progress) ** 2;
   for (const side of [-1, 1]) {
     ctx.save();
@@ -266,13 +300,13 @@ function drawSwordCut(ctx, rect, x, y, { tile, facing, progress }) {
     ctx.rotate(side * .42 * spread);
     ctx.globalAlpha = 1 - progress;
     ctx.beginPath();
-    ctx.moveTo(8 * facing, -12);
-    ctx.lineTo(-8 * facing, 12);
-    ctx.lineTo(side * 12, 12);
-    ctx.lineTo(side * 12, -12);
+    ctx.moveTo(8 * facing, -halfHeight);
+    ctx.lineTo(-8 * facing, halfHeight);
+    ctx.lineTo(side * halfWidth, halfHeight);
+    ctx.lineTo(side * halfWidth, -halfHeight);
     ctx.closePath();
     ctx.clip();
-    sprite(rect, enemy, -10.5, -10.5, 3, palette);
+    drawCenteredIcon(rect, icon, 0, 0, 3);
     ctx.restore();
   }
   const glow = Math.max(0, 1 - progress * 2.5);
@@ -295,12 +329,11 @@ function drawSwordCut(ctx, rect, x, y, { tile, facing, progress }) {
 }
 
 function drawBareHit(ctx, rect, x, y, { tile, facing, progress }) {
-  const palette = { 1: enemyColors[tile - TILE.ENEMY0], 2: '#fff5c8', 3: '#733648' };
   const age = Math.max(0, progress);
   const recoil = (1 - (1 - age) ** 2) * 22 * facing;
   ctx.save();
   ctx.globalAlpha = 1 - age;
-  sprite(rect, enemy, x - 10.5 + recoil, y - 10.5 - Math.sin(age * Math.PI) * 7, 3, palette);
+  drawCenteredIcon(rect, enemies[tile], x + recoil, y - Math.sin(age * Math.PI) * 7, 3);
   ctx.restore();
   if (progress < 0 || age >= .42) return;
   ctx.save();
@@ -415,7 +448,7 @@ export function mazeScene(canvas) {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   };
-  return (game, position = game, { trap, aura = -1, bounce = 0, meal, fights = [], exitProgress = null } = {}) => {
+  return (game, position = game, { trap, aura = -1, bounce = 0, meal, fights = [], exitProgress = null, enemyTime = null } = {}) => {
     const { bob = 0, stride = 0 } = position;
     const offsetX = cameraOffset(position.x, game.map[0].length, columns);
     const offsetY = cameraOffset(position.y, game.map.length, rows);
@@ -432,6 +465,7 @@ export function mazeScene(canvas) {
     const sill = doorMapSillOffset + (doorSillOffset - doorMapSillOffset) * doorGrowth;
     const radius = sightRadius(game) * size;
     const litTiles = [];
+    let animatedEnemies = false;
     rect(0, 0, width, height, '#101619');
     ctx.save();
     if (exitProgress !== null) {
@@ -466,7 +500,8 @@ export function mazeScene(canvas) {
           if (wall) rect(x + 1, y + 1, size - 3, 2, '#45545a');
         }
         if (game.lit.has(key)) {
-          litTiles.push({ x, y, rock, tile: game.map[mapY][mapX], showIcon: game.visible.has(key), variation });
+          litTiles.push({ x, y, rock, tile: game.map[mapY][mapX], showIcon: game.visible.has(key), variation,
+            enemyOffset: mapX * 137 + mapY * 83 });
         }
       }
     }
@@ -489,20 +524,34 @@ export function mazeScene(canvas) {
     ctx.restore();
 
     // Keep visible objects crisp at the edge of the light, and never draw hidden ones.
-    for (const { x, y, tile, showIcon } of litTiles) {
+    for (const { x, y, tile, showIcon, enemyOffset } of litTiles) {
       if (!showIcon) continue;
       if (exitProgress !== null && tile === TILE.DOOR) continue;
       if (tile === TILE.PEAK) {
         drawTrapHoles(rect, x + size / 2, y + size / 2);
         continue;
       }
-      const icon = tile >= TILE.ENEMY0 ? [enemy, enemyColors[tile - TILE.ENEMY0], '#fff5c8', '#733648'] : icons[tile];
+      const icon = iconFor(tile);
       if (!icon) continue;
       const [pattern] = icon;
       const scale = tile === TILE.DOOR ? doorMapScale : tile === TILE.COIN ? 2 : compactIcons.has(tile) ? 2.5 : 3;
       const span = pattern[0].length * scale;
-      shadow(ctx, x + 16, y + 25, span / 2, 3);
-      drawIcon(rect, icon, x + (size - span) / 2, y + 26 - pattern.length * scale, scale);
+      const floorY = y + (enemies[tile] ? 29 : 26);
+      shadow(ctx, x + 16, floorY - 1, span / 2, 3);
+      let sway = 0, rise = 0;
+      if (enemyTime !== null && (tile === TILE.ENEMY0 || tile === TILE.ENEMY2)) {
+        animatedEnemies = true;
+        const time = enemyTime + enemyOffset;
+        if (tile === TILE.ENEMY0) {
+          const hop = Math.min(1, time % 900 / 390);
+          rise = Math.round(5 * Math.sin(Math.PI * hop));
+        } else {
+          const wave = time * 2 * Math.PI / 1250;
+          sway = Math.round(2 * Math.sin(wave));
+          rise = Math.round(1.5 * (1 - Math.cos(wave)));
+        }
+      }
+      drawIcon(rect, icon, x + (size - span) / 2 + sway, floorY - pattern.length * scale - rise, scale);
     }
     ctx.restore();
     if (exitProgress !== null) {
@@ -532,5 +581,6 @@ export function mazeScene(canvas) {
       drawBlood(rect, x, y, trap.blood);
     }
     ctx.restore();
+    return animatedEnemies;
   };
 }

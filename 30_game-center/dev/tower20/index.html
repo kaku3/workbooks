@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="../../src/common/styles.css">
   <link rel="stylesheet" href="./style.css">
 </head>
-<body class="arcade-page crt-page arcade-play-page">
-  <main class="wrap narrow">
+<body class="arcade-page crt-page arcade-play-page" data-arcade-cabinet="tower">
+  <main class="wrap narrow maze-wrap">
     <div class="panel stack maze-frame">
       <section class="maze-title-screen" id="setup" aria-labelledby="title">
         <p class="maze-title-record" id="best" lang="en"></p>
@@ -18,10 +18,12 @@
           <button class="primary" id="start" type="button" lang="en" hidden>START</button>
         </div>
         <p role="status" id="launch-status"></p>
-        <div class="maze-title-tools" id="title-tools">
-          <a class="button" id="exit" href="../../src/" lang="en">EXIT</a>
-          <p class="maze-help">矢印キーで移動。<br>Zで開く、Xで回復。</p>
-          <button type="button" class="crt-sound" id="sound" aria-label="効果音"><span aria-hidden="true">♪</span></button>
+        <div class="maze-title-tools">
+          <div class="maze-title-utilities" id="title-tools">
+            <a class="button" id="exit" href="../../src/" lang="en">EXIT</a>
+            <button type="button" class="crt-sound" id="sound" aria-label="効果音"><span aria-hidden="true">♪</span></button>
+          </div>
+          <button type="button" id="help-open" aria-haspopup="dialog" aria-controls="maze-help" lang="en">HELP</button>
         </div>
       </section>
 
@@ -99,6 +101,22 @@
       <noscript><p>遊ぶにはJavaScriptを有効にしてください。</p></noscript>
     </div>
   </main>
+  <dialog class="maze-help-dialog" id="maze-help" aria-labelledby="maze-help-title">
+    <header>
+      <h2 id="maze-help-title" lang="en">HELP</h2>
+      <form method="dialog"><button type="submit" autofocus lang="en">CLOSE</button></form>
+    </header>
+    <div class="maze-help-body">
+      <p>矢印キーか十字パッドで移動。<kbd>Z</kbd>／OPENで開き、<kbd>X</kbd>／HEALで回復します。</p>
+      <h3>アイテム</h3>
+      <ul class="maze-help-list" id="help-items"></ul>
+      <h3>宝箱・扉・罠</h3>
+      <ul class="maze-help-list" id="help-objects"></ul>
+      <h3>敵</h3>
+      <p>敵のマスに進むと戦います。剣が足りないとHPが減ります。</p>
+      <ul class="maze-help-list" id="help-enemies"></ul>
+    </div>
+  </dialog>
   <div class="maze-effects maze-stock-effects" id="stock-effects" aria-hidden="true"></div>
   <div class="maze-door-fade" id="door-fade" aria-hidden="true"></div>
   <script type="module" src="./game.js"></script>

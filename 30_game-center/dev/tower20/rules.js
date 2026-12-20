@@ -103,42 +103,50 @@ export function canBreakWall(game, x, y) {
   return game.save.mattock > 0 && game.map[y]?.[x] === TILE.WALL && !isRockWall(game, x, y);
 }
 
-// Walk from tile center to tile center, checking each intervening cell.
-function canSee(map, x, y, toX, toY, wallsAllowed) {
+// Measure the part of the ray inside intervening walls. The destination itself can be a visible wall.
+function wallDistance(map, x, y, toX, toY, distance) {
   const dx = Math.abs(toX - x);
   const dy = Math.abs(toY - y);
   const stepX = Math.sign(toX - x);
   const stepY = Math.sign(toY - y);
   let crossedX = 0;
   let crossedY = 0;
+  let enteredAt = 0;
+  let thickness = 0;
   while (x !== toX || y !== toY) {
-    const vertical = (2 * crossedX + 1) * dy;
-    const horizontal = (2 * crossedY + 1) * dx;
-    if (vertical === horizontal && map[y][x + stepX] === TILE.WALL && map[y + stepY][x] === TILE.WALL) return false;
+    const vertical = (crossedX + .5) / dx;
+    const horizontal = (crossedY + .5) / dy;
+    const exitAt = Math.min(vertical, horizontal);
+    if (map[y][x] === TILE.WALL) thickness += (exitAt - enteredAt) * distance;
+    if (vertical === horizontal && map[y][x + stepX] === TILE.WALL && map[y + stepY][x] === TILE.WALL) return Infinity;
     if (vertical <= horizontal) { x += stepX; crossedX++; }
     if (horizontal <= vertical) { y += stepY; crossedY++; }
-    if (x === toX && y === toY) return true;
-    if (map[y][x] === TILE.WALL && wallsAllowed-- === 0) return false;
+    enteredAt = exitAt;
   }
-  return true;
+  return thickness;
 }
 
 export function updateSight(game) {
   const radius = sightRadius(game);
   const reach = Math.ceil(radius);
-  const wallsAllowed = game.fuel > 0 ? 1 : 0;
+  const maxWallDistance = game.fuel > 0 ? Math.SQRT2 + 1e-9 : 0;
   game.visible.clear();
   game.lit.clear();
   for (let y = Math.max(0, game.y - reach); y < game.map.length && y <= game.y + reach; y++) {
     for (let x = Math.max(0, game.x - reach); x < game.map[y].length && x <= game.x + reach; x++) {
       const dx = Math.abs(x - game.x);
       const dy = Math.abs(y - game.y);
-      if (Math.hypot(Math.max(0, dx - .5), Math.max(0, dy - .5)) >= radius) continue;
-      if (!canSee(game.map, game.x, game.y, x, y, wallsAllowed)) continue;
+      const edgeDistance = Math.hypot(Math.max(0, dx - .5), Math.max(0, dy - .5));
+      if (edgeDistance >= radius) continue;
+      const distance = Math.hypot(dx, dy);
+      const thickness = wallDistance(game.map, game.x, game.y, x, y, distance);
+      if (thickness > maxWallDistance) continue;
+      const wallCost = thickness * .75;
+      if (edgeDistance + wallCost >= radius) continue;
       const key = tileKey(x, y);
       game.lit.add(key);
       game.seen.set(key, game.map[y][x] === TILE.WALL);
-      if (Math.hypot(dx, dy) <= radius) game.visible.add(key);
+      if (distance + wallCost <= radius) game.visible.add(key);
     }
   }
 }

@@ -94,7 +94,7 @@ function mountArcadeRoom() {
     screen.width = 120;
     screen.height = 84;
     const ink = screen.getContext('2d');
-    if (!ink) return;
+    if (!ink) return group;
     ink.fillStyle = '#141e36';
     ink.fillRect(0, 0, 120, 84);
     ink.fillStyle = '#' + trim.toString(16);
@@ -109,36 +109,70 @@ function mountArcadeRoom() {
     const face = new T.Mesh(new T.PlaneGeometry(.94, .66), new T.MeshBasicMaterial({ map }));
     face.position.set(0, 2, .398);
     group.add(face);
+    return group;
   }
 
   const coral = [0xae536e, 0xffb2c0, 0];
   const teal = [0x477c85, 0x9af2d8, 1];
   const amber = [0xb07f50, 0xffd496, 2];
-  cabinet(-5.8, 2.4, .65, ...teal);
+  const math = cabinet(-5.8, 2.4, .65, ...teal);
   cabinet(5.8, 2.4, -.65, ...coral);
   cabinet(-5.1, -.2, .52, ...coral);
-  cabinet(5.1, -.2, -.52, ...amber);
+  const tower = cabinet(5.1, -.2, -.52, ...amber);
   cabinet(-4.3, -2.8, .4, ...amber);
   cabinet(4.3, -2.8, -.4, ...teal);
-  cabinet(-2.2, -6.3, .16, ...coral);
+  const jump = cabinet(-2.2, -6.3, .16, ...coral);
   cabinet(0, -6.7, 0, ...teal);
   cabinet(2.2, -6.3, -.16, ...amber);
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let frame;
-  function draw() {
+  const views = new Map([['math', [math, 1.4]], ['jump', [jump, 1.6]], ['tower', [tower, -1.4]]]);
+  const selectedView = document.body.dataset.arcadeCabinet;
+  const destination = new T.Vector3(), destinationLook = new T.Vector3(), look = new T.Vector3();
+  let frame, travel, renderWidth, renderHeight;
+
+  function cameraView(name, width, height) {
+    const portrait = width < height;
+    const view = views.get(name);
+    if (view) {
+      const [cabinet, offset] = view;
+      cabinet.localToWorld(destination.set(offset * .55, 2.35, portrait ? 6 : 4.9));
+      cabinet.localToWorld(destinationLook.set(offset * (portrait ? .52 : 1), 1.55, .3));
+      return;
+    }
+    const scroll = reduced.matches ? 0 : Math.min(scrollY / height, 1);
+    destination.set(0, 2.75, portrait ? 11 : 8.1);
+    destinationLook.set(scroll * .56, (portrait ? -1.8 : 2.3) - scroll * .3, -6);
+  }
+
+  function draw(now) {
     frame = undefined;
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
-    const aspect = width / height;
-    const portrait = aspect < 1;
-    const scroll = reduced.matches ? 0 : Math.min(scrollY / height, 1);
-    camera.aspect = aspect;
-    camera.position.set(0, 2.75, portrait ? 11 : 8.1);
-    camera.lookAt(scroll * .56, (portrait ? -1.8 : 2.3) - scroll * .3, -6);
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
+    if (width !== renderWidth || height !== renderHeight) {
+      renderWidth = width; renderHeight = height;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height, false);
+    }
+    cameraView(travel?.name ?? selectedView, width, height);
+    const progress = travel && !reduced.matches ? T.MathUtils.clamp((now - travel.started) / 620, 0, 1) : 1;
+    if (travel && progress < 1) {
+      const ease = progress * progress * (3 - 2 * progress);
+      camera.position.lerpVectors(travel.from, destination, ease);
+      look.lerpVectors(travel.fromLook, destinationLook, ease);
+    } else {
+      camera.position.copy(destination);
+      look.copy(destinationLook);
+    }
+    camera.lookAt(look);
     renderer.render(scene, camera);
+    if (progress < 1) schedule();
+    else if (travel && !travel.departing) {
+      const selection = travel;
+      selection.departing = true;
+      requestAnimationFrame(() => { if (travel === selection) location.assign(selection.href); });
+    }
   }
   function schedule() {
     frame ??= requestAnimationFrame(draw);
@@ -146,16 +180,31 @@ function mountArcadeRoom() {
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   document.body.prepend(canvas);
+  for (const link of document.querySelectorAll('.arcade-game-link[data-arcade-cabinet]')) {
+    link.addEventListener('click', event => {
+      const name = link.dataset.arcadeCabinet;
+      if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          (link.target && link.target !== '_self') || link.hasAttribute('download') || !views.get(name)?.[0] ||
+          reduced.matches || !renderWidth || renderer.getContext().isContextLost()) return;
+      event.preventDefault();
+      travel = { name, href: link.href, started: performance.now(), from: camera.position.clone(), fromLook: look.clone() };
+      schedule();
+    });
+  }
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     canvas.style.visibility = 'hidden';
+    if (travel && !travel.departing) location.assign(travel.href);
   });
   canvas.addEventListener('webglcontextrestored', () => {
     canvas.style.visibility = '';
     schedule();
   });
   addEventListener('resize', schedule);
-  addEventListener('scroll', () => { if (!reduced.matches) schedule(); }, { passive: true });
+  addEventListener('scroll', () => { if (!selectedView && !reduced.matches) schedule(); }, { passive: true });
+  addEventListener('pageshow', event => {
+    if (event.persisted) { travel = undefined; schedule(); }
+  });
   reduced.addEventListener('change', schedule);
   schedule();
 }

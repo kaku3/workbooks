@@ -91,7 +91,7 @@ test('walls block hidden objects and remembered terrain does not keep their iden
   assert.equal(game.seen.get(tileKey(3, 1)), false);
 });
 
-test('a lit lantern reveals objects through one wall but not through a second wall or a sealed corner', () => {
+test('a lit lantern reveals objects through a thin wall but not through thick walls or a sealed corner', () => {
   const game = enterFloor(newSave(1));
   game.map = [
     [TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL, TILE.WALL],
@@ -110,6 +110,30 @@ test('a lit lantern reveals objects through one wall but not through a second wa
   updateSight(game);
   assert(!game.visible.has(tileKey(3, 1)));
   assert.equal(game.seen.get(tileKey(3, 1)), false);
+});
+
+test('lantern light reaches nearby gaps along a wall before more distant cells', () => {
+  const game = enterFloor(newSave(1));
+  game.x = game.y = 4;
+  game.fuel = 1;
+  for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+    game.map = Array.from({ length: 9 }, () => Array(9).fill(TILE.FLOOR));
+    const position = (forward, side) => [game.x + dx * forward - dy * side, game.y + dy * forward + dx * side];
+    for (const side of [-1, 1]) {
+      for (let forward = -3; forward <= 3; forward++) {
+        const [x, y] = position(forward, side);
+        game.map[y][x] = TILE.WALL;
+      }
+    }
+    updateSight(game);
+    for (const side of [-2, 2]) {
+      for (const forward of [0, 1, 2]) {
+        assert(game.visible.has(tileKey(...position(forward, side))));
+      }
+      assert(!game.visible.has(tileKey(...position(3, side))));
+    }
+    assert(game.visible.has(tileKey(...position(4, 0))));
+  }
 });
 
 test('each generated floor has a lantern placed only on a free tile outside the starting position', () => {

@@ -42,6 +42,46 @@ const shopHelp = {
   sword: '敵にぶつかると自動で使い、受けるダメージを減らします。',
 };
 
+function fillHelp(id, entries) {
+  find(id).replaceChildren(...entries.map(([tile, name, description]) => {
+    const item = document.createElement('li');
+    const copy = document.createElement('div');
+    const heading = document.createElement('strong');
+    const text = document.createElement('span');
+    heading.textContent = name;
+    text.textContent = description;
+    copy.append(heading, text);
+    item.append(itemIcon(tile), copy);
+    return item;
+  }));
+}
+
+fillHelp('help-items', [
+  [LANTERN, 'ランタン', '拾うと点灯し、16歩ぶん視界が広がります。'],
+  [TILE.COIN, 'コイン', '拾ったコインはショップで道具を買うのに使います。'],
+  [TILE.MATTOCK, items.mattock.label, shopHelp.mattock],
+  [TILE.SWORD, items.sword.label, shopHelp.sword],
+  [TILE.PLUS_PORTION, items.portion.label, shopHelp.portion],
+  [TILE.KEY1, items.key1.label, shopHelp.key1],
+  [TILE.KEY2, items.key2.label, '扉のマスに立ってZキーかOPENで使うと、次の階に進めます。'],
+  [TILE.PLUS0_PORTION, '肉', '拾った場で食べてHPが回復します。'],
+  [TILE.RANDOM0_PORTION, 'ふしぎな肉', '拾った場で食べます。HPが回復することも、減ることもあります。'],
+]);
+fillHelp('help-objects', [
+  [TILE.CHEST1, '道具の宝箱', '銀のかぎで開けると、つるはし・くすり・けんが入っていることがあります。'],
+  [TILE.CHEST2, '金色の宝箱', '銀のかぎで開けると、主にコインが手に入ります。'],
+  [TILE.DOOR, '次の階への扉', '金のかぎを使い、ZキーかOPENで開けます。'],
+  [TILE.PEAK, 'トゲの床', '穴のある床を踏むとトゲが飛び出し、HPが減ります。'],
+]);
+fillHelp('help-enemies', [
+  [TILE.ENEMY0, 'スライム', '小さく跳ねる、いちばん弱い敵です。剣1本で戦闘ダメージを防げます。'],
+  [TILE.ENEMY1, 'ゴブリン', '尖った耳と小さな武器が目印です。剣2本で戦闘ダメージを防げます。'],
+  [TILE.ENEMY2, '骸骨騎士', '青い鎧と盾をまとい、ゆらゆらと浮かびます。剣2本で戦闘ダメージを防げます。'],
+  [TILE.ENEMY3, 'オーガ', '大きな棍棒を持った巨体の敵です。剣3本が必要で、深い階ほど強くなります。'],
+  [TILE.ENEMY4, 'ドラゴン', '角と翼を持つ、塔の最深部の敵です。剣3本で戦闘ダメージを防げ、倒すと3,000コインを得ます。'],
+]);
+find('help-open').onclick = () => find('maze-help').showModal();
+
 let phase;
 let run;
 let game;
@@ -58,6 +98,7 @@ let doorway;
 let doorReveal;
 let healAura = null;
 let frame;
+let lastDrawnAt = -Infinity;
 let finishTimer;
 let shopNoteTimer;
 let hintTimer;
@@ -328,7 +369,7 @@ function updatePlay(previousHp, delay) {
     hint.hidden = !breakable;
     button.setAttribute('aria-label', breakable ? `${label}の壁をつるはしで壊す` : label);
   }
-  if (!frame) drawFrame(performance.now());
+  if (!frame) drawFrame(performance.now(), true);
 }
 
 function playerPosition(now, destination = game) {
@@ -344,8 +385,14 @@ function playerPosition(now, destination = game) {
   };
 }
 
-function drawFrame(now) {
+function drawFrame(now, force = false) {
   frame = null;
+  const hasEffects = motion || spikeTrap || eating || doorway || healAura !== null || fights.length;
+  if (!force && !hasEffects && !reducedMotion.matches && now - lastDrawnAt < 50) {
+    frame = requestAnimationFrame(drawFrame);
+    return;
+  }
+  lastDrawnAt = now;
   const position = playerPosition(now);
   let trap;
   let bounce = 0;
@@ -368,8 +415,8 @@ function drawFrame(now) {
   if (aura >= 1) healAura = null;
   fights = fights.filter(fight => now - fight.start < fightDuration);
   const exitProgress = doorway ? Math.min(1, Math.max(0, (now - doorway.start) / doorDuration)) : null;
-  render(game, position, {
-    trap, aura, bounce, meal, exitProgress,
+  const animatedEnemies = render(game, position, {
+    trap, aura, bounce, meal, exitProgress, enemyTime: reducedMotion.matches ? null : now,
     fights: fights.map(fight => ({ ...fight, progress: (now - fight.start) / fightDuration })),
   });
   if (exitProgress !== null) {
@@ -380,8 +427,16 @@ function drawFrame(now) {
     }
   }
   if (position.done) motion = null;
-  if (motion || spikeTrap || eating || doorway || healAura !== null || fights.length) frame = requestAnimationFrame(drawFrame);
+  if (motion || spikeTrap || eating || doorway || healAura !== null || fights.length || animatedEnemies) {
+    frame = requestAnimationFrame(drawFrame);
+  }
 }
+
+reducedMotion.addEventListener('change', () => {
+  if (phase !== 'play') return;
+  cancelAnimationFrame(frame);
+  drawFrame(performance.now(), true);
+});
 
 function sceneEffect(node, point, keyframes, options, done, layer = effects) {
   node.classList.add('maze-effect');
