@@ -26,8 +26,11 @@ const server=http.createServer((req,res)=>{
   try{
    const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(String(error)));
    await page.bringToFront();
-   await page.evaluateOnNewDocument(()=>localStorage.setItem('workbooks-town:sound-v1',JSON.stringify({enabled:true,bgm:.3,se:.4,ambient:.5})));
-   if(revisit)await page.evaluateOnNewDocument(()=>localStorage.setItem('workbooks-town:visit-day-v1',JSON.stringify({version:1,day:'2026-12-12'})));
+   await page.evaluateOnNewDocument((origin,revisit)=>{
+    if(location.origin!==origin)return;
+    localStorage.setItem('workbooks-town:sound-v1',JSON.stringify({enabled:true,bgm:.3,se:.4,ambient:.5}));
+    if(revisit)localStorage.setItem('workbooks-town:visit-day-v1',JSON.stringify({version:1,day:'2026-12-12'}));
+   },`http://127.0.0.1:${server.address().port}`,revisit);
    await page.evaluateOnNewDocument(()=>{
     const watcher=new MutationObserver(records=>{
      if(!records.some(record=>record.target===document.body&&record.oldValue?.split(/\s+/).includes('town-loading'))||document.body.classList.contains('town-loading'))return;
@@ -85,10 +88,6 @@ const server=http.createServer((req,res)=>{
     assert(ticket.stampRightGap<=5);
     assert(ticket.slim&&ticket.floating);
     assert.equal(ticket.backdrop,'rgb(0, 0, 0)');
-    if(!revisit){
-     await page.mouse.click(10,10);
-     assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().arrival.started),false,'only the first ticket activates the scene');
-    }
     await page.$eval('#town-arrival',overlay=>overlay.addEventListener('transitionrun',event=>{
      if(event.target===overlay&&event.propertyName==='background-color')window.townFadeStarted=true;
     }));
@@ -98,7 +97,7 @@ const server=http.createServer((req,res)=>{
      },{once:true}));
      await page.tap('#arrival-enter');
      assert.equal(await page.evaluate(()=>window.ticketStartedOnRelease),false,'the ticket stays mounted through touch release on a revisit');
-    }else await page.click('#arrival-enter');
+    }else await page.mouse.click(10,10);
     await page.waitForFunction(()=>window.townFadeStarted&&window.workbooksTownDebug.state().arrival.started);
    }
    await page.waitForFunction(()=>window.workbooksTownAudioDebug.snapshot().tracks.some(t=>t.name==='train'&&!t.paused&&t.time>0));

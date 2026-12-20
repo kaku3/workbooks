@@ -1,14 +1,23 @@
 import {createSignals} from './traffic.js';
 import {createAnalogClock} from './clocks.js';
 import {createPark} from './parks.js';
+export const GACHA_STAGE_LAYER=1;
+
 export function createTown(T,scene,sun,shops,resources){
 const {mesh,box,sign}=resources;
+const gachaBackdrop=object=>object.layers.enable(GACHA_STAGE_LAYER);
 const R=49, bend=x=>{const a=(x-30)/R;return new T.Vector3(R*Math.sin(a)+30,0,R*(1-Math.cos(a)))};
 const roadStart=-48,roadEnd=shops.at(-1).x+49,roadLength=roadEnd-roadStart;
 // Keep the hall's front steps clear of the inner pedestrian lane (z=3.05).
 const hallSetback=1.6;
 const clocks=[],parks=[],entrances=[],doors=[];
-box(120,.4,180,30,-.27,0,0xdedbd2); for(let x=roadStart;x<roadEnd;x+=1){box(1.08,.05,5,x,0,7,0xa6abb3);box(1.08,.13,2.1,x,.07,3.5,0xf1eee6);if(x%3===0)box(1.2,.02,.08,x,.04,7,0xe5d9ba);}
+const streetFixtures=[];
+gachaBackdrop(box(120,.4,180,30,-.27,0,0xdedbd2));
+for(let x=roadStart;x<roadEnd;x+=1){
+  gachaBackdrop(box(1.08,.05,5,x,0,7,0xa6abb3));
+  gachaBackdrop(box(1.08,.13,2.1,x,.07,3.5,0xf1eee6));
+  if(x%3===0)gachaBackdrop(box(1.2,.02,.08,x,.04,7,0xe5d9ba));
+}
 // Closed triangular prism: both roof slopes meet along a single ridge.
 function bookshopRoofGeometry(width){
   const profile=new T.Shape();
@@ -25,7 +34,6 @@ let targets=[],groups=[];shops.forEach((s,shopIndex)=>{if(s.kind==='park'){const
 const ink=0x23334d, trim=0xf3eee2, glass=resources.windowMaterial, accent=[0xe3b45c,0xe38e75,0x77b6b2,0xc7b8e2,0xf0a951,0x9dbb86,0xe3b45c,null,0x759cae][i];
 if(i===3)shell.position.z=-hallSetback;
 const B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,shell);
-const cyl=(r,h,x,y,z,c)=>mesh(new T.CylinderGeometry(r,r,h,24),c,x,y,z,shell);
 const window=(x,y,w,h,z=2.06)=>{B(w+.16,h+.16,.12,x,y,z,trim);B(w,h,.14,x,y,z+.08,glass);B(.07,h,.18,x,y,z+.15,ink)};
 B(w+.8,.18,6.1,0,.09,-.3,trim);
 if(i===0){
@@ -41,7 +49,13 @@ if(i===0){
   const clock=createAnalogClock(T,'station-clock',.82,[0,5.55,2.01]);shell.add(clock.group);clocks.push(clock);
   B(w+.7,.2,2,0,2.9,2.8,accent);for(let x of [-4,4])B(.16,2.8,.16,x,1.4,3.5,ink);
 }
-if(i===1){B(w,3.3,5,0,1.8,-.5,ink);B(w+.4,.22,5.4,0,3.5,-.5,accent);window(-1.5,1.8,3,2);B(1.4,2.5,.12,2,1.4,2.08,glass);for(let k=0;k<10;k++){let m=B(.7,.12,1.45,-3.15+k*.7,2.85,2.65,k%2?trim:accent);m.rotation.x=.22}for(let x of [-2]){cyl(.65,.12,x,.95,4,trim);cyl(.09,.85,x,.48,4,ink);let u=mesh(new T.ConeGeometry(1.15,.45,24),accent,x,2.45,4,shell);cyl(.045,1.5,x,1.7,4,ink);for(let a of [-.9,.9]){B(.45,.1,.45,x+a,.48,4,trim);B(.1,.5,.1,x+a,.25,4,ink);B(.45,.55,.09,x+a,.75,4.2,ink)}}}
+if(i===1){B(w,3.3,5,0,1.8,-.5,ink);B(w+.4,.22,5.4,0,3.5,-.5,accent);window(-1.5,1.8,3,2);B(1.4,2.5,.12,2,1.4,2.08,glass);for(let k=0;k<10;k++){let m=B(.7,.12,1.45,-3.15+k*.7,2.85,2.65,k%2?trim:accent);m.rotation.x=.22}
+  mesh(new T.CylinderGeometry(.65,.65,.12,24),trim,-2,.95,4,g);
+  mesh(new T.CylinderGeometry(.09,.09,.85,24),ink,-2,.48,4,g);
+  mesh(new T.ConeGeometry(1.15,.45,24),accent,-2,2.45,4,g);
+  mesh(new T.CylinderGeometry(.045,.045,1.5,24),ink,-2,1.7,4,g);
+  for(const x of [-2.9,-1.1]){box(.45,.1,.45,x,.48,4,trim,g);box(.1,.5,.1,x,.25,4,ink,g);box(.45,.55,.09,x,.75,4.2,ink,g);}
+}
 if(i===2){B(w,3.9,5,0,2.05,-.5,ink);B(w+.3,.2,5.3,0,4.1,-.5,accent);for(let x of [-2.8,2.8])window(x,2.3,2.1,2.4);let dome=mesh(new T.SphereGeometry(1.55,24,12,0,Math.PI*2,0,Math.PI/2),accent,1.7,4.2,-.6,shell);let dish=mesh(new T.CylinderGeometry(1.1,.35,.35,24),trim,-2,4.9,-.7,shell);dish.rotation.z=.65;B(.15,1.1,.15,-2,4.5,-.7,ink)}
 if(i===3){B(w,4.8,5,0,2.5,-.5,ink);B(w+.5,.35,5.6,0,5,-.5,trim);B(7,3.8,.15,0,2.1,2.06,glass);for(let x of [-3.6,-1.2,1.2,3.6])B(.4,3.7,.45,x,2,2.85,trim);B(w+.6,.35,2,0,4,2.7,accent);for(let k=0;k<4;k++)B(w+.6,.13,1.6-k*.3,0,.15+k*.13,3.5-k*.15,trim)}
 if(i===4){B(w,4.1,5,0,2.2,-.5,ink);B(w+.3,.25,5.3,0,4.35,-.5,accent);B(w-.5,2.7,.13,0,1.65,2.08,glass);for(let x of [-2.6,2.6]){B(1.25,2.2,.7,x,1.35,2.3,accent);B(.95,.85,.1,x,1.9,2.7,ink);B(.72,.52,.12,x,1.9,2.76,0x90d6c8);B(1.2,.14,.5,x,1.25,2.75,trim);B(.12,.2,.12,x-.25,1.4,2.9,ink)}for(let x of [-3.7,3.7])B(.15,3.6,.2,x,2.1,2.8,trim);
@@ -116,10 +130,19 @@ E(.52,.1,.19,0,2.96,.4,resources.lampMaterial);
 const destination=new T.Object3D();destination.position.set(0,1.5,.3);entry.add(destination);
 destination.userData.floor=i===3?.7:.36;
 entrances[shopIndex]=destination;
-shell.traverse(o=>{if(o.isMesh){o.userData.shop=shopIndex;targets.push(o)}});});
-for(let x of [-6,6,18,30,42,54,66]){box(.28,2.3,.28,x,1.15,1.5,0x846b50);mesh(new T.IcosahedronGeometry(1.35,1),0x829766,x,2.9,1.5);box(1.6,.12,.55,x,.6,4,0x927454);for(let a of [-.6,.6])box(.13,.6,.4,x+a,.3,4,0x6c6b5b)}for(let x=-10;x<96;x+=5){let h=2+Math.sin(x)*.6;box(4,h,3,x,h/2,-15,0xc9cbd0)}
+shell.traverse(o=>{if(o.isMesh){gachaBackdrop(o);o.userData.shop=shopIndex;targets.push(o)}});});
+for(const x of [-6,6,18,30,42,54,66]){
+  const trunk=box(.28,2.3,.28,x,1.15,1.5,0x846b50);
+  const canopy=mesh(new T.IcosahedronGeometry(1.35,1),0x829766,x,2.9,1.5);
+  streetFixtures.push([trunk,canopy]);
+  const seat=box(1.6,.12,.55,x,.6,4,0x927454);
+  const legs=[-.6,.6].map(offset=>box(.13,.6,.4,x+offset,.3,4,0x6c6b5b));
+  streetFixtures.push([seat,...legs]);
+}
+for(let x=-10;x<96;x+=5){let h=2+Math.sin(x)*.6;gachaBackdrop(box(4,h,3,x,h/2,-15,0xc9cbd0));}
 const leftPark=createPark(T,resources,{x:-14,width:16});
 const park=leftPark.group;scene.add(park);parks.push(leftPark);clocks.push(leftPark.clock);
+for(const park of parks)park.ground.forEach(gachaBackdrop);
 // Street details: utility poles, flower boxes, vending machine and distant hills.
 for(let x of [-9,9,27,45,63]){box(.16,5.8,.16,x,2.9,5.1,0x827b69);box(1.1,.12,.12,x,5.5,5.1,0x827b69);if(x<63){let pts=[new T.Vector3(x,5.5,5.1),new T.Vector3(x+9,4.95,5.1),new T.Vector3(x+18,5.5,5.1)];scene.add(new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:0x77766a})))}}
 for(let x of [-3,3,15,21,33,39,51,57,69]){box(1.15,.38,.55,x,.24,2.85,0xa77e59);for(let j=0;j<5;j++){mesh(new T.IcosahedronGeometry(.19,0),0x77945e,x-.44+j*.22,.52,2.85);mesh(new T.IcosahedronGeometry(.10,0),j%2?0xe5c46f:0xc8877c,x-.44+j*.22,.68,2.85)}}
@@ -132,15 +155,24 @@ for(const x of [-18,-6,18,42,66,87]){
   box(.38,.26,.38,x+.5,3.02,4.45,resources.lampMaterial);
 }
 // Railway behind the buildings, following the same curved town geometry.
-for(let x=roadStart;x<roadEnd;x+=.7){box(.76,.07,2.2,x,.015,-7.5,0xb5b3ad);box(.16,.08,1.75,x,.09,-7.5,0x756f65);for(let z of [-8.15,-6.85])box(.78,.09,.075,x,.16,z,0x4d5964)}
+for(let x=roadStart;x<roadEnd;x+=.7){
+  gachaBackdrop(box(.76,.07,2.2,x,.015,-7.5,0xb5b3ad));
+  gachaBackdrop(box(.16,.08,1.75,x,.09,-7.5,0x756f65));
+  for(let z of [-8.15,-6.85])gachaBackdrop(box(.78,.09,.075,x,.16,z,0x4d5964));
+}
 // Zebra crossings, above the road surface, between buildings.
 const crossings=[6,30,54,78,90];
-for(let x of crossings){for(let j=0;j<7;j++)box(1.85,.018,.34,x,.041,4.8+j*.72,0xf8f5e9);for(let z of [4.35,9.65])box(2.1,.08,.42,x,.07,z,0xd7bd79)}
+for(let x of crossings){for(let j=0;j<7;j++)gachaBackdrop(box(1.85,.018,.34,x,.041,4.8+j*.72,0xf8f5e9));for(let z of [4.35,9.65])gachaBackdrop(box(2.1,.08,.42,x,.07,z,0xd7bd79));}
 const updateSignals=createSignals(T,scene,box,crossings);
 // Bend the street as a whole, with building fronts aligned to the local tangent.
 for(const o of [...scene.children]){if(o===sun||o.isLight||o.isLine)continue;if(o.isMesh&&o.geometry.parameters.width===120)continue;const x=o.position.x,z=o.position.z,a=(x-30)/R,p=bend(x);o.position.x=p.x-Math.sin(a)*z;o.position.z=p.z+Math.cos(a)*z;o.rotation.y-=a;}for(const o of scene.children.filter(o=>o.isLine)){const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){let x=a.getX(i),z=a.getZ(i),p=bend(x),t=(x-30)/R;a.setXYZ(i,p.x-Math.sin(t)*z,a.getY(i),p.z+Math.cos(t)*z)}a.needsUpdate=true;}
 // Batch repeated static parts within each facility; keep simple raycast volumes.
 scene.updateMatrixWorld(true);
+for(const parts of streetFixtures){
+  const bounds=new T.Box3();
+  for(const part of parts)bounds.expandByObject(part);
+  for(const part of parts)part.userData.gachaBounds=bounds;
+}
 targets.length=0;
 for(const [index,group] of groups.entries()){
   if(shops[index].kind==='park'){targets.push(...parks.find(park=>park.group===group).targets);continue;}
@@ -162,13 +194,15 @@ function batch(parent,recursive){
     let dynamic=false;
     for(let ancestor=object;ancestor;ancestor=ancestor.parent){if(ancestor.userData.dynamic){dynamic=true;break;}}
     if(dynamic)continue;
-    const key=object.geometry.uuid+'/'+object.material.uuid;
+    const key=object.geometry.uuid+'/'+object.material.uuid+'/'+object.layers.mask;
     if(!lists.has(key))lists.set(key,[]);
     lists.get(key).push(object);
   }
   for(const list of lists.values()){
     if(list.length<2)continue;
     const instances=new T.InstancedMesh(list[0].geometry,list[0].material,list.length);
+    instances.layers.mask=list[0].layers.mask;
+    if(list.some(object=>object.userData.gachaBounds))instances.userData.gachaBounds=list.map(object=>object.userData.gachaBounds);
     list.forEach((object,index)=>{
       instances.setMatrixAt(index,new T.Matrix4().multiplyMatrices(inverse,object.matrixWorld));
       object.removeFromParent();
@@ -178,5 +212,7 @@ function batch(parent,recursive){
 }
 for(const group of [...groups,park])batch(group,true);
 batch(scene,false);
-return {bend,R,roadStart,roadEnd,roadLength,crossings,targets,groups,entrances,doors,updateSignals,clocks,parks};
+scene.updateMatrixWorld(true);
+const streetProps=scene.children.filter(object=>(object.isMesh||object.isLine)&&!object.layers.isEnabled(GACHA_STAGE_LAYER));
+return {bend,R,roadStart,roadEnd,roadLength,crossings,targets,groups,entrances,doors,updateSignals,clocks,parks,streetProps};
 }

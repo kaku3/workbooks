@@ -2,9 +2,10 @@ import {audioManager} from './audio/audio-manager.js';
 import {trainAudioMix} from './audio/train-audio.js';
 import {createEntranceAudio} from './audio/entrance-audio.js';
 import {createGachaWorld} from './gacha-world.js';
+import {createGachaBackdrop} from './gacha-backdrop.js';
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {createResources} from './resources.js';
-import {createTown} from './town.js';
+import {createTown,GACHA_STAGE_LAYER} from './town.js';
 import {createTraffic} from './traffic.js';
 import {createGuide} from './guide.js';
 import {createMovement} from './movement.js';
@@ -33,6 +34,8 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   const sun = new T.DirectionalLight(0xfff2dd, 2.7);
   sun.position.set(-12, 20, 10);
   scene.add(sun);
+  hemisphere.layers.enable(GACHA_STAGE_LAYER);
+  sun.layers.enable(GACHA_STAGE_LAYER);
   const resources = createResources(T, scene);
   const town = createTown(T, scene, sun, shops, resources);
   const traffic = createTraffic(T, scene, resources, town,()=>gacha?.read()?.owned||{});
@@ -83,6 +86,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     for(const effect of effects)effect.removeFromParent();
     return model;
   }
+  const gachaBackdrop=gacha&&createGachaBackdrop(T,scene,GACHA_STAGE_LAYER,town,traffic,gachaWorld,reduced);
 
   // Milliseconds; also adjustable by the development diagnostics.
   const idleGuide={delay:30000,target:null,lastChoice:null,spokenAt:null};
@@ -418,7 +422,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   }
 // @development-end
   request = requestAnimationFrame(frame);
-  return {beginArrival(){const completion=arrival.start();if(entry?.phase==='exit')audioManager.startPlayback().then(ready=>{if(ready&&entry?.phase==='exit')entranceAudio.start('exit',!!town.doors[entry.index]);});return completion;},approachGacha,leaveGacha,getGachaModel,visitVehicle:id=>{arrival.finish();cancelIdle();traffic.requestAppearance(id);dirty=true;},goTo:index=>{arrival.finish();cancelIdle();if(!entry)movement.goTo(index);},enter,
+  return {beginArrival(){const completion=arrival.start();if(entry?.phase==='exit')audioManager.startPlayback().then(ready=>{if(ready&&entry?.phase==='exit')entranceAudio.start('exit',!!town.doors[entry.index]);});return completion;},approachGacha,leaveGacha,getGachaModel,gachaBackdrop,visitVehicle:id=>{arrival.finish();cancelIdle();traffic.requestAppearance(id);dirty=true;},goTo:index=>{arrival.finish();cancelIdle();if(!entry)movement.goTo(index);},enter,
     takeShopEntranceSound(){const handled=handledShopEntrance;handledShopEntrance=false;return handled;},
     getPosition:()=>movement.position,restorePosition:position=>{resetEntry();movement.jumpTo(position/12);}};
 }

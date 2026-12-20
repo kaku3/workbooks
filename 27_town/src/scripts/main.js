@@ -42,7 +42,6 @@ ui.update(restored?.position??(returnIndex>=0?shops[returnIndex].x:0), false);
 const gacha=createGacha(ui,shops,(index,position)=>engine&&Number.isFinite(position)?engine.goTo(position/12):navigate(index),contentURL);
 ui.openGacha=gacha.open;
 const progress=createProgressPortal(content, contentURL, ui.makeHelpButton);
-if(restored)ui.restore(restored);
 // Ordinary entries play the station arrival before opening the revisit's gacha.
 function snapshot(id=null){return {...ui.snapshot(id),position:engine?.getPosition()??ui.snapshot().position,day:visit.today};}
 // Leave modified clicks, downloads and links to other tabs to the browser.
@@ -61,7 +60,7 @@ function openWorkbook(event){
     leavingView=state;saveDeparture(session,state,id,knownIds,shops.length);
     rememberOpen(local,knownIds,id);audioManager.pause();location.assign(href);
   };
-  // The board is a direct entrance, even while the 3D engine is still loading.
+  // The board opens workbooks directly, without a shop entrance animation.
   if(state.catalogOpen||state.screen==='catalog')open();else enter(index,open);
 }
 document.addEventListener('click',openWorkbook);
@@ -96,7 +95,7 @@ try {
   engine = startTown(shops, ui, time, calendar.service, arrival, restored?.position??null, gacha,{
     enabled:!returning,requireTicket:visit.welcomePending
   },jobCollection);
-  gacha.setPresentation({approach:engine.approachGacha,leave:engine.leaveGacha,model:engine.getGachaModel,visitVehicle:engine.visitVehicle});
+  gacha.setPresentation({approach:engine.approachGacha,leave:engine.leaveGacha,model:engine.getGachaModel,backdrop:engine.gachaBackdrop,visitVehicle:engine.visitVehicle});
   navigate = engine.goTo;
   enter = engine.enter;
   // Keep the loading screen until the engine has painted its first frame.
@@ -110,6 +109,7 @@ try {
   console.error('WORKBOOKS TOWN:', error);
 } finally {
   document.body.classList.remove('town-loading');
+  if(restored)ui.restore(restored);
   if(!engine)audioManager.setMusicReady(true);
   const completion=engine?.beginArrival()??Promise.resolve('unavailable');
   completion.then(reason=>{

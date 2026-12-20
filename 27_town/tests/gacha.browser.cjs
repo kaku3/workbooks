@@ -25,7 +25,14 @@ async function run(){
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),KEY);
   async function closeDialogs(){await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));await page.waitForFunction(()=>!window.workbooksTownDebug||window.workbooksTownDebug.state().gacha.camera===null,{timeout:15000});}
   async function openGacha(){await page.click('#town-coins');await page.waitForSelector('#gacha[open]');}
-  async function town(source=true){await page.goto(base+(source?'/27_town/src/index.html?debug=1&debugCoins=0':'/docs/town/'),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>!document.body.classList.contains('town-loading'));await closeDialogs();await page.waitForFunction(()=>document.querySelector('#town-coins').textContent.includes('枚')&&!document.querySelector('#town-coins').textContent.includes('—'));}
+  async function town(source=true){
+    await page.goto(base+(source?'/27_town/src/index.html?debug=1&debugCoins=0':'/docs/town/'),{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>!document.body.classList.contains('town-loading')&&(!document.querySelector('#town-arrival')||document.querySelector('#town-arrival.is-running,#arrival-entry:not([hidden])')));
+    if(await page.$('#arrival-entry:not([hidden])'))await page.click('#arrival-enter');
+    if(await page.$('#town-arrival'))await page.keyboard.press('Escape');
+    await closeDialogs();
+    await page.waitForFunction(()=>document.querySelector('#town-coins').textContent.includes('枚')&&!document.querySelector('#town-coins').textContent.includes('—'));
+  }
   await page.setViewport({width:1440,height:900});await town();
   await page.waitForFunction(()=>!!window.workbooksTownDebug);
   const marked=await page.$$eval('.product .coin-reward-badge',nodes=>nodes.map(node=>node.parentElement.dataset.workbookId));
@@ -47,6 +54,7 @@ async function run(){
   await openGacha();
   assert.match(await page.$eval('.gacha-workbook[data-workbook-id="shiten-drill"] .gacha-reward-status',node=>node.textContent),/本日1枚獲得・満点で/);
   assert.match(await page.$eval('.gacha-workbook[data-workbook-id="report-drill"] .gacha-reward-status',node=>node.textContent),/1\/3章受取済み・各10枚/);
+  assert.deepEqual(await page.$$eval('.gacha-reward-stamp',nodes=>nodes.map(node=>[node.closest('a').dataset.workbookId,node.textContent])),[['shiten-drill','取得済']]);
   assert.equal(await page.$$eval('.gacha-workbooks>.gacha-workbook-row',nodes=>nodes.length),9);
   assert.equal(await page.$$eval('.gacha-workbook small',nodes=>nodes.length),0,'conditions are shown only in the help bubble');
   assert.equal(await page.$$eval('.gacha-reward-help-button',nodes=>nodes.length),9);
@@ -146,8 +154,8 @@ async function run(){
   await page.waitForFunction(()=>document.querySelector('.gacha-line').textContent.includes('２枚'));
   assert(await page.$eval('.gacha-line',node=>{const r=node.getBoundingClientRect(),v=node.closest('.gacha-viewport').getBoundingClientRect();return r.left>=v.left&&r.right<=v.right&&r.top>=v.top&&r.bottom<=v.bottom;}));await closeDialogs();
   assert.equal((await state()).coins,2);
-  await openGacha();await page.waitForSelector('.gacha-content>button');
-  assert(await page.$eval('.gacha-content>button',b=>b.disabled));
+  await openGacha();await page.waitForSelector('.gacha-draw');
+  assert(await page.$eval('.gacha-draw',b=>b.disabled));
   assert.equal(await page.$$eval('.gacha-workbook',nodes=>nodes.length),9);
   await page.click('.gacha-rates summary');
   assert.match(await page.$eval('.gacha-rates',node=>node.textContent),/60%/);
@@ -169,7 +177,7 @@ async function run(){
   await playLayer(3,'#again');
   await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).coins===3,{},KEY);
   await town();assert.equal((await state()).coins,3);
-  await openGacha();await page.waitForSelector('.gacha-content>button');await page.click('.gacha-content>button');
+  await openGacha();await page.waitForSelector('.gacha-draw');await page.click('.gacha-draw');
   await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).history.length===1,{},KEY);
   assert.equal((await state()).coins,0);
   await page.waitForSelector('.gacha-open-capsule:not([hidden])',{visible:true});
@@ -195,7 +203,9 @@ async function run(){
   await openGacha();
   await page.click('[data-tab="collection"]');assert.equal(await page.$$eval('.gacha-card',cards=>cards.length),30);
   assert.equal(await page.$('#collection-search'),null);assert.equal(await page.$('[data-owned-only]'),null);
-  assert.equal(await page.$$eval('.is-locked .collection-question',nodes=>nodes.length),29);assert.equal(await page.$$eval('.is-locked svg',nodes=>nodes.length),0);
+  assert.deepEqual(await page.$$eval('.collection-card:not(.is-locked)',nodes=>nodes.map(node=>node.dataset.prizeId)),['construction']);
+  assert.equal(await page.$$eval('.collection-card.is-locked button:disabled',nodes=>nodes.length),29);
+  await page.waitForFunction(()=>window.workbooksTownDebug.state().gacha.scene.location==='gacha-construction');
   assert(await page.$eval('.collection-selected',node=>!!node.closest('.gacha-viewport')&&!node.hidden&&!!node.querySelector('button')));
   await page.click('[data-tab="history"]');assert.equal(await page.$$eval('.gacha-content li',nodes=>nodes.length),1);
   await town();assert(await page.evaluate(()=>window.workbooksTownDebug.state().gacha.construction));
@@ -264,10 +274,16 @@ async function run(){
   await new Promise(resolve=>setTimeout(resolve,2250));assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().idle.target),null);
   await closeDialogs();
   // Private visual fixtures exercise every catalog model and a duplicate reveal.
-  await page.evaluate(async key=>{await navigator.locks.request(key,()=>{const state=JSON.parse(localStorage.getItem(key));for(const id of ['construction','mob-a','guide','kei-truck','yellow-bus'])state.owned[id]=Math.max(1,state.owned[id]||0);state.coins=90;localStorage.setItem(key,JSON.stringify(state));});dispatchEvent(new StorageEvent('storage',{key}));},KEY);
+  await page.evaluate(async key=>{await navigator.locks.request(key,()=>{const state=JSON.parse(localStorage.getItem(key));for(const id of ['construction','mob-a','guide','kei-truck','yellow-bus','dog'])state.owned[id]=Math.max(1,state.owned[id]||0);state.coins=90;localStorage.setItem(key,JSON.stringify(state));});dispatchEvent(new StorageEvent('storage',{key}));},KEY);
   await openGacha();await page.waitForFunction(()=>document.querySelector('#gacha-coin-count').textContent==='90');
   assert(await page.$eval('.gacha-balance',node=>!node.textContent.includes('コイン')&&!!node.querySelector('svg')));
   await page.click('[data-tab="collection"]');
+  assert.equal(await page.$('.collection-filters'),null);
+  assert(await page.$$eval('.collection-card',cards=>{
+    const firstLocked=cards.findIndex(card=>card.classList.contains('is-locked'));
+    const ownedDog=cards.findIndex(card=>card.dataset.prizeId==='dog'&&!card.classList.contains('is-locked'));
+    return ownedDog>=0&&ownedDog<firstLocked&&cards.slice(firstLocked).every(card=>card.classList.contains('is-locked'));
+  }));
   const catalogIds=await page.evaluate(async()=>{const {PRIZES}=await import('/27_town/src/scripts/prize-catalog.js');const key='workbooks-town:gacha-v1';await navigator.locks.request(key,()=>{const state=JSON.parse(localStorage.getItem(key));for(const prize of PRIZES)state.owned[prize.id]=Math.max(1,state.owned[prize.id]||0);localStorage.setItem(key,JSON.stringify(state));});dispatchEvent(new StorageEvent('storage',{key}));return PRIZES.map(prize=>prize.id);});
   await page.waitForFunction(()=>document.querySelectorAll('.collection-card:not(.is-locked)').length===30);
   for(const id of catalogIds){
@@ -275,8 +291,6 @@ async function run(){
     await page.waitForFunction(id=>{const scene=window.workbooksTownDebug.state().gacha.scene;return scene.phase==='collection'&&scene.previewId===id&&scene.hasModel;},{},id);
   }
   assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().gacha.placed.length),18);
-  await page.click('[data-category=vehicles]');assert.equal(await page.$$eval('.collection-card',cards=>cards.length),10);
-  assert.equal(await page.$('#collection-search'),null);assert.equal(await page.$('[data-owned-only]'),null);await page.click('[data-category=all]');
   const catalogRotation=await page.evaluate(()=>window.workbooksTownDebug.state().gacha.scene.rotation);
   await page.waitForFunction(rotation=>window.workbooksTownDebug.state().gacha.scene.rotation>rotation+.15,{},catalogRotation);
   await page.screenshot({path:path.join(require('os').tmpdir(),'town-gacha-collection-desktop.png')});
@@ -296,6 +310,9 @@ async function run(){
   await page.waitForFunction(()=>window.workbooksTownDebug.state().gacha.scene.phase==='result');
   assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().gacha.scene.first),false);
   assert(await page.$eval('.gacha-new-badge',node=>node.hidden));
+  assert.equal(await page.$eval('.gacha-scene-caption',node=>node.textContent),'これ、持っているやつだ…。');
+  await page.waitForSelector('.gacha-owned-stamp');
+  assert(await page.$eval('.gacha-owned-stamp',node=>node.textContent==='取得済み'&&node.offsetLeft>node.previousElementSibling.offsetLeft&&getComputedStyle(node).transform!=='none'));
   await page.evaluate(()=>{Math.random=window.savedGachaRandom;delete window.savedGachaRandom;});
   await closeDialogs();
   // No 3D: all the gacha screens and catalog remain usable.
@@ -307,6 +324,6 @@ async function run(){
   await page.click('[data-tab="history"]');assert.equal(await page.$$eval('.gacha-content li',nodes=>nodes.length),5);
   await closeDialogs();await page.click('#all');assert(await page.$eval('#catalog',d=>d.open));
   assert.deepEqual(errors,[]);
-  console.log('PASS: 40%/60% rewards in completed drills, overlaid coin/speech, first/duplicate reveal, spinning models, all 30 catalog models and filters, six vehicle slots and prompt appearance, desktop/mobile/fallback, atomic persistence.');
+  console.log('PASS: 40%/60% rewards in completed drills, overlaid coin/speech, first/duplicate reveal, spinning models, owned models before locked cards, all 30 models, six vehicle slots, desktop/mobile/fallback, atomic persistence.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{await browser?.close();server.close();});

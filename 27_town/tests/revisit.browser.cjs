@@ -52,24 +52,30 @@ const {createServer}=require('../tools/serve.cjs');
     await page.waitForSelector('#gacha[open]');
     console.log('PASS: legacy visit migration and gacha on repeated same-day visits');
 
-    // Manual catalog access must still work before any 3D import finishes.
+    // Loading hides the HUD until the 3D engine resolves or falls back.
     await seed('returning');
-    const slow=await browser.newPage();let engineRequest;
+    const slow=await browser.newPage();
     await slow._client.send('Network.setBypassServiceWorker',{bypass:true});
     await slow.setRequestInterception(true);
-    slow.on('request',req=>{if(req.url().includes('/scripts/engine.js'))engineRequest=req;else req.continue();});
+    const pendingEngine=new Promise(resolve=>{
+      slow.on('request',req=>{if(req.url().includes('/scripts/engine.js'))resolve(req);else req.continue();});
+    });
     const loading=slow.goto(town,{waitUntil:'domcontentloaded'}).catch(()=>{});
-    await slow.waitForSelector('#gacha');await slow.$eval('#all',e=>e.click());
-    await slow.waitForSelector('#catalog[open] #catalog-search');
+    const engineRequest=await pendingEngine;
     assert.equal(await slow.$eval('body',e=>e.classList.contains('town-loading')),true);
+    assert.deepEqual(await slow.$$eval('#all,#town-coins',nodes=>nodes.map(node=>getComputedStyle(node).visibility)),['hidden','hidden']);
+    assert.equal(await slow.$('#catalog[open]'),null);
+    await engineRequest.abort();
+    await slow.waitForSelector('body.town-unavailable:not(.town-loading)');
+    await slow.waitForSelector('#gacha[open]');await slow.$eval('#gacha',dialog=>dialog.close());
+    await slow.click('#all');await slow.waitForSelector('#catalog[open] #catalog-search');
     await slow.type('#catalog-search','順番');
     const direct='#catalog-groups [data-workbook-id="jyunban-drill"]';
     await slow.$eval(direct,e=>{e.href='/workbooks/revisit-fixture.html?id=jyunban-drill';});
     await Promise.all([slow.waitForNavigation({waitUntil:'domcontentloaded'}),slow.click(direct)]);
     assert.ok(slow.url().includes('revisit-fixture.html'));
-    try{await engineRequest?.abort();}catch{}
     await loading;await slow.close();
-    console.log('PASS: selecting a workbook never waits for a pending 3D engine');
+    console.log('PASS: loading hides the HUD and fallback restores direct workbook access');
 
     for(const width of [1440,390,320]){
       await page.setViewport({width,height:844});await seed('returning');

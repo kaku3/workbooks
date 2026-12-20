@@ -14,12 +14,13 @@ export function createArrival({enabled,requireTicket,reduced,guide,station,date,
   let overlay=null,title=null,entry=null;
   if(active){
     overlay=document.createElement('section');overlay.id='town-arrival';overlay.setAttribute('aria-label','街への到着');
+    overlay.onclick=()=>{if(waitingForSound)enterWithSound();};
     title=document.createElement('div');title.className='arrival-title';title.setAttribute('role','status');
     const name=document.createElement('h1');name.textContent='WORKBOOKS TOWN';
     const copy=document.createElement('p');copy.textContent='読む、整理する、組み立てて、伝える。';
     title.append(name,copy);
     entry=document.createElement('div');entry.id='arrival-entry';entry.hidden=true;
-    const enter=document.createElement('button');enter.id='arrival-enter';enter.type='button';enter.onclick=enterWithSound;
+    const enter=document.createElement('button');enter.id='arrival-enter';enter.type='button';
     enter.setAttribute('aria-label','Workbooks Town へ入る');
     const ticketType=document.createElement('span');ticketType.className='arrival-ticket-type';ticketType.textContent='乗車券';
     const ticket=document.createElement('span');ticket.className='arrival-ticket-copy';
@@ -41,7 +42,7 @@ export function createArrival({enabled,requireTicket,reduced,guide,station,date,
     if(!active)return;active=false;
     guide.cancelEntry();station?.door?.setOpen(0);overlay?.remove();document.body.classList.remove('is-arriving');
     for(const name of ['pointerdown','keydown','wheel'])document.removeEventListener(name,interact,true);
-    document.removeEventListener('pointerup',activate,true);document.removeEventListener('keydown',activate,true);
+    document.removeEventListener('keydown',activate,true);
     resolveDone(reason);onDone();
   }
   function begin(){
@@ -58,9 +59,9 @@ export function createArrival({enabled,requireTicket,reduced,guide,station,date,
   function enterWithSound(){prepareAudio();begin();}
   function activate(event){
     if(requireTicket||!waitingForSound||!event.isTrusted)return;
-    // Let the ticket finish its native click before hiding it.
+    // The ticket handles Enter and Space through its native click.
     if(entry.contains(event.target))return;
-    if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
+    if(!['Enter',' '].includes(event.key))return;
     enterWithSound();
   }
   function interact(event){
@@ -71,7 +72,7 @@ export function createArrival({enabled,requireTicket,reduced,guide,station,date,
     finish();
   }
   if(active)for(const name of ['pointerdown','keydown','wheel'])document.addEventListener(name,interact,{capture:true,passive:true});
-  if(active){document.addEventListener('pointerup',activate,true);document.addEventListener('keydown',activate,true);}
+  if(active)document.addEventListener('keydown',activate,true);
   return {
     start(){
       if(!startRequested){

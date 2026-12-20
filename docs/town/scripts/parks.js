@@ -5,9 +5,11 @@ import {actorVisibility} from './traffic.js';
 export function createPark(T,resources,{x,width=16,id='station-park'}) {
   const {box,mesh,sign}=resources;
   const group=new T.Group();group.name=id;group.position.set(x,0,-.4);
-  box(width,.16,7.2,0,.04,-.6,0x9fb67d,group);
-  box(width,.04,1.1,0,.15,1.8,0xe8dcc3,group);
-  box(1.15,.04,7.2,1.6,.15,-.6,0xe8dcc3,group);
+  const ground=[
+    box(width,.16,7.2,0,.04,-.6,0x9fb67d,group),
+    box(width,.04,1.1,0,.15,1.8,0xe8dcc3,group),
+    box(1.15,.04,7.2,1.6,.15,-.6,0xe8dcc3,group)
+  ];
   for(const side of [-1,1]){
     box(.18,.28,7.2,side*(width/2-.1),.14,-.6,0xc8c8b6,group);
     for(const z of [-2.4,.2]){
@@ -86,7 +88,7 @@ export function createPark(T,resources,{x,width=16,id='station-park'}) {
     person.visible=actorVisibility(person.visible,desired,initialized,!force&&inView(person.getWorldPosition(worldPoint)));
     person.userData.lifeInitialized=true;
   }
-  return {group,clock,targets:[board],eventArea:{x:.5,z:-1.5,width:3.6,depth:3.6},
+  return {group,ground,clock,targets:[board],eventArea:{x:.5,z:-1.5,width:3.6,depth:3.6},
     life:()=>({id,seated:regulars.filter(person=>person.visible).length,lunch:lunchGuests.filter(person=>person.visible).length,
       walking:walker.visible,requested}),
     update(now,{date,force=false,inView=()=>false}={}){

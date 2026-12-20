@@ -16,7 +16,24 @@ const {createServer}=require('../tools/serve.cjs');
     await page.evaluate(async()=>{
       const T=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
       const {createGachaStage}=await import('./town/scripts/gacha-stage.js');
-      window.rarityStage=createGachaStage(document.getElementById('preview'));rarityStage.setVisible(true);
+      const street=new T.Scene();street.background=new T.Color(0xdfd5bf);
+      const light=new T.HemisphereLight(0xffffff,0x908677,3);street.add(light);
+      const station=new T.Group();station.name='station-gacha';
+      const preview=document.getElementById('preview');
+      window.machineBehindPreview={};
+      window.rarityStage=createGachaStage(preview,{
+        layer:0,view:()=>station,
+        render(renderer,camera,display){
+          const phase=preview.dataset.phase;
+          if(phase==='discovery'||phase==='result'){
+            window.machineBehindPreview[phase]=display?.getObjectByName('old-capsule-machine')?.visible===true;
+          }
+          if(display)street.add(display);
+          renderer.render(street,camera);
+          display?.removeFromParent();
+        }
+      });
+      rarityStage.setVisible(true);
       window.rarityModel=()=>new T.Mesh(new T.BoxGeometry(.5,.8,.5),new T.MeshStandardMaterial({color:0xbcb096}));
     });
     const snapshots=[];
@@ -34,6 +51,7 @@ const {createServer}=require('../tools/serve.cjs');
       assert.equal(await page.$eval('#preview',node=>node.dataset.phase),'result');
     }
     for(let i=1;i<snapshots.length;i++){assert(snapshots[i].sparkles>snapshots[i-1].sparkles);assert(snapshots[i].discoveryDuration>snapshots[i-1].discoveryDuration);}
+    assert.deepEqual(await page.evaluate(()=>window.machineBehindPreview),{discovery:true,result:true});
     const client=await page.target().createCDPSession();
     await client.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
     await page.evaluate(async()=>{await rarityStage.play(rarityModel(),{id:'guide',first:false});});

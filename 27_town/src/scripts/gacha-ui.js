@@ -6,19 +6,20 @@ import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,localDay,workbookRewardInfo,readGacha,
 export function createGacha(ui,shops,goTo,contentURL){
   const dialog=document.createElement('dialog');dialog.id='gacha';dialog.dataset.noPan='true';
   dialog.setAttribute('aria-labelledby','gacha-title');
-  dialog.innerHTML='<div class="gacha-topbar"><div class="gacha-head"><div><small>WORKBOOKS TOWN / 駅前</small><h2 id="gacha-title">まちのカプセルガチャ</h2></div><button type="button" aria-label="街へ戻る">×</button></div><div class="gacha-tabs"><button type="button" data-tab="draw">ガチャ</button><button type="button" data-tab="collection">図鑑</button><button type="button" data-tab="history">履歴</button></div></div><div class="gacha-layout"><div class="gacha-viewport"><div class="gacha-stage" aria-label="カプセルガチャの3D演出"><p class="gacha-stage-loading">駅前のガチャをのぞいています……</p></div><div class="gacha-balance"></div><div class="gacha-speech"><p class="gacha-line" role="status"></p></div></div><div class="gacha-paper"><div class="gacha-content"></div><p class="gacha-error" role="alert"></p></div></div>';
+  dialog.innerHTML='<div class="gacha-topbar"><div class="gacha-head"><h2 id="gacha-title">まちのカプセルガチャ</h2><button type="button" aria-label="街へ戻る">×</button></div><div class="gacha-tabs"><button type="button" data-tab="draw">ガチャ</button><button type="button" data-tab="collection">図鑑</button><button type="button" data-tab="history">履歴</button></div></div><div class="gacha-layout"><div class="gacha-viewport"><div class="gacha-stage" aria-label="カプセルガチャの3D演出"><p class="gacha-stage-loading">駅前のガチャをのぞいています……</p></div><div class="gacha-balance"></div><div class="gacha-speech"><p class="gacha-line" role="status"></p></div></div><div class="gacha-paper"><div class="gacha-content"></div><p class="gacha-error" role="alert"></p></div></div>';
   document.body.append(dialog);
   new ResizeObserver(entries=>dialog.style.setProperty('--gacha-bar-height',entries[0].contentRect.height+'px')).observe(dialog.querySelector('.gacha-topbar'));
   const coin=document.querySelector('#town-coins'),balance=dialog.querySelector('.gacha-balance'),line=dialog.querySelector('.gacha-line'),body=dialog.querySelector('.gacha-content'),error=dialog.querySelector('.gacha-error');
   const paper=dialog.querySelector('.gacha-paper'),stageHost=dialog.querySelector('.gacha-stage'),layout=dialog.querySelector('.gacha-layout'),viewport=dialog.querySelector('.gacha-viewport');
+  const drawButton=element('button','gacha-draw','３枚で回す');drawButton.type='button';drawButton.hidden=true;drawButton.onclick=drawPrize;paper.prepend(drawButton);
   const panelCount=document.createElement('strong');panelCount.id='gacha-coin-count';panelCount.textContent='—';
   balance.append(coin.querySelector('svg').cloneNode(true),panelCount);
   const coinUnit=document.createElement('span');coinUnit.className='sr-only';coinUnit.textContent='枚';balance.append(coinUnit);balance.setAttribute('role','img');
-  let state=null,tab='draw',busy=false,result=null,opening=false,presentation=null,stage=null,stagePromise=null,session=0,selectedId=null,category='all',historyFilter='all',historyLimit=30;
+  let state=null,tab='draw',busy=false,result=null,opening=false,presentation=null,stage=null,stagePromise=null,session=0,selectedId=null,historyFilter='all',historyLimit=30;
   async function ensureStage(){
-    if(!presentation?.model){stageHost.hidden=true;layout.classList.add('without-stage');return null;}
+    if(!presentation?.backdrop){stageHost.hidden=true;layout.classList.add('without-stage');return null;}
     if(!stagePromise)stagePromise=import('./gacha-stage.js').then(({createGachaStage})=>{
-      stage=createGachaStage(stageHost);stageHost.querySelector('.gacha-stage-loading')?.remove();layout.classList.remove('without-stage');
+      stage=createGachaStage(stageHost,presentation.backdrop);stageHost.querySelector('.gacha-stage-loading')?.remove();layout.classList.remove('without-stage');
       if(dialog.open&&tab!=='history')stage.setVisible(true);return stage;
     }).catch(()=>{stageHost.hidden=true;layout.classList.add('without-stage');return null;});
     return stagePromise;
@@ -50,23 +51,18 @@ export function createGacha(ui,shops,goTo,contentURL){
   function element(tag,className,text){const node=document.createElement(tag);node.className=className;if(text!==undefined)node.textContent=text;return node;}
   function rarityBadge(prize){const badge=element('span','prize-rarity',prize.rarity);badge.dataset.rarity=prize.rarity;badge.setAttribute('aria-label',`レアリティ ${prize.rarity}`);return badge;}
   function renderCollection(){
-    const available=PRIZES.filter(prize=>category==='all'||prize.category===category);
-    if(!selectedId||!state.owned[selectedId])selectedId=available.find(prize=>state.owned[prize.id])?.id??null;
+    const ownedPrizes=PRIZES.filter(prize=>state.owned[prize.id]);
+    const unownedPrizes=PRIZES.filter(prize=>!state.owned[prize.id]);
+    const selected=ownedPrizes.find(prize=>prize.id===selectedId)??ownedPrizes[0];
+    selectedId=selected?.id??null;
     showCollectionModel();
-    const collected=PRIZES.filter(prize=>state.owned[prize.id]).length;
+    const collected=ownedPrizes.length;
     const header=element('div','collection-header');
-    const title=element('div','collection-title');title.append(element('small','','TOWN MINIATURES'),element('h3','','まちの図鑑'));
+    const title=element('h3','collection-title','まちの図鑑');
     const count=element('p','collection-count');count.append(element('strong','',String(collected)),document.createTextNode(` / ${PRIZES.length}`));header.append(title,count);
     const progress=document.createElement('progress');progress.max=PRIZES.length;progress.value=collected;progress.setAttribute('aria-label',`入手済み ${collected} / ${PRIZES.length}種類`);header.append(progress);
-    header.append(element('p','collection-message',collected===PRIZES.length?'コンプリート！ 街のかけらが、すべてそろいました。':'小さな出会いを、ひとつずつ。カードを選ぶと3Dで眺められます。'));
-    const filters=element('div','collection-filters');filters.setAttribute('aria-label','景品の種類');
-    for(const group of PRIZE_CATEGORIES){
-      const all=PRIZES.filter(prize=>group.id==='all'||prize.category===group.id),count=all.filter(prize=>state.owned[prize.id]).length;
-      const filter=button(`${group.name} ${count}/${all.length}`,()=>{category=group.id;selectedId=null;paper.scrollTop=0;render();},filters);filter.dataset.category=group.id;filter.setAttribute('aria-pressed',String(category===group.id));
-    }
-    header.append(filters);
+    if(collected===PRIZES.length)header.append(element('p','collection-message','コンプリート！ 街のかけらが、すべてそろいました。'));
     body.append(header);
-    const selected=PRIZES.find(prize=>prize.id===selectedId);
     if(selected){
       selectedDetail.hidden=false;
       const heading=element('div','collection-selected-heading'),title=element('div','');
@@ -76,24 +72,18 @@ export function createGacha(ui,shops,goTo,contentURL){
       selectedDetail.append(heading,element('p','',selected.description));
       selectedDetail.append(element('p','collection-place',`${selected.place} · 所持 ${state.owned[selected.id]}個`));
     }
-    const matches=element('p','collection-matches');matches.setAttribute('role','status');
-    const grid=element('div','gacha-grid collection-grid');body.append(matches,grid);
-    const empty=element('p','gacha-empty','該当するモデルがありません。条件を変えてみてください。');body.append(empty);
-    function populate(){
-      grid.replaceChildren();const shown=available;
-      matches.textContent=`${shown.length}種類を表示`;empty.hidden=shown.length>0;
-      for(const prize of shown){
-        const owned=state.owned[prize.id]||0,card=element('article','gacha-card collection-card');card.dataset.prizeId=prize.id;card.classList.toggle('is-selected',selectedId===prize.id);card.classList.toggle('is-locked',!owned);
-        const tile=document.createElement('button');tile.type='button';tile.className='collection-tile';tile.disabled=!owned;tile.setAttribute('aria-pressed',String(selectedId===prize.id));
-        tile.setAttribute('aria-label',owned?`${prize.name}、所持 ${owned}個。モデルを見る`:`番号 ${catalogNumber(prize.id)}、未入手`);
-        const image=owned?prizeIcon(prize):element('span','collection-question','？');image.setAttribute('aria-hidden','true');
-        tile.append(element('small','collection-number',`NO. ${catalogNumber(prize.id)}`),image,element('strong','collection-name',owned?prize.name:'未入手'),element('span','collection-owned',owned?`× ${owned}`:''));
-        tile.prepend(rarityBadge(prize));
-        tile.onclick=()=>{const scroll=paper.scrollTop;selectedId=prize.id;render();paper.scrollTop=scroll;};
-        card.append(tile);grid.append(card);
-      }
+    const grid=element('div','gacha-grid collection-grid');body.append(grid);
+    for(const prize of [...ownedPrizes,...unownedPrizes]){
+      const owned=state.owned[prize.id]||0,card=element('article','gacha-card collection-card');card.dataset.prizeId=prize.id;card.classList.toggle('is-selected',selectedId===prize.id);card.classList.toggle('is-locked',!owned);
+      const tile=document.createElement('button');tile.type='button';tile.className='collection-tile';tile.disabled=!owned;tile.setAttribute('aria-pressed',String(selectedId===prize.id));
+      const number=catalogNumber(prize.id);
+      tile.setAttribute('aria-label',owned?`${prize.name}、所持 ${owned}個。モデルを見る`:`番号 ${number}、未入手`);
+      const image=owned?prizeIcon(prize):element('span','collection-question','？');image.setAttribute('aria-hidden','true');
+      tile.append(element('small','collection-number',`NO. ${number}`),image,element('strong','collection-name',owned?prize.name:'未入手'),element('span','collection-owned',owned?`× ${owned}`:''));
+      tile.prepend(rarityBadge(prize));
+      tile.onclick=()=>{const scroll=paper.scrollTop;selectedId=prize.id;render();paper.scrollTop=scroll;};
+      card.append(tile);grid.append(card);
     }
-    populate();
   }
   function renderHistory(){
     const total=state.history.length,first=state.history.filter(entry=>entry.first).length;
@@ -112,7 +102,7 @@ export function createGacha(ui,shops,goTo,contentURL){
       const prize=PRIZES.find(prize=>prize.id===entry.id),row=element('li','history-entry');
       const icon=element('div','history-miniature');if(prize)icon.append(prizeIcon(prize));row.append(icon);
       const content=element('div','history-copy'),top=element('div','history-entry-head');
-      const name=button(prize?.name||entry.id,()=>{if(!prize)return;selectedId=prize.id;category='all';tab='collection';paper.scrollTop=0;render();},top);name.className='history-model-link';name.disabled=!prize;
+      const name=button(prize?.name||entry.id,()=>{if(!prize)return;selectedId=prize.id;tab='collection';paper.scrollTop=0;render();},top);name.className='history-model-link';name.disabled=!prize;
       top.append(element('span','history-kind'+(entry.first?' is-new':''),entry.first?'初入手':'ダブり'));content.append(top);
       if(prize)top.prepend(rarityBadge(prize));
       const meta=element('p','history-meta');const time=document.createElement('time');if(valid)time.dateTime=entry.at;time.textContent=valid?date.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false}):'—';
@@ -126,11 +116,14 @@ export function createGacha(ui,shops,goTo,contentURL){
     if(!view||!dialog.open||tab!=='collection'||id!==selectedId)return;
     if(view.snapshot().phase==='collection'&&view.snapshot().previewId===id)return;
     const prize=PRIZES.find(prize=>prize.id===id);
-    try{view.preview(prize?presentation.model(id):null,{id,name:prize?.name||''});}
+    try{view.preview(prize?presentation.model(id):null,prize);}
     catch(reason){report(reason);}
   }
   function render(){
     body.replaceChildren();selectedDetail.replaceChildren();selectedDetail.hidden=true;
+    drawButton.hidden=tab!=='draw'||!state;
+    drawButton.disabled=busy||opening||!state||state.coins<3;
+    drawButton.textContent=result?'もう一度回す（３枚）':'３枚で回す';
     dialog.querySelectorAll('[data-tab]').forEach(node=>{node.setAttribute('aria-pressed',String(node.dataset.tab===tab));node.disabled=busy;});
     layout.classList.toggle('is-list',tab==='history');
     layout.classList.toggle('is-collection',tab==='collection');
@@ -139,22 +132,12 @@ export function createGacha(ui,shops,goTo,contentURL){
     if(tab==='collection'){renderCollection();}
     else if(tab==='history'){renderHistory();}
     else{
-      if(result){const prize=PRIZES.find(p=>p.id===result.id);const heading=document.createElement('h3');heading.className='gacha-result-name';heading.textContent=prize.name;body.append(rarityBadge(prize),heading);paragraph(`${result.first?'初入手！':'これ、持ってるやつだ……'}　所持数 ${state.owned[result.id]}`);
+      if(result){const prize=PRIZES.find(p=>p.id===result.id);const heading=document.createElement('h3');heading.className='gacha-result-name';heading.textContent=prize.name;body.append(rarityBadge(prize),heading);
+        const details=element('div','gacha-result-details');body.append(details);
+        paragraph(`${result.first?'初入手！　':''}所持数 ${state.owned[result.id]}`,details);
+        if(!result.first)details.append(element('span','gacha-owned-stamp','取得済み'));
         if(result.first)paragraph(prize.added?(prize.category==='vehicles'?`${prize.name}が、街の近くから車道へ合流します。`:`${prize.place}に、${prize.name}が増えました。`):'図鑑に登録しました。');
       }
-      const draw=button('３枚で回す',async()=>{
-        if(busy||opening)return;busy=true;result=null;const drawSession=session;render();error.textContent='';
-        try{
-          const view=await ensureStage();
-          const value=await transactGacha({type:'draw'});accept(value.state);line.textContent='';
-          if(drawSession===session&&dialog.open)audioManager.effect('coin_insert');
-          if(drawSession!==session||!dialog.open)return;
-          if(view){try{await view.play(presentation.model(value.result.id),value.result);}catch{view.finish();stageHost.hidden=true;layout.classList.add('without-stage');}}
-          if(drawSession===session&&dialog.open){result=value.result;if(!view)audioManager.effect(value.result.rarity==='N'?'item_get':'rare_get');}
-        }
-        catch(e){report(e);try{const latest=readGacha(localStorage);if(latest)accept(latest);}catch{/* Keep the last confirmed balance. */}}
-        finally{busy=false;render();}
-      });draw.disabled=busy||opening||state.coins<3;draw.className='gacha-draw';
       const rates=document.createElement('details');rates.className='gacha-rates';
       const summary=element('summary','','排出率');rates.append(summary);
       for(const rarity of RARITIES){const row=element('p','');row.append(rarityBadge({rarity:rarity.id}),document.createTextNode(` ${(rarity.rate*100).toFixed(0)}%（${PRIZES.filter(prize=>prize.rarity===rarity.id).length}種類）`));rates.append(row);}
@@ -165,10 +148,15 @@ export function createGacha(ui,shops,goTo,contentURL){
       const list=document.createElement('ul');list.className='gacha-workbooks';list.setAttribute('aria-label','コイン対応教材');body.append(list);
       for(const id of REWARD_WORKBOOKS){const item=shops.flatMap(s=>s.items).find(item=>item.href?.replace(/\/$/,'')===id);if(!item)continue;
         const row=document.createElement('li');row.className='gacha-workbook-row';list.append(row);
-        const link=document.createElement('a');link.textContent=item.title;link.href=contentURL(`${item.href.replace(/\/$/,'')}/`);link.dataset.workbookId=id;link.className='gacha-workbook';
+        const link=document.createElement('a');link.href=contentURL(`${item.href.replace(/\/$/,'')}/`);link.dataset.workbookId=id;link.className='gacha-workbook';
         const info=workbookRewardInfo(state,id);
-        const status=document.createElement('span');status.className='gacha-reward-status';status.textContent=info.status;link.classList.toggle('is-received',info.received);
-        link.append(status);row.append(link);
+        const copy=element('span','',item.title);
+        copy.append(element('span','gacha-reward-status',info.status));
+        link.classList.toggle('is-received',info.received);link.append(copy);row.append(link);
+        if(info.received){
+          const stamp=element('span','gacha-reward-stamp','取得済');
+          stamp.setAttribute('aria-hidden','true');link.append(stamp);
+        }
         const help=document.createElement('button');help.type='button';help.className='gacha-reward-help-button';help.textContent='?';help.setAttribute('aria-label',`${item.title}のコイン入手条件`);
         const bubble=document.createElement('div');bubble.id=`gacha-reward-help-${id}`;bubble.className='gacha-reward-help';bubble.setAttribute('popover','auto');bubble.setAttribute('role','note');
         const title=document.createElement('strong');title.textContent=item.title;
@@ -186,8 +174,25 @@ export function createGacha(ui,shops,goTo,contentURL){
       }
     }
   }
+  async function drawPrize(){
+    if(drawButton.disabled||drawButton.hidden)return;
+    busy=true;result=null;const drawSession=session;render();error.textContent='';
+    try{
+      const view=await ensureStage();
+      const value=await transactGacha({type:'draw'});accept(value.state);line.textContent='';
+      if(drawSession!==session||!dialog.open)return;
+      audioManager.effect('coin_insert');
+      if(view){try{await view.play(presentation.model(value.result.id),value.result);}catch{view.finish();stageHost.hidden=true;layout.classList.add('without-stage');}}
+      if(drawSession===session&&dialog.open){result=value.result;if(!view)audioManager.effect(value.result.rarity==='N'?'item_get':'rare_get');}
+    }
+    catch(e){report(e);try{const latest=readGacha(localStorage);if(latest)accept(latest);}catch{/* Keep the last confirmed balance. */}}
+    finally{
+      busy=false;render();
+      if(drawSession===session&&dialog.open&&!drawButton.disabled)drawButton.focus({preventScroll:true});
+    }
+  }
   async function open(){
-    if(opening||dialog.open)return;opening=true;const openSession=++session;result=null;selectedId=null;category='all';historyFilter='all';historyLimit=30;tab='draw';line.textContent='';error.textContent='';
+    if(opening||dialog.open)return;opening=true;const openSession=++session;result=null;selectedId=null;historyFilter='all';historyLimit=30;tab='draw';line.textContent='';error.textContent='';
     document.querySelector('#nav').classList.remove('map-open');document.querySelector('#map-open').setAttribute('aria-expanded','false');
     try{
       if(presentation?.approach&&await presentation.approach()===false)return;
