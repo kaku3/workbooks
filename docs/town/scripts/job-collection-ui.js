@@ -106,19 +106,19 @@ export function createJobCollection(storage, session) {
     if (focused) [...grid.querySelectorAll('button')].find(button => button.dataset.jobId === focused)?.focus({preventScroll:true});
   }
 
-  function setNeighbor(button, job) {
-    button.disabled = !job;
-    button.onclick = () => slideToNeighbor(job,button);
+  function neighbors() {
+    const owned = ordered.filter(job => copiesOf(state,job) > 0);
+    const index = owned.indexOf(current?.job);
+    return index === -1 ? [] : [owned[index-1],owned[index+1]];
   }
 
   function renderDetail() {
     if (!current || !state || !copiesOf(state,current.job)) return;
-    const owned = ordered.filter(job => copiesOf(state,job) > 0);
-    const index = owned.indexOf(current.job);
+    const [before,after] = neighbors();
     detail.toggleAttribute('data-browsing',!current.acquired);
     detail.toggleAttribute('data-acquired',current.acquired);
-    setNeighbor(previous,owned[index-1]);
-    setNeighbor(next,owned[index+1]);
+    previous.disabled = !before;
+    next.disabled = !after;
     const copies = copiesOf(state,current.job);
     frontFace.replaceChildren(renderJobCard(current.job,copies,data,{back:false}));
     backFace.replaceChildren(renderJobCard(current.job,copies,data,{back:true,related:name => {
@@ -126,7 +126,7 @@ export function createJobCollection(storage, session) {
       if (!job || !copiesOf(state,job)) return jobNameElement('span',`${name}（未取得）`);
       const button = jobNameElement('button',name); button.type = 'button';
       button.dataset.relatedJob = job.id;
-      button.onclick = () => { if (!slideAnimation) selectRelated(job); };
+      button.onclick = () => { if (!slideAnimation) selectCard(job); };
       return button;
     }}));
   }
@@ -144,7 +144,7 @@ export function createJobCollection(storage, session) {
     (back ? backFace : frontFace).scrollTop = 0;
   }
 
-  function selectRelated(job, control=flip) {
+  function selectCard(job, control=flip) {
     if (!job) return;
     if (current.acquired) {
       clearAnnouncement();
@@ -152,15 +152,17 @@ export function createJobCollection(storage, session) {
       get('job-detail-title').textContent = '職業カード';
     }
     current.job = job;
-    renderDetail(); showSide(false);
+    renderDetail(); showSide(back);
     cardStatus.textContent = `${jobNumber(job)}、${job.name}`;
     (control.disabled ? flip : control).focus({preventScroll:true});
   }
 
-  async function slideToNeighbor(job, button) {
-    if (!job || slideAnimation) return;
+  async function slideToNeighbor(button) {
+    if (!current || !state || slideAnimation) return;
+    const job = neighbors()[button === next ? 1 : 0];
+    if (!job) return;
     if (reducedMotion.matches) {
-      selectRelated(job,button);
+      selectCard(job,button);
       return;
     }
     const distance = button === next ? 24 : -24;
@@ -172,7 +174,7 @@ export function createJobCollection(storage, session) {
     try {
       await animation.finished;
       if (!detail.open || !state || !copiesOf(state,job)) return;
-      selectRelated(job,button);
+      selectCard(job,button);
       animation.cancel();
       animation = motion.animate([blurred(distance),resting],{duration:160,easing:'ease-out'});
       slideAnimation = animation;
@@ -302,6 +304,8 @@ export function createJobCollection(storage, session) {
   retry.onclick = atlasRetry.onclick = load;
   sort.onchange = renderAtlas;
   flip.onclick = () => { if (!slideAnimation) showSide(!back); };
+  previous.onclick = () => slideToNeighbor(previous);
+  next.onclick = () => slideToNeighbor(next);
   detail.addEventListener('keydown',event => {
     if (!current || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const button = event.key === 'ArrowLeft' ? previous : event.key === 'ArrowRight' ? next : null;
@@ -320,7 +324,7 @@ export function createJobCollection(storage, session) {
     const x = event.clientX - swipeStart.x;
     const y = event.clientY - swipeStart.y;
     swipeStart = undefined;
-    if (Math.abs(x) >= 40 && Math.abs(x) > Math.abs(y)*1.5) (x < 0 ? next : previous).click();
+    if (Math.abs(x) >= 40 && Math.abs(x) > Math.abs(y)*1.5) slideToNeighbor(x < 0 ? next : previous);
   });
   stage.addEventListener('pointercancel',() => { swipeStart = undefined; });
   get('job-detail-close').onclick = () => detail.close();

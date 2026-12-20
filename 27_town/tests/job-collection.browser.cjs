@@ -194,11 +194,11 @@ async function run() {
       state.countsById[id] = 3;
       localStorage.setItem(key,JSON.stringify(state));
     },key,longJob.id);
-    await mobile.waitForSelector(`#job-grid [data-job-id="${longJob.id}"]`);
-    assert.equal(await read(mobile,'#job-shelf-count'),'(3/54)');
+    await mobile.waitForFunction(id=>document.querySelector(`#job-grid [data-job-id="${id}"]`)?.textContent.includes('所持 3枚'),{},longJob.id);
     await syncTab.close();
     const {countsById} = await save(mobile);
     const owned = JOBS.filter(job=>job.id in countsById);
+    assert.equal(await read(mobile,'#job-shelf-count'),`(${owned.length}/${JOBS.length})`);
     for (const sort of ['salary','tenure','age','hours','hours-short','workers']) {
       await mobile.select('#job-sort',sort);
       const axis = sort==='hours-short'?'hours':sort;
@@ -238,15 +238,19 @@ async function run() {
       return lines.length===2 && lines.every(rects=>rects.length===1) && lines[0][0].top<lines[1][0].top;
     }));
     const client = await mobile.target().createCDPSession();
-    const {x,y} = await mobile.$eval('#job-front',card=>{
-      const bounds = card.getBoundingClientRect();
-      return {x:Math.round(bounds.left+bounds.width*.75),y:Math.round(bounds.top+bounds.height*.5)};
-    });
-    await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-    await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-96,y}]});
-    await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-    await waitForCardSlide(mobile);
+    const swipeCard = async (selector, delta) => {
+      const {x,y} = await mobile.$eval(selector,(card,delta)=>{
+        const bounds = card.getBoundingClientRect();
+        return {x:Math.round(bounds.left+bounds.width*(delta < 0 ? .75 : .25)),y:Math.round(bounds.top+bounds.height*.25)};
+      },delta);
+      await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+delta,y}]});
+      await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await waitForCardSlide(mobile);
+    };
+    await swipeCard('#job-front',-96);
     assert.equal(await read(mobile,'#job-front h3'),nextName);
+    assert.equal(await mobile.$eval('#job-front',node=>node.inert),false);
     await mobile.keyboard.press('ArrowLeft');
     await waitForCardSlide(mobile);
     assert.equal(await read(mobile,'#job-front h3'),longJob.name);
@@ -256,6 +260,26 @@ async function run() {
     await mobile.keyboard.press('ArrowLeft');
     await waitForCardSlide(mobile);
     assert.equal(await read(mobile,'#job-front h3'),longJob.name);
+    await mobile.click('#job-flip');
+    await mobile.waitForFunction(()=>!document.querySelector('#job-card-turn').getAnimations().length);
+    await swipeCard('#job-back',-96);
+    assert.equal(await read(mobile,'#job-back h3'),nextName);
+    assert.equal(await mobile.$eval('#job-back',node=>node.inert),false);
+    assert.equal(await mobile.$eval('#job-flip',node=>node.getAttribute('aria-label')),'表を見る');
+    await mobile.click('#job-prev');
+    await waitForCardSlide(mobile);
+    assert.equal(await read(mobile,'#job-back h3'),longJob.name);
+    assert.equal(await mobile.$eval('#job-back',node=>node.inert),false);
+    await mobile.keyboard.press('ArrowRight');
+    await waitForCardSlide(mobile);
+    assert.equal(await read(mobile,'#job-back h3'),nextName);
+    assert.equal(await mobile.$eval('#job-back',node=>node.inert),false);
+    await client.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    await swipeCard('#job-back',96);
+    assert.equal(await read(mobile,'#job-back h3'),longJob.name);
+    assert.equal(await mobile.$eval('#job-back',node=>node.inert),false);
+    await mobile.click('#job-flip');
+    await client.send('Emulation.setEmulatedMedia',{features:[]});
     await client.detach();
     await mobile.setViewport({width:320,height:360,isMobile:true,hasTouch:true});
     await mobile.click('#job-flip');
@@ -289,6 +313,14 @@ async function run() {
     await waitForCardSlide(mobile);
     assert.notEqual(await read(mobile,'#job-front h3'),acquiredName);
     assert.equal(await mobile.$eval('#job-detail',node=>node.hasAttribute('data-acquired')),false);
+    await mobile.click('#job-flip');
+    await mobile.waitForFunction(()=>!document.querySelector('#job-card-turn').getAnimations().length);
+    const relatedJob = await mobile.$eval('#job-back [data-related-job]',button=>{
+      button.click();
+      return button.dataset.relatedJob;
+    });
+    assert.equal(await read(mobile,'#job-back h3'),JOBS.find(job=>job.id===relatedJob).name);
+    assert.equal(await mobile.$eval('#job-back',node=>node.inert),false);
     await context.close();
     console.log('PASS 320px: 2D access, card sides, sorting, job notice, bookshop, focus and cross-tab updates');
   } finally {
