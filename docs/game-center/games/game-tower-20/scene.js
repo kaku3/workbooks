@@ -146,24 +146,25 @@ export function combatAnimation(swordsUsed) {
   return { special, strikes, duration: (strikes.at(-1) ?? 20) + (special ? specialRecovery : 230) };
 }
 
-function reactionCamera(combat, trap, offsetX, offsetY) {
+function reactionCamera(combat, trap, chest, offsetX, offsetY) {
   const combatZoom = combat ? (combat.special ? .19 : .12)
     * ease(clamp01((combat.elapsed + 90) / 165)) * ease(clamp01((combat.duration - combat.elapsed) / 155)) : 0;
   const trapZoom = trap ? .1 * ease(clamp01(trap.progress * 5)) * ease(clamp01((1 - trap.progress) * 2)) : 0;
-  const focus = combat && combatZoom >= trapZoom ? combat : trap;
-  const zoom = Math.max(combatZoom, trapZoom);
+  const chestZoom = chest ? .09 * ease(clamp01(chest.progress * 4)) * ease(clamp01((1 - chest.progress) * 1.8)) : 0;
+  const zoom = Math.max(combatZoom, trapZoom, chestZoom);
+  const focus = (combatZoom === zoom && combat) || (trapZoom === zoom && trap) || chest;
   const focusX = (focus.x - offsetX + .5 - (focus.dx ?? 0) * .3) * size;
   const focusY = (focus.y - offsetY + .5 - (focus.dy ?? 0) * .3) * size;
   return { x: -focusX * zoom, y: -focusY * zoom, scale: 1 + zoom };
 }
 
-export function mazePoint(game, lift = 0, { camera = game, tile = game, combat, trap } = {}) {
+export function mazePoint(game, lift = 0, { camera = game, tile = game, combat, trap, chest } = {}) {
   const offsetX = cameraOffset(camera.x, game.map[0].length, columns);
   const offsetY = cameraOffset(camera.y, game.map.length, rows);
   const x = (tile.x - offsetX + .5) * size;
   const y = (tile.y - offsetY + .5) * size - lift;
-  if (!combat && !trap) return { x: x / width, y: y / height };
-  const view = reactionCamera(combat, trap, offsetX, offsetY);
+  if (!combat && !trap && !chest) return { x: x / width, y: y / height };
+  const view = reactionCamera(combat, trap, chest, offsetX, offsetY);
   return { x: (x * view.scale + view.x) / width, y: (y * view.scale + view.y) / height };
 }
 
@@ -608,7 +609,7 @@ export function mazeScene(canvas) {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   };
-  return (game, position = game, { trap, aura = -1, bounce = 0, meal, combat, exitProgress = null, enemyTime = null } = {}) => {
+  return (game, position = game, { trap, chest, aura = -1, bounce = 0, meal, combat, exitProgress = null, enemyTime = null } = {}) => {
     const { bob = 0, stride = 0 } = position;
     const offsetX = cameraOffset(position.x, game.map[0].length, columns);
     const offsetY = cameraOffset(position.y, game.map.length, rows);
@@ -635,8 +636,8 @@ export function mazeScene(canvas) {
       ctx.translate(doorX + (width / 2 - doorX) * zoom, focusY + (height / 2 - focusY) * zoom);
       ctx.scale(1 + zoom * 2.7, 1 + zoom * 2.7);
       ctx.translate(-doorX, -focusY);
-    } else if (combat || trap) {
-      const view = reactionCamera(combat, trap, offsetX, offsetY);
+    } else if (combat || trap || chest) {
+      const view = reactionCamera(combat, trap, chest, offsetX, offsetY);
       ctx.translate(view.x, view.y);
       ctx.scale(view.scale, view.scale);
     }

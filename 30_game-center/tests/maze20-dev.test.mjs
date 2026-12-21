@@ -70,7 +70,7 @@ test('public combat shows one strike per sword spent, and only five trigger the 
   }
 });
 
-test('combat and trap zoom shift map markers with the board and return to the normal camera', () => {
+test('combat, trap and chest zoom shift map markers and return to the normal camera', () => {
   const game = tower.enterFloor({ ...tower.newSave(7), floor: 20 });
   const position = { x: 2, y: 1 };
   const tile = { x: 4, y: 1 };
@@ -83,6 +83,9 @@ test('combat and trap zoom shift map markers with the board and return to the no
   const trapZoomed = mazePoint(game, 5, { camera: position, tile, trap });
   assert(trapZoomed.x > normal.x);
   assert.deepEqual(mazePoint(game, 5, { camera: position, tile, trap: { ...trap, progress: 1 } }), normal);
+  const chest = { ...position, progress: .3 };
+  assert(mazePoint(game, 5, { camera: position, tile, chest }).x > normal.x);
+  assert.deepEqual(mazePoint(game, 5, { camera: position, tile, chest: { ...chest, progress: 1 } }), normal);
 });
 
 test('both types of chest remain open after use and cannot award their contents twice', () => {
@@ -108,16 +111,21 @@ test('both types of chest remain open after use and cannot award their contents 
 test('public chest rewards report the full quantity, including keys used to open the chest', () => {
   const game = tower.enterFloor(tower.newSave(7));
   game.map[1][1] = TILE.CHEST2;
+  assert.equal(tower.open(game).openedChest, undefined);
   game.save.key1 = 1;
   const rolls = [.9, .9, .1];
-  assert.deepEqual(tower.open(game, () => rolls.shift()).chestLoot, { key: 'key1', amount: 3 });
+  const opened = tower.open(game, () => rolls.shift());
+  assert.equal(opened.openedChest, true);
+  assert.deepEqual(opened.chestLoot, { key: 'key1', amount: 3 });
   assert.equal(game.save.key1, 3);
   assert.equal(game.map[1][1], OPEN_CHEST2);
-  assert.equal(tower.open(game).chestLoot, undefined);
+  assert.equal(tower.open(game).openedChest, undefined);
   assert.equal(game.save.key1, 3);
 
   game.map[1][1] = TILE.CHEST1;
-  assert.equal(tower.open(game, () => .99).chestLoot, undefined);
+  const empty = tower.open(game, () => .99);
+  assert.equal(empty.openedChest, true);
+  assert.equal(empty.chestLoot, undefined);
   assert.equal(game.map[1][1], OPEN_CHEST1);
 });
 

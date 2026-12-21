@@ -124,9 +124,9 @@ export function open(game, random) {
   const tile = row[game.x];
   if (tile === OPEN_CHEST1 || tile === OPEN_CHEST2) return { hint: 'たからばこは もう開いている。' };
   const result = openOriginal(game, random);
-  if (row[game.x] === TILE.FLOOR) {
-    if (tile === TILE.CHEST1) row[game.x] = OPEN_CHEST1;
-    if (tile === TILE.CHEST2) row[game.x] = OPEN_CHEST2;
+  if ((tile === TILE.CHEST1 || tile === TILE.CHEST2) && row[game.x] === TILE.FLOOR) {
+    row[game.x] = tile === TILE.CHEST1 ? OPEN_CHEST1 : OPEN_CHEST2;
+    return { ...result, openedChest: true };
   }
   return result;
 }

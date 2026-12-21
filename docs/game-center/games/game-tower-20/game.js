@@ -36,6 +36,7 @@ const shopNote = find('shop-note');
 const stepDuration = 145;
 const approachDuration = stepDuration * .7;
 const spikeDuration = 265;
+const chestZoomDuration = 440;
 const chainStepLimit = 3;
 const rewardDisplayDuration = 1250;
 const eatDuration = 400;
@@ -115,6 +116,7 @@ let healthChangeAnimation;
 let motion;
 let fight;
 let spikeTrap;
+let chestOpening;
 let eating;
 let doorway;
 let doorReveal;
@@ -160,6 +162,7 @@ function show(next) {
     motion = null;
     fight = null;
     spikeTrap = null;
+    chestOpening = null;
     eating = null;
     doorway = null;
     find('controls').inert = false;
@@ -536,7 +539,7 @@ function playerPosition(now, destination = game) {
 
 function drawFrame(now, force = false) {
   frame = null;
-  const hasEffects = motion || spikeTrap || eating || doorway || healAura !== null || fight;
+  const hasEffects = motion || spikeTrap || chestOpening || eating || doorway || healAura !== null || fight;
   if (!force && !hasEffects && !reducedMotion.matches && now - lastDrawnAt < 50) {
     frame = requestAnimationFrame(drawFrame);
     return;
@@ -549,10 +552,20 @@ function drawFrame(now, force = false) {
     const elapsed = now - spikeTrap.start;
     if (elapsed >= spikeDuration) spikeTrap = null;
     else if (elapsed >= 0) {
+      if (!spikeTrap.sounded) {
+        spikeTrap.sounded = true;
+        if (elapsed < 100) audio('spike');
+      }
       trap = { ...spikeTrap, extension: Math.min(elapsed / 55, 1, (spikeDuration - elapsed) / 85),
         blood: (elapsed - 42) / (spikeDuration - 42), progress: elapsed / spikeDuration };
       bounce = 7 * Math.sin(Math.PI * Math.min(1, elapsed / 205));
     }
+  }
+  let chest;
+  if (chestOpening) {
+    const progress = (now - chestOpening.start) / chestZoomDuration;
+    if (progress >= 1) chestOpening = null;
+    else chest = { ...chestOpening, progress: Math.max(0, progress) };
   }
   let meal;
   if (eating) {
@@ -564,11 +577,20 @@ function drawFrame(now, force = false) {
   if (aura >= 1) healAura = null;
   if (fight && now >= fight.start + fight.duration) fight = null;
   const combat = fight && { ...fight, elapsed: now - fight.start };
+  if (combat) {
+    while (fight.nextStrike < fight.strikes.length && combat.elapsed >= fight.strikes[fight.nextStrike]) {
+      const strike = fight.nextStrike++;
+      if (combat.elapsed - fight.strikes[strike] < 84) {
+        const finisher = fight.special && strike === fight.strikes.length - 1;
+        audio('slash', finisher ? .72 : 1 + .08 * (strike % 3));
+      }
+    }
+  }
   const exitProgress = doorway ? Math.min(1, Math.max(0, (now - doorway.start) / doorDuration)) : null;
   const animatedEnemies = render(game, position, {
-    trap, aura, bounce, meal, exitProgress, combat, enemyTime: reducedMotion.matches ? null : now,
+    trap, chest, aura, bounce, meal, exitProgress, combat, enemyTime: reducedMotion.matches ? null : now,
   });
-  const reactionView = exitProgress === null ? { combat, trap } : undefined;
+  const reactionView = exitProgress === null ? { combat, trap, chest } : undefined;
   positionHint(position, reactionView);
   for (const [reveal, anchor] of mapReveals) positionReveal(reveal, anchor, position, reactionView);
   if (exitProgress !== null) {
@@ -579,7 +601,7 @@ function drawFrame(now, force = false) {
     }
   }
   if (position.done) motion = null;
-  if (motion || spikeTrap || eating || doorway || healAura !== null || fight || animatedEnemies) {
+  if (motion || spikeTrap || chestOpening || eating || doorway || healAura !== null || fight || animatedEnemies) {
     frame = requestAnimationFrame(drawFrame);
   }
 }
@@ -589,9 +611,10 @@ reducedMotion.addEventListener('change', () => {
   if (reducedMotion.matches) {
     fight = null;
     spikeTrap = null;
+    chestOpening = null;
     screenShake?.cancel();
     for (const reveal of mapReveals.keys()) {
-      if (reveal.matches('.maze-chest-reveal, .maze-stock-pickup')) {
+      if (reveal.matches('.maze-chest-reveal, .maze-stock-pickup, .maze-wall-break')) {
         reveal.remove();
         mapReveals.delete(reveal);
       }
@@ -794,6 +817,63 @@ function healthNumber(change, delay) {
   });
 }
 
+function shakeScreen(delay, duration, strength = 1) {
+  screenShake?.cancel();
+  const offsets = [[0, 0], [-4, 2], [4, -2], [-2, 1], [2, 0], [0, 0]];
+  screenShake = find('board').closest('.maze-screen').animate(
+    offsets.map(([x, y]) => ({ transform: `translate(${x * strength}px, ${y * strength}px)` })),
+    { delay, duration },
+  );
+}
+
+function wallBreakEffects(dx, dy, delay) {
+  const impact = Math.round(delay * .66);
+  const layer = document.createElement('span');
+  layer.className = 'maze-wall-break';
+  layer.setAttribute('aria-hidden', 'true');
+  const anchor = { tile: { x: game.x, y: game.y }, lift: 0 };
+  positionReveal(layer, anchor, playerPosition(performance.now()));
+  mapReveals.set(layer, anchor);
+  effects.append(layer);
+  const origin = { x: 0, y: 0 };
+  const cleanup = () => {
+    if (layer.childElementCount) return;
+    mapReveals.delete(layer);
+    layer.remove();
+  };
+
+  shakeScreen(impact, 160, .65);
+  setTimeout(() => {
+    if (layer.isConnected) audio('wall');
+  }, impact);
+  sceneEffect(itemIcon(TILE.MATTOCK), origin, [
+    { transform: 'translate(-13px,-20px) rotate(-70deg)', opacity: 1 },
+    { transform: 'translate(3px,-2px) rotate(38deg)', opacity: 1, offset: .34 },
+    { transform: 'translate(10px,7px) rotate(52deg)', opacity: 0 },
+  ], { duration: 265 }, cleanup, layer);
+
+  // Spread the pieces across the direction of impact, with an arc above the floor.
+  const pieces = [
+    [42, -6, 11, -145, 6], [34, 13, 14, 115, 5], [27, -14, 9, -95, 4],
+    [31, 3, 17, 175, 7], [21, 17, 8, 150, 4], [47, 9, 6, -180, 3],
+  ];
+  for (const [distance, spread, height, spin, size] of pieces) {
+    const shard = document.createElement('span');
+    shard.className = 'maze-wall-fragment';
+    shard.style.width = shard.style.height = `${size}px`;
+    const x = dx * distance - dy * spread;
+    const y = dy * distance + dx * spread;
+    const arcX = dy ? Math.sign(spread) * height : 0;
+    const arcY = dx ? -height : 0;
+    sceneEffect(shard, origin, [
+      { transform: `translate(${-dy * spread * .2}px,${dx * spread * .2}px) scale(.7)`, opacity: 0 },
+      { transform: `translate(${x * .2 + arcX * .6}px,${y * .2 + arcY * .6}px) rotate(${spin * .2}deg)`, opacity: 1, offset: .13 },
+      { transform: `translate(${x * .65 + arcX}px,${y * .65 + arcY}px) rotate(${spin * .6}deg)`, opacity: .9, offset: .5 },
+      { transform: `translate(${x}px,${y + 5}px) rotate(${spin}deg) scale(.7)`, opacity: 0 },
+    ], { delay: impact, duration: 285 + size * 7, fill: 'backwards' }, cleanup, layer);
+  }
+}
+
 function playEffects(result, before, delay, combat) {
   const now = performance.now();
   const healthChanged = run.hp !== before.hp;
@@ -811,32 +891,17 @@ function playEffects(result, before, delay, combat) {
     }
   }
   if (reducedMotion.matches) return;
-  const point = mazePoint(game);
+  if (result.openedChest) chestOpening = { x: game.x, y: game.y, start: now };
   if (result.trap) {
     spikeTrap = { x: game.x, y: game.y, start: now + delay };
-    screenShake?.cancel();
-    screenShake = find('board').closest('.maze-screen').animate([
-      { transform: 'translate(0, 0)' },
-      { transform: 'translate(-4px, 2px)' },
-      { transform: 'translate(4px, -2px)' },
-      { transform: 'translate(-2px, 1px)' },
-      { transform: 'translate(2px, 0)' },
-      { transform: 'translate(0, 0)' },
-    ], { delay, duration: 210 });
+    shakeScreen(delay, 210);
   }
   if (result.meat !== undefined) eating = { tile: result.meat, start: now + delay };
-  if (combat) fight = { ...combat, x: game.x, y: game.y, dx: game.x - before.x, dy: game.y - before.y, start: now + approachDuration };
-  if (result.brokeWall) {
-    sceneEffect(itemIcon(TILE.MATTOCK), point, [
-      { transform: 'translate(-13px,-20px) rotate(-70deg)', opacity: 1 },
-      { transform: 'translate(3px,-2px) rotate(38deg)', opacity: 1, offset: .45 },
-      { transform: 'translate(10px,7px) rotate(52deg)', opacity: 0 },
-    ], { duration: 265 });
-    sceneEffect(effectText('▪ ✦ ▪', 'maze-debris'), point, [
-      { transform: 'scale(.5)', opacity: 0 }, { transform: 'translateY(-8px) scale(1)', opacity: 1 },
-      { transform: 'translateY(9px) scale(1.55)', opacity: 0 },
-    ], { delay: 95, duration: 220, fill: 'backwards' });
+  if (combat) {
+    fight = { ...combat, x: game.x, y: game.y, dx: game.x - before.x, dy: game.y - before.y,
+      start: now + approachDuration, nextStrike: 0 };
   }
+  if (result.brokeWall) wallBreakEffects(game.x - before.x, game.y - before.y, delay);
   const recovered = run.hp - before.hp;
   if (recovered > 0) healAura = now + delay;
   const hit = result.sound === 'hit' && !result.perfectCombat;
@@ -904,7 +969,10 @@ function respond(result, before) {
   const combat = result.combat && !reducedMotion.matches
     ? { ...result.combat, ...combatAnimation(result.combat.swordsUsed) } : null;
   updateRewards(result, run.coin - before.coin, combat);
-  if (result.sound) {
+  const impact = result.trap ? 'spike' : result.brokeWall ? 'wall' : result.combat?.swordsUsed ? 'slash' : null;
+  if (impact) {
+    if (reducedMotion.matches) audio(impact);
+  } else if (result.sound) {
     const pitch = result.coinPickup ? 2 ** (Math.min(coinChain.count - 1, 6) / 12) : 1;
     audio(result.sound, pitch);
   }

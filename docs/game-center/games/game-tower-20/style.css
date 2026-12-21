@@ -205,10 +205,14 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
 .maze-stock-effects { position: fixed; z-index: 3; }
 .maze-effect { position: absolute; translate: -50% -50%; }
 .maze-effects canvas.maze-effect { width: clamp(19px, 7vw, 32px); height: auto; }
-.maze-debris {
-  white-space: nowrap;
-  font: 700 .86rem var(--crt-digits);
-  text-shadow: 1px 2px #16261a;
+.maze-wall-break {
+  position: absolute;
+  left: var(--reveal-x);
+  top: var(--reveal-y);
+}
+.maze-wall-fragment {
+  background: linear-gradient(145deg, #c2c6ab 25%, #7e887d 26% 61%, #39474a 62%);
+  clip-path: polygon(8% 22%, 57% 0, 100% 29%, 77% 100%, 20% 86%, 0 58%);
 }
 .maze-head-effect {
   --head-top: 2.8rem;
@@ -272,7 +276,6 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
   background: #341e22f0;
   color: #ffc5b5;
 }
-.maze-debris { color: #f3c88d; }
 .maze-rewards {
   position: absolute;
   inset: 22% .35rem auto;
