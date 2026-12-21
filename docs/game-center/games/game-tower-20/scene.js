@@ -134,9 +134,37 @@ function cameraOffset(position, length, visible) {
   return Math.min(Math.max(position - Math.floor(visible / 2), 0), length - visible);
 }
 
-export function mazePoint(game, lift = 0, { camera = game, tile = game } = {}) {
-  return { x: (tile.x - cameraOffset(camera.x, game.map[0].length, columns) + .5) / columns,
-    y: (tile.y - cameraOffset(camera.y, game.map.length, rows) + .5 - lift / size) / rows };
+const clamp01 = value => Math.max(0, Math.min(1, value));
+const ease = progress => progress * progress * (3 - 2 * progress);
+const specialChargeEnd = 235;
+const specialStrikes = [320, 470, 620, 770, 965];
+const specialRecovery = 290;
+
+export function combatAnimation(swordsUsed) {
+  const special = swordsUsed === 5;
+  const strikes = special ? specialStrikes : Array.from({ length: swordsUsed }, (_, index) => 28 + 84 * index);
+  return { special, strikes, duration: (strikes.at(-1) ?? 20) + (special ? specialRecovery : 230) };
+}
+
+function reactionCamera(combat, trap, offsetX, offsetY) {
+  const combatZoom = combat ? (combat.special ? .19 : .12)
+    * ease(clamp01((combat.elapsed + 90) / 165)) * ease(clamp01((combat.duration - combat.elapsed) / 155)) : 0;
+  const trapZoom = trap ? .1 * ease(clamp01(trap.progress * 5)) * ease(clamp01((1 - trap.progress) * 2)) : 0;
+  const focus = combat && combatZoom >= trapZoom ? combat : trap;
+  const zoom = Math.max(combatZoom, trapZoom);
+  const focusX = (focus.x - offsetX + .5 - (focus.dx ?? 0) * .3) * size;
+  const focusY = (focus.y - offsetY + .5 - (focus.dy ?? 0) * .3) * size;
+  return { x: -focusX * zoom, y: -focusY * zoom, scale: 1 + zoom };
+}
+
+export function mazePoint(game, lift = 0, { camera = game, tile = game, combat, trap } = {}) {
+  const offsetX = cameraOffset(camera.x, game.map[0].length, columns);
+  const offsetY = cameraOffset(camera.y, game.map.length, rows);
+  const x = (tile.x - offsetX + .5) * size;
+  const y = (tile.y - offsetY + .5) * size - lift;
+  if (!combat && !trap) return { x: x / width, y: y / height };
+  const view = reactionCamera(combat, trap, offsetX, offsetY);
+  return { x: (x * view.scale + view.x) / width, y: (y * view.scale + view.y) / height };
 }
 
 const shopFloor = { edge: '#343935', faces: ['#5b5a4b', '#62604e'], top: '#777260', left: '#6a6655', seam: '#4a4a40', fleck: '#535247' };
@@ -266,7 +294,7 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured) {
   const bite = meal ? Math.min(1, meal.progress * 3, (1 - meal.progress) * 5) : 0;
   const handX = 6.5 - 4 * bite;
   const handY = 1 - 14 * bite;
-  const swing = attack ? attack.progress / .6 : 0;
+  const swing = attack?.progress ?? 0;
   const strike = Math.sin(swing * Math.PI);
   const attackHandY = attack?.weapon === 'sword' ? -8 + 10 * swing : -5;
   const attackHandX = (attack?.facing ?? 1) * (7 + 8 * strike);
@@ -364,63 +392,116 @@ function drawMovementTools(ctx, rect, game, offsetX, offsetY, time) {
   return visibleTool;
 }
 
-function drawSwordCut(ctx, rect, x, y, { tile, facing, progress }) {
-  const icon = enemies[tile], [pattern] = icon;
-  if (progress < 0) {
-    drawCenteredIcon(rect, icon, x, y, 3);
-    return;
-  }
-  const halfWidth = pattern[0].length * 1.5 + 1;
-  const halfHeight = pattern.length * 1.5 + 1;
-  const spread = 1 - (1 - progress) ** 2;
+const specialPath = [
+  [0, -3, 0], [130, -24, 0], [specialChargeEnd, -27, 0],
+  [specialStrikes[0], 0, -8], [395, 32, 0],
+  [specialStrikes[1], 0, 10], [545, -32, 0],
+  [specialStrikes[2], 0, -10], [695, 32, 0],
+  [specialStrikes[3], 0, 10], [855, -34, 0],
+  [specialStrikes[4], 0, 0], [1030, 33, 0], [specialStrikes[4] + specialRecovery, 0, 0],
+];
+
+function specialPosition(combat, x, y, elapsed) {
+  const index = specialPath.findIndex(([time]) => elapsed < time);
+  if (index <= 0) return { x, y };
+  const [start, from, fromSide] = specialPath[index - 1];
+  const [end, to, toSide] = specialPath[index];
+  const linear = (elapsed - start) / (end - start);
+  const progress = start < specialChargeEnd || start >= 1030 ? ease(linear) : linear;
+  const forward = from + (to - from) * progress;
+  const side = fromSide + (toSide - fromSide) * progress;
+  return { x: x + combat.dx * forward - combat.dy * side, y: y + combat.dy * forward + combat.dx * side };
+}
+
+function drawSplitEnemy(ctx, rect, x, y, { tile, dx, dy, special, strikes }, progress) {
+  const icon = enemies[tile];
+  const [pattern] = icon;
+  const bounds = Math.hypot(pattern[0].length, pattern.length) * 1.5 + 2;
+  const angle = Math.atan2(dy, dx) + (strikes.length % 2 ? -.65 : .65);
+  const alongX = Math.cos(angle) * bounds;
+  const alongY = Math.sin(angle) * bounds;
+  const acrossX = -alongY;
+  const acrossY = alongX;
+  const spread = 1 - (1 - progress) ** 3;
+  const distance = (special ? 50 : 33) * spread;
+  const split = (special ? 17 : 11) * spread;
+  const rise = Math.sin(progress * Math.PI) * (special ? 13 : 7);
   for (const side of [-1, 1]) {
     ctx.save();
-    ctx.translate(x + side * (1 + 14 * spread), y + 8 * progress ** 2);
-    ctx.rotate(side * .42 * spread);
-    ctx.globalAlpha = 1 - progress;
+    ctx.translate(x + dx * distance + side * acrossX / bounds * split, y + dy * distance - rise + side * acrossY / bounds * split);
+    ctx.rotate(side * .55 * spread);
+    ctx.globalAlpha = 1 - progress ** 1.4;
     ctx.beginPath();
-    ctx.moveTo(8 * facing, -halfHeight);
-    ctx.lineTo(-8 * facing, halfHeight);
-    ctx.lineTo(side * halfWidth, halfHeight);
-    ctx.lineTo(side * halfWidth, -halfHeight);
+    ctx.moveTo(-alongX, -alongY);
+    ctx.lineTo(alongX, alongY);
+    ctx.lineTo(alongX + side * acrossX, alongY + side * acrossY);
+    ctx.lineTo(-alongX + side * acrossX, -alongY + side * acrossY);
     ctx.closePath();
     ctx.clip();
     drawCenteredIcon(rect, icon, 0, 0, 3);
     ctx.restore();
   }
-  const glow = Math.max(0, 1 - progress * 2.5);
-  if (!glow) return;
+}
+
+function drawSlash(ctx, rect, x, y, { dx, dy, special, strikes }, index, age) {
+  const last = index === strikes.length - 1;
+  const long = special && last;
+  const mirror = index % 2 ? -1 : 1;
+  const span = long ? 33 : special ? 24 : 19;
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(facing, 1);
+  ctx.rotate(Math.atan2(dy, dx));
+  ctx.scale(1, mirror);
+  ctx.translate(6 * age, 0);
   ctx.beginPath();
-  ctx.moveTo(-14, 12);
-  ctx.quadraticCurveTo(4, 5, 14, -14);
-  ctx.globalAlpha = glow;
+  ctx.moveTo(-span, span * .68);
+  ctx.quadraticCurveTo(span * .28, span * .35, span, -span * .72);
+  ctx.globalAlpha = (1 - age) ** 1.3;
   ctx.lineCap = 'round';
-  ctx.strokeStyle = '#63e8cf';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = last ? '#ffbe68' : '#63e8cf';
+  ctx.lineWidth = long ? 10 : 5.5;
   ctx.stroke();
   ctx.strokeStyle = '#fffad7';
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = long ? 3.4 : 1.8;
   ctx.stroke();
+  for (const side of [-1, 1]) {
+    const reach = (long ? 32 : 17) * age;
+    rect(8 + reach, side * (7 + reach * .55), long ? 6 : 3, 2, '#fff1b6');
+  }
   ctx.restore();
 }
 
-function drawBareHit(ctx, rect, x, y, { tile, facing, progress }) {
-  const age = Math.max(0, progress);
-  const recoil = (1 - (1 - age) ** 2) * 22 * facing;
+function drawSwordFight(ctx, rect, x, y, combat) {
+  const { tile, dx, dy, strikes, elapsed, duration, special } = combat;
+  const finalHit = strikes.at(-1);
+  if (elapsed >= finalHit) drawSplitEnemy(ctx, rect, x, y, combat, clamp01((elapsed - finalHit) / (duration - finalHit)));
+  else {
+    const lastHit = strikes.findLast(time => time <= elapsed);
+    const recoil = lastHit === undefined ? 0 : Math.max(0, 1 - (elapsed - lastHit) / 80) * 5;
+    drawCenteredIcon(rect, enemies[tile], x + dx * recoil, y + dy * recoil, 3);
+  }
+  for (const [index, time] of strikes.entries()) {
+    const age = (elapsed - time) / (special && time === finalHit ? 180 : 120);
+    if (age >= 0 && age < 1) drawSlash(ctx, rect, x, y, combat, index, age);
+  }
+}
+
+function drawBareHit(ctx, rect, x, y, { tile, dx, dy, elapsed, duration }) {
+  const age = clamp01(elapsed / duration);
+  const recoil = (1 - (1 - age) ** 2) * 22;
   ctx.save();
   ctx.globalAlpha = 1 - age;
-  drawCenteredIcon(rect, enemies[tile], x + recoil, y - Math.sin(age * Math.PI) * 7, 3);
+  drawCenteredIcon(rect, enemies[tile], x + dx * recoil, y + dy * recoil - Math.sin(age * Math.PI) * 7, 3);
   ctx.restore();
-  if (progress < 0 || age >= .42) return;
+  if (elapsed < 0 || age >= .42) return;
   ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(dy, dx));
   ctx.globalAlpha = 1 - age / .42;
-  const hitX = x + (8 + age * 10) * facing;
-  rect(hitX - 3, y - 9, 7, 4, '#fff1b6');
-  rect(hitX + facing * 8 - 2, y - 13 - age * 12, 4, 3, '#ffc866');
-  rect(hitX + facing * 9 - 2, y - 2 + age * 12, 5, 3, '#ffc866');
+  const hitX = 8 + age * 10;
+  rect(hitX - 3, -9, 7, 4, '#fff1b6');
+  rect(hitX + 6, -13 - age * 12, 4, 3, '#ffc866');
+  rect(hitX + 7, -2 + age * 12, 5, 3, '#ffc866');
   ctx.restore();
 }
 
@@ -527,7 +608,7 @@ export function mazeScene(canvas) {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   };
-  return (game, position = game, { trap, aura = -1, bounce = 0, meal, fights = [], exitProgress = null, enemyTime = null } = {}) => {
+  return (game, position = game, { trap, aura = -1, bounce = 0, meal, combat, exitProgress = null, enemyTime = null } = {}) => {
     const { bob = 0, stride = 0 } = position;
     const offsetX = cameraOffset(position.x, game.map[0].length, columns);
     const offsetY = cameraOffset(position.y, game.map.length, rows);
@@ -554,6 +635,10 @@ export function mazeScene(canvas) {
       ctx.translate(doorX + (width / 2 - doorX) * zoom, focusY + (height / 2 - focusY) * zoom);
       ctx.scale(1 + zoom * 2.7, 1 + zoom * 2.7);
       ctx.translate(-doorX, -focusY);
+    } else if (combat || trap) {
+      const view = reactionCamera(combat, trap, offsetX, offsetY);
+      ctx.translate(view.x, view.y);
+      ctx.scale(view.scale, view.scale);
     }
     ctx.save();
     if (exitProgress !== null) {
@@ -638,18 +723,48 @@ export function mazeScene(canvas) {
       const opening = Math.max(0, Math.min(1, (exitProgress - .39) / .25));
       drawOpeningDoor(ctx, rect, doorX, doorY + sill, doorScale, opening);
     }
-    for (const fight of fights) {
-      if (!game.visible.has(tileKey(fight.x, fight.y))) continue;
-      const drawAttack = fight.weapon === 'sword' ? drawSwordCut : drawBareHit;
-      drawAttack(ctx, rect, (fight.x - offsetX + .5) * size, (fight.y - offsetY + .5) * size, fight);
+    let fighter = { x: centerX, y: centerY };
+    let attack;
+    if (combat && game.visible.has(tileKey(combat.x, combat.y))) {
+      const x = (combat.x - offsetX + .5) * size;
+      const y = (combat.y - offsetY + .5) * size;
+      const { elapsed, special, strikes, swordsUsed, dx, dy } = combat;
+      if (special && elapsed >= 0) {
+        fighter = specialPosition(combat, x, y, elapsed);
+        if (elapsed < specialChargeEnd) {
+          const charge = elapsed / specialChargeEnd;
+          ctx.beginPath();
+          ctx.ellipse(fighter.x, fighter.y + 10, 18 - charge * 10, 6 - charge * 3, 0, 0, 2 * Math.PI);
+          ctx.strokeStyle = `rgba(255, 198, 108, ${charge})`;
+          ctx.lineWidth = 1 + charge * 2;
+          ctx.stroke();
+          attack = { weapon: 'sword', facing: dx || dy, progress: .16 };
+        } else if (elapsed < 1100) {
+          for (const lag of [66, 38, 18]) {
+            const trail = specialPosition(combat, x, y, Math.max(specialChargeEnd, elapsed - lag));
+            ctx.save();
+            ctx.globalAlpha = .29 - lag / 360;
+            drawRunner(ctx, rect, trail.x, trail.y + 3, 2, null, null, false);
+            ctx.restore();
+          }
+        }
+      }
+      const swing = swordsUsed ? strikes.findLastIndex(time => elapsed >= time - 24) : 0;
+      if (swing >= 0) {
+        const progress = (elapsed - (strikes[swing] ?? 0) + 24) / 118;
+        if (progress >= 0 && progress < 1) {
+          const side = special && swing % 2 ? -1 : 1;
+          attack = { weapon: swordsUsed ? 'sword' : 'bare', facing: (dx || dy) * side, progress };
+        }
+      }
+      const drawAttack = swordsUsed ? drawSwordFight : drawBareHit;
+      drawAttack(ctx, rect, x, y, combat);
     }
-    const attack = fights.findLast(fight =>
-      fight.x === game.x && fight.y === game.y && fight.progress >= 0 && fight.progress < .6);
     const walkIn = exitProgress === null ? 0 : Math.max(0, (exitProgress - .64) / .36);
-    shadow(ctx, centerX, playerY + 28 - walkIn * 15, 8 - walkIn * 4, 2.5 - walkIn);
-    if (aura >= 0 && aura < 1) drawHealAura(ctx, rect, centerX, centerY - bob, aura);
+    shadow(ctx, fighter.x, fighter.y + 12 - walkIn * 15, 8 - walkIn * 4, 2.5 - walkIn);
+    if (aura >= 0 && aura < 1) drawHealAura(ctx, rect, fighter.x, fighter.y - bob, aura);
     ctx.save();
-    ctx.translate(centerX, centerY + 3 - bob - bounce - walkIn * 12);
+    ctx.translate(fighter.x, fighter.y + 3 - bob - bounce - walkIn * 12);
     ctx.scale(1 - walkIn * .5, 1 - walkIn * .5);
     ctx.globalAlpha = 1 - walkIn;
     const injured = game.save.hp / game.save.hpMax <= .25;

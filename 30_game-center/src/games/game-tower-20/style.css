@@ -590,6 +590,7 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
 }
 .maze-good .maze-good-price canvas { width: 14px; height: 14px; }
 .maze-good-sold { margin-inline-start: .35rem; color: var(--crt-muted); font-size: .68rem; }
+.maze-good-discount { margin-inline-start: .35rem; color: var(--crt-light); font-size: .75rem; white-space: nowrap; }
 #shop {
   position: relative;
   isolation: isolate;

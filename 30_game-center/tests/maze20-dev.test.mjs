@@ -5,6 +5,7 @@ import {
   OPEN_CHEST1, OPEN_CHEST2, TILE, sightRadius, tileKey, updateSight, validSave,
 } from '../dev/tower20/rules.js';
 import { enterFloor as originalFloor } from '../src/games/game-tower-20/rules.js';
+import { combatAnimation, mazePoint } from '../src/games/game-tower-20/scene.js';
 import * as tower from '../src/games/game-tower-20/tower-rules.js';
 
 test('picking up a lantern lights it immediately and only successful steps burn fuel', () => {
@@ -52,6 +53,36 @@ test('enemy collisions identify attack types and require enough swords for a per
   game.save.hp = 1;
   game.map[1][2] = TILE.ENEMY0;
   assert.equal(move(game, 'right').perfectCombat, false);
+});
+
+test('public combat shows one strike per sword spent, and only five trigger the longer attack', () => {
+  for (const carried of [0, 1, 2, 3, 4, 5, 9]) {
+    const game = tower.enterFloor({ ...tower.newSave(7), floor: 20, sword: carried });
+    game.map[1][2] = TILE.ENEMY4;
+    const { combat } = tower.move(game, 'right');
+    const used = Math.min(carried, 5);
+    assert.equal(combat.swordsUsed, used);
+    assert.equal(game.save.sword, carried - used);
+    const animation = combatAnimation(combat.swordsUsed);
+    assert.equal(animation.strikes.length, used);
+    assert.equal(animation.special, used === 5);
+    assert(animation.strikes.every((time, index) => time < animation.duration && (!index || time > animation.strikes[index - 1])));
+  }
+});
+
+test('combat and trap zoom shift map markers with the board and return to the normal camera', () => {
+  const game = tower.enterFloor({ ...tower.newSave(7), floor: 20 });
+  const position = { x: 2, y: 1 };
+  const tile = { x: 4, y: 1 };
+  const combat = { ...combatAnimation(5), x: position.x, y: position.y, dx: 1, dy: 0 };
+  const normal = mazePoint(game, 5, { camera: position, tile });
+  const zoomed = mazePoint(game, 5, { camera: position, tile, combat: { ...combat, elapsed: 400 } });
+  assert(zoomed.x > normal.x);
+  assert.deepEqual(mazePoint(game, 5, { camera: position, tile, combat: { ...combat, elapsed: combat.duration } }), normal);
+  const trap = { ...position, progress: .25 };
+  const trapZoomed = mazePoint(game, 5, { camera: position, tile, trap });
+  assert(trapZoomed.x > normal.x);
+  assert.deepEqual(mazePoint(game, 5, { camera: position, tile, trap: { ...trap, progress: 1 } }), normal);
 });
 
 test('both types of chest remain open after use and cannot award their contents twice', () => {
@@ -126,12 +157,13 @@ test('public movement previews show visible tool costs and use the same sword co
   map[1][2] = TILE.ENEMY4;
   assert.equal(tower.movementTool(game, 2, 1), null);
   tower.updateSight(game);
+  assert.equal(tower.movementTool(game, 2, 1), null);
   for (const [enemy, count, damagePerMissingSword] of [[TILE.ENEMY2, 3, 10], [TILE.ENEMY3, 4, 20], [TILE.ENEMY4, 5, 18]]) {
     for (const swords of [count - 1, count]) {
       map[1][2] = enemy;
+      save.sword = swords;
       assert.deepEqual(tower.movementTool(game, 2, 1), { key: 'sword', count });
       save.hp = 100;
-      save.sword = swords;
       assert.equal(tower.move(game, 'right').perfectCombat, swords === count);
       assert.equal(save.sword, 0);
       assert.equal(save.hp, 98 - (count - swords) * damagePerMissingSword);
@@ -141,6 +173,8 @@ test('public movement previews show visible tool costs and use the same sword co
   tower.move(game, 'right');
   map[1][3] = TILE.PEAK;
   tower.updateSight(game);
+  assert.equal(tower.movementTool(game, 3, 1), null);
+  save.trapKit = 1;
   assert.deepEqual(tower.movementTool(game, 3, 1), { key: 'trapKit', count: 1 });
   map[1][3] = TILE.WALL;
   tower.updateSight(game);
@@ -156,18 +190,36 @@ test('public shop raises repeat prices and charges the price shown', () => {
   assert.equal(tower.price(save, 'mattock'), 167);
   assert.equal(tower.buy(save, 'mattock'), true);
   assert.equal(save.coin, 33);
-  assert.equal(tower.price(save, 'trapKit'), 60);
 });
 
-test('a public trap kit can be bought from 4F and automatically disarms the first trap entered', () => {
-  const save = { ...tower.newSave(19), floor: 3, coin: 60 };
-  assert.equal(tower.buy(save, 'trapKit'), false);
+test('the shop sells as many pending gacha coins as the player can afford, with a price cap at 12F', () => {
+  const save = { ...tower.newSave(19), floor: 2, coin: 4500 };
+  const day = '2026-12-22';
+  assert.equal(tower.buy(save, 'gachaCoin', day), false);
+  save.floor = 3;
+  assert.equal(tower.price(save, 'gachaCoin'), 2000);
+  assert.equal(tower.buy(save, 'gachaCoin', day), true);
+  assert.equal(tower.buy(save, 'gachaCoin', day), true);
+  assert.equal(tower.buy(save, 'gachaCoin', day), false);
+  assert.equal(save.coin, 500);
+  assert.deepEqual(save.gachaPurchaseDays, [day, day]);
+  assert.equal(tower.validSave(structuredClone(save)), true);
   save.floor = 4;
-  assert.equal(tower.buy(save, 'trapKit'), true);
+  save.coin = 4000;
+  assert.equal(tower.price(save, 'gachaCoin'), 4000);
+  assert.equal(tower.buy(save, 'gachaCoin', '2026-12-23'), true);
+  for (const [floor, cost] of [[11, 18000], [12, 20000], [20, 20000]]) {
+    assert.equal(tower.price({ ...save, floor }, 'gachaCoin'), cost);
+  }
+});
+
+test('trap kits are no longer sold, and saved inventory automatically disarms the first trap entered', () => {
+  const save = { ...tower.newSave(19), floor: 4, coin: 60, trapKit: 1, trapKitShopFloor: 4 };
+  save.purchases.trapKit = 1;
+  assert.equal(tower.validSave(save), true);
+  assert.equal(tower.buy(save, 'trapKit'), false);
   assert.equal(tower.buy(save, 'lantern'), false);
-  assert.equal(save.coin, 0);
-  save.coin = 60;
-  assert.equal(tower.buy(structuredClone(save), 'trapKit'), false);
+  assert.equal(save.coin, 60);
   const game = tower.enterFloor(save);
   game.map[1][2] = TILE.PEAK;
   game.map[1][3] = TILE.PEAK;

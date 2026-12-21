@@ -15,24 +15,34 @@ const shopItems = Object.fromEntries(Object.entries(originalItems).map(([key, it
   const firstPrice = item.price(0);
   return [key, { ...item, price: count => firstPrice + Math.ceil((item.price(count) - firstPrice) * 112 / 100) }];
 }));
-export const items = { ...shopItems, trapKit: { label: '罠解除具', price: () => 60 }, lantern: { label: 'ランタン' } };
+export const GACHA_FIRST_FLOOR = 3;
+export const GACHA_LIST_PRICE = 20000;
+export const items = {
+  ...shopItems,
+  trapKit: { label: '罠解除具' },
+  lantern: { label: 'ランタン' },
+  gachaCoin: { label: 'ガチャコイン', price: floor => Math.min(GACHA_LIST_PRICE, (floor - GACHA_FIRST_FLOOR + 1) * 2000) },
+};
 const floorSizes = { 5: [13, 15], 11: [11, 11] };
 
 export function newSave(seed) {
   const save = originalSave(seed);
   save.lantern = 0;
   save.trapKit = 0;
-  save.trapKitShopFloor = 0;
-  save.purchases.trapKit = 0;
   return save;
 }
 
 export function validSave(save) {
-  return validOriginalSave(save) && [save.lantern, save.trapKit ?? 0, save.purchases.trapKit ?? 0, save.trapKitShopFloor ?? 0]
-    .every(count => Number.isSafeInteger(count) && count >= 0);
+  return validOriginalSave(save) && [save.lantern, save.trapKit ?? 0]
+    .every(count => Number.isSafeInteger(count) && count >= 0)
+    && (save.gachaRunId === undefined || typeof save.gachaRunId === 'string' && save.gachaRunId.length > 0)
+    && (save.gachaPurchaseDays === undefined || Array.isArray(save.gachaPurchaseDays)
+      && save.gachaPurchaseDays.every(day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)));
 }
 
-export function price(save, item) { return originalPrice(save, item, items); }
+export function price(save, item) {
+  return item === 'gachaCoin' ? items.gachaCoin.price(save.floor) : originalPrice(save, item, items);
+}
 
 export function coinBundles(amount) {
   const bundles = [];
@@ -47,13 +57,16 @@ export function coinBundles(amount) {
 }
 
 export function canBuy(save, item) {
-  if (item === 'trapKit' && (save.floor < 4 || save.trapKitShopFloor === save.floor)) return false;
+  if (item === 'gachaCoin' && (save.floor < GACHA_FIRST_FLOOR || save.floor > 20)) return false;
   return Object.hasOwn(items, item) && Boolean(items[item].price) && save.coin >= price(save, item);
 }
 
-export function buy(save, item) {
-  if (!canBuy(save, item) || !buyOriginal(save, item, items)) return false;
-  if (item === 'trapKit') save.trapKitShopFloor = save.floor;
+export function buy(save, item, purchaseDay) {
+  if (!canBuy(save, item)) return false;
+  if (item !== 'gachaCoin') return buyOriginal(save, item, items);
+  if (typeof purchaseDay !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(purchaseDay)) return false;
+  save.coin -= price(save, item);
+  (save.gachaPurchaseDays ??= []).push(purchaseDay);
   return true;
 }
 
@@ -103,7 +116,7 @@ export function move(game, direction, random) {
     coinPickup: target === TILE.COIN, lanternPickup: target === LANTERN,
     trap: target === TILE.PEAK && !result.disarmed, brokeWall: target === TILE.WALL,
     meat: target === TILE.PLUS0_PORTION || target === TILE.RANDOM0_PORTION ? target : undefined,
-    combat: target >= TILE.ENEMY0 ? { tile: target, weapon: game.save.sword < swords ? 'sword' : 'bare' } : undefined };
+    combat: target >= TILE.ENEMY0 ? { tile: target, swordsUsed: swords - game.save.sword } : undefined };
 }
 
 export function open(game, random) {
@@ -129,9 +142,9 @@ export function movementTool(game, x, y) {
   if (!game.visible.has(tileKey(x, y))) return null;
   if (canBreakWall(game, x, y)) return { key: 'mattock', count: 1 };
   const tile = game.map[y]?.[x];
-  if (tile === TILE.PEAK) return { key: 'trapKit', count: 1 };
+  if (tile === TILE.PEAK && game.save.trapKit > 0) return { key: 'trapKit', count: 1 };
   const count = swordsRequired(tile);
-  return count ? { key: 'sword', count } : null;
+  return count && game.save.sword > 0 ? { key: 'sword', count } : null;
 }
 
 // Measure the part of the ray inside intervening walls. The destination itself can be a visible wall.

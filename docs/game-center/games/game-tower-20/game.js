@@ -2,10 +2,10 @@ import { gameAudio } from '../../common/audio.js';
 import { bindPush } from '../../common/input.js';
 import { load, save } from '../../common/storage.js';
 import {
-  buy, canBuy, coinBundles, directions, enterFloor, heal, items, LANTERN, LAMP_STEPS, move, movementTool, newSave,
+  buy, canBuy, coinBundles, directions, enterFloor, GACHA_FIRST_FLOOR, GACHA_LIST_PRICE, heal, items, LANTERN, LAMP_STEPS, move, movementTool, newSave,
   open, price, TILE, TRAP_KIT, updateSight, validSave,
 } from './tower-rules.js';
-import { coinStackIcon, drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
+import { coinStackIcon, combatAnimation, drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
 
 const find = id => document.getElementById(id);
 const coins = find('coins');
@@ -16,6 +16,10 @@ const playerStatus = find('player-status');
 lampFuel.prepend(itemIcon(LANTERN));
 const checkpointKey = 'maze:checkpoint';
 const bestKey = 'maze:best';
+const pendingRewardKey = 'maze:pending-gacha-reward';
+const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_game-center/src/');
+const walletURL = new URL(sourceLayout ? '../../../../27_town/src/scripts/gacha-state.js' : '../../../town/scripts/gacha-state.js', import.meta.url);
+const loadWallet = () => import(walletURL.href);
 const audio = gameAudio(find('sound'), { iconOnly: true });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const flash = find('flash');
@@ -30,7 +34,8 @@ const log = find('message');
 const hintBubble = find('maze-hint');
 const shopNote = find('shop-note');
 const stepDuration = 145;
-const fightDuration = 360;
+const approachDuration = stepDuration * .7;
+const spikeDuration = 265;
 const chainStepLimit = 3;
 const rewardDisplayDuration = 1250;
 const eatDuration = 400;
@@ -44,7 +49,7 @@ const doorDuration = 1100;
 const itemTiles = {
   mattock: TILE.MATTOCK, portion: TILE.PLUS_PORTION, key1: TILE.KEY1,
   sword: TILE.SWORD, key2: TILE.KEY2,
-  trapKit: TRAP_KIT,
+  trapKit: TRAP_KIT, gachaCoin: TILE.COIN,
 };
 const shopHelp = {
   mattock: '外周以外の壁に向かって進むと、1個使って壁を壊します。',
@@ -52,6 +57,7 @@ const shopHelp = {
   key1: '宝箱のマスに立ってZキーかOPENで使います。',
   sword: '敵にぶつかると自動で使い、受けるダメージを減らします。',
   trapKit: 'トゲのマスに入ると自動で1個使い、ダメージを受けずに解除します。',
+  gachaCoin: '1日1冒険、所持コインの範囲で何枚でも購入できます。購入分は冒険終了時に受け取れます。',
 };
 
 function fillHelp(id, entries) {
@@ -107,8 +113,7 @@ let reaction;
 let screenShake;
 let healthChangeAnimation;
 let motion;
-let facing = 1;
-let fights = [];
+let fight;
 let spikeTrap;
 let eating;
 let doorway;
@@ -121,6 +126,11 @@ let finishTimer;
 let shopNoteTimer;
 let hintTimer;
 let coinChain;
+let shopBusy = false;
+let shopDay;
+let wallet;
+let walletState;
+const towerRunId = save => save.gachaRunId ?? `legacy-${save.seed}`;
 const rewardTimers = new Map();
 
 function show(next) {
@@ -148,8 +158,7 @@ function show(next) {
     cancelAnimationFrame(frame);
     frame = null;
     motion = null;
-    facing = 1;
-    fights = [];
+    fight = null;
     spikeTrap = null;
     eating = null;
     doorway = null;
@@ -198,9 +207,9 @@ function showHint(message) {
   hintTimer = setTimeout(clearHint, 4500);
 }
 
-function positionHint(position) {
+function positionHint(position, reactionView) {
   if (!hintBubble.textContent) return;
-  const { y } = mazePoint(game, 5, { camera: position, tile: position });
+  const { y } = mazePoint(game, 5, { ...reactionView, camera: position, tile: position });
   const edge = y < .5 ? 'bottom' : 'top';
   if (hintBubble.dataset.edge !== edge) hintBubble.dataset.edge = edge;
 }
@@ -264,22 +273,27 @@ for (const [direction, label] of [['up', '上'], ['right', '右'], ['down', '下
   bindPush(button, () => action(game => move(game, direction)));
   directionButtons.set(direction, { button, label });
 }
-for (const [key, item] of Object.entries(items)) {
-  if (key === 'lantern') continue;
+for (const key of ['mattock', 'sword', 'portion', 'trapKit', 'key1', 'key2']) {
   const entry = document.createElement('li');
   const count = document.createElement('span');
   entry.append(itemIcon(itemTiles[key]), count);
   find('inventory').append(entry);
   inventory.set(key, { entry, count });
+}
 
+for (const [key, item] of Object.entries(items)) {
   if (!item.price) continue;
   const product = document.createElement('li');
   product.className = 'maze-good';
   const description = document.createElement('div');
   const name = document.createElement('strong');
+  const discount = document.createElement('small');
+  discount.className = 'maze-good-discount';
+  discount.hidden = true;
+  discount.lang = 'en';
   const soldLabel = document.createElement('small');
   soldLabel.className = 'maze-good-sold';
-  soldLabel.textContent = '購入済み';
+  soldLabel.textContent = '本日購入済み';
   soldLabel.hidden = true;
   const details = document.createElement('small');
   details.className = 'maze-good-details';
@@ -291,7 +305,7 @@ for (const [key, item] of Object.entries(items)) {
   priceTag.append(itemIcon(TILE.COIN), amount);
   details.append(owned, priceTag);
   name.textContent = item.label;
-  description.append(name, soldLabel, details);
+  description.append(name, discount, soldLabel, details);
   const help = document.createElement('button');
   help.type = 'button';
   help.className = 'maze-good-help';
@@ -305,9 +319,14 @@ for (const [key, item] of Object.entries(items)) {
   button.textContent = 'BUY';
   product.append(itemIcon(itemTiles[key]), description, help, button);
   find('goods').append(product);
-  goods.set(key, { product, button, owned, priceTag, amount, soldLabel });
+  goods.set(key, { product, button, owned, priceTag, amount, soldLabel, discount });
   button.addEventListener('click', () => {
-    if (phase !== 'shop' || !buy(run, key)) return;
+    if (phase !== 'shop' || shopBusy) return;
+    if (key === 'gachaCoin') {
+      void buyGachaCoin();
+      return;
+    }
+    if (!buy(run, key)) return;
     audio('item');
     saveCheckpoint();
     updateShop();
@@ -325,14 +344,24 @@ function updateShop() {
   find('shop-title').textContent = `${run.floor}F SHOP`;
   updateHealth();
   updateStock();
-  for (const [key, { product, button, owned, priceTag, amount, soldLabel }] of goods) {
-    product.hidden = key === 'trapKit' && run.floor < 4;
+  find('enter').disabled = find('shop-back').disabled = shopBusy;
+  shopDay = wallet?.localDay();
+  const reservation = walletState?.grants?.[shopDay]?.towerPurchase;
+  const soldToday = Boolean(reservation && (reservation.claimed || reservation.runId !== towerRunId(run)));
+  for (const [key, { product, button, owned, priceTag, amount, soldLabel, discount }] of goods) {
+    const gacha = key === 'gachaCoin';
+    product.hidden = gacha && run.floor < GACHA_FIRST_FLOOR;
+    if (product.hidden) continue;
     const cost = price(run, key);
-    soldLabel.hidden = key !== 'trapKit' || run.trapKitShopFloor !== run.floor;
-    owned.textContent = `所持 ${run[key]}`;
+    if (gacha) {
+      discount.hidden = cost >= GACHA_LIST_PRICE;
+      discount.textContent = `${100 - cost * 100 / GACHA_LIST_PRICE}% OFF`;
+    }
+    soldLabel.hidden = !gacha || !soldToday;
+    owned.textContent = gacha ? `受取待ち ${run.gachaPurchaseDays?.length ?? 0}枚` : `所持 ${run[key]}`;
     amount.textContent = cost;
     priceTag.setAttribute('aria-label', `価格 ${cost} コイン`);
-    button.disabled = !canBuy(run, key);
+    button.disabled = shopBusy || !canBuy(run, key) || gacha && (!wallet || soldToday);
     button.setAttribute('aria-label', `${items[key].label}を ${cost} コインで買う`);
   }
 }
@@ -340,7 +369,63 @@ function updateShop() {
 function shop() {
   game = null;
   show('shop');
+  if (run.floor >= GACHA_FIRST_FLOOR) void refreshShopWallet();
+  else updateShop();
+}
+
+function recoverGachaPurchases() {
+  const runId = towerRunId(run);
+  let purchased = false;
+  for (const [day, { towerPurchase }] of Object.entries(walletState?.grants ?? {})) {
+    if (towerPurchase?.runId === runId && !towerPurchase.claimed && towerPurchase.floor === run.floor
+      && !run.gachaPurchaseDays?.includes(day)) {
+      if (buy(run, 'gachaCoin', day)) purchased = true;
+    }
+  }
+  if (purchased) saveCheckpoint();
+}
+
+async function refreshShopWallet() {
+  shopBusy = true;
   updateShop();
+  try {
+    wallet ??= await loadWallet();
+    walletState = wallet.readGacha(localStorage);
+    recoverGachaPurchases();
+  } catch {
+    wallet = undefined;
+    walletState = null;
+    showShopToast('ガチャコインの購入状況を確認できませんでした。');
+  } finally {
+    shopBusy = false;
+    updateShop();
+  }
+}
+
+async function buyGachaCoin() {
+  if (!wallet || !canBuy(run, 'gachaCoin')) return;
+  shopBusy = true;
+  updateShop();
+  try {
+    const date = new Date();
+    const day = wallet.localDay(date);
+    const runId = towerRunId(run);
+    const { state } = await wallet.reserveTowerCoin({ runId, floor: run.floor }, date);
+    walletState = state;
+    const reservation = state.grants[day].towerPurchase;
+    if (reservation?.runId === runId && !reservation.claimed && buy(run, 'gachaCoin', day)) {
+      saveCheckpoint();
+      audio('item');
+      showShopToast('ガチャコインを1枚購入しました。冒険終了時に受け取れます。');
+    } else {
+      showShopToast('ガチャコインは本日購入済みです。');
+    }
+  } catch {
+    showShopToast('ガチャコインを購入できませんでした。もう一度お試しください。');
+  } finally {
+    shopBusy = false;
+    updateShop();
+  }
 }
 
 function enter() {
@@ -451,7 +536,7 @@ function playerPosition(now, destination = game) {
 
 function drawFrame(now, force = false) {
   frame = null;
-  const hasEffects = motion || spikeTrap || eating || doorway || healAura !== null || fights.length;
+  const hasEffects = motion || spikeTrap || eating || doorway || healAura !== null || fight;
   if (!force && !hasEffects && !reducedMotion.matches && now - lastDrawnAt < 50) {
     frame = requestAnimationFrame(drawFrame);
     return;
@@ -462,10 +547,10 @@ function drawFrame(now, force = false) {
   let bounce = 0;
   if (spikeTrap) {
     const elapsed = now - spikeTrap.start;
-    if (elapsed >= 265) spikeTrap = null;
+    if (elapsed >= spikeDuration) spikeTrap = null;
     else if (elapsed >= 0) {
-      trap = { ...spikeTrap, extension: Math.min(elapsed / 55, 1, (265 - elapsed) / 85),
-        blood: (elapsed - 42) / 223 };
+      trap = { ...spikeTrap, extension: Math.min(elapsed / 55, 1, (spikeDuration - elapsed) / 85),
+        blood: (elapsed - 42) / (spikeDuration - 42), progress: elapsed / spikeDuration };
       bounce = 7 * Math.sin(Math.PI * Math.min(1, elapsed / 205));
     }
   }
@@ -477,14 +562,15 @@ function drawFrame(now, force = false) {
   }
   const aura = healAura === null ? -1 : (now - healAura) / 540;
   if (aura >= 1) healAura = null;
-  fights = fights.filter(fight => now - fight.start < fightDuration);
+  if (fight && now >= fight.start + fight.duration) fight = null;
+  const combat = fight && { ...fight, elapsed: now - fight.start };
   const exitProgress = doorway ? Math.min(1, Math.max(0, (now - doorway.start) / doorDuration)) : null;
   const animatedEnemies = render(game, position, {
-    trap, aura, bounce, meal, exitProgress, enemyTime: reducedMotion.matches ? null : now,
-    fights: fights.map(fight => ({ ...fight, progress: (now - fight.start) / fightDuration })),
+    trap, aura, bounce, meal, exitProgress, combat, enemyTime: reducedMotion.matches ? null : now,
   });
-  positionHint(position);
-  for (const [reveal, anchor] of mapReveals) positionReveal(reveal, anchor, position);
+  const reactionView = exitProgress === null ? { combat, trap } : undefined;
+  positionHint(position, reactionView);
+  for (const [reveal, anchor] of mapReveals) positionReveal(reveal, anchor, position, reactionView);
   if (exitProgress !== null) {
     doorFade.style.opacity = Math.max(0, (exitProgress - .76) / .24);
     if (exitProgress === 1) {
@@ -493,7 +579,7 @@ function drawFrame(now, force = false) {
     }
   }
   if (position.done) motion = null;
-  if (motion || spikeTrap || eating || doorway || healAura !== null || fights.length || animatedEnemies) {
+  if (motion || spikeTrap || eating || doorway || healAura !== null || fight || animatedEnemies) {
     frame = requestAnimationFrame(drawFrame);
   }
 }
@@ -501,6 +587,9 @@ function drawFrame(now, force = false) {
 reducedMotion.addEventListener('change', () => {
   if (phase !== 'play') return;
   if (reducedMotion.matches) {
+    fight = null;
+    spikeTrap = null;
+    screenShake?.cancel();
     for (const reveal of mapReveals.keys()) {
       if (reveal.matches('.maze-chest-reveal, .maze-stock-pickup')) {
         reveal.remove();
@@ -551,8 +640,8 @@ function receivePickup(key, amount) {
   updateStock();
 }
 
-function positionReveal(reveal, { tile, lift }, camera) {
-  const point = mazePoint(game, lift, { camera, tile });
+function positionReveal(reveal, { tile, lift }, camera, reactionView) {
+  const point = mazePoint(game, lift, { ...reactionView, camera, tile });
   reveal.style.setProperty('--reveal-x', `${point.x * 100}%`);
   reveal.style.setProperty('--reveal-y', `${point.y * 100}%`);
 }
@@ -705,10 +794,10 @@ function healthNumber(change, delay) {
   });
 }
 
-function playEffects(result, before, delay) {
+function playEffects(result, before, delay, combat) {
   const now = performance.now();
   const healthChanged = run.hp !== before.hp;
-  const swordsUsed = result.combat ? before.sword - run.sword : 0;
+  const swordsUsed = result.combat?.swordsUsed ?? 0;
   if (result.lanternPickup) {
     const notice = pickupNotice(LANTERN, `+${LAMP_STEPS}歩`, healthChanged);
     showHeadEffect(notice, 27, pickupHold, delay);
@@ -736,9 +825,7 @@ function playEffects(result, before, delay) {
     ], { delay, duration: 210 });
   }
   if (result.meat !== undefined) eating = { tile: result.meat, start: now + delay };
-  if (result.combat) {
-    fights.push({ ...result.combat, x: game.x, y: game.y, facing, start: now + stepDuration * .7 });
-  }
+  if (combat) fight = { ...combat, x: game.x, y: game.y, dx: game.x - before.x, dy: game.y - before.y, start: now + approachDuration };
   if (result.brokeWall) {
     sceneEffect(itemIcon(TILE.MATTOCK), point, [
       { transform: 'translate(-13px,-20px) rotate(-70deg)', opacity: 1 },
@@ -797,7 +884,7 @@ function showReward(id, text, delay = 0) {
   else display();
 }
 
-function updateRewards(result, coins) {
+function updateRewards(result, coins, combat) {
   if (result.step && coinChain && ++coinChain.steps > chainStepLimit) coinChain = null;
   if (result.coinPickup) {
     coinChain ??= { count: 0, coins: 0, steps: 0 };
@@ -808,13 +895,15 @@ function updateRewards(result, coins) {
     showReward('coin-chain', `${chain}COIN +${coinChain.coins}`);
   }
   if (result.perfectCombat) {
-    const delay = reducedMotion.matches ? 0 : stepDuration * .7 + fightDuration;
+    const delay = combat ? approachDuration + combat.duration : 0;
     showReward('perfect-reward', `PERFECT　COIN +${coins}`, delay);
   }
 }
 
 function respond(result, before) {
-  updateRewards(result, run.coin - before.coin);
+  const combat = result.combat && !reducedMotion.matches
+    ? { ...result.combat, ...combatAnimation(result.combat.swordsUsed) } : null;
+  updateRewards(result, run.coin - before.coin, combat);
   if (result.sound) {
     const pitch = result.coinPickup ? 2 ** (Math.min(coinChain.count - 1, 6) / 12) : 1;
     audio(result.sound, pitch);
@@ -825,7 +914,6 @@ function respond(result, before) {
   }
   if (result.message) showLog(result.message);
   if (result.hint) showHint(result.hint);
-  if (result.step && game.x !== result.step.x) facing = Math.sign(game.x - result.step.x);
   if (result.step && !reducedMotion.matches) {
     const now = performance.now();
     const from = motion ? playerPosition(now, before) : result.step;
@@ -834,7 +922,7 @@ function respond(result, before) {
   const delay = result.step && !reducedMotion.matches ? stepDuration - 10 : 0;
   const healthDelta = run.hp - before.hp;
   if (healthDelta) healthNumber(healthDelta, delay);
-  playEffects(result, before, delay);
+  playEffects(result, before, delay, combat);
   updatePlay(before.hp, delay);
   if (run.hp <= 0) {
     playHelp.disabled = true;
@@ -844,21 +932,53 @@ function respond(result, before) {
 
 function finish(message) {
   recordBest();
+  const ended = { runId: towerRunId(run), purchaseDays: run.gachaPurchaseDays ?? [], cleared: run.floor >= 21,
+    at: Date.now(), floor: run.floor, coin: run.coin };
+  if (ended.cleared || ended.purchaseDays.length) save(pendingRewardKey, ended);
   save(checkpointKey, null);
+  showResult(ended, message);
+}
+
+function showResult(ended, message = ended.cleared ? 'CLEAR!' : 'GAME OVER') {
   find('result-title').textContent = message;
-  find('summary').textContent = `FLOOR ${Math.min(20, run.floor)}`;
-  find('result-coins').textContent = `COIN ${run.coin}`;
+  find('summary').textContent = `FLOOR ${Math.min(20, ended.floor)}`;
+  find('result-coins').textContent = `COIN ${ended.coin}`;
+  find('result-gacha').textContent = '';
+  find('gacha-retry').hidden = true;
   show('result');
+  if (ended.cleared || ended.purchaseDays.length) void awardGachaCoins(ended);
+}
+
+async function awardGachaCoins(ended) {
+  const status = find('result-gacha');
+  const retry = find('gacha-retry');
+  retry.hidden = true;
+  find('retry').disabled = find('quit').disabled = true;
+  status.textContent = 'ガチャコインを確認中…';
+  try {
+    wallet ??= await loadWallet();
+    const { reward } = await wallet.rewardTowerRun(ended, new Date(ended.at));
+    status.textContent = reward
+      ? `ガチャコイン ＋${reward.amount}枚（所持 ${reward.balanceAfter}枚）`
+      : 'ガチャコインは受取済みです。';
+    save(pendingRewardKey, null);
+    find('retry').disabled = find('quit').disabled = false;
+  } catch {
+    status.textContent = 'ガチャコインを保存できませんでした。';
+    retry.onclick = () => void awardGachaCoins(ended);
+    retry.hidden = false;
+  }
 }
 
 function start() {
   run = newSave();
+  run.gachaRunId = globalThis.crypto?.randomUUID?.() ?? `${run.seed}-${Math.random()}`;
   save(checkpointKey, null);
   enter();
 }
 
 function action(handler) {
-  if (phase !== 'play' || finishTimer || doorway) return;
+  if (phase !== 'play' || finishTimer || doorway || fight && performance.now() < fight.start + fight.duration) return;
   const before = { ...run, x: game.x, y: game.y };
   respond(handler(game), before);
 }
@@ -887,11 +1007,21 @@ find('resume').onclick = () => {
 };
 find('enter').onclick = enter;
 find('retry').onclick = start;
-find('quit').onclick = title;
+find('quit').onclick = () => {
+  if (!finishTimer) title();
+};
 find('shop-back').onclick = () => {
   saveCheckpoint();
   title();
 };
+window.addEventListener('storage', event => {
+  if (phase === 'shop' && run.floor >= GACHA_FIRST_FLOOR && !shopBusy && event.key === wallet?.GACHA_KEY) {
+    void refreshShopWallet();
+  }
+});
+setInterval(() => {
+  if (phase === 'shop' && !shopBusy && wallet && wallet.localDay() !== shopDay) updateShop();
+}, 30000);
 bindPush(find('open'), () => action(open));
 bindPush(find('heal'), () => action(useMedicine));
 
@@ -912,4 +1042,10 @@ document.addEventListener('keydown', event => {
   }
 });
 drawMazeShop(find('shop-art'));
-title();
+const pendingReward = load(pendingRewardKey, null);
+if (pendingReward) {
+  const saved = checkpoint();
+  if (saved && towerRunId(saved) === pendingReward.runId) save(checkpointKey, null);
+  run = { ...newSave(), floor: pendingReward.floor, coin: pendingReward.coin };
+  showResult(pendingReward);
+} else title();

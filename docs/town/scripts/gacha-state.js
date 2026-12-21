@@ -96,6 +96,10 @@ export function readGacha(storage){
   if(state?.grants&&Object.values(state.grants).some(grants=>grants.mathModes!==undefined&&(!Array.isArray(grants.mathModes)||grants.mathModes.some(mode=>typeof mode!=='string'))))throw new Error('ゲーム報酬の保存データを読み取れません。');
   if(state?.jumpClears!==undefined&&(!Array.isArray(state.jumpClears)||state.jumpClears.some(clear=>typeof clear!=='string'||!/^\d+:\d+$/.test(clear))))throw new Error('JUMP MANの初クリア報酬を読み取れません。');
   if(state?.grants&&Object.values(state.grants).some(grants=>grants.jumpStages!==undefined&&(!Array.isArray(grants.jumpStages)||grants.jumpStages.some(stage=>!Number.isSafeInteger(stage)||stage<0))))throw new Error('JUMP MANの日次報酬を読み取れません。');
+  if(state?.grants&&Object.values(state.grants).some(grants=>
+    (grants.towerClear!==undefined&&typeof grants.towerClear!=='boolean')||
+    (grants.towerPurchase!==undefined&&(!validTowerPurchase(grants.towerPurchase)||typeof grants.towerPurchase.claimed!=='boolean'))
+  ))throw new Error('20階の塔の日次報酬を読み取れません。');
   if(state?.chapterRewards!==undefined&&(!state.chapterRewards||typeof state.chapterRewards!=='object'||Array.isArray(state.chapterRewards)||Object.values(state.chapterRewards).some(chapters=>!Array.isArray(chapters)||chapters.some(chapter=>typeof chapter!=='string'))))throw new Error('章報酬の保存データを読み取れません。');
   if(state?.version!==1||!Number.isSafeInteger(state.coins)||state.coins<0||
     !/^\d{4}-\d{2}-\d{2}$/.test(state.firstDay)||!state.grants||!state.owned||!Array.isArray(state.history)||
@@ -104,6 +108,9 @@ export function readGacha(storage){
 }
 export function initialGacha(date=new Date()){
   return {version:1,firstDay:localDay(date),coins:2,introSeen:false,bonusLineDay:null,grants:{},owned:{},history:[]};
+}
+function validTowerPurchase(purchase){
+  return typeof purchase?.runId==='string'&&purchase.runId.length>0&&Number.isInteger(purchase.floor)&&purchase.floor>=3&&purchase.floor<=20;
 }
 export function changeGacha(state,action,date=new Date(),random=Math.random){
   const next=structuredClone(state),day=localDay(date);
@@ -146,6 +153,27 @@ export function changeGacha(state,action,date=new Date(),random=Math.random){
     if(dailyClear)stages.push(action.stage);
     next.coins+=amount;
   }
+  if(action.type==='tower-purchase'&&validTowerPurchase(action)&&!grants.towerPurchase){
+    grants.towerPurchase={runId:action.runId,floor:action.floor,claimed:false};
+  }
+  if(action.type==='tower-finish'){
+    const purchasesByDay=new Map();
+    for(const day of action.purchaseDays)purchasesByDay.set(day,(purchasesByDay.get(day)??0)+1);
+    let purchased=0;
+    for(const [purchaseDay,quantity] of purchasesByDay){
+      const purchase=Object.hasOwn(next.grants,purchaseDay)?next.grants[purchaseDay].towerPurchase:null;
+      if(purchase&&purchase.runId===action.runId&&!purchase.claimed){
+        purchase.claimed=true;
+        purchased+=quantity;
+      }
+    }
+    const clear=action.cleared===true&&!grants.towerClear?10:0;
+    if(clear)grants.towerClear=true;
+    const amount=purchased+clear;
+    if(!Number.isSafeInteger(next.coins+amount))throw new Error('コイン残高が上限に達しています。');
+    next.coins+=amount;
+    result={purchased,clear};
+  }
   if(action.type==='open'){
     result={intro:!next.introSeen,bonus:!!grants.login&&next.bonusLineDay!==day};
     next.introSeen=true;
@@ -172,7 +200,7 @@ export async function transactGacha(action,{storage=globalThis.localStorage,lock
     const changed=changeGacha(previous,action,date,random);
     storage.setItem(GACHA_KEY,JSON.stringify(changed.state));
     const amount=changed.state.coins-previous.coins;
-    changed.reward=['reward','chapter-reward','problem-reward','math-reward','jump-clear-reward'].includes(action.type)&&amount>0
+    changed.reward=['reward','chapter-reward','problem-reward','math-reward','jump-clear-reward','tower-finish'].includes(action.type)&&amount>0
       ?{eventId:globalThis.crypto?.randomUUID?.()??`${Date.now()}-${++receiptSequence}`,workbookId:action.id,amount,balanceAfter:changed.state.coins,kind:action.type}:null;
     return changed;
   });
@@ -198,5 +226,11 @@ export function rewardMathMode({mode,correct,value},date=new Date()){
 }
 export function rewardJumpClear({stage,character},date=new Date()){
   return transactGacha({type:'jump-clear-reward',id:'jump-man',stage,character,completed:true},{date,notify:false});
+}
+export function reserveTowerCoin({runId,floor},date=new Date()){
+  return transactGacha({type:'tower-purchase',runId,floor},{date,notify:false});
+}
+export function rewardTowerRun({runId,purchaseDays,cleared},date=new Date()){
+  return transactGacha({type:'tower-finish',id:'tower-of-20',runId,purchaseDays,cleared},{date,notify:false});
 }
 
