@@ -5,8 +5,15 @@ import {
   OPEN_CHEST1, OPEN_CHEST2, TILE, sightRadius, tileKey, updateSight, validSave,
 } from '../dev/tower20/rules.js';
 import { enterFloor as originalFloor } from '../src/games/game-tower-20/rules.js';
-import { combatAnimation, mazePoint } from '../src/games/game-tower-20/scene.js';
+import { explorationTrack } from '../src/games/game-tower-20/music.js';
+import { chestTiming, combatAnimation, mazePoint } from '../src/games/game-tower-20/scene.js';
 import * as tower from '../src/games/game-tower-20/tower-rules.js';
+
+test('exploration music follows map size, including the practice floor and overrides', () => {
+  for (const [floor, track] of [[0, 'small'], [4, 'small'], [8, 'medium'], [11, 'medium'], [5, 'large'], [20, 'large']]) {
+    assert.equal(explorationTrack(tower.enterFloor({ ...tower.newSave(7), floor }).map), track);
+  }
+});
 
 test('picking up a lantern lights it immediately and only successful steps burn fuel', () => {
   const game = enterFloor(newSave(7));
@@ -67,6 +74,7 @@ test('public combat shows one strike per sword spent, and only five trigger the 
     assert.equal(animation.strikes.length, used);
     assert.equal(animation.special, used === 5);
     assert(animation.strikes.every((time, index) => time < animation.duration && (!index || time > animation.strikes[index - 1])));
+    if (used) assert(animation.strikes[0] - animation.lead >= 110);
   }
 });
 
@@ -83,9 +91,13 @@ test('combat, trap and chest zoom shift map markers and return to the normal cam
   const trapZoomed = mazePoint(game, 5, { camera: position, tile, trap });
   assert(trapZoomed.x > normal.x);
   assert.deepEqual(mazePoint(game, 5, { camera: position, tile, trap: { ...trap, progress: 1 } }), normal);
-  const chest = { ...position, progress: .3 };
-  assert(mazePoint(game, 5, { camera: position, tile, chest }).x > normal.x);
-  assert.deepEqual(mazePoint(game, 5, { camera: position, tile, chest: { ...chest, progress: 1 } }), normal);
+  const chestPoint = elapsed => mazePoint(game, 5, { camera: position, tile, chest: { ...position, elapsed } });
+  assert.deepEqual(chestPoint(0), normal);
+  assert(chestPoint(chestTiming.lid).x > normal.x);
+  assert(chestPoint(chestTiming.closeUp).x > chestPoint(chestTiming.lid).x);
+  assert.deepEqual(chestPoint(chestTiming.closeUp), chestPoint(chestTiming.pullBack));
+  assert(chestTiming.end - chestTiming.pullBack < chestTiming.closeUp);
+  assert.deepEqual(chestPoint(chestTiming.end), normal);
 });
 
 test('both types of chest remain open after use and cannot award their contents twice', () => {
@@ -116,6 +128,7 @@ test('public chest rewards report the full quantity, including keys used to open
   const rolls = [.9, .9, .1];
   const opened = tower.open(game, () => rolls.shift());
   assert.equal(opened.openedChest, true);
+  assert.equal(opened.goldChest, true);
   assert.deepEqual(opened.chestLoot, { key: 'key1', amount: 3 });
   assert.equal(game.save.key1, 3);
   assert.equal(game.map[1][1], OPEN_CHEST2);
@@ -125,8 +138,19 @@ test('public chest rewards report the full quantity, including keys used to open
   game.map[1][1] = TILE.CHEST1;
   const empty = tower.open(game, () => .99);
   assert.equal(empty.openedChest, true);
+  assert.equal(empty.goldChest, false);
   assert.equal(empty.chestLoot, undefined);
   assert.equal(game.map[1][1], OPEN_CHEST1);
+});
+
+test('only the gold key pickup triggers its dedicated presentation', () => {
+  const game = tower.enterFloor(tower.newSave(7));
+  game.map[1][2] = TILE.KEY2;
+  game.map[1][3] = TILE.KEY1;
+  assert.equal(tower.move(game, 'right').goldKeyPickup, true);
+  assert.equal(game.save.key2, 1);
+  assert.equal(tower.move(game, 'right').goldKeyPickup, false);
+  assert.equal(game.save.key1, 1);
 });
 
 test('coin bundles preserve the amount in descending denominations plus any remainder', () => {
@@ -141,21 +165,54 @@ test('coin bundles preserve the amount in descending denominations plus any rema
   }
 });
 
+test('the score counts coin pickups, treasure and fights without subtracting shop costs', () => {
+  const save = { ...tower.newSave(7), floor: 3, coin: 2500, earnedCoins: 2500, sword: 1, key1: 1 };
+  const game = tower.enterFloor(save);
+  game.map[1][2] = TILE.COIN;
+  game.map[1][3] = TILE.CHEST2;
+  game.map[1][4] = TILE.ENEMY0;
+  tower.move(game, 'right');
+  tower.move(game, 'right');
+  tower.open(game, () => .5);
+  tower.move(game, 'right');
+  assert.equal(save.earnedCoins, 2925);
+  assert.equal(tower.buy(save, 'mattock'), true);
+  assert.equal(tower.buy(save, 'gachaCoin', '2026-12-23'), true);
+  assert.equal(save.coin, 915);
+  assert.equal(save.earnedCoins, 2925);
+  assert.equal(tower.validSave(structuredClone(save)), true);
+
+  const legacy = { ...save, coin: 2500 };
+  delete legacy.earnedCoins;
+  assert.equal(tower.validSave(legacy), true);
+  assert.equal(tower.buy(legacy, 'mattock'), true);
+  assert.equal(legacy.earnedCoins, 2500);
+});
+
 test('public walking costs one HP until 9F and two HP from 10F, including after combat', () => {
   for (const [floor, damage] of [[0, 1], [9, 1], [10, 2], [20, 2]]) {
     const save = { ...tower.newSave(7), floor };
     const game = tower.enterFloor(save);
     game.map[1][2] = TILE.FLOOR;
     game.map[1][3] = TILE.ENEMY0;
-    tower.move(game, 'up');
+    const blocked = tower.move(game, 'up');
+    assert.equal(blocked.walkDamage, undefined);
+    assert.equal(blocked.plainStep, undefined);
     tower.open(game);
     assert.equal(save.hp, 100);
-    tower.move(game, 'right');
+    const empty = tower.move(game, 'right');
+    assert.equal(empty.walkDamage, damage);
+    assert.equal(empty.plainStep, true);
     assert.equal(save.hp, 100 - damage);
-    tower.move(game, 'right');
+    const battle = tower.move(game, 'right');
+    assert.equal(battle.walkDamage, damage);
+    assert.equal(battle.plainStep, false);
     assert.equal(save.hp, 90 - damage * 2);
     tower.move(game, 'left');
     assert.equal(save.hp, 90 - damage * 3);
+    save.hp = 1;
+    assert.equal(tower.move(game, 'left').walkDamage, 1);
+    assert.equal(save.hp, 0);
   }
 });
 

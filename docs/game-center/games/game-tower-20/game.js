@@ -1,11 +1,12 @@
 import { gameAudio } from '../../common/audio.js';
 import { bindPush } from '../../common/input.js';
 import { load, save } from '../../common/storage.js';
+import { explorationTrack, towerMusic } from './music.js';
 import {
   buy, canBuy, coinBundles, directions, enterFloor, GACHA_FIRST_FLOOR, GACHA_LIST_PRICE, heal, items, LANTERN, LAMP_STEPS, move, movementTool, newSave,
   open, price, TILE, TRAP_KIT, updateSight, validSave,
 } from './tower-rules.js';
-import { coinStackIcon, combatAnimation, drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
+import { chestTiming, coinStackIcon, combatAnimation, drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
 
 const find = id => document.getElementById(id);
 const coins = find('coins');
@@ -18,9 +19,9 @@ const checkpointKey = 'maze:checkpoint';
 const bestKey = 'maze:best';
 const pendingRewardKey = 'maze:pending-gacha-reward';
 const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_game-center/src/');
-const walletURL = new URL(sourceLayout ? '../../../../27_town/src/scripts/gacha-state.js' : '../../../town/scripts/gacha-state.js', import.meta.url);
-const loadWallet = () => import(walletURL.href);
-const audio = gameAudio(find('sound'), { iconOnly: true });
+const townURL = new URL(sourceLayout ? '../../../../27_town/src/' : '../../../town/', import.meta.url);
+const loadWallet = () => import(new URL('scripts/gacha-state.js', townURL).href);
+const audio = gameAudio(find('sound'), { iconOnly: true, music: towerMusic() });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const flash = find('flash');
 const doorFade = find('door-fade');
@@ -33,16 +34,24 @@ const mapReveals = new Map();
 const log = find('message');
 const hintBubble = find('maze-hint');
 const shopNote = find('shop-note');
+const setup = find('setup');
+const titleArt = find('title-art');
+const gamePanel = setup.closest('.maze-frame');
 const stepDuration = 145;
 const approachDuration = stepDuration * .7;
+const wallImpactDelay = 160;
+const wallStepDelay = wallImpactDelay + 100;
+const keyLiftDuration = 760;
 const spikeDuration = 265;
-const chestZoomDuration = 440;
 const chainStepLimit = 3;
 const rewardDisplayDuration = 1250;
 const eatDuration = 400;
 const pickupHold = 850;
-const chestHold = 950;
+const chestRevealDuration = 650;
+const lootDropDuration = 500;
+const lootDropInterval = 85;
 const healthNumberHold = 1050;
+const stepNumberDuration = 440;
 const stockFlightDuration = 290;
 const healthNumberDuration = healthNumberHold + stockFlightDuration;
 const healthSettleDuration = 360;
@@ -107,6 +116,9 @@ for (const button of document.querySelectorAll('[aria-controls="maze-help"]')) {
 }
 
 let phase;
+let titleIntro;
+let titleZoom;
+let gameArrival;
 let run;
 let game;
 let render;
@@ -114,6 +126,7 @@ let reaction;
 let screenShake;
 let healthChangeAnimation;
 let motion;
+let keyLift;
 let fight;
 let spikeTrap;
 let chestOpening;
@@ -131,12 +144,18 @@ let coinChain;
 let shopBusy = false;
 let shopDay;
 let wallet;
+let coinNotice;
 let walletState;
 const towerRunId = save => save.gachaRunId ?? `legacy-${save.seed}`;
 const rewardTimers = new Map();
 
 function show(next) {
+  if (phase === 'result' && next !== 'result') coinNotice?.closeCoinNotice();
+  if (next !== 'setup') clearTitleIntro();
   phase = next;
+  audio.setMusic(next === 'setup' ? 'title' : next === 'shop' ? 'shop' : next === 'play' ? explorationTrack(game.map) : null);
+  gameArrival?.cancel();
+  gameArrival = null;
   doorReveal?.cancel();
   clearTimeout(shopNoteTimer);
   shopNote.textContent = '';
@@ -160,6 +179,7 @@ function show(next) {
     cancelAnimationFrame(frame);
     frame = null;
     motion = null;
+    keyLift = null;
     fight = null;
     spikeTrap = null;
     chestOpening = null;
@@ -220,7 +240,7 @@ function positionHint(position, reactionView) {
 function checkpoint() {
   const saved = load(checkpointKey, null);
   if (!saved || typeof saved !== 'object') return null;
-  const checkpoint = { lantern: 0, trapKit: 0, ...saved };
+  const checkpoint = { lantern: 0, trapKit: 0, earnedCoins: saved.coin, ...saved };
   return validSave(checkpoint) ? structuredClone(checkpoint) : null;
 }
 
@@ -232,19 +252,69 @@ function saveCheckpoint() {
 function bestRecord() {
   const saved = load(bestKey, 0);
   const floor = typeof saved === 'number' ? saved : saved?.floor;
-  const coin = saved?.coin;
+  const earnedCoins = saved?.earnedCoins ?? saved?.coin;
   return {
     floor: Number.isInteger(floor) && floor >= 0 && floor <= 21 ? floor : 0,
-    coin: Number.isSafeInteger(coin) && coin >= 0 ? coin : 0,
+    earnedCoins: Number.isSafeInteger(earnedCoins) && earnedCoins >= 0 ? earnedCoins : 0,
   };
 }
 
 function betterRun(candidate, best) {
-  return candidate.floor > best.floor || candidate.floor === best.floor && candidate.coin > best.coin;
+  return candidate.earnedCoins > best.earnedCoins
+    || candidate.earnedCoins === best.earnedCoins && candidate.floor > best.floor;
 }
 
 function recordBest() {
-  if (betterRun(run, bestRecord())) save(bestKey, { floor: run.floor, coin: run.coin });
+  if (betterRun(run, bestRecord())) save(bestKey, { floor: run.floor, earnedCoins: run.earnedCoins });
+}
+
+function clearTitleIntro() {
+  if (titleIntro) {
+    for (const animation of titleIntro) {
+      animation.effect.target.remove();
+      animation.cancel();
+    }
+    titleIntro = null;
+  }
+  setup.removeAttribute('data-title-intro');
+  setup.removeAttribute('data-title-ready');
+}
+
+function revealTitle(resume) {
+  clearTitleIntro();
+  if (reducedMotion.matches) {
+    if (!resume.hidden) resume.focus({ preventScroll: true });
+    return;
+  }
+
+  setup.setAttribute('data-title-intro', '');
+  const wordmark = setup.querySelector('.maze-title-wordmark');
+  const label = wordmark.textContent;
+  const strips = 8;
+  const animations = Array.from({ length: strips }, (_, index) => {
+    const strip = document.createElement('span');
+    const direction = index % 2 ? 1 : -1;
+    const top = index / strips * 100;
+    const bottom = 100 - (index + 1) / strips * 100;
+    strip.className = 'maze-title-strip';
+    strip.textContent = label;
+    strip.setAttribute('aria-hidden', 'true');
+    strip.style.clipPath = `inset(${top}% 0 ${bottom}% 0)`;
+    wordmark.append(strip);
+    return strip.animate([
+      { opacity: 0, transform: `translate(${direction * 60}%, ${direction * 8}px) skewX(${direction * 12}deg)` },
+      { opacity: 1, transform: `translate(${direction * 23}%, ${-direction * 5}px) skewX(${direction * 5}deg)`, offset: .41 },
+      { opacity: 1, transform: `translate(${-direction * 2}%, ${direction * 2}px)`, offset: .77 },
+      { opacity: 1, transform: 'translate(0, 0)' },
+    ], { duration: 510, delay: 150 + index * 34, fill: 'both', easing: 'cubic-bezier(.23,.65,.36,1)' });
+  });
+  titleIntro = animations;
+  void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+    if (titleIntro !== animations) return;
+    clearTitleIntro();
+    setup.setAttribute('data-title-ready', '');
+    if (!resume.hidden) resume.focus({ preventScroll: true });
+  });
 }
 
 function title() {
@@ -254,7 +324,7 @@ function title() {
   const record = bestRecord();
   const best = saved && betterRun(saved, record) ? saved : record;
   const floor = best.floor === 21 ? 'CLEAR' : best.floor ? `${best.floor}F` : '—';
-  find('best').textContent = `HI ${floor}  COIN ${best.coin}`;
+  find('best').textContent = `HI ${floor}  SCORE ${best.earnedCoins}`;
   const resume = find('resume');
   resume.hidden = !saved;
   resume.classList.toggle('primary', Boolean(saved));
@@ -263,8 +333,8 @@ function title() {
     const destination = `CONTINUE · ${saved.floor}F SHOP`;
     resume.title = destination;
     resume.setAttribute('aria-label', destination);
-    resume.focus({ preventScroll: true });
   }
+  revealTitle(resume);
 }
 
 const inventory = new Map();
@@ -284,8 +354,8 @@ for (const key of ['mattock', 'sword', 'portion', 'trapKit', 'key1', 'key2']) {
   inventory.set(key, { entry, count });
 }
 
-for (const [key, item] of Object.entries(items)) {
-  if (!item.price) continue;
+for (const key of ['mattock', 'sword', 'portion', 'key1', 'gachaCoin']) {
+  const item = items[key];
   const product = document.createElement('li');
   product.className = 'maze-good';
   const description = document.createElement('div');
@@ -442,6 +512,12 @@ function enter() {
     if (run.floor === 4) showHint('罠解除具を持っていれば、トゲのマスに入ると自動で解除する。');
     if (run.floor === 10) showHint('赤い床では、移動するたびにHPが2減る。');
     updatePlay();
+    if (!reducedMotion.matches) {
+      gameArrival = gamePanel.animate([
+        { opacity: 0, transform: 'translateY(15px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ], { duration: 390, easing: 'cubic-bezier(.19,.76,.32,1)' });
+    }
   } catch {
     title();
     find('launch-status').textContent = 'ゲーム画面を表示できませんでした。';
@@ -499,7 +575,7 @@ function updatePlay(previousHp, delay) {
   updateHealth(previousHp, delay);
   updateStock();
   lampFuel.hidden = game.fuel === 0;
-  lampSteps.textContent = game.fuel ? `${game.fuel}歩` : '';
+  lampSteps.textContent = game.fuel || '';
   const warning = run.hp / run.hpMax <= .25 ? '瀕死' : '';
   if (playerStatus.textContent !== warning) playerStatus.textContent = warning;
   const tile = game.map[game.y][game.x];
@@ -539,13 +615,26 @@ function playerPosition(now, destination = game) {
 
 function drawFrame(now, force = false) {
   frame = null;
-  const hasEffects = motion || spikeTrap || chestOpening || eating || doorway || healAura !== null || fight;
+  const hasEffects = motion || keyLift || spikeTrap || chestOpening || eating || doorway || healAura !== null || fight;
   if (!force && !hasEffects && !reducedMotion.matches && now - lastDrawnAt < 50) {
     frame = requestAnimationFrame(drawFrame);
     return;
   }
   lastDrawnAt = now;
-  const position = playerPosition(now);
+  let position = playerPosition(now);
+  const intactWall = motion?.wall && now < motion.wall.impactAt ? motion.wall : null;
+  let raisedKey;
+  if (keyLift) {
+    const elapsed = now - keyLift.start;
+    if (elapsed >= keyLiftDuration) keyLift = null;
+    else if (elapsed >= 0) {
+      if (!keyLift.sounded) {
+        keyLift.sounded = true;
+        audio('goldKey');
+      }
+      raisedKey = elapsed / keyLiftDuration;
+    }
+  }
   let trap;
   let bounce = 0;
   if (spikeTrap) {
@@ -563,9 +652,15 @@ function drawFrame(now, force = false) {
   }
   let chest;
   if (chestOpening) {
-    const progress = (now - chestOpening.start) / chestZoomDuration;
-    if (progress >= 1) chestOpening = null;
-    else chest = { ...chestOpening, progress: Math.max(0, progress) };
+    const elapsed = Math.max(0, now - chestOpening.start);
+    if (elapsed >= chestTiming.end) chestOpening = null;
+    else {
+      if (elapsed >= chestTiming.lid && !chestOpening.sounded) {
+        chestOpening.sounded = true;
+        audio(chestOpening.sound);
+      }
+      chest = { ...chestOpening, elapsed };
+    }
   }
   let meal;
   if (eating) {
@@ -578,6 +673,12 @@ function drawFrame(now, force = false) {
   if (fight && now >= fight.start + fight.duration) fight = null;
   const combat = fight && { ...fight, elapsed: now - fight.start };
   if (combat) {
+    if (combat.from) {
+      const progress = Math.max(0, Math.min(1, combat.elapsed / 125));
+      const travel = progress * progress * (3 - 2 * progress);
+      position = { x: combat.from.x + (game.x - combat.from.x) * travel,
+        y: combat.from.y + (game.y - combat.from.y) * travel };
+    }
     while (fight.nextStrike < fight.strikes.length && combat.elapsed >= fight.strikes[fight.nextStrike]) {
       const strike = fight.nextStrike++;
       if (combat.elapsed - fight.strikes[strike] < 84) {
@@ -588,7 +689,7 @@ function drawFrame(now, force = false) {
   }
   const exitProgress = doorway ? Math.min(1, Math.max(0, (now - doorway.start) / doorDuration)) : null;
   const animatedEnemies = render(game, position, {
-    trap, chest, aura, bounce, meal, exitProgress, combat, enemyTime: reducedMotion.matches ? null : now,
+    trap, chest, aura, bounce, meal, exitProgress, combat, intactWall, raisedKey, enemyTime: reducedMotion.matches ? null : now,
   });
   const reactionView = exitProgress === null ? { combat, trap, chest } : undefined;
   positionHint(position, reactionView);
@@ -601,20 +702,30 @@ function drawFrame(now, force = false) {
     }
   }
   if (position.done) motion = null;
-  if (motion || spikeTrap || chestOpening || eating || doorway || healAura !== null || fight || animatedEnemies) {
+  if (motion || keyLift || spikeTrap || chestOpening || eating || doorway || healAura !== null || fight || animatedEnemies) {
     frame = requestAnimationFrame(drawFrame);
   }
 }
 
 reducedMotion.addEventListener('change', () => {
+  if (reducedMotion.matches) {
+    if (titleIntro) {
+      clearTitleIntro();
+      if (!find('resume').hidden) find('resume').focus({ preventScroll: true });
+    }
+    titleZoom?.finish();
+    gameArrival?.cancel();
+  }
   if (phase !== 'play') return;
   if (reducedMotion.matches) {
     fight = null;
+    if (motion?.wall) motion = null;
+    keyLift = null;
     spikeTrap = null;
     chestOpening = null;
     screenShake?.cancel();
     for (const reveal of mapReveals.keys()) {
-      if (reveal.matches('.maze-chest-reveal, .maze-stock-pickup, .maze-wall-break')) {
+      if (reveal.matches('.maze-chest-reveal, .maze-stock-pickup, .maze-wall-break, .maze-step-damage')) {
         reveal.remove();
         mapReveals.delete(reveal);
       }
@@ -663,8 +774,20 @@ function receivePickup(key, amount) {
   updateStock();
 }
 
-function positionReveal(reveal, { tile, lift }, camera, reactionView) {
+function positionReveal(reveal, { tile, lift, fallDistance }, camera, reactionView) {
   const point = mazePoint(game, lift, { ...reactionView, camera, tile });
+  if (fallDistance !== undefined && log.childElementCount) {
+    const board = effects.getBoundingClientRect();
+    const panel = log.getBoundingClientRect();
+    const x = board.left + point.x * board.width;
+    const y = board.top + point.y * board.height;
+    const clearance = reveal.offsetWidth / 2 + 7;
+    if (y + reveal.offsetHeight + fallDistance > panel.top && y < panel.bottom
+      && x + clearance > panel.left && x - clearance < panel.right) {
+      const freeX = panel.right + clearance;
+      if (freeX <= board.right - clearance) point.x = (freeX - board.left) / board.width;
+    }
+  }
   reveal.style.setProperty('--reveal-x', `${point.x * 100}%`);
   reveal.style.setProperty('--reveal-y', `${point.y * 100}%`);
 }
@@ -695,7 +818,7 @@ function showHeadEffect(node, lift, duration, delay, done, flightNode = node) {
   };
 }
 
-function flyFromHead(node, bounds, slot, done, endFraction) {
+function flyToStock(node, bounds, slot, done, endFraction) {
   const { start, x, y } = stockFlight(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2, slot, endFraction);
   node.classList.remove('maze-head-effect');
   sceneEffect(node, start, [
@@ -728,8 +851,47 @@ function collectAnimation(key, amount, delay, alongsideHealth, swordsUsed) {
   const reduce = reducedMotion.matches;
   if (!reduce) pendingStock.set(key, (pendingStock.get(key) ?? 0) + amount);
   showHeadEffect(notice, 27, pickupHold, delay, reduce ? null : bounds => {
-    flyFromHead(pickup, bounds, slot, () => receivePickup(key, amount));
+    flyToStock(pickup, bounds, slot, () => receivePickup(key, amount));
   }, pickup);
+}
+
+const lootLandingSpots = [[-13, 8], [12, 13], [-22, 16], [22, 8], [-6, 19], [5, 6], [-24, 2], [23, 20]];
+
+function dropCombatLoot(key, amount, delay, now) {
+  const coin = key === 'coin';
+  const slot = coin ? find('coins') : inventory.get(key).entry;
+  const tile = coin ? TILE.COIN : itemTiles[key];
+  let quantities = coin ? coinBundles(amount).flatMap(({ value, count }) => Array(count).fill(value)) : Array(amount).fill(1);
+  if (coin && quantities.length === 1 && amount > 1) quantities = [Math.floor(amount / 2), Math.ceil(amount / 2)];
+  const anchor = { tile: { x: game.x, y: game.y }, lift: -3 };
+  pendingStock.set(key, (pendingStock.get(key) ?? 0) + amount);
+
+  for (const [index, quantity] of quantities.entries()) {
+    const [x, y] = lootLandingSpots[index % lootLandingSpots.length];
+    const settled = `translate(${x}px, ${y}px)`;
+    const drop = document.createElement('span');
+    drop.className = 'maze-combat-drop maze-stock-pickup';
+    drop.append(itemIcon(tile), effectText(`+${quantity}`, 'maze-combat-drop-value'));
+    positionReveal(drop, anchor, playerPosition(now));
+    mapReveals.set(drop, anchor);
+    effects.append(drop);
+    const animation = drop.animate([
+      { transform: 'translate(0, -8px) scale(.65)', opacity: 0 },
+      { transform: `translate(${x * .55}px, ${y - 34}px) scale(1.12)`, opacity: 1, offset: .24, easing: 'ease-in' },
+      { transform: settled, opacity: 1, offset: .51 },
+      { transform: `translate(${x}px, ${y - 4}px)`, opacity: 1, offset: .61, easing: 'ease-in' },
+      { transform: settled, opacity: 1, offset: .71 },
+      { transform: settled, opacity: 1 },
+    ], { duration: lootDropDuration, delay: delay + index * lootDropInterval, fill: 'both' });
+    animation.onfinish = () => {
+      if (!drop.isConnected) return;
+      const bounds = drop.getBoundingClientRect();
+      mapReveals.delete(drop);
+      animation.cancel();
+      flyToStock(drop, bounds, slot, () => receivePickup(key, quantity));
+    };
+  }
+  return delay + (quantities.length - 1) * lootDropInterval + lootDropDuration + stockFlightDuration;
 }
 
 function revealChestLoot(key, amount, now) {
@@ -770,7 +932,7 @@ function revealChestLoot(key, amount, now) {
     { transform: 'translateY(14px) scale(.75)', opacity: 0 },
     { transform: 'translateY(0) scale(1)', opacity: 1, offset: .18 },
     { transform: 'translateY(0) scale(1)', opacity: 1 },
-  ], { duration: chestHold, fill: 'forwards' });
+  ], { duration: reduce ? 950 : chestRevealDuration, delay: reduce ? 0 : chestTiming.end - 45, fill: 'both' });
   appearance.onfinish = () => {
     if (!reveal.isConnected) return;
     mapReveals.delete(reveal);
@@ -813,8 +975,43 @@ function healthNumber(change, delay) {
     ], { duration: 165, delay: delay + 60 + index * 75, fill: 'both', easing: 'ease-out' });
   }
   showHeadEffect(node, 36, healthNumberHold, delay, reduce ? null : bounds => {
-    if (!reducedMotion.matches) flyFromHead(node, bounds, health, null, run.hp / run.hpMax);
+    if (!reducedMotion.matches) flyToStock(node, bounds, health, null, run.hp / run.hpMax);
   });
+}
+
+function stepDamageNumber(amount, delay, now) {
+  const label = `−${amount}`;
+  const reduce = reducedMotion.matches;
+  const node = effectText(reduce ? label : '', 'maze-step-damage');
+  const anchor = { tile: { x: game.x, y: game.y }, lift: -24, fallDistance: reduce ? 0 : 34 };
+  effects.append(node);
+
+  if (!reduce) {
+    const pieces = [
+      ['polygon(0 0, 100% 0, 100% 33%, 62% 39%, 27% 29%, 0 37%)', -3, 18, -17],
+      ['polygon(0 37%, 27% 29%, 62% 39%, 100% 33%, 100% 67%, 71% 62%, 38% 72%, 0 63%)', 2, 25, 12],
+      ['polygon(0 63%, 38% 72%, 71% 62%, 100% 67%, 100% 100%, 0 100%)', -1, 31, -12],
+    ];
+    for (const [clipPath, x, y, angle] of pieces) {
+      const fragment = effectText(label, 'maze-step-fragment');
+      fragment.style.clipPath = clipPath;
+      node.append(fragment);
+      fragment.animate([
+        { transform: 'translate(0, 0) rotate(0)' },
+        { transform: 'translate(0, 0) rotate(0)', offset: .32, easing: 'cubic-bezier(.45,0,.82,.55)' },
+        { transform: `translate(${x}px, ${y}px) rotate(${angle}deg)` },
+      ], { duration: stepNumberDuration, delay, fill: 'both' });
+    }
+  }
+
+  positionReveal(node, anchor, playerPosition(now));
+  mapReveals.set(node, anchor);
+  node.animate([
+    { opacity: 0 }, { opacity: 1, offset: .08 }, { opacity: 1, offset: .38 }, { opacity: 0 },
+  ], { duration: stepNumberDuration, delay, fill: 'both' }).onfinish = () => {
+    mapReveals.delete(node);
+    node.remove();
+  };
 }
 
 function shakeScreen(delay, duration, strength = 1) {
@@ -826,8 +1023,8 @@ function shakeScreen(delay, duration, strength = 1) {
   );
 }
 
-function wallBreakEffects(dx, dy, delay) {
-  const impact = Math.round(delay * .66);
+function wallBreakEffects(dx, dy, impact) {
+  const reduce = reducedMotion.matches;
   const layer = document.createElement('span');
   layer.className = 'maze-wall-break';
   layer.setAttribute('aria-hidden', 'true');
@@ -842,42 +1039,59 @@ function wallBreakEffects(dx, dy, delay) {
     layer.remove();
   };
 
-  shakeScreen(impact, 160, .65);
-  setTimeout(() => {
-    if (layer.isConnected) audio('wall');
-  }, impact);
-  sceneEffect(itemIcon(TILE.MATTOCK), origin, [
-    { transform: 'translate(-13px,-20px) rotate(-70deg)', opacity: 1 },
-    { transform: 'translate(3px,-2px) rotate(38deg)', opacity: 1, offset: .34 },
-    { transform: 'translate(10px,7px) rotate(52deg)', opacity: 0 },
-  ], { duration: 265 }, cleanup, layer);
+  if (!reduce) {
+    shakeScreen(impact, 160, .65);
+    setTimeout(() => {
+      if (layer.isConnected) audio('wall');
+    }, impact);
+    const swing = Math.atan2(dy, dx) * 180 / Math.PI;
+    sceneEffect(itemIcon(TILE.MATTOCK), origin, [
+      { transform: `translate(${-dx * 28}px,${-dy * 28 - 9}px) rotate(${swing - 82}deg)`, opacity: 1 },
+      { transform: `translate(${-dx * 4}px,${-dy * 4}px) rotate(${swing + 36}deg)`, opacity: 1, offset: .8 },
+      { transform: `translate(${dx * 6}px,${dy * 6}px) rotate(${swing + 62}deg)`, opacity: 0 },
+    ], { duration: wallImpactDelay / .8 }, cleanup, layer);
+    sceneEffect(effectText('', 'maze-wall-dust'), origin, [
+      { transform: `rotate(${swing}deg) scale(.5)`, opacity: 0 },
+      { transform: `translate(${dx * 13}px,${dy * 13}px) rotate(${swing}deg) scale(1)`, opacity: .62, offset: .18 },
+      { transform: `translate(${dx * 31}px,${dy * 31}px) rotate(${swing}deg) scale(1.6)`, opacity: 0 },
+    ], { delay: impact, duration: 360, fill: 'backwards' }, cleanup, layer);
+  }
 
   // Spread the pieces across the direction of impact, with an arc above the floor.
-  const pieces = [
-    [42, -6, 11, -145, 6], [34, 13, 14, 115, 5], [27, -14, 9, -95, 4],
-    [31, 3, 17, 175, 7], [21, 17, 8, 150, 4], [47, 9, 6, -180, 3],
+  const chunks = [
+    [48, -9, 12, -145, 10], [41, 17, 16, 115, 8], [32, -20, 11, -95, 9], [35, 3, 18, 175, 11],
+    [24, 23, 10, 150, 7], [54, 12, 8, -180, 8], [51, -26, 9, 170, 7], [21, -4, 13, -190, 9],
   ];
-  for (const [distance, spread, height, spin, size] of pieces) {
+  const chips = Array.from({ length: 16 }, (_, i) => [
+    18 + (i * 19) % 47, (i * 17) % 63 - 31, 5 + (i * 7) % 13, (i % 2 ? -1 : 1) * (100 + (i * 31) % 170), 3 + i % 4,
+  ]);
+  for (const [distance, spread, height, spin, size] of [...chunks, ...chips]) {
     const shard = document.createElement('span');
     shard.className = 'maze-wall-fragment';
-    shard.style.width = shard.style.height = `${size}px`;
+    shard.style.width = `${size}px`;
+    shard.style.height = `${Math.max(3, size - 2)}px`;
     const x = dx * distance - dy * spread;
     const y = dy * distance + dx * spread;
     const arcX = dy ? Math.sign(spread) * height : 0;
     const arcY = dx ? -height : 0;
-    sceneEffect(shard, origin, [
-      { transform: `translate(${-dy * spread * .2}px,${dx * spread * .2}px) scale(.7)`, opacity: 0 },
-      { transform: `translate(${x * .2 + arcX * .6}px,${y * .2 + arcY * .6}px) rotate(${spin * .2}deg)`, opacity: 1, offset: .13 },
-      { transform: `translate(${x * .65 + arcX}px,${y * .65 + arcY}px) rotate(${spin * .6}deg)`, opacity: .9, offset: .5 },
-      { transform: `translate(${x}px,${y + 5}px) rotate(${spin}deg) scale(.7)`, opacity: 0 },
-    ], { delay: impact, duration: 285 + size * 7, fill: 'backwards' }, cleanup, layer);
+    const scatter = `translate(${x * .48}px,${y * .48}px) rotate(${spin * .35}deg)`;
+    const settled = `translate(${x}px,${y + 5}px) rotate(${spin}deg)`;
+    sceneEffect(shard, origin, reduce ? [
+      { transform: scatter, opacity: 1 }, { transform: scatter, opacity: .9, offset: .7 }, { transform: scatter, opacity: 0 },
+    ] : [
+      { transform: `translate(${x * .1}px,${y * .1}px) rotate(0)`, opacity: 0 },
+      { transform: `translate(${x * .23 + arcX * .5}px,${y * .23 + arcY * .5}px) rotate(${spin * .18}deg)`, opacity: 1, offset: .1 },
+      { transform: `translate(${x * .66 + arcX}px,${y * .66 + arcY}px) rotate(${spin * .6}deg)`, opacity: 1, offset: .38 },
+      { transform: settled, opacity: .88, offset: .72 },
+      { transform: settled, opacity: 0 },
+    ], { delay: impact, duration: reduce ? 470 : 395 + size * 16, fill: 'backwards' }, cleanup, layer);
   }
 }
 
-function playEffects(result, before, delay, combat) {
-  const now = performance.now();
-  const healthChanged = run.hp !== before.hp;
+function playEffects(result, before, delay, combat, now) {
+  const healthChanged = run.hp - before.hp + (result.walkDamage ?? 0) !== 0;
   const swordsUsed = result.combat?.swordsUsed ?? 0;
+  let lootEnd = 0;
   if (result.lanternPickup) {
     const notice = pickupNotice(LANTERN, `+${LAMP_STEPS}歩`, healthChanged);
     showHeadEffect(notice, 27, pickupHold, delay);
@@ -886,22 +1100,46 @@ function playEffects(result, before, delay, combat) {
     const { key, amount } = result.chestLoot;
     revealChestLoot(key, amount, now);
   } else {
+    const dropDelay = combat?.strikes.at(-1) ?? approachDuration + 45;
+    if (combat && swordsUsed) {
+      const spent = pickupNotice(TILE.SWORD, `−${swordsUsed}`, healthChanged);
+      spent.classList.add('maze-sword-spent');
+      showHeadEffect(spent, 27, 580, dropDelay);
+    }
     for (const key of ['coin', ...inventory.keys()]) {
-      if (run[key] > before[key]) collectAnimation(key, run[key] - before[key], delay, healthChanged, swordsUsed);
+      if (key === 'key2' && result.goldKeyPickup && !reducedMotion.matches) continue;
+      const amount = run[key] - before[key];
+      if (amount <= 0) continue;
+      if (combat) lootEnd = Math.max(lootEnd, dropCombatLoot(key, amount, dropDelay, now));
+      else collectAnimation(key, amount, delay, healthChanged, swordsUsed);
     }
   }
-  if (reducedMotion.matches) return;
-  if (result.openedChest) chestOpening = { x: game.x, y: game.y, start: now };
+  if (result.brokeWall) {
+    keyLift = null;
+    wallBreakEffects(game.x - before.x, game.y - before.y, reducedMotion.matches ? 0 : wallImpactDelay);
+  }
+  if (reducedMotion.matches) return lootEnd;
+  if (result.goldKeyPickup) keyLift = { start: now + delay };
+  if (result.openedChest) {
+    keyLift = null;
+    const key = result.chestLoot?.key;
+    chestOpening = {
+      x: game.x, y: game.y, start: now,
+      closedTile: result.goldChest ? TILE.CHEST2 : TILE.CHEST1,
+      sound: result.goldChest ? 'register' : 'chest',
+      lootTile: key === 'coin' ? TILE.COIN : itemTiles[key],
+    };
+  }
   if (result.trap) {
     spikeTrap = { x: game.x, y: game.y, start: now + delay };
     shakeScreen(delay, 210);
   }
   if (result.meat !== undefined) eating = { tile: result.meat, start: now + delay };
   if (combat) {
+    keyLift = null;
     fight = { ...combat, x: game.x, y: game.y, dx: game.x - before.x, dy: game.y - before.y,
-      start: now + approachDuration, nextStrike: 0 };
+      start: now + (combat.swordsUsed ? 0 : approachDuration), nextStrike: 0 };
   }
-  if (result.brokeWall) wallBreakEffects(game.x - before.x, game.y - before.y, delay);
   const recovered = run.hp - before.hp;
   if (recovered > 0) healAura = now + delay;
   const hit = result.sound === 'hit' && !result.perfectCombat;
@@ -910,6 +1148,7 @@ function playEffects(result, before, delay, combat) {
     reaction?.cancel();
     reaction = flash.animate([{ opacity: .6 }, { opacity: 0 }], { delay, duration: 230 });
   }
+  return lootEnd;
 }
 
 function finishDoorway() {
@@ -922,6 +1161,7 @@ function finishDoorway() {
 
 function goThroughDoor() {
   clearHint();
+  keyLift = null;
   if (run.floor < 21) saveCheckpoint();
   if (reducedMotion.matches) {
     finishDoorway();
@@ -960,18 +1200,22 @@ function updateRewards(result, coins, combat) {
     showReward('coin-chain', `${chain}COIN +${coinChain.coins}`);
   }
   if (result.perfectCombat) {
-    const delay = combat ? approachDuration + combat.duration : 0;
+    const delay = combat?.duration ?? 0;
     showReward('perfect-reward', `PERFECT　COIN +${coins}`, delay);
   }
 }
 
 function respond(result, before) {
+  const now = performance.now();
   const combat = result.combat && !reducedMotion.matches
     ? { ...result.combat, ...combatAnimation(result.combat.swordsUsed) } : null;
   updateRewards(result, run.coin - before.coin, combat);
-  const impact = result.trap ? 'spike' : result.brokeWall ? 'wall' : result.combat?.swordsUsed ? 'slash' : null;
+  const impact = result.trap ? 'spike' : result.brokeWall ? 'wall'
+    : result.goldKeyPickup ? 'goldKey' : result.combat?.swordsUsed ? 'slash' : null;
   if (impact) {
     if (reducedMotion.matches) audio(impact);
+  } else if (result.openedChest) {
+    if (reducedMotion.matches) audio(result.goldChest ? 'register' : 'chest');
   } else if (result.sound) {
     const pitch = result.coinPickup ? 2 ** (Math.min(coinChain.count - 1, 6) / 12) : 1;
     audio(result.sound, pitch);
@@ -983,25 +1227,48 @@ function respond(result, before) {
   if (result.message) showLog(result.message);
   if (result.hint) showHint(result.hint);
   if (result.step && !reducedMotion.matches) {
-    const now = performance.now();
     const from = motion ? playerPosition(now, before) : result.step;
-    motion = { x: from.x, y: from.y, start: now };
+    if (combat?.swordsUsed) {
+      combat.from = { x: from.x, y: from.y };
+      motion = null;
+    } else {
+      motion = { x: from.x, y: from.y, start: now };
+      if (result.brokeWall) {
+        motion.start += wallStepDelay;
+        motion.wall = { x: game.x, y: game.y, impactAt: now + wallImpactDelay };
+      }
+    }
   }
-  const delay = result.step && !reducedMotion.matches ? stepDuration - 10 : 0;
-  const healthDelta = run.hp - before.hp;
+  const delay = result.step && !reducedMotion.matches
+    ? stepDuration - 10 + (result.brokeWall ? wallStepDelay : 0) : 0;
+  if (result.plainStep && !result.sound) {
+    const floor = game;
+    const pitch = (game.x + game.y) % 2 ? .94 : 1.04;
+    if (delay) {
+      setTimeout(() => {
+        if (phase === 'play' && game === floor) audio('step', pitch);
+      }, delay);
+    } else audio('step', pitch);
+  }
+  const stepNumberDelay = combat?.strikes[0] ?? delay;
+  const walkDamage = result.walkDamage ?? 0;
+  const healthDelta = run.hp - before.hp + walkDamage;
+  if (walkDamage) stepDamageNumber(walkDamage, stepNumberDelay, now);
   if (healthDelta) healthNumber(healthDelta, delay);
-  playEffects(result, before, delay, combat);
+  const lootEnd = playEffects(result, before, delay, combat, now);
   updatePlay(before.hp, delay);
   if (run.hp <= 0) {
     playHelp.disabled = true;
-    finishTimer = setTimeout(() => finish('GAME OVER'), delay + healthNumberDuration + healthSettleDuration);
+    const effectsEnd = healthDelta ? delay + healthNumberDuration : stepNumberDelay + stepNumberDuration;
+    finishTimer = setTimeout(() => finish('GAME OVER'),
+      Math.max(effectsEnd + healthSettleDuration, combat?.duration ?? 0, lootEnd));
   }
 }
 
 function finish(message) {
   recordBest();
   const ended = { runId: towerRunId(run), purchaseDays: run.gachaPurchaseDays ?? [], cleared: run.floor >= 21,
-    at: Date.now(), floor: run.floor, coin: run.coin };
+    at: Date.now(), floor: run.floor, coin: run.coin, earnedCoins: run.earnedCoins };
   if (ended.cleared || ended.purchaseDays.length) save(pendingRewardKey, ended);
   save(checkpointKey, null);
   showResult(ended, message);
@@ -1010,7 +1277,7 @@ function finish(message) {
 function showResult(ended, message = ended.cleared ? 'CLEAR!' : 'GAME OVER') {
   find('result-title').textContent = message;
   find('summary').textContent = `FLOOR ${Math.min(20, ended.floor)}`;
-  find('result-coins').textContent = `COIN ${ended.coin}`;
+  find('result-coins').textContent = `SCORE ${ended.earnedCoins ?? ended.coin}`;
   find('result-gacha').textContent = '';
   find('gacha-retry').hidden = true;
   show('result');
@@ -1026,16 +1293,30 @@ async function awardGachaCoins(ended) {
   try {
     wallet ??= await loadWallet();
     const { reward } = await wallet.rewardTowerRun(ended, new Date(ended.at));
-    status.textContent = reward
-      ? `ガチャコイン ＋${reward.amount}枚（所持 ${reward.balanceAfter}枚）`
-      : 'ガチャコインは受取済みです。';
     save(pendingRewardKey, null);
+    if (reward) await showGachaReward(reward, status);
+    else status.textContent = 'ガチャコインは受取済みです。';
     find('retry').disabled = find('quit').disabled = false;
   } catch {
     status.textContent = 'ガチャコインを保存できませんでした。';
     retry.onclick = () => void awardGachaCoins(ended);
     retry.hidden = false;
   }
+}
+
+async function showGachaReward(reward, status) {
+  try {
+    wallet.configureCoinNotice({ workbookId: reward.workbookId, townURL });
+    coinNotice ??= await import(new URL('scripts/rewards/coin-notice.js', townURL).href);
+    if (!document.hidden) {
+      status.textContent = '';
+      coinNotice.showCoinNotice(reward);
+      return;
+    }
+  } catch {
+    // The coin has already been saved even if the toast cannot load.
+  }
+  status.textContent = `ガチャコイン ＋${reward.amount}枚（所持 ${reward.balanceAfter}枚）`;
 }
 
 function start() {
@@ -1045,8 +1326,45 @@ function start() {
   enter();
 }
 
+async function launchFromTitle(launch) {
+  if (phase !== 'setup' || titleIntro || titleZoom) return;
+  if (reducedMotion.matches) {
+    launch();
+    return;
+  }
+  setup.inert = true;
+  setup.setAttribute('data-entering', '');
+  const duration = 1440;
+  const landings = [.28, .57, .86];
+  const animation = titleArt.animate([
+    { transform: 'scale(1)', translate: '0 0', opacity: 1, easing: 'ease-in-out' },
+    { translate: '0 -4px', offset: .14, easing: 'ease-in-out' },
+    { translate: '0 1px', offset: landings[0], easing: 'ease-in-out' },
+    { translate: '0 -4.5px', offset: .43, easing: 'ease-in-out' },
+    { translate: '0 1.5px', offset: landings[1], easing: 'ease-in-out' },
+    { translate: '0 -5px', offset: .71, easing: 'ease-in-out' },
+    { transform: 'scale(1.2)', translate: '0 1px', opacity: 1, offset: landings[2], easing: 'ease-out' },
+    { transform: 'scale(1.23)', translate: '0 0', opacity: .38 },
+  ], { duration, fill: 'forwards' });
+  const footfalls = landings.map((time, index) => setTimeout(() => audio('step', index % 2 ? 1.04 : .94), time * duration));
+  titleZoom = animation;
+  try {
+    await animation.finished;
+    if (phase === 'setup') launch();
+  } finally {
+    footfalls.forEach(clearTimeout);
+    animation.cancel();
+    titleZoom = null;
+    setup.inert = false;
+    setup.removeAttribute('data-entering');
+  }
+}
+
 function action(handler) {
   if (phase !== 'play' || finishTimer || doorway || fight && performance.now() < fight.start + fight.duration) return;
+  if (chestOpening && performance.now() < chestOpening.start + chestTiming.end) return;
+  if (motion?.wall && performance.now() < motion.start + stepDuration) return;
+  if (keyLift && performance.now() < keyLift.start + 205) return;
   const before = { ...run, x: game.x, y: game.y };
   respond(handler(game), before);
 }
@@ -1059,19 +1377,22 @@ function useMedicine() {
 
 const restartDialog = find('restart-confirm');
 find('start').onclick = () => {
+  if (titleIntro || titleZoom) return;
   if (!checkpoint()) {
-    start();
+    void launchFromTitle(start);
     return;
   }
   restartDialog.returnValue = '';
   restartDialog.showModal();
 };
 restartDialog.addEventListener('close', () => {
-  if (restartDialog.returnValue === 'restart') start();
+  if (restartDialog.returnValue === 'restart') void launchFromTitle(start);
 });
 find('resume').onclick = () => {
-  run = checkpoint();
-  if (run) shop();
+  void launchFromTitle(() => {
+    run = checkpoint();
+    if (run) shop();
+  });
 };
 find('enter').onclick = enter;
 find('retry').onclick = start;
@@ -1114,6 +1435,7 @@ const pendingReward = load(pendingRewardKey, null);
 if (pendingReward) {
   const saved = checkpoint();
   if (saved && towerRunId(saved) === pendingReward.runId) save(checkpointKey, null);
-  run = { ...newSave(), floor: pendingReward.floor, coin: pendingReward.coin };
+  run = { ...newSave(), floor: pendingReward.floor, coin: pendingReward.coin,
+    earnedCoins: pendingReward.earnedCoins ?? pendingReward.coin };
   showResult(pendingReward);
 } else title();

@@ -65,6 +65,7 @@ export function buy(save, item, purchaseDay) {
   if (!canBuy(save, item)) return false;
   if (item !== 'gachaCoin') return buyOriginal(save, item, items);
   if (typeof purchaseDay !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(purchaseDay)) return false;
+  save.earnedCoins ??= save.coin;
   save.coin -= price(save, item);
   (save.gachaPurchaseDays ??= []).push(purchaseDay);
   return true;
@@ -113,7 +114,8 @@ export function move(game, direction, random) {
     messages.push(light ? '予備のランタンを 点灯。' : 'ランタンの火が消えた。');
   }
   return { ...result, message: messages.join(' '), sound: result.sound || (light || target === TRAP_KIT ? 'item' : ''), light, step: { x, y },
-    coinPickup: target === TILE.COIN, lanternPickup: target === LANTERN,
+    plainStep: target === TILE.FLOOR, coinPickup: target === TILE.COIN,
+    lanternPickup: target === LANTERN, goldKeyPickup: target === TILE.KEY2,
     trap: target === TILE.PEAK && !result.disarmed, brokeWall: target === TILE.WALL,
     meat: target === TILE.PLUS0_PORTION || target === TILE.RANDOM0_PORTION ? target : undefined,
     combat: target >= TILE.ENEMY0 ? { tile: target, swordsUsed: swords - game.save.sword } : undefined };
@@ -126,7 +128,7 @@ export function open(game, random) {
   const result = openOriginal(game, random);
   if ((tile === TILE.CHEST1 || tile === TILE.CHEST2) && row[game.x] === TILE.FLOOR) {
     row[game.x] = tile === TILE.CHEST1 ? OPEN_CHEST1 : OPEN_CHEST2;
-    return { ...result, openedChest: true };
+    return { ...result, openedChest: true, goldChest: tile === TILE.CHEST2 };
   }
   return result;
 }

@@ -21,7 +21,7 @@ const pickups = {
 export function newSave(seed = Date.now()) {
   return {
     seed, floor: 0, hpMax: 100, hp: 100,
-    coin: 0, mattock: 0, sword: 0, portion: 0, key1: 0, key2: 0,
+    coin: 0, earnedCoins: 0, mattock: 0, sword: 0, portion: 0, key1: 0, key2: 0,
     purchases: { mattock: 0, portion: 0, key1: 0, sword: 0 },
   };
 }
@@ -30,6 +30,7 @@ export function validSave(value) {
   if (!value || !value.purchases) return false;
   const keys = ['seed', 'floor', 'coin', 'hp', 'hpMax', ...Object.keys(items)];
   return keys.every(key => Number.isSafeInteger(value[key]) && value[key] >= 0)
+    && (value.earnedCoins === undefined || Number.isSafeInteger(value.earnedCoins) && value.earnedCoins >= 0)
     && value.floor > 0 && value.floor <= 20 && value.hp > 0 && value.hp <= value.hpMax
     && Object.keys(newSave().purchases).every(key => Number.isSafeInteger(value.purchases[key]) && value.purchases[key] >= 0);
 }
@@ -45,6 +46,7 @@ export function price(save, item, catalog = items) {
 export function buy(save, item, catalog = items) {
   const cost = price(save, item, catalog);
   if (save.coin < cost) return false;
+  save.earnedCoins ??= save.coin;
   save.coin -= cost;
   save[item] = (save[item] ?? 0) + 1;
   save.purchases[item] = (save.purchases[item] ?? 0) + 1;
@@ -68,6 +70,11 @@ export function swordsRequired(target) {
 
 export const walkingDamage = floor => floor >= 10 ? 2 : 1;
 
+function earnCoins(save, amount) {
+  save.earnedCoins = (save.earnedCoins ?? save.coin) + amount;
+  save.coin += amount;
+}
+
 function combat(save, target) {
   const floor = save.floor;
   const enemy = target - tile.ENEMY0;
@@ -78,7 +85,7 @@ function combat(save, target) {
   const used = Math.min(save.sword, required);
   save.sword -= used;
   const damage = -changeHP(save, -(required - used) * damagePerSword);
-  save.coin += reward;
+  earnCoins(save, reward);
   return { perfect: used === required, message: `てきを たおした。けん ${used}こ、ダメージ ${damage}、コイン +${reward}。` };
 }
 
@@ -111,11 +118,11 @@ export function move(game, direction, random = Math.random, {
     message = 'つるはしで かべを こわした。';
   }
 
-  changeHP(save, -stepDamage);
+  const walkDamage = -changeHP(save, -stepDamage);
   let consumed = true;
   if (target === tile.COIN) {
     const reward = Math.max(10, save.floor * 10);
-    save.coin += reward;
+    earnCoins(save, reward);
     message = `コイン +${reward}`;
     sound = 'item';
   } else if (target === tile.PLUS0_PORTION) {
@@ -158,7 +165,7 @@ export function move(game, direction, random = Math.random, {
   if (consumed) map[y][x] = tile.FLOOR;
   game.x = x;
   game.y = y;
-  return { message, hint, sound, ...(battle && { perfectCombat: battle.perfect }), ...(disarmed && { disarmed }) };
+  return { message, hint, sound, walkDamage, ...(battle && { perfectCombat: battle.perfect }), ...(disarmed && { disarmed }) };
 }
 
 export function heal(save, random = Math.random) {
@@ -198,7 +205,7 @@ export function open(game, random = Math.random) {
   }
   const { key, amount } = chestLoot;
   if (key === 'coin') {
-    save.coin += amount;
+    earnCoins(save, amount);
     return { message: `コイン +${amount}`, sound: 'item', chestLoot };
   }
   return { message: pickup(save, key, amount), sound: 'item', chestLoot };

@@ -61,11 +61,17 @@ const enemies = {
     '#668ccb', '#dbebd3', '#34486a', '#f5cb64',
   ],
   [TILE.ENEMY3]: [
-    ['..222..33', '.21112.33', '.14141.33', '.21112.13', '311111113', '31133311.', '33333333.', '.33...33.'],
+    [
+      '..222.33', '.2112.33', '.1414.33', '.2112..3', '31111113', '31133133',
+      '.113311.', '.333333.', '.33..33.', '.31..13.', '.33..33.',
+    ],
     '#bd8052', '#e6bb82', '#694637', '#fff0b8',
   ],
   [TILE.ENEMY4]: [
-    ['2..3.3..2.', '23.331.234', '2333112344', '.333111124', '..3111111.', '..31122213', '.311111331', '331..33.31', '.33..3..3.'],
+    [
+      '..2..3....2..', '.223.33...234', '2233333122344', '.333311111124',
+      '..33111112113', '.3111111133..', '331..33..33..', '.3...3....3..',
+    ],
     '#ca7735', '#ffe095', '#803b39', '#ffefad',
   ],
 };
@@ -108,11 +114,13 @@ function iconCanvas(width, height, draw) {
 }
 
 export function itemIcon(tile) {
-  const size = enemies[tile] ? 32 : 24;
   const scale = tile === TILE.COIN ? 2 : 3;
-  return iconCanvas(size, size, rect => {
+  const icon = iconFor(tile);
+  const pattern = icon?.[0];
+  const iconSize = enemies[tile] ? Math.max(32, Math.max(pattern.length, pattern[0].length) * scale + 2) : 24;
+  return iconCanvas(iconSize, iconSize, rect => {
     if (tile === TILE.PEAK) drawTrapHoles(rect, 12, 12);
-    else drawCenteredIcon(rect, iconFor(tile), size / 2, size / 2, scale);
+    else drawCenteredIcon(rect, icon, iconSize / 2, iconSize / 2, scale);
   });
 }
 
@@ -136,26 +144,31 @@ function cameraOffset(position, length, visible) {
 
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const ease = progress => progress * progress * (3 - 2 * progress);
-const specialChargeEnd = 235;
-const specialStrikes = [320, 470, 620, 770, 965];
-const specialRecovery = 290;
+export const chestTiming = { lid: 270, closeUp: 420, pullBack: 660, end: 800 };
 
 export function combatAnimation(swordsUsed) {
   const special = swordsUsed === 5;
-  const strikes = special ? specialStrikes : Array.from({ length: swordsUsed }, (_, index) => 28 + 84 * index);
-  return { special, strikes, duration: (strikes.at(-1) ?? 20) + (special ? specialRecovery : 230) };
+  const lead = special ? 100 : 82;
+  const first = special ? 310 : 192;
+  const strikes = Array.from({ length: swordsUsed }, (_, index) => first + index * (special ? 205 : 180));
+  return { special, lead, strikes, duration: (strikes.at(-1) ?? 20) + (special ? 340 : 275) };
 }
 
 function reactionCamera(combat, trap, chest, offsetX, offsetY) {
-  const combatZoom = combat ? (combat.special ? .19 : .12)
-    * ease(clamp01((combat.elapsed + 90) / 165)) * ease(clamp01((combat.duration - combat.elapsed) / 155)) : 0;
+  const combatZoom = combat ? (combat.special ? .53 : .39)
+    * ease(clamp01((combat.elapsed + (combat.swordsUsed ? 0 : 90)) / 110))
+    * ease(clamp01((combat.duration - combat.elapsed) / 160)) : 0;
   const trapZoom = trap ? .1 * ease(clamp01(trap.progress * 5)) * ease(clamp01((1 - trap.progress) * 2)) : 0;
-  const chestZoom = chest ? .09 * ease(clamp01(chest.progress * 4)) * ease(clamp01((1 - chest.progress) * 1.8)) : 0;
+  const chestZoom = chest ? .12 * ease(clamp01(chest.elapsed / chestTiming.closeUp))
+    * ease(clamp01((chestTiming.end - chest.elapsed) / (chestTiming.end - chestTiming.pullBack))) : 0;
   const zoom = Math.max(combatZoom, trapZoom, chestZoom);
   const focus = (combatZoom === zoom && combat) || (trapZoom === zoom && trap) || chest;
   const focusX = (focus.x - offsetX + .5 - (focus.dx ?? 0) * .3) * size;
   const focusY = (focus.y - offsetY + .5 - (focus.dy ?? 0) * .3) * size;
-  return { x: -focusX * zoom, y: -focusY * zoom, scale: 1 + zoom };
+  const pan = focus === combat ? combatZoom * .7 : 0;
+  const center = (coordinate, span) => Math.max(-span * zoom, Math.min(0,
+    -coordinate * zoom + (span / 2 - coordinate) * pan));
+  return { x: center(focusX, width), y: center(focusY, height), scale: 1 + zoom };
 }
 
 export function mazePoint(game, lift = 0, { camera = game, tile = game, combat, trap, chest } = {}) {
@@ -280,9 +293,17 @@ function shadow(ctx, x, y, radiusX, radiusY) {
   ctx.fill();
 }
 
-function drawRunner(ctx, rect, x, y, stride, meal, attack, injured) {
+const finishPoses = [
+  { reach: 13, handY: 2, lean: .12, blade: .92 },
+  { reach: 9, handY: -15, lean: -.15, blade: -.38 },
+  { reach: 16, handY: -5, lean: .23, blade: 1.58 },
+];
+
+function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, chest) {
   ctx.save();
   ctx.translate(x, y);
+  const finish = attack?.finish;
+  if (finish) ctx.rotate(finish.lean * attack.facing);
   if (injured) {
     ctx.translate(0, 2);
     ctx.rotate(-.19 + Math.max(0, stride) * .12);
@@ -297,46 +318,60 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured) {
   const handY = 1 - 14 * bite;
   const swing = attack?.progress ?? 0;
   const strike = Math.sin(swing * Math.PI);
-  const attackHandY = attack?.weapon === 'sword' ? -8 + 10 * swing : -5;
-  const attackHandX = (attack?.facing ?? 1) * (7 + 8 * strike);
+  const attackHandY = finish?.handY ?? (attack?.weapon === 'sword' ? -8 + 10 * swing : -5);
+  const attackHandX = (attack?.facing ?? 1) * (finish?.reach ?? 7 + 8 * strike);
+  const lift = raisedKey === undefined ? 0 : ease(clamp01(raisedKey * 5)) * ease(clamp01((1 - raisedKey) * 5));
+  const lootLift = chest?.lootTile === undefined ? 0 : ease(clamp01((chest.elapsed - chestTiming.closeUp) / 90))
+    * ease(clamp01((chestTiming.end - chest.elapsed) / (chestTiming.end - chestTiming.pullBack)));
+  const lootHandX = 6 + 6 * lootLift;
+  const lootHandY = 1 - 13 * lootLift;
 
   ctx.beginPath();
   for (const side of [-1, 1]) {
-    const swing = side * stride;
-    ctx.moveTo(side * 4, -7);
-    if (side === attack?.facing) ctx.lineTo(attackHandX, attackHandY);
+    const step = side * stride;
+    const forward = Math.max(0, step);
+    ctx.moveTo(side * 3.2, -7.6);
+    if (side === 1 && lootLift > 0) {
+      ctx.lineTo(7 + lootLift, -4 + 2 * lootLift);
+      ctx.lineTo(lootHandX, lootHandY);
+    } else if (raisedKey !== undefined) ctx.lineTo(side * (7 - 4 * lift), -5 - 24 * lift);
+    else if (side === attack?.facing) ctx.lineTo(attackHandX, attackHandY);
     else if (side === 1 && meal) ctx.lineTo(handX, handY);
-    else ctx.lineTo(side * (6.5 + Math.max(0, swing)), 1 - swing * 1.4);
-    ctx.moveTo(side * 2.1, -1);
-    ctx.lineTo(side * (2.1 + Math.abs(stride) * 1.1), 8 - Math.max(0, swing) * 3);
+    else {
+      ctx.lineTo(side * (4.5 + forward * 1.2), -3 - step * 1.2);
+      ctx.lineTo(side * (5.2 + forward * 1.7), 1.5 - step * 2.5);
+    }
+    ctx.moveTo(side * 1.6, -.7);
+    ctx.lineTo(side * (1.8 + forward * 1.5), 4 - forward * 2.1);
+    ctx.lineTo(side * (2.1 + Math.abs(stride) * 1.7), 9 - forward * 4);
   }
   ctx.strokeStyle = outline;
-  ctx.lineWidth = 5.4;
+  ctx.lineWidth = 4.4;
   ctx.stroke();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = 2.7;
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.moveTo(-4.5, 1.5);
-  ctx.lineTo(-4.5, -6.5);
-  ctx.quadraticCurveTo(-4.5, -9.8, 0, -9.8);
-  ctx.quadraticCurveTo(4.5, -9.8, 4.5, -6.5);
-  ctx.lineTo(4.5, 1.5);
+  ctx.moveTo(-2.6, 1.5);
+  ctx.lineTo(-3.5, -6.8);
+  ctx.quadraticCurveTo(-3.4, -10.2, 0, -10.2);
+  ctx.quadraticCurveTo(3.4, -10.2, 3.5, -6.8);
+  ctx.lineTo(2.6, 1.5);
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(0, -16.2, 5.2, 0, Math.PI * 2);
+  ctx.arc(0, -15.8, 4.55, 0, Math.PI * 2);
   ctx.strokeStyle = outline;
   ctx.lineWidth = 1.7;
   ctx.stroke();
   ctx.fill();
   ctx.fillStyle = outline;
-  for (const eye of [-1.8, 1.8]) {
+  for (const eye of [-1.55, 1.55]) {
     ctx.beginPath();
-    ctx.arc(eye, -16.9, .92, 0, Math.PI * 2);
+    ctx.arc(eye, -16.35, .8, 0, Math.PI * 2);
     ctx.fill();
   }
   const chew = meal && meal.progress > .33 ? Math.abs(Math.sin(meal.progress * 6 * Math.PI)) : 0;
@@ -345,13 +380,39 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured) {
     ctx.save();
     ctx.translate(attackHandX, attackHandY);
     ctx.scale(attack.facing, 1);
-    ctx.rotate((swing - .45) * 1.6);
+    ctx.rotate(finish?.blade ?? (swing - .45) * 1.6);
     drawIcon(rect, icons[TILE.SWORD], -4, -9, 1.8);
     ctx.restore();
   }
   if (meal && meal.progress < .65) {
     const scale = .9 * Math.min(1, (.65 - meal.progress) * 5);
     drawIcon(rect, icons[meal.tile], handX - 1, handY - 4, scale);
+  }
+  if (lootLift > 0) {
+    ctx.save();
+    ctx.globalAlpha = lootLift;
+    ctx.shadowColor = '#ffdc91';
+    ctx.shadowBlur = 5 * lootLift;
+    drawCenteredIcon(rect, icons[chest.lootTile], lootHandX + 3, lootHandY - 8, 1.5 + .45 * lootLift);
+    ctx.restore();
+  }
+  if (raisedKey !== undefined) {
+    const keyY = -10 - 25 * lift;
+    ctx.save();
+    ctx.globalAlpha = clamp01((1 - raisedKey) * 6);
+    ctx.shadowColor = '#ffcb54';
+    ctx.shadowBlur = 11 * lift;
+    drawCenteredIcon(rect, icons[TILE.KEY2], 0, keyY, 2.2 + lift * .55);
+    ctx.shadowBlur = 0;
+    for (let i = 0; i < 4; i++) {
+      const angle = i * Math.PI / 2 + raisedKey * 2;
+      const radius = 11 + 9 * lift;
+      const px = Math.cos(angle) * radius;
+      const py = keyY + Math.sin(angle) * radius * .65;
+      rect(px - 2, py, 5, 1, '#ffe79c');
+      rect(px, py - 2, 1, 5, '#ffe79c');
+    }
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -393,25 +454,39 @@ function drawMovementTools(ctx, rect, game, offsetX, offsetY, time) {
   return visibleTool;
 }
 
-const specialPath = [
-  [0, -3, 0], [130, -24, 0], [specialChargeEnd, -27, 0],
-  [specialStrikes[0], 0, -8], [395, 32, 0],
-  [specialStrikes[1], 0, 10], [545, -32, 0],
-  [specialStrikes[2], 0, -10], [695, 32, 0],
-  [specialStrikes[3], 0, 10], [855, -34, 0],
-  [specialStrikes[4], 0, 0], [1030, 33, 0], [specialStrikes[4] + specialRecovery, 0, 0],
-];
+function swordMotion(combat, x, y, elapsed) {
+  const { dx, dy, lead, special, strikes, duration, from } = combat;
+  const first = strikes[0];
+  const startX = from ? (from.x - combat.x) * size : -dx * size;
+  const startY = from ? (from.y - combat.y) * size : -dy * size;
+  const pass = strikes.findLastIndex(time => elapsed >= time - lead);
+  if (pass < 0) {
+    const charge = special ? 6 * ease(clamp01(elapsed / (first - lead))) : 0;
+    return { x: x + startX - dx * charge, y: y + startY - dy * charge,
+      attack: { weapon: 'sword', facing: dx || dy, progress: .13 } };
+  }
 
-function specialPosition(combat, x, y, elapsed) {
-  const index = specialPath.findIndex(([time]) => elapsed < time);
-  if (index <= 0) return { x, y };
-  const [start, from, fromSide] = specialPath[index - 1];
-  const [end, to, toSide] = specialPath[index];
-  const linear = (elapsed - start) / (end - start);
-  const progress = start < specialChargeEnd || start >= 1030 ? ease(linear) : linear;
-  const forward = from + (to - from) * progress;
-  const side = fromSide + (toSide - fromSide) * progress;
-  return { x: x + combat.dx * forward - combat.dy * side, y: y + combat.dy * forward + combat.dx * side };
+  const hit = strikes[pass];
+  const direction = pass % 2 ? -1 : 1;
+  const facing = (dx || dy) * direction;
+  const reach = special ? 43 : 36;
+  const exitTime = special ? 50 : 45;
+  const age = elapsed - hit;
+  if (age < 0) {
+    const remaining = 1 - clamp01(1 + age / lead) ** 1.4;
+    const offset = -direction * reach * remaining;
+    return {
+      x: x + (pass === 0 ? (startX - dx * (special ? 6 : 0)) * remaining : dx * offset),
+      y: y + (pass === 0 ? (startY - dy * (special ? 6 : 0)) * remaining : dy * offset),
+      attack: { weapon: 'sword', facing, progress: .18 + (1 - remaining) * .48 },
+    };
+  }
+  const settle = pass === strikes.length - 1 ? ease(clamp01((age - 158) / (duration - hit - 158))) : 0;
+  const slide = 1 - (1 - clamp01(age / exitTime)) ** 2;
+  const forward = direction * reach * slide * (1 - settle);
+  const lane = direction * (special ? 11 : 7) * Math.sin(Math.PI * slide);
+  return { x: x + dx * forward - dy * lane, y: y + dy * forward + dx * lane,
+    attack: settle < .5 ? { weapon: 'sword', facing, finish: finishPoses[pass % finishPoses.length] } : null };
 }
 
 function drawSplitEnemy(ctx, rect, x, y, { tile, dx, dy, special, strikes }, progress) {
@@ -448,22 +523,22 @@ function drawSlash(ctx, rect, x, y, { dx, dy, special, strikes }, index, age) {
   const last = index === strikes.length - 1;
   const long = special && last;
   const mirror = index % 2 ? -1 : 1;
-  const span = long ? 33 : special ? 24 : 19;
+  const span = long ? 54 : special ? 41 : 32;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(dy, dx));
   ctx.scale(1, mirror);
-  ctx.translate(6 * age, 0);
+  ctx.translate((index % 2 ? -1 : 1) * 12 * age, 0);
   ctx.beginPath();
   ctx.moveTo(-span, span * .68);
   ctx.quadraticCurveTo(span * .28, span * .35, span, -span * .72);
   ctx.globalAlpha = (1 - age) ** 1.3;
   ctx.lineCap = 'round';
   ctx.strokeStyle = last ? '#ffbe68' : '#63e8cf';
-  ctx.lineWidth = long ? 10 : 5.5;
+  ctx.lineWidth = long ? 13 : 8;
   ctx.stroke();
   ctx.strokeStyle = '#fffad7';
-  ctx.lineWidth = long ? 3.4 : 1.8;
+  ctx.lineWidth = long ? 4.4 : 2.8;
   ctx.stroke();
   for (const side of [-1, 1]) {
     const reach = (long ? 32 : 17) * age;
@@ -482,9 +557,34 @@ function drawSwordFight(ctx, rect, x, y, combat) {
     drawCenteredIcon(rect, enemies[tile], x + dx * recoil, y + dy * recoil, 3);
   }
   for (const [index, time] of strikes.entries()) {
-    const age = (elapsed - time) / (special && time === finalHit ? 180 : 120);
+    const age = (elapsed - time) / (special && time === finalHit ? 270 : 195);
     if (age >= 0 && age < 1) drawSlash(ctx, rect, x, y, combat, index, age);
   }
+}
+
+function drawConcentrationLines(ctx, x, y, { elapsed, duration, special }) {
+  const opacity = ease(clamp01((elapsed + 55) / 155)) * ease(clamp01((duration - elapsed) / 170));
+  if (!opacity) return;
+  ctx.save();
+  ctx.globalAlpha = opacity * (special ? .54 : .39);
+  ctx.fillStyle = special ? '#ffe4a1' : '#d6f5ef';
+  ctx.beginPath();
+  for (let i = 0; i < 28; i++) {
+    const angle = i * Math.PI / 14 + Math.sin(i * 12.3) * .105;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const reach = Math.min((dx > 0 ? width - x : x) / Math.max(.001, Math.abs(dx)),
+      (dy > 0 ? height - y : y) / Math.max(.001, Math.abs(dy)));
+    if (reach < 40) continue;
+    const inner = Math.max(42, reach * (.48 + (i % 5) * .072));
+    const thickness = i % 3 === 0 ? 2.4 : .9;
+    ctx.moveTo(x + dx * inner, y + dy * inner);
+    ctx.lineTo(x + dx * reach - dy * thickness, y + dy * reach + dx * thickness);
+    ctx.lineTo(x + dx * reach + dy * thickness, y + dy * reach - dx * thickness);
+    ctx.closePath();
+  }
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawBareHit(ctx, rect, x, y, { tile, dx, dy, elapsed, duration }) {
@@ -609,7 +709,8 @@ export function mazeScene(canvas) {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   };
-  return (game, position = game, { trap, chest, aura = -1, bounce = 0, meal, combat, exitProgress = null, enemyTime = null } = {}) => {
+  return (game, position = game, { trap, chest, aura = -1, bounce = 0, meal, combat, intactWall, raisedKey,
+    exitProgress = null, enemyTime = null } = {}) => {
     const { bob = 0, stride = 0 } = position;
     const offsetX = cameraOffset(position.x, game.map[0].length, columns);
     const offsetY = cameraOffset(position.y, game.map.length, rows);
@@ -628,6 +729,7 @@ export function mazeScene(canvas) {
     const floor = floorByDamage[walkingDamage(game.save.floor)];
     const litTiles = [];
     let animatedEnemies = false;
+    let view;
     rect(0, 0, width, height, '#101619');
     ctx.save();
     if (exitProgress !== null) {
@@ -637,7 +739,7 @@ export function mazeScene(canvas) {
       ctx.scale(1 + zoom * 2.7, 1 + zoom * 2.7);
       ctx.translate(-doorX, -focusY);
     } else if (combat || trap || chest) {
-      const view = reactionCamera(combat, trap, chest, offsetX, offsetY);
+      view = reactionCamera(combat, trap, chest, offsetX, offsetY);
       ctx.translate(view.x, view.y);
       ctx.scale(view.scale, view.scale);
     }
@@ -657,7 +759,8 @@ export function mazeScene(canvas) {
         if (!game.seen.has(key)) continue;
         const x = Math.round((mapX - offsetX) * size);
         const y = Math.round((mapY - offsetY) * size);
-        const wall = game.seen.get(key);
+        const breakingWall = intactWall?.x === mapX && intactWall.y === mapY;
+        const wall = breakingWall || game.seen.get(key);
         const rock = wall && isRockWall(game, mapX, mapY);
         const variation = (mapX * 3 + mapY) % 5 < 2;
         if (rock) drawRockWall(ctx, rect, x, y, false, variation);
@@ -666,7 +769,9 @@ export function mazeScene(canvas) {
           if (wall) rect(x + 1, y + 1, size - 3, 2, '#45545a');
         }
         if (game.lit.has(key)) {
-          litTiles.push({ x, y, rock, variation, tile: game.map[mapY][mapX], showIcon: game.visible.has(key),
+          const closedChest = chest?.x === mapX && chest.y === mapY && chest.elapsed < chestTiming.lid;
+          const tile = breakingWall ? TILE.WALL : closedChest ? chest.closedTile : game.map[mapY][mapX];
+          litTiles.push({ x, y, rock, variation, tile, showIcon: game.visible.has(key),
             enemyOffset: mapX * 137 + mapY * 83 });
         }
       }
@@ -729,33 +834,32 @@ export function mazeScene(canvas) {
     if (combat && game.visible.has(tileKey(combat.x, combat.y))) {
       const x = (combat.x - offsetX + .5) * size;
       const y = (combat.y - offsetY + .5) * size;
-      const { elapsed, special, strikes, swordsUsed, dx, dy } = combat;
-      if (special && elapsed >= 0) {
-        fighter = specialPosition(combat, x, y, elapsed);
-        if (elapsed < specialChargeEnd) {
-          const charge = elapsed / specialChargeEnd;
+      const { elapsed, special, lead, strikes, swordsUsed, dx, dy } = combat;
+      if (swordsUsed) {
+        fighter = swordMotion(combat, x, y, elapsed);
+        attack = fighter.attack;
+        const chargeEnd = strikes[0] - lead;
+        if (special && elapsed < chargeEnd) {
+          const charge = clamp01(elapsed / chargeEnd);
           ctx.beginPath();
           ctx.ellipse(fighter.x, fighter.y + 10, 18 - charge * 10, 6 - charge * 3, 0, 0, 2 * Math.PI);
           ctx.strokeStyle = `rgba(255, 198, 108, ${charge})`;
           ctx.lineWidth = 1 + charge * 2;
           ctx.stroke();
-          attack = { weapon: 'sword', facing: dx || dy, progress: .16 };
-        } else if (elapsed < 1100) {
-          for (const lag of [66, 38, 18]) {
-            const trail = specialPosition(combat, x, y, Math.max(specialChargeEnd, elapsed - lag));
+        } else if (elapsed >= chargeEnd && elapsed < strikes.at(-1) + 80) {
+          const dashing = strikes.some(time => elapsed >= time - lead && elapsed < time + 64);
+          for (const lag of dashing ? [50, 24] : []) {
+            const trail = swordMotion(combat, x, y, Math.max(chargeEnd, elapsed - lag));
             ctx.save();
             ctx.globalAlpha = .29 - lag / 360;
             drawRunner(ctx, rect, trail.x, trail.y + 3, 2, null, null, false);
             ctx.restore();
           }
         }
-      }
-      const swing = swordsUsed ? strikes.findLastIndex(time => elapsed >= time - 24) : 0;
-      if (swing >= 0) {
-        const progress = (elapsed - (strikes[swing] ?? 0) + 24) / 118;
+      } else {
+        const progress = (elapsed + 24) / 118;
         if (progress >= 0 && progress < 1) {
-          const side = special && swing % 2 ? -1 : 1;
-          attack = { weapon: swordsUsed ? 'sword' : 'bare', facing: (dx || dy) * side, progress };
+          attack = { weapon: 'bare', facing: dx || dy, progress };
         }
       }
       const drawAttack = swordsUsed ? drawSwordFight : drawBareHit;
@@ -777,7 +881,7 @@ export function mazeScene(canvas) {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    drawRunner(ctx, rect, 0, 0, walkIn ? Math.sin(walkIn * 2 * Math.PI) : stride, meal, attack, injured);
+    drawRunner(ctx, rect, 0, 0, walkIn ? Math.sin(walkIn * 2 * Math.PI) : stride, meal, attack, injured, raisedKey, chest);
     if (injured) dangerMark(rect);
     ctx.restore();
     if (trap) {
@@ -786,8 +890,9 @@ export function mazeScene(canvas) {
       drawTrapSpikes(rect, x, y, trap.extension);
       drawBlood(rect, x, y, trap.blood);
     }
-    const toolsVisible = exitProgress === null && drawMovementTools(ctx, rect, game, offsetX, offsetY, enemyTime);
+    const toolsVisible = exitProgress === null && !combat && !intactWall && drawMovementTools(ctx, rect, game, offsetX, offsetY, enemyTime);
     ctx.restore();
+    if (combat && view) drawConcentrationLines(ctx, doorX * view.scale + view.x, doorY * view.scale + view.y, combat);
     return animatedEnemies || (enemyTime !== null && (injured || toolsVisible));
   };
 }

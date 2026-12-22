@@ -6,13 +6,33 @@ const notes = {
   jump: [330, 580],
   land: [230],
   item: [490, 680, 870],
+  register: [1320, 1980],
   hit: [160, 100],
 };
+
+const goldKeyJingle = [
+  [784, 0, .10], [1047, .07, .11], [1319, .14, .17], [1568, .14, .17],
+];
+
+function playNote(context, frequency, start, duration = .11, volume = .055) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = 'triangle';
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(.001, start + duration);
+  oscillator.connect(gain).connect(context.destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration + .01);
+}
 
 const impacts = {
   slash: { filter: 'highpass', cutoff: [2400, 650], tone: [1450, 810], volume: .16, duration: .095 },
   spike: { filter: 'bandpass', cutoff: [1120, 410], tone: [340, 105], volume: .19, duration: .14 },
   wall: { filter: 'lowpass', cutoff: [2700, 350], tone: [175, 65], volume: .21, duration: .19 },
+  step: { filter: 'lowpass', cutoff: [720, 240], tone: [117, 64], volume: .085, toneLevel: .024, duration: .078 },
+  register: { filter: 'bandpass', cutoff: [2450, 880], tone: [470, 220], volume: .17, duration: .065 },
+  chest: { filter: 'bandpass', cutoff: [1500, 450], tone: [240, 115], volume: .14, duration: .13 },
 };
 const noiseDuration = Math.max(...Object.values(impacts).map(impact => impact.duration));
 
@@ -38,18 +58,19 @@ function impactSound(context, noise, impact, pitch) {
   tone.frequency.setValueAtTime(impact.tone[0] * pitch, start);
   tone.frequency.exponentialRampToValueAtTime(impact.tone[1] * pitch, end);
   const toneGain = context.createGain();
-  toneGain.gain.setValueAtTime(.04, start);
+  toneGain.gain.setValueAtTime(impact.toneLevel ?? .04, start);
   toneGain.gain.exponentialRampToValueAtTime(.001, end);
   tone.connect(toneGain).connect(context.destination);
   tone.start(start);
   tone.stop(end);
 }
 
-export function gameAudio(button, { iconOnly = false } = {}) {
+export function gameAudio(button, { iconOnly = false, music } = {}) {
   let enabled = load('sound', false) === true;
   let context;
   let noise;
   let pageActive = true;
+  let track = null;
   function update() {
     const label = enabled ? '音を消す' : '音を出す';
     if (iconOnly) button.title = label;
@@ -61,20 +82,36 @@ export function gameAudio(button, { iconOnly = false } = {}) {
     enabled = !enabled;
     save('sound', enabled);
     update();
-    if (enabled) play('item');
+    if (enabled) {
+      play('item');
+      updateMusic();
+    }
     else releaseAudio();
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) releaseAudio();
+    else updateMusic();
   });
   window.addEventListener('pagehide', () => {
     pageActive = false;
     releaseAudio();
   });
-  window.addEventListener('pageshow', () => { pageActive = true; });
+  window.addEventListener('pageshow', () => {
+    pageActive = true;
+    updateMusic();
+  });
+
+  if (music) {
+    const wakeMusic = () => {
+      if (context?.state !== 'running') updateMusic();
+    };
+    document.addEventListener('pointerdown', wakeMusic);
+    document.addEventListener('keydown', wakeMusic);
+  }
 
   function releaseAudio() {
+    music?.stop();
     if (!context) return;
     const closing = context;
     context = undefined;
@@ -82,11 +119,36 @@ export function gameAudio(button, { iconOnly = false } = {}) {
     void closing.close().catch(() => {});
   }
 
+  function openAudio() {
+    context ??= new AudioContext();
+    if (context.state === 'suspended') void context.resume().catch(() => {});
+    return context;
+  }
+
+  function updateMusic() {
+    if (!music || !enabled || !pageActive || document.hidden || typeof AudioContext === 'undefined') return;
+    if (!track) {
+      music.stop();
+      return;
+    }
+    try {
+      void music.play(openAudio(), track);
+    } catch {
+      // Audio can be unavailable in a restricted browser context.
+    }
+  }
+
   function play(name, pitch = 1) {
     if (!enabled || !pageActive || document.hidden || typeof AudioContext === 'undefined') return;
     try {
-      context ??= new AudioContext();
-      if (context.state === 'suspended') void context.resume().catch(() => {});
+      openAudio();
+      if (name === 'goldKey') {
+        const now = context.currentTime;
+        for (const [frequency, offset, duration] of goldKeyJingle) {
+          playNote(context, frequency * pitch, now + offset, duration, .04);
+        }
+        return;
+      }
       if (Object.hasOwn(impacts, name)) {
         if (!noise) {
           noise = context.createBuffer(1, Math.ceil(context.sampleRate * noiseDuration), context.sampleRate);
@@ -98,24 +160,20 @@ export function gameAudio(button, { iconOnly = false } = {}) {
           }
         }
         impactSound(context, noise, impacts[name], pitch);
-        return;
+        if (!Object.hasOwn(notes, name)) return;
       }
-      const now = context.currentTime;
+      const now = context.currentTime + (name === 'register' ? .035 : 0);
       notes[name].forEach((frequency, index) => {
-        const start = now + index * .065;
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        oscillator.type = 'triangle';
-        oscillator.frequency.value = frequency * pitch;
-        gain.gain.setValueAtTime(.055, start);
-        gain.gain.exponentialRampToValueAtTime(.001, start + .11);
-        oscillator.connect(gain).connect(context.destination);
-        oscillator.start(start);
-        oscillator.stop(start + .12);
+        playNote(context, frequency * pitch, now + index * .065);
       });
     } catch {
       // Audio can be unavailable in a restricted browser context.
     }
   }
+  play.setMusic = next => {
+    if (next === track) return;
+    track = next;
+    updateMusic();
+  };
   return play;
 }

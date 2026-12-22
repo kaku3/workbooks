@@ -10,9 +10,19 @@
 <body class="arcade-page crt-page arcade-play-page" data-arcade-cabinet="tower">
   <main class="wrap narrow maze-wrap">
     <div class="panel stack maze-frame">
-      <section class="maze-title-screen" id="setup" aria-labelledby="title">
+      <section class="maze-title-screen" id="setup" aria-labelledby="title" data-title-intro>
+        <div class="maze-title-art" id="title-art" aria-hidden="true">
+          <div class="maze-title-landscape">
+            <div class="maze-title-clouds">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+          <div class="maze-title-foreground">
+            <span></span><span></span>
+          </div>
+        </div>
         <p class="maze-title-record" id="best" lang="en"></p>
-        <h1 id="title" lang="en">TOWER 20</h1>
+        <h1 id="title" lang="en"><span class="maze-title-wordmark"><span class="maze-title-text">TOWER 20</span></span></h1>
         <div class="maze-title-actions">
           <button id="resume" type="button" lang="en" hidden>CONTINUE</button>
           <button class="primary" id="start" type="button" lang="en" hidden>START</button>
@@ -21,7 +31,7 @@
         <div class="maze-title-tools">
           <div class="maze-title-utilities" id="title-tools">
             <a class="button" id="exit" href="../../" lang="en">EXIT</a>
-            <button type="button" class="crt-sound" id="sound" aria-label="効果音"><span aria-hidden="true">♪</span></button>
+            <button type="button" class="crt-sound" id="sound" aria-label="BGMと効果音"><span aria-hidden="true">♪</span></button>
           </div>
           <button type="button" id="help-open" aria-haspopup="dialog" aria-controls="maze-help" lang="en">HELP</button>
         </div>
@@ -60,6 +70,9 @@
         <div class="maze-board-area">
           <div class="cabinet maze-screen">
             <canvas id="board" aria-hidden="true"></canvas>
+            <div id="lamp-fuel" class="maze-fuel" role="group" aria-label="ランタンの残り歩数" hidden>
+              <span id="lamp-steps"></span>
+            </div>
             <div id="flash" class="maze-flash" aria-hidden="true"></div>
             <div id="effects" class="maze-effects" aria-hidden="true"></div>
             <p id="player-status" class="maze-player-status" role="status"></p>
@@ -82,9 +95,6 @@
         <div class="maze-console">
           <h2 id="floor" lang="en"></h2>
           <div id="controls" class="maze-controls">
-            <div id="lamp-fuel" class="maze-fuel" role="group" aria-label="ランタンの残り歩数" hidden>
-              <span id="lamp-steps"></span>
-            </div>
             <div class="maze-actions" role="group" aria-label="行動">
               <button id="open" type="button" aria-keyshortcuts="Z">
                 <span lang="en">OPEN <kbd>Z</kbd></span>
