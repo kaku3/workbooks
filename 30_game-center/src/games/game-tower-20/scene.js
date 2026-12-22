@@ -214,6 +214,32 @@ function drawStone(ctx, rect, x, y, wall, variation, floor = shopFloor) {
   rect(x + (variation ? 8 : 22), y + 24, 1, 6, '#303b3d');
 }
 
+const masonry = {
+  lit: { base: '#332922', top: '#ae9577', edge: '#d6bb95', stone: ['#9a7f63', '#806751', '#685341'], seam: '#594434', baseShadow: '#251d18' },
+  remembered: { base: '#29231e', top: '#645542', edge: '#796752', stone: ['#594b3c', '#4a3d31', '#3f342a'], seam: '#352b23', baseShadow: '#231c17' },
+};
+
+function drawBreakableWall(rect, x, y, lit, variation) {
+  const colors = lit ? masonry.lit : masonry.remembered;
+  rect(x, y, size, size, colors.base);
+  rect(x + 1, y + 1, 30, 6, colors.top);
+  rect(x + 2, y + 1, 28, 1, colors.edge);
+
+  for (const [row, stone] of colors.stone.entries()) {
+    const top = y + 8 + row * 7;
+    const split = variation === (row % 2 === 0) ? 11 : 20;
+    rect(x + 1, top, 30, 6, stone);
+    rect(x + 2, top, 28, 1, colors.top);
+    rect(x + split, top, 2, 6, colors.seam);
+  }
+  const crack = x + (variation ? 18 : 13);
+  rect(crack, y + 8, 1, 5, colors.baseShadow);
+  rect(crack - 2, y + 12, 3, 1, colors.baseShadow);
+  rect(crack - 2, y + 13, 1, 4, colors.baseShadow);
+  rect(crack - 4, y + 16, 3, 1, colors.baseShadow);
+  rect(x + 1, y + 28, 30, 4, colors.baseShadow);
+}
+
 function drawRockWall(ctx, rect, x, y, lit, variation) {
   const facet = (color, points) => {
     ctx.beginPath();
@@ -764,10 +790,8 @@ export function mazeScene(canvas) {
         const rock = wall && isRockWall(game, mapX, mapY);
         const variation = (mapX * 3 + mapY) % 5 < 2;
         if (rock) drawRockWall(ctx, rect, x, y, false, variation);
-        else {
-          rect(x, y, size - 1, size - 1, wall ? '#354249' : floor.edge);
-          if (wall) rect(x + 1, y + 1, size - 3, 2, '#45545a');
-        }
+        else if (wall) drawBreakableWall(rect, x, y, false, variation);
+        else rect(x, y, size - 1, size - 1, floor.edge);
         if (game.lit.has(key)) {
           const closedChest = chest?.x === mapX && chest.y === mapY && chest.elapsed < chestTiming.lid;
           const tile = breakingWall ? TILE.WALL : closedChest ? chest.closedTile : game.map[mapY][mapX];
@@ -785,7 +809,8 @@ export function mazeScene(canvas) {
     ctx.clip();
     for (const { x, y, tile, variation, rock } of litTiles) {
       if (rock) drawRockWall(ctx, rect, x, y, true, variation);
-      else drawStone(ctx, rect, x, y, tile === TILE.WALL, variation, floor);
+      else if (tile === TILE.WALL) drawBreakableWall(rect, x, y, true, variation);
+      else drawStone(ctx, rect, x, y, false, variation, floor);
     }
     const light = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
     light.addColorStop(0, game.fuel ? 'rgba(255, 190, 92, .38)' : 'rgba(255, 206, 128, .25)');
