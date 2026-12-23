@@ -636,6 +636,18 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
   rotate: 225deg;
 }
 .maze-hint:empty { display: none; }
+.maze-hint-key {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.4em;
+  block-size: 1.4em;
+  border: 1px solid #69776c;
+  border-radius: 50%;
+  background: #27332b;
+  color: #fff0c9;
+  vertical-align: middle;
+}
+.maze-hint-key .maze-direction { font-size: .72em; line-height: 1; }
 @media (orientation: landscape) and (max-height: 350px) {
   .maze-hint, .maze-hint[data-edge="bottom"] {
     inset-block: .4rem auto;
@@ -805,9 +817,9 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
     inset 0 3px 6px #080e0acc;
 }
 .crt-page .maze-console button:focus-visible { outline: 2px solid #fff0bb; outline-offset: 3px; }
-.maze-dpad [data-direction="left"] .maze-direction { rotate: -90deg; }
-.maze-dpad [data-direction="right"] .maze-direction { rotate: 90deg; }
-.maze-dpad [data-direction="down"] .maze-direction { rotate: 180deg; }
+[data-direction="left"] .maze-direction { rotate: -90deg; }
+[data-direction="right"] .maze-direction { rotate: 90deg; }
+[data-direction="down"] .maze-direction { rotate: 180deg; }
 .maze-actions {
   grid-area: actions;
   display: grid;

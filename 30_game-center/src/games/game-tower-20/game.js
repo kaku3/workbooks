@@ -143,6 +143,7 @@ let finishTimer;
 let deathStartedAt;
 let shopNoteTimer;
 let hintTimer;
+let wallGuideDirection;
 let lanternGuide = false;
 const lanternGuideText = '矢印キーか方向ボタンで移動。ランタンを拾おう。';
 let coinChain;
@@ -178,6 +179,7 @@ function show(next) {
   lanternGuide = next === 'play' && run.floor === 0;
   if (next !== 'play') {
     playerStatus.textContent = '';
+    wallGuideDirection = undefined;
     clearHint();
     document.body.removeAttribute('data-low-health');
     if (next !== 'result') healthChangeAnimation?.cancel();
@@ -230,7 +232,23 @@ function showLog(message) {
 
 function clearHint() {
   clearTimeout(hintTimer);
-  hintBubble.textContent = lanternGuide ? lanternGuideText : '';
+  hintTimer = undefined;
+  if (!wallGuideDirection) {
+    hintBubble.textContent = lanternGuide ? lanternGuideText : '';
+    return;
+  }
+  const key = document.createElement('span');
+  key.className = 'maze-hint-key';
+  key.dataset.direction = wallGuideDirection;
+  key.setAttribute('role', 'img');
+  key.setAttribute('aria-label', `${directionButtons.get(wallGuideDirection).label}方向キー`);
+  const arrow = document.createElement('span');
+  arrow.className = 'maze-direction';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = '▲';
+  key.append(arrow);
+  hintBubble.replaceChildren('ツルハシは壁に向かって ', key, ' で壁を壊せる。');
+  positionHint(playerPosition(performance.now()));
 }
 
 function showHint(message) {
@@ -519,9 +537,15 @@ function enter() {
     find('launch-status').textContent = '';
     find('floor').textContent = run.floor ? `${run.floor}F` : 'PRACTICE';
     if (lanternGuide) clearHint();
-    if (run.floor === 4) showHint('罠解除具を持っていれば、トゲのマスに入ると自動で解除する。');
-    if (run.floor === 10) showHint('赤い床では、移動するたびにHPが2減る。');
     updatePlay();
+    const lessons = [];
+    if (!run.enemyGuideShown && game.map.some(row => row.some(tile => tile >= TILE.ENEMY0 && tile <= TILE.ENEMY4))) {
+      lessons.push('敵と戦う時はけんを自動でつかう');
+      run.enemyGuideShown = true;
+    }
+    if (run.floor === 4) lessons.push('罠解除具を持っていれば、トゲのマスに入ると自動で解除する。');
+    if (run.floor === 10) lessons.push('赤い床では、移動するたびにHPが2減る。');
+    if (lessons.length) showHint(lessons.join(' '));
     if (!reducedMotion.matches) {
       gameArrival = gamePanel.animate([
         { opacity: 0, transform: 'translateY(15px)' },
@@ -593,6 +617,7 @@ function updatePlay(previousHp, delay) {
   const shownKey = requiredKey ?? (run.key2 ? 'key2' : 'key1');
   updateAction('open', shownKey, requiredKey && run[requiredKey], '開ける');
   updateAction('heal', 'portion', run.portion && run.hp < run.hpMax, '回復');
+  let wallDirection;
   for (const [direction, [dx, dy]] of Object.entries(directions)) {
     const x = game.x + dx;
     const y = game.y + dy;
@@ -603,9 +628,14 @@ function updatePlay(previousHp, delay) {
       continue;
     }
     const { key, count } = tool;
+    if (key === 'mattock' && run.hp > 0) wallDirection ??= direction;
     const owned = run[key] ?? 0;
     const unit = key === 'sword' ? '本' : '個';
     button.setAttribute('aria-label', `${label}、${items[key].label}${count}${unit}、所持${owned}${unit}`);
+  }
+  if (wallDirection !== wallGuideDirection) {
+    wallGuideDirection = wallDirection;
+    if (wallDirection || hintTimer === undefined) clearHint();
   }
   if (!frame) drawFrame(performance.now(), true);
 }
@@ -1194,6 +1224,7 @@ function playDoorSounds(openDelay, landings, isCurrent) {
 
 function goThroughDoor() {
   lanternGuide = false;
+  wallGuideDirection = undefined;
   clearHint();
   keyLift = null;
   if (run.floor < 21) saveCheckpoint();

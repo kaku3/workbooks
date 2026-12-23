@@ -517,8 +517,9 @@ function dangerMark(rect) {
 }
 
 const previewTiles = { mattock: TILE.MATTOCK, sword: TILE.SWORD, trapKit: TRAP_KIT };
+const directionArrow = ['..1..', '.111.', '11111'];
 
-function drawMovementTools(ctx, rect, game, offsetX, offsetY, time) {
+function drawMovementTools(ctx, rect, game, offsetX, offsetY, time, playerAtTile) {
   let visibleTool = false;
   for (const [dx, dy] of Object.values(directions)) {
     const x = game.x + dx;
@@ -540,6 +541,18 @@ function drawMovementTools(ctx, rect, game, offsetX, offsetY, time) {
       const rowCount = Math.min(3, tool.count - row * 3);
       const x = centerX + (index % 3 - (rowCount - 1) / 2) * spacing;
       drawCenteredIcon(rect, icon, Math.round(x), Math.round(centerY + row * spacing), scale);
+    }
+    if (playerAtTile || tool.key === 'mattock') {
+      const lastRow = Math.floor((tool.count - 1) / 3);
+      const keyY = Math.round(centerY + lastRow * spacing + icon[0].length * scale / 2 + 6);
+      ctx.globalAlpha = .5;
+      ctx.translate(Math.round(centerX) + .5, keyY + .5);
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#27332b';
+      ctx.fill();
+      ctx.rotate(Math.atan2(dx, -dy));
+      drawPixels(rect, directionArrow, -2.5, -1.5, 1, { 1: '#fff0c9' });
     }
     ctx.restore();
   }
@@ -1038,7 +1051,9 @@ export function mazeScene(canvas) {
       drawTrapSpikes(rect, x, y, trap.extension);
       drawBlood(rect, x, y, trap.blood);
     }
-    const toolsVisible = exitProgress === null && !combat && !intactWall && drawMovementTools(ctx, rect, game, offsetX, offsetY, enemyTime);
+    const playerAtTile = position.x === game.x && position.y === game.y;
+    const toolsVisible = exitProgress === null && !combat && !intactWall
+      && drawMovementTools(ctx, rect, game, offsetX, offsetY, enemyTime, playerAtTile);
     ctx.restore();
     if (combat && view) drawConcentrationLines(ctx, doorX * view.scale + view.x, doorY * view.scale + view.y, combat);
     return animatedEnemies || (enemyTime !== null && (injured || toolsVisible));
