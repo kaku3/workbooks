@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `monaca:${scope.pathname}:`;
-const cacheName = `${cachePrefix}1`;
+const cacheName = `${cachePrefix}2`;
 
 const appDirectories = ['', 'games/game-jump-man/', 'games/game-tower-20/', 'games/math/'];
 const appFiles = ['index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png'];
@@ -29,7 +29,7 @@ const cachedFiles = [
   ].map(file => 'games/game-jump-man/' + file),
   ...[
     'balance.js', 'CinzelDecorative-Bold.ttf', 'game.js', 'layout.js',
-    'maze-title-forest.webp', 'maze-title-leaves.webp', 'music.js', 'rules.js',
+    'maze-clear-summit.webp', 'maze-title-forest.webp', 'maze-title-leaves.webp', 'music.js', 'rules.js',
     'scene.js', 'style.css', 'tower-rules.js',
   ].map(file => 'games/game-tower-20/' + file),
 ];

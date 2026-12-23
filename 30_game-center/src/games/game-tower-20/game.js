@@ -45,6 +45,7 @@ const keyLiftDuration = 760;
 const spikeDuration = 265;
 const chainStepLimit = 3;
 const rewardDisplayDuration = 1250;
+const chainFlightDuration = 520;
 const eatDuration = 400;
 const pickupHold = 850;
 const chestRevealDuration = 650;
@@ -55,6 +56,7 @@ const stepNumberDuration = 440;
 const stockFlightDuration = 290;
 const healthNumberDuration = healthNumberHold + stockFlightDuration;
 const healthSettleDuration = 360;
+const deathDuration = 940;
 const doorDuration = 1100;
 const itemTiles = {
   mattock: TILE.MATTOCK, portion: TILE.PLUS_PORTION, key1: TILE.KEY1,
@@ -138,8 +140,11 @@ let healAura = null;
 let frame;
 let lastDrawnAt = -Infinity;
 let finishTimer;
+let deathStartedAt;
 let shopNoteTimer;
 let hintTimer;
+let lanternGuide = false;
+const lanternGuideText = '矢印キーか方向ボタンで移動。ランタンを拾おう。';
 let coinChain;
 let shopBusy = false;
 let shopDay;
@@ -147,7 +152,9 @@ let wallet;
 let coinNotice;
 let walletState;
 const towerRunId = save => save.gachaRunId ?? `legacy-${save.seed}`;
-const rewardTimers = new Map();
+const chainLabel = find('coin-chain');
+const perfectLabel = find('perfect-reward');
+let perfectTimer;
 
 function show(next) {
   if (phase === 'result' && next !== 'result') coinNotice?.closeCoinNotice();
@@ -168,6 +175,7 @@ function show(next) {
   find('result').hidden = find('retry').hidden = next !== 'result';
   find('controls').hidden = next !== 'play';
   log.hidden = next !== 'play';
+  lanternGuide = next === 'play' && run.floor === 0;
   if (next !== 'play') {
     playerStatus.textContent = '';
     clearHint();
@@ -176,6 +184,7 @@ function show(next) {
     clearLog();
     clearTimeout(finishTimer);
     finishTimer = null;
+    deathStartedAt = null;
     cancelAnimationFrame(frame);
     frame = null;
     motion = null;
@@ -197,11 +206,12 @@ function show(next) {
     mapReveals.clear();
     if (next === 'result') updateStock();
     coinChain = null;
-    for (const [label, timer] of rewardTimers) {
-      clearTimeout(timer);
-      label.textContent = '';
-    }
-    rewardTimers.clear();
+    chainLabel.textContent = '';
+    for (const animation of chainLabel.getAnimations()) animation.cancel();
+    for (const fragment of chainLabel.parentElement.querySelectorAll('.maze-chain-fragment')) fragment.remove();
+    clearTimeout(perfectTimer);
+    for (const animation of perfectLabel.getAnimations()) animation.cancel();
+    perfectLabel.textContent = '';
   }
 }
 
@@ -220,11 +230,11 @@ function showLog(message) {
 
 function clearHint() {
   clearTimeout(hintTimer);
-  hintBubble.textContent = '';
+  hintBubble.textContent = lanternGuide ? lanternGuideText : '';
 }
 
 function showHint(message) {
-  clearHint();
+  clearTimeout(hintTimer);
   hintBubble.textContent = message;
   positionHint(playerPosition(performance.now()));
   hintTimer = setTimeout(clearHint, 4500);
@@ -508,7 +518,7 @@ function enter() {
     show('play');
     find('launch-status').textContent = '';
     find('floor').textContent = run.floor ? `${run.floor}F` : 'PRACTICE';
-    if (!run.floor) showHint('矢印キーか方向ボタンで移動。まずはランタンを拾おう。');
+    if (lanternGuide) clearHint();
     if (run.floor === 4) showHint('罠解除具を持っていれば、トゲのマスに入ると自動で解除する。');
     if (run.floor === 10) showHint('赤い床では、移動するたびにHPが2減る。');
     updatePlay();
@@ -615,7 +625,8 @@ function playerPosition(now, destination = game) {
 
 function drawFrame(now, force = false) {
   frame = null;
-  const hasEffects = motion || keyLift || spikeTrap || chestOpening || eating || doorway || healAura !== null || fight;
+  const hasEffects = motion || keyLift || spikeTrap || chestOpening || eating || doorway
+    || deathStartedAt != null || healAura !== null || fight;
   if (!force && !hasEffects && !reducedMotion.matches && now - lastDrawnAt < 50) {
     frame = requestAnimationFrame(drawFrame);
     return;
@@ -688,8 +699,11 @@ function drawFrame(now, force = false) {
     }
   }
   const exitProgress = doorway ? Math.min(1, Math.max(0, (now - doorway.start) / doorDuration)) : null;
+  const deathProgress = deathStartedAt == null || now < deathStartedAt ? null
+    : reducedMotion.matches ? 1 : Math.min(1, (now - deathStartedAt) / deathDuration);
   const animatedEnemies = render(game, position, {
-    trap, chest, aura, bounce, meal, exitProgress, combat, intactWall, raisedKey, enemyTime: reducedMotion.matches ? null : now,
+    trap, chest, aura, bounce, meal, exitProgress, deathProgress, combat, intactWall, raisedKey,
+    enemyTime: reducedMotion.matches ? null : now,
   });
   const reactionView = exitProgress === null ? { combat, trap, chest } : undefined;
   positionHint(position, reactionView);
@@ -702,7 +716,8 @@ function drawFrame(now, force = false) {
     }
   }
   if (position.done) motion = null;
-  if (motion || keyLift || spikeTrap || chestOpening || eating || doorway || healAura !== null || fight || animatedEnemies) {
+  if (motion || keyLift || spikeTrap || chestOpening || eating || doorway || healAura !== null
+    || fight || animatedEnemies || (deathStartedAt != null && deathProgress !== 1)) {
     frame = requestAnimationFrame(drawFrame);
   }
 }
@@ -732,6 +747,13 @@ reducedMotion.addEventListener('change', () => {
     }
     for (const digit of effects.querySelectorAll('.maze-damage-digit')) {
       for (const animation of digit.getAnimations()) animation.finish();
+    }
+    for (const orb of effects.querySelectorAll('.maze-chain-orb')) {
+      for (const animation of orb.getAnimations()) {
+        const arrive = animation.onfinish;
+        animation.cancel();
+        arrive();
+      }
     }
     for (const pickup of stockEffects.querySelectorAll('.maze-stock-pickup')) pickup.remove();
     pendingStock.clear();
@@ -1171,6 +1193,7 @@ function playDoorSounds(openDelay, landings, isCurrent) {
 }
 
 function goThroughDoor() {
+  lanternGuide = false;
   clearHint();
   keyLift = null;
   if (run.floor < 21) saveCheckpoint();
@@ -1195,41 +1218,145 @@ function goThroughDoor() {
   updatePlay();
 }
 
-function showReward(id, text, delay = 0) {
-  const label = find(id);
-  clearTimeout(rewardTimers.get(label));
+function showPerfectReward(delay) {
+  clearTimeout(perfectTimer);
   const display = () => {
-    label.textContent = text;
-    if (id === 'perfect-reward' && !reducedMotion.matches) {
-      for (const animation of label.getAnimations()) animation.cancel();
-      label.animate([
+    for (const animation of perfectLabel.getAnimations()) animation.cancel();
+    perfectLabel.textContent = 'FATALITY!';
+    if (!reducedMotion.matches) {
+      perfectLabel.animate([
         { opacity: 0, transform: 'translateY(-8px) scale(1.95)', filter: 'blur(10px)' },
         { opacity: .9, transform: 'translateY(1px) scale(1.11)', filter: 'blur(2px)', offset: .62 },
         { opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0)' },
       ], { duration: 340, easing: 'cubic-bezier(.15,.62,.28,1)' });
     }
-    rewardTimers.set(label, setTimeout(() => {
-      label.textContent = '';
-      rewardTimers.delete(label);
-    }, rewardDisplayDuration));
+    perfectTimer = setTimeout(() => {
+      if (reducedMotion.matches) {
+        perfectLabel.textContent = '';
+        return;
+      }
+      const exit = perfectLabel.animate([
+        { transform: 'scale(1, 1)', opacity: 1 },
+        { transform: 'scale(1.65, .28)', opacity: .9, offset: .58 },
+        { transform: 'scale(2.35, .02)', opacity: 0 },
+      ], { duration: 340, easing: 'cubic-bezier(.32,0,.7,1)', fill: 'forwards' });
+      exit.onfinish = () => {
+        perfectLabel.textContent = '';
+        exit.cancel();
+      };
+    }, rewardDisplayDuration);
   };
-  if (delay > 0) rewardTimers.set(label, setTimeout(display, delay));
+  if (delay > 0) perfectTimer = setTimeout(display, delay);
   else display();
 }
 
-function updateRewards(result, coins, combat) {
-  if (result.step && coinChain && ++coinChain.steps > chainStepLimit) coinChain = null;
+function breakCoinChain() {
+  for (const light of effects.querySelectorAll('.maze-chain-orb, .maze-chain-glint')) light.remove();
+  if (chainLabel.textContent && !reducedMotion.matches) {
+    const { opacity, scale } = getComputedStyle(chainLabel);
+    const pieces = [
+      { clip: 'inset(0 68% 0 0)', drift: -10, drop: 28, angle: -20 },
+      { clip: 'inset(0 32% 0 32%)', drift: 1, drop: 37, angle: 15 },
+      { clip: 'inset(0 0 0 68%)', drift: 11, drop: 31, angle: 25 },
+    ];
+    for (const [index, { clip, drift, drop, angle }] of pieces.entries()) {
+      const fragment = chainLabel.cloneNode(true);
+      fragment.removeAttribute('id');
+      fragment.className = 'maze-chain-fragment';
+      fragment.querySelector('canvas')?.replaceWith(itemIcon(TILE.COIN));
+      fragment.setAttribute('aria-hidden', 'true');
+      fragment.style.clipPath = clip;
+      fragment.style.scale = scale;
+      chainLabel.parentElement.append(fragment);
+      fragment.animate([
+        { transform: 'translate(0, 0) rotate(0)', opacity },
+        { transform: `translate(${drift}px, ${drop}px) rotate(${angle}deg)`, opacity: 0 },
+      ], { duration: 290, delay: index * 40, easing: 'ease-in', fill: 'both' }).onfinish =
+        () => fragment.remove();
+    }
+  }
+  for (const animation of chainLabel.getAnimations()) animation.cancel();
+  chainLabel.textContent = '';
+}
+
+function flyCoinToChain(chain, delay, now) {
+  const first = chain.count === 1;
+  const title = first ? 'COIN CHAIN' : `COIN CHAIN x${chain.count}`;
+  const amount = chain.coins;
+  const arrive = () => {
+    if (coinChain !== chain) return;
+    const heading = chainLabel.firstElementChild ?? chainLabel.appendChild(effectText('', 'maze-chain-title'));
+    heading.textContent = title;
+    if (!first) {
+      const total = heading.nextElementSibling ?? chainLabel.appendChild(effectText('', 'maze-chain-total'));
+      total.replaceChildren(itemIcon(TILE.COIN), String(amount));
+    }
+    chainLabel.style.setProperty('--chain-steps', chain.steps);
+    if (first && !reducedMotion.matches) {
+      chainLabel.animate([
+        { transform: 'scale(1.22)' },
+        { transform: 'scale(1)' },
+      ], { duration: 230, easing: 'ease-out' });
+    }
+  };
+  if (reducedMotion.matches) {
+    arrive();
+    return;
+  }
+
+  // The coin starts on its tile and follows a quadratic arc into the HUD.
+  const start = mazePoint(game, 0, { camera: playerPosition(now + delay) });
+  const board = effects.getBoundingClientRect();
+  const target = (chainLabel.firstElementChild ?? chainLabel).getBoundingClientRect();
+  const end = {
+    x: (target.left + target.width / 2 - board.left) / board.width,
+    y: (target.top + target.height / 2 - board.top) / board.height,
+  };
+  const control = {
+    x: Math.min(.95, (start.x + end.x) / 2 + .12),
+    y: Math.max(.04, (start.y + end.y) / 2 - .24),
+  };
+  const keyframes = Array.from({ length: 13 }, (_, index) => {
+    const t = index / 12;
+    const u = 1 - t;
+    return {
+      left: `${100 * (u * u * start.x + 2 * u * t * control.x + t * t * end.x)}%`,
+      top: `${100 * (u * u * start.y + 2 * u * t * control.y + t * t * end.y)}%`,
+      opacity: index === 0 ? 0 : 1,
+      transform: `scale(${.65 + .45 * Math.sin(Math.PI * t)})`,
+    };
+  });
+  sceneEffect(effectText('', 'maze-chain-orb'), start, keyframes, {
+    delay, duration: chainFlightDuration, easing: 'cubic-bezier(.22,.5,.3,1)', fill: 'backwards',
+  }, () => {
+    arrive();
+    if (coinChain !== chain || reducedMotion.matches) return;
+    sceneEffect(effectText('', 'maze-chain-glint'), end, [
+      { transform: 'scale(.65, .65)', opacity: .95 },
+      { transform: 'scale(5.5, .32)', opacity: .65, offset: .45 },
+      { transform: 'scale(9, .08)', opacity: 0 },
+    ], { duration: 290, easing: 'ease-out' });
+  });
+}
+
+function updateRewards(result, coins, combat, delay, now) {
+  if (result.step && coinChain) {
+    if (++coinChain.steps > chainStepLimit) {
+      coinChain = null;
+      breakCoinChain();
+    } else {
+      chainLabel.style.setProperty('--chain-steps', coinChain.steps);
+    }
+  }
   if (result.coinPickup) {
     coinChain ??= { count: 0, coins: 0, steps: 0 };
     coinChain.count++;
     coinChain.coins += coins;
     coinChain.steps = 0;
-    const chain = coinChain.count > 1 ? `CHAIN ×${coinChain.count}　` : '';
-    showReward('coin-chain', `${chain}COIN +${coinChain.coins}`);
+    flyCoinToChain(coinChain, delay, now);
   }
   if (result.perfectCombat) {
-    const delay = combat?.duration ?? 0;
-    showReward('perfect-reward', `PERFECT　COIN +${coins}`, delay);
+    showPerfectReward(combat?.duration ?? 0);
   }
 }
 
@@ -1237,23 +1364,10 @@ function respond(result, before) {
   const now = performance.now();
   const combat = result.combat && !reducedMotion.matches
     ? { ...result.combat, ...combatAnimation(result.combat.swordsUsed) } : null;
-  updateRewards(result, run.coin - before.coin, combat);
   if (result.advance) {
     goThroughDoor();
     return;
   }
-  const impact = result.trap ? 'spike' : result.brokeWall ? 'wall'
-    : result.goldKeyPickup ? 'goldKey' : result.combat?.swordsUsed ? 'slash' : null;
-  if (impact) {
-    if (reducedMotion.matches) audio(impact);
-  } else if (result.openedChest) {
-    if (reducedMotion.matches) audio(result.goldChest ? 'register' : 'chest');
-  } else if (result.sound) {
-    const pitch = result.coinPickup ? 2 ** (Math.min(coinChain.count - 1, 6) / 12) : 1;
-    audio(result.sound, pitch);
-  }
-  if (result.message) showLog(result.message);
-  if (result.hint) showHint(result.hint);
   if (result.step && !reducedMotion.matches) {
     const from = motion ? playerPosition(now, before) : result.step;
     if (combat?.swordsUsed) {
@@ -1269,6 +1383,23 @@ function respond(result, before) {
   }
   const delay = result.step && !reducedMotion.matches
     ? stepDuration - 10 + (result.brokeWall ? wallStepDelay : 0) : 0;
+  updateRewards(result, run.coin - before.coin, combat, delay, now);
+  const impact = result.trap ? 'spike' : result.brokeWall ? 'wall'
+    : result.goldKeyPickup ? 'goldKey' : result.combat?.swordsUsed ? 'slash' : null;
+  if (impact) {
+    if (reducedMotion.matches) audio(impact);
+  } else if (result.openedChest) {
+    if (reducedMotion.matches) audio(result.goldChest ? 'register' : 'chest');
+  } else if (result.sound) {
+    const pitch = result.coinPickup ? 2 ** (Math.min(coinChain.count - 1, 6) / 12) : 1;
+    audio(result.sound, pitch);
+  }
+  if (result.message) showLog(result.message);
+  if (result.lanternPickup && lanternGuide) {
+    lanternGuide = false;
+    if (hintBubble.textContent === lanternGuideText) clearHint();
+  }
+  if (result.hint) showHint(result.hint);
   if (result.plainStep && !result.sound) {
     const floor = game;
     const pitch = (game.x + game.y) % 2 ? .94 : 1.04;
@@ -1284,13 +1415,26 @@ function respond(result, before) {
   if (walkDamage) stepDamageNumber(walkDamage, stepNumberDelay, now);
   if (healthDelta) healthNumber(healthDelta, delay);
   const lootEnd = playEffects(result, before, delay, combat, now);
-  updatePlay(before.hp, delay);
   if (run.hp <= 0) {
     playHelp.disabled = true;
+    find('controls').inert = true;
+    find('quit').disabled = true;
     const effectsEnd = healthDelta ? delay + healthNumberDuration : stepNumberDelay + stepNumberDuration;
-    finishTimer = setTimeout(() => finish('GAME OVER'),
-      Math.max(effectsEnd + healthSettleDuration, combat?.duration ?? 0, lootEnd));
+    const reactionEnd = Math.max(stepNumberDelay, combat?.duration ?? 0, result.trap ? spikeDuration : 0);
+    const riseDelay = reactionEnd + 90;
+    deathStartedAt = reducedMotion.matches ? null : now + riseDelay;
+    const resultDelay = Math.max(
+      effectsEnd + healthSettleDuration, reactionEnd, lootEnd, deathStartedAt == null ? 0 : riseDelay + deathDuration,
+    );
+    finishTimer = setTimeout(() => {
+      if (deathStartedAt != null) {
+        cancelAnimationFrame(frame);
+        drawFrame(Math.max(performance.now(), deathStartedAt + deathDuration), true);
+      }
+      finish('GAME OVER');
+    }, resultDelay);
   }
+  updatePlay(before.hp, delay);
 }
 
 function finish(message) {
@@ -1303,6 +1447,7 @@ function finish(message) {
 }
 
 function showResult(ended, message = ended.cleared ? 'CLEAR!' : 'GAME OVER') {
+  find('result').dataset.outcome = ended.cleared ? 'clear' : 'game-over';
   find('result-title').textContent = message;
   find('summary').textContent = `FLOOR ${Math.min(20, ended.floor)}`;
   find('result-coins').textContent = `SCORE ${ended.earnedCoins ?? ended.coin}`;

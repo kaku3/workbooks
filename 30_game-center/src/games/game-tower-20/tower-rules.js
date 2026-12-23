@@ -124,7 +124,7 @@ export function move(game, direction, random) {
 export function open(game, random) {
   const row = game.map[game.y];
   const tile = row[game.x];
-  if (tile === OPEN_CHEST1 || tile === OPEN_CHEST2) return { hint: 'たからばこは もう開いている。' };
+  if (tile === OPEN_CHEST1 || tile === OPEN_CHEST2) return { hint: 'たからばこはもうあいている' };
   const result = openOriginal(game, random);
   if ((tile === TILE.CHEST1 || tile === TILE.CHEST2) && row[game.x] === TILE.FLOOR) {
     row[game.x] = tile === TILE.CHEST1 ? OPEN_CHEST1 : OPEN_CHEST2;

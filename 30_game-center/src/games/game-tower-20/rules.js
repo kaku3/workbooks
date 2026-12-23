@@ -110,9 +110,9 @@ export function move(game, direction, random = Math.random, {
   let sound = '';
   let battle;
   let disarmed = false;
-  if (!inside || isRockWall(game, x, y)) return { hint: 'ここは とおれない。' };
+  if (!inside || isRockWall(game, x, y)) return { hint: 'ここはとおれない' };
   if (target === tile.WALL) {
-    if (!save.mattock) return { hint: 'かべには つるはしが いるよ。' };
+    if (!save.mattock) return { hint: 'つるはしがない' };
     save.mattock--;
     map[y][x] = tile.FLOOR;
     message = 'つるはしで かべを こわした。';
@@ -169,8 +169,8 @@ export function move(game, direction, random = Math.random, {
 }
 
 export function heal(save, random = Math.random) {
-  if (!save.portion) return 'くすりを もっていないよ。';
-  if (save.hp === save.hpMax) return 'たいりょくは まんたん。';
+  if (!save.portion) return 'くすりがない';
+  if (save.hp === save.hpMax) return 'たいりょくはまんたん';
   save.portion--;
   const amount = changeHP(save, Math.floor(random() * save.hpMax / 4 + save.hpMax / 4));
   return `くすりを つかった。たいりょく +${amount}。`;
@@ -180,13 +180,13 @@ export function open(game, random = Math.random) {
   const { map, x, y, save } = game;
   const target = map[y][x];
   if (target === tile.DOOR) {
-    if (!save.key2) return { hint: '金のかぎが いるよ。' };
+    if (!save.key2) return { hint: '金のかぎがない' };
     save.key2--;
     save.floor++;
     return { advance: true, sound: 'item' };
   }
-  if (target !== tile.CHEST1 && target !== tile.CHEST2) return { hint: 'とびらか たからばこの マスで つかえるよ。' };
-  if (!save.key1) return { hint: '銀のかぎが いるよ。' };
+  if (target !== tile.CHEST1 && target !== tile.CHEST2) return { hint: 'とびらやたからばこのマスでつかう' };
+  if (!save.key1) return { hint: '銀のかぎがない' };
   save.key1--;
   map[y][x] = tile.FLOOR;
   const roll = random();

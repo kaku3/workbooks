@@ -23,12 +23,98 @@
   <link rel="icon" href="favicon.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    .tower-boot {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: grid;
+      place-items: center;
+      overflow: auto;
+      padding: 1rem;
+      background: #080d0c;
+      color: #abf7b9;
+      font: 700 clamp(.75rem, 3vw, 1rem)/1.55 "Courier New", monospace;
+      letter-spacing: .06em;
+    }
+    .tower-boot[hidden] { display: none; }
+    .tower-boot-panel {
+      width: min(100%, 25rem);
+      padding: clamp(1rem, 5vw, 1.75rem);
+      border: 2px solid #508164;
+      background: repeating-linear-gradient(#111d18 0 2px, #101a16 2px 4px);
+      box-shadow: 0 0 1.5rem #84f3a21a;
+    }
+    .tower-boot h2 {
+      margin: 0 0 .2em;
+      color: #e4ffec;
+      font: inherit;
+      font-size: clamp(1.6rem, 8vw, 2.5rem);
+      line-height: 1;
+    }
+    .tower-boot p { margin: 0; }
+    .tower-boot dl { margin: 1.25rem 0; }
+    .tower-boot dl div, .tower-boot-meter, .tower-boot-error {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: .75rem;
+    }
+    .tower-boot dd { margin: 0; }
+    .tower-boot-meter label { color: #e4ffec; }
+    .tower-boot progress {
+      appearance: none;
+      display: block;
+      width: 100%;
+      height: 1rem;
+      margin-top: .35rem;
+      border: 2px solid #79b88e;
+      border-radius: 0;
+      background: #080d0c;
+      color: #abf7b9;
+    }
+    .tower-boot progress::-webkit-progress-bar { background: #080d0c; }
+    .tower-boot progress::-webkit-progress-value {
+      background: repeating-linear-gradient(90deg, #abf7b9 0 .75rem, #284b37 .75rem 1rem);
+    }
+    .tower-boot progress::-moz-progress-bar {
+      background: repeating-linear-gradient(90deg, #abf7b9 0 .75rem, #284b37 .75rem 1rem);
+    }
+    .tower-boot-error { flex-wrap: wrap; margin-top: 1rem; }
+    .tower-boot-error p { flex-basis: 100%; color: #ffbe9a; }
+    .tower-boot a { color: inherit; }
+    @media (scripting: none) { .tower-boot { display: none; } }
+  </style>
+  <link rel="modulepreload" href="./game.js">
+  <link rel="preload" as="image" href="./maze-title-forest.webp">
+  <link rel="preload" as="image" href="./maze-title-leaves.webp">
   <link rel="stylesheet" href="../../common/styles.css">
   <script data-goatcounter="https://kaku3.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body class="arcade-page crt-page arcade-play-page" data-arcade-cabinet="tower">
-  <main class="wrap narrow maze-wrap">
+  <section class="tower-boot" id="tower-boot" aria-labelledby="tower-boot-title" lang="en">
+    <div class="tower-boot-panel">
+      <h2 id="tower-boot-title">TOWER 20</h2>
+      <p>ROM CHECK</p>
+      <dl>
+        <div><dt>PROGRAM ROM</dt><dd id="tower-boot-program">WAIT</dd></div>
+        <div><dt>GRAPHICS ROM</dt><dd id="tower-boot-graphics">WAIT</dd></div>
+        <div><dt>CHARACTER ROM</dt><dd id="tower-boot-font">WAIT</dd></div>
+      </dl>
+      <div class="tower-boot-meter">
+        <label for="tower-boot-progress">LOADING</label>
+        <span id="tower-boot-percent" aria-hidden="true">0%</span>
+      </div>
+      <progress id="tower-boot-progress" max="3" value="0" aria-label="????????"></progress>
+      <div class="tower-boot-error" id="tower-boot-error" hidden>
+        <p role="alert" lang="ja" id="tower-boot-message"></p>
+        <button type="button" id="tower-boot-retry">RETRY</button>
+        <a href="../../">EXIT</a>
+      </div>
+    </div>
+  </section>
+  <main class="wrap narrow maze-wrap" id="tower-game">
     <div class="panel stack maze-frame">
       <section class="maze-title-screen" id="setup" aria-labelledby="title" data-title-intro>
         <div class="maze-title-art" id="title-art" aria-hidden="true">
@@ -172,7 +258,64 @@
   </dialog>
   <div class="maze-effects maze-stock-effects" id="stock-effects" aria-hidden="true"></div>
   <div class="maze-door-fade" id="door-fade" aria-hidden="true"></div>
-  <script type="module" src="./game.js"></script>
+  <script type="module">
+    const find = id => document.getElementById(id);
+    const boot = find('tower-boot');
+    const game = find('tower-game');
+    const progress = find('tower-boot-progress');
+    const percent = find('tower-boot-percent');
+    game.inert = true;
+
+    function finishCheck(name, result) {
+      find(`tower-boot-${name}`).textContent = result;
+      progress.value += 1;
+      percent.textContent = `${Math.round(100 * progress.value / progress.max)}%`;
+    }
+
+    async function checkAsset(name, asset) {
+      try {
+        await asset;
+        finishCheck(name, 'OK');
+      } catch {
+        finishCheck(name, 'SKIP');
+      }
+    }
+
+    function decodeImage(url) {
+      const image = new Image();
+      image.src = url;
+      return image.decode();
+    }
+
+    // Load the title assets before initializing the game's title animation.
+    // The module preload fetches the program while these checks are running.
+    try {
+      await Promise.all([
+        checkAsset('graphics', Promise.allSettled([
+          decodeImage('./maze-title-forest.webp'),
+          decodeImage('./maze-title-leaves.webp'),
+        ]).then(results => {
+          if (results.some(result => result.status === 'rejected')) throw new Error('Title art unavailable');
+        })),
+        checkAsset('font', document.fonts.load('700 2rem "Cinzel Decorative"')),
+      ]);
+      await import('./game.js');
+      finishCheck('program', 'OK');
+      game.inert = false;
+      boot.hidden = true;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches && !find('resume').hidden) {
+        find('resume').focus({ preventScroll: true });
+      }
+    } catch (error) {
+      console.error('TOWER 20 startup failed', error);
+      find('tower-boot-program').textContent = 'ERROR';
+      find('tower-boot-error').hidden = false;
+      find('tower-boot-message').textContent = '???????????????';
+      const retry = find('tower-boot-retry');
+      retry.onclick = () => location.reload();
+      retry.focus();
+    }
+  </script>
   <script type="module" src="../../common/arcade-room.js"></script>
   <script type="module" src="../../common/pwa.js"></script>
 </body>
