@@ -269,7 +269,8 @@ function positionHint(position, reactionView) {
 function checkpoint() {
   const saved = load(checkpointKey, null);
   if (!saved || typeof saved !== 'object') return null;
-  const checkpoint = { lantern: 0, trapKit: 0, earnedCoins: saved.coin, ...saved };
+  // Reaching the first checkpoint already requires breaking a wall on the practice floor.
+  const checkpoint = { lantern: 0, trapKit: 0, earnedCoins: saved.coin, wallGuideCompleted: true, ...saved };
   return validSave(checkpoint) ? structuredClone(checkpoint) : null;
 }
 
@@ -629,7 +630,7 @@ function updatePlay(previousHp, delay) {
       continue;
     }
     const { key, count } = tool;
-    if (key === 'mattock' && run.hp > 0) wallDirection ??= direction;
+    if (key === 'mattock' && run.hp > 0 && !run.wallGuideCompleted) wallDirection ??= direction;
     const owned = run[key] ?? 0;
     const unit = key === 'sword' ? '本' : '個';
     button.setAttribute('aria-label', `${label}、${items[key].label}${count}${unit}、所持${owned}${unit}`);
@@ -1410,6 +1411,7 @@ function respond(result, before) {
     goThroughDoor();
     return;
   }
+  if (result.brokeWall) run.wallGuideCompleted = true;
   if (result.step && !reducedMotion.matches) {
     const from = motion ? playerPosition(now, before) : result.step;
     if (combat?.swordsUsed) {
