@@ -6,7 +6,7 @@ import {
   buy, canBuy, coinBundles, directions, enterFloor, GACHA_FIRST_FLOOR, GACHA_LIST_PRICE, heal, items, LANTERN, LAMP_STEPS, move, movementTool, newSave,
   open, price, TILE, TRAP_KIT, updateSight, validSave,
 } from './tower-rules.js';
-import { chestTiming, coinStackIcon, combatAnimation, doorTiming, drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
+import { chestTiming, coinStackIcon, combatAnimation, doorTiming, drawMazeShop, itemIcon, mazePoint, mazeScene, wallFragmentColors } from './scene.js';
 
 const find = id => document.getElementById(id);
 const coins = find('coins');
@@ -46,7 +46,8 @@ const spikeDuration = 265;
 const chainStepLimit = 3;
 const rewardDisplayDuration = 1250;
 const chainFlightDuration = 520;
-const eatDuration = 400;
+const eatDuration = 540;
+const sickDuration = 680;
 const pickupHold = 850;
 const chestRevealDuration = 650;
 const lootDropDuration = 500;
@@ -531,7 +532,7 @@ async function buyGachaCoin() {
 
 function enter() {
   try {
-    render ??= mazeScene(find('board'));
+    render ??= mazeScene(find('board'), find('maze-outside'));
     game = enterFloor(run);
     show('play');
     find('launch-status').textContent = '';
@@ -705,9 +706,9 @@ function drawFrame(now, force = false) {
   }
   let meal;
   if (eating) {
-    const progress = (now - eating.start) / eatDuration;
+    const progress = (now - eating.start) / (eating.sick ? sickDuration : eatDuration);
     if (progress >= 1) eating = null;
-    else if (progress >= 0) meal = { tile: eating.tile, progress };
+    else if (progress >= 0) meal = { ...eating, progress };
   }
   const aura = healAura === null ? -1 : (now - healAura) / 540;
   if (aura >= 1) healAura = null;
@@ -768,6 +769,7 @@ reducedMotion.addEventListener('change', () => {
     keyLift = null;
     spikeTrap = null;
     chestOpening = null;
+    eating = null;
     screenShake?.cancel();
     for (const reveal of mapReveals.keys()) {
       if (reveal.matches('.maze-chest-reveal, .maze-stock-pickup, .maze-wall-break, .maze-step-damage')) {
@@ -1079,6 +1081,10 @@ function wallBreakEffects(dx, dy, impact) {
   const reduce = reducedMotion.matches;
   const layer = document.createElement('span');
   layer.className = 'maze-wall-break';
+  const { top, edge, seam } = wallFragmentColors(run.floor);
+  layer.style.setProperty('--wall-top', top);
+  layer.style.setProperty('--wall-edge', edge);
+  layer.style.setProperty('--wall-seam', seam);
   layer.setAttribute('aria-hidden', 'true');
   const anchor = { tile: { x: game.x, y: game.y }, lift: 0 };
   positionReveal(layer, anchor, playerPosition(performance.now()));
@@ -1140,8 +1146,8 @@ function wallBreakEffects(dx, dy, impact) {
   }
 }
 
-function playEffects(result, before, delay, combat, now) {
-  const healthChanged = run.hp - before.hp + (result.walkDamage ?? 0) !== 0;
+function playEffects(result, before, delay, combat, now, healthDelta) {
+  const healthChanged = healthDelta !== 0;
   const swordsUsed = result.combat?.swordsUsed ?? 0;
   let lootEnd = 0;
   if (result.lanternPickup) {
@@ -1187,7 +1193,11 @@ function playEffects(result, before, delay, combat, now) {
     spikeTrap = { x: game.x, y: game.y, start: now + delay };
     shakeScreen(delay, 210);
   }
-  if (result.meat !== undefined) eating = { tile: result.meat, start: now + delay };
+  if (result.meat !== undefined) {
+    eating = { tile: result.meat, start: now + delay, sick: healthDelta < 0, facing: Math.sign(game.x - before.x) || 1 };
+  } else if (result.trap || result.openedChest || result.goldKeyPickup || result.combat || result.brokeWall) {
+    eating = null;
+  }
   if (combat) {
     keyLift = null;
     fight = { ...combat, x: game.x, y: game.y, dx: game.x - before.x, dy: game.y - before.y,
@@ -1227,6 +1237,7 @@ function goThroughDoor() {
   wallGuideDirection = undefined;
   clearHint();
   keyLift = null;
+  eating = null;
   if (run.floor < 21) saveCheckpoint();
   audio('floorClear');
   if (reducedMotion.matches) {
@@ -1445,7 +1456,7 @@ function respond(result, before) {
   const healthDelta = run.hp - before.hp + walkDamage;
   if (walkDamage) stepDamageNumber(walkDamage, stepNumberDelay, now);
   if (healthDelta) healthNumber(healthDelta, delay);
-  const lootEnd = playEffects(result, before, delay, combat, now);
+  const lootEnd = playEffects(result, before, delay, combat, now, healthDelta);
   if (run.hp <= 0) {
     playHelp.disabled = true;
     find('controls').inert = true;

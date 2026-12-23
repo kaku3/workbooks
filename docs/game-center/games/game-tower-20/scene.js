@@ -139,7 +139,7 @@ export function coinStackIcon(count) {
 
 function cameraOffset(position, length, visible) {
   if (length < visible) return -Math.floor((visible - length) / 2);
-  return Math.min(Math.max(position - Math.floor(visible / 2), 0), length - visible);
+  return Math.min(Math.max(position - Math.floor(visible / 2), -1), length - visible + 1);
 }
 
 const clamp01 = value => Math.max(0, Math.min(1, value));
@@ -244,33 +244,54 @@ function drawStone(ctx, rect, x, y, wall, variation, floor = shopFloor) {
   rect(x + (variation ? 8 : 22), y + 24, 1, 6, '#303b3d');
 }
 
-const masonry = {
-  lit: { base: '#332922', top: '#ae9577', edge: '#d6bb95', stone: ['#9a7f63', '#806751', '#685341'], seam: '#594434', baseShadow: '#251d18' },
-  remembered: { base: '#29231e', top: '#645542', edge: '#796752', stone: ['#594b3c', '#4a3d31', '#3f342a'], seam: '#352b23', baseShadow: '#231c17' },
-};
+const wallFinishes = [
+  { brick: [32, 29], rock: [211, 15] },
+  { brick: [83, 27], rock: [135, 21] },
+  { brick: [197, 30], rock: [224, 25] },
+  { brick: [271, 27], rock: [252, 23] },
+  { brick: [44, 37], rock: [40, 18] },
+].map(({ brick, rock }) => {
+  const shades = ([hue, saturation], lightness) => lightness.map(light => `hsl(${hue} ${saturation}% ${light}%)`);
+  return {
+    brick: [
+      shades(brick, [14, 31, 38, 29, 24, 20, 16, 11]),
+      shades(brick, [17, 55, 71, 48, 41, 34, 27, 13]),
+    ],
+    rock: [
+      shades(rock, [18, 31, 24, 28, 39, 20]),
+      shades(rock, [26, 49, 39, 46, 62, 31]),
+    ],
+  };
+});
 
-function drawBreakableWall(rect, x, y, lit, variation) {
-  const colors = lit ? masonry.lit : masonry.remembered;
-  rect(x, y, size, size, colors.base);
-  rect(x + 1, y + 1, 30, 6, colors.top);
-  rect(x + 2, y + 1, 28, 1, colors.edge);
+const wallFinish = floor => wallFinishes[Math.min(wallFinishes.length - 1, Math.floor(floor / 5))];
 
-  for (const [row, stone] of colors.stone.entries()) {
-    const top = y + 8 + row * 7;
-    const split = variation === (row % 2 === 0) ? 11 : 20;
-    rect(x + 1, top, 30, 6, stone);
-    rect(x + 2, top, 28, 1, colors.top);
-    rect(x + split, top, 2, 6, colors.seam);
-  }
-  const crack = x + (variation ? 18 : 13);
-  rect(crack, y + 8, 1, 5, colors.baseShadow);
-  rect(crack - 2, y + 12, 3, 1, colors.baseShadow);
-  rect(crack - 2, y + 13, 1, 4, colors.baseShadow);
-  rect(crack - 4, y + 16, 3, 1, colors.baseShadow);
-  rect(x + 1, y + 28, 30, 4, colors.baseShadow);
+export function wallFragmentColors(floor) {
+  const [, top, edge, , , , seam] = wallFinish(floor).brick[1];
+  return { top, edge, seam };
 }
 
-function drawRockWall(ctx, rect, x, y, lit, variation) {
+function drawBreakableWall(rect, x, y, variation, [base, top, edge, first, second, third, seam, shadow]) {
+  rect(x, y, size, size, base);
+  rect(x + 1, y + 1, 30, 6, top);
+  rect(x + 2, y + 1, 28, 1, edge);
+
+  for (const [row, stone] of [first, second, third].entries()) {
+    const rowY = y + 8 + row * 7;
+    const split = variation === (row % 2 === 0) ? 11 : 20;
+    rect(x + 1, rowY, 30, 6, stone);
+    rect(x + 2, rowY, 28, 1, top);
+    rect(x + split, rowY, 2, 6, seam);
+  }
+  const crack = x + (variation ? 18 : 13);
+  rect(crack, y + 8, 1, 5, shadow);
+  rect(crack - 2, y + 12, 3, 1, shadow);
+  rect(crack - 2, y + 13, 1, 4, shadow);
+  rect(crack - 4, y + 16, 3, 1, shadow);
+  rect(x + 1, y + 28, 30, 4, shadow);
+}
+
+function drawRockWall(ctx, rect, x, y, variation, [base, top, middle, bottom, edge, seam]) {
   const facet = (color, points) => {
     ctx.beginPath();
     for (const [px, py] of points) ctx.lineTo(x + (variation ? size - px : px), y + py);
@@ -278,12 +299,40 @@ function drawRockWall(ctx, rect, x, y, lit, variation) {
     ctx.fillStyle = color;
     ctx.fill();
   };
-  rect(x, y, size, size, lit ? '#354050' : '#232d38');
-  facet(lit ? '#77818a' : '#45515b', [[0, 6], [8, 0], [25, 0], [32, 6], [21, 14], [10, 12], [4, 17], [0, 14]]);
-  facet(lit ? '#576375' : '#334352', [[0, 14], [4, 17], [10, 12], [21, 14], [25, 23], [16, 28], [6, 25], [0, 30]]);
-  facet(lit ? '#687685' : '#3d4c5b', [[16, 28], [25, 23], [32, 24], [32, 32], [9, 32]]);
-  facet(lit ? '#a0a4a0' : '#55616a', [[4, 5], [10, 1], [18, 1], [11, 4], [7, 8]]);
-  facet(lit ? '#424c5a' : '#2b3643', [[22, 15], [32, 8], [32, 19], [25, 22]]);
+  rect(x, y, size, size, base);
+  facet(top, [[0, 6], [8, 0], [25, 0], [32, 6], [21, 14], [10, 12], [4, 17], [0, 14]]);
+  facet(middle, [[0, 14], [4, 17], [10, 12], [21, 14], [25, 23], [16, 28], [6, 25], [0, 30]]);
+  facet(bottom, [[16, 28], [25, 23], [32, 24], [32, 32], [9, 32]]);
+  facet(edge, [[4, 5], [10, 1], [18, 1], [11, 4], [7, 8]]);
+  facet(seam, [[22, 15], [32, 8], [32, 19], [25, 22]]);
+}
+
+function drawOutside(ctx, image, floor, offsetX) {
+  if (!image?.naturalWidth || !image.complete) return;
+  const altitude = clamp01(floor / 20);
+  const span = Math.floor(Math.min(image.naturalWidth, image.naturalHeight) * .88);
+  const x = Math.round((image.naturalWidth - span) * (.32 + .32 * clamp01(offsetX / 14)));
+  const y = Math.round((image.naturalHeight - span) * (1 - altitude));
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image, x, y, span, span, 0, 0, width, height);
+  ctx.restore();
+}
+
+function drawMapFog(ctx, rect, x, y, mapWidth, mapHeight) {
+  const fog = '12, 17, 23';
+  rect(x, y, mapWidth, mapHeight, `rgba(${fog}, .67)`);
+  rect(x + 4, y + 4, mapWidth - 8, mapHeight - 8, `rgba(${fog}, .34)`);
+  const inset = 9;
+  const right = x + mapWidth - inset;
+  const innerHeight = mapHeight - inset * 2;
+  rect(x + inset, y + inset, mapWidth - inset * 2, innerHeight, `rgba(${fog}, .25)`);
+  ctx.fillStyle = `rgba(${fog}, .5)`;
+  ctx.beginPath();
+  for (let stripeX = x + inset; stripeX < right; stripeX += 12) {
+    ctx.rect(stripeX, y + inset, Math.min(10, right - stripeX), innerHeight);
+  }
+  ctx.fill();
 }
 
 export function drawMazeShop(canvas) {
@@ -372,6 +421,39 @@ const finishPoses = [
   { reach: 16, handY: -5, lean: .23, blade: 1.58 },
 ];
 
+function drawMealParticles(ctx, rect, mouthX, mouthY, progress, sick) {
+  const bursts = sick ? [.36, .55] : [.08, .33, .58];
+  const colors = sick ? ['#84a93d', '#cfe879', '#f4e38e'] : ['#e58b5c', '#ffca91', '#fff0c2'];
+  const duration = sick ? .34 : .2;
+  ctx.save();
+  for (const start of bursts) {
+    const burst = (progress - start) / duration;
+    if (sick && burst >= 0 && burst < .65) {
+      ctx.globalAlpha = clamp01(burst * 9) * clamp01((.65 - burst) * 5);
+      const reach = 4 + 11 * clamp01(burst * 3);
+      ctx.beginPath();
+      ctx.moveTo(mouthX, mouthY);
+      ctx.quadraticCurveTo(mouthX + reach * .58, mouthY - 2.5, mouthX + reach, mouthY + 2);
+      ctx.strokeStyle = '#354623';
+      ctx.lineWidth = 4.4;
+      ctx.stroke();
+      ctx.strokeStyle = '#b8d46b';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    }
+    for (let index = 0; index < 5; index++) {
+      const age = (progress - start - index * .012) / duration;
+      if (age < 0 || age >= 1) continue;
+      const travel = age * (sick ? 12 + index * 2 : 4 + index);
+      const arc = age * (index - 3) * 1.8 + age * age * (sick ? 9 : 5);
+      const size = sick && index % 2 === 0 ? 3 : 1.5;
+      ctx.globalAlpha = Math.min(1, (1 - age) * 3);
+      rect(mouthX + travel, mouthY + arc, size, size, colors[index % colors.length]);
+    }
+  }
+  ctx.restore();
+}
+
 function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, chest) {
   ctx.save();
   ctx.translate(x, y);
@@ -388,13 +470,24 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
     ctx.rotate(-.19 + Math.max(0, stride) * .12);
     stride *= .42;
   }
+  const mealProgress = meal?.progress ?? 0;
+  const eating = meal?.sick ? clamp01(mealProgress / .31) : mealProgress;
+  const chew = meal ? Math.max(0, Math.sin(eating * 8 * Math.PI))
+    * Math.min(1, eating * 12, (1 - eating) * 10) : 0;
+  const heave = meal?.sick ? ease(clamp01((mealProgress - .23) / .16)) * ease(clamp01((1 - mealProgress) / .24)) : 0;
+  if (meal) {
+    ctx.scale(meal.facing, 1);
+    ctx.translate(0, 2.6 * chew + heave * (3 + Math.sin(mealProgress * 22) * 1.5));
+    ctx.rotate(.13 * chew + .52 * heave);
+    stride *= 1 - Math.max(chew, heave) * .85;
+  }
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const color = injured ? '#ff816e' : '#eaffeb';
   const outline = injured ? '#482023' : '#152720';
-  const bite = meal ? Math.min(1, meal.progress * 3, (1 - meal.progress) * 5) : 0;
-  const handX = 6.5 - 4 * bite;
-  const handY = 1 - 14 * bite;
+  const bite = meal ? ease(clamp01(eating * 15)) * ease(clamp01((1 - eating) * 5)) * (.68 + chew * .32) : 0;
+  const handX = 6.5 - 3 * bite - 3 * heave;
+  const handY = 1 - 14 * bite - 3 * heave;
   const swing = attack?.progress ?? 0;
   const strike = Math.sin(swing * Math.PI);
   const attackHandY = finish?.handY ?? (attack?.weapon === 'sword' ? -8 + 10 * swing : -5);
@@ -420,6 +513,10 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
     } else if (raisedKey !== undefined) ctx.lineTo(side * (7 - 4 * lift), -5 - 24 * lift);
     else if (side === attack?.facing) ctx.lineTo(attackHandX, attackHandY);
     else if (side === 1 && meal) ctx.lineTo(handX, handY);
+    else if (heave > 0) {
+      ctx.lineTo(-5, -2);
+      ctx.lineTo(-5 + 6 * heave, 1.5 - 4 * heave);
+    }
     else {
       ctx.lineTo(side * (4.5 + forward * 1.2), -3 - step * 1.2);
       ctx.lineTo(side * (5.2 + forward * 1.7), 1.5 - step * 2.5);
@@ -454,12 +551,18 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
   ctx.fillStyle = outline;
   for (const eye of [-1.55, 1.55]) {
     ctx.beginPath();
-    ctx.arc(eye * (1 - .35 * chestTurn) + 2.55 * chestTurn,
-      -16.35 + 2 * reach, eye < 0 ? .8 * (1 - .7 * chestTurn) : .8, 0, Math.PI * 2);
-    ctx.fill();
+    const eyeX = eye * (1 - .35 * chestTurn) + 2.55 * chestTurn;
+    const eyeY = -16.35 + 2 * reach;
+    if (heave > .45) {
+      ctx.fillRect(eyeX - .8, eyeY, 1.6, .7);
+    } else {
+      ctx.arc(eyeX, eyeY, eye < 0 ? .8 * (1 - .7 * chestTurn) : .8, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
-  const chew = meal && meal.progress > .33 ? Math.abs(Math.sin(meal.progress * 6 * Math.PI)) : 0;
-  ctx.fillRect(-1.3 + 2.65 * chestTurn, -14.2 + 1.7 * reach, 2.6 - 1.3 * chestTurn, .95 + chew * .75);
+  const mouthX = 2.65 * chestTurn + 1.15 * heave;
+  const mouthY = -14.2 + 1.7 * reach;
+  ctx.fillRect(mouthX - 1.3, mouthY, 2.6 - 1.3 * chestTurn + heave * .65, .95 + chew * 1.45 + heave * 1.8);
   if (attack?.weapon === 'sword') {
     ctx.save();
     ctx.translate(attackHandX, attackHandY);
@@ -468,10 +571,11 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
     drawIcon(rect, icons[TILE.SWORD], -4, -9, 1.8);
     ctx.restore();
   }
-  if (meal && meal.progress < .65) {
-    const scale = .9 * Math.min(1, (.65 - meal.progress) * 5);
-    drawIcon(rect, icons[meal.tile], handX - 1, handY - 4, scale);
+  if (meal && eating < .78) {
+    const scale = (1.16 - Math.floor(eating * 4) * .17) * Math.min(1, (.78 - eating) * 9);
+    drawCenteredIcon(rect, icons[meal.tile], handX + 1, handY - 2, scale);
   }
+  if (meal) drawMealParticles(ctx, rect, mouthX + 1.3, mouthY + 1, mealProgress, meal.sick);
   if (chest && reach > 0 && chest.elapsed < chestTiming.lid) {
     ctx.save();
     ctx.globalAlpha = ease(clamp01(reach * 2));
@@ -840,7 +944,7 @@ function drawHealAura(ctx, rect, x, y, progress) {
   }
 }
 
-export function mazeScene(canvas) {
+export function mazeScene(canvas, outside) {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
@@ -867,11 +971,16 @@ export function mazeScene(canvas) {
     const sill = doorMapSillOffset + (doorSillOffset - doorMapSillOffset) * doorGrowth;
     const radius = sightRadius(game) * size;
     const floor = floorByDamage[walkingDamage(game.save.floor)];
+    const walls = wallFinish(game.save.floor);
+    const fog = '#101619';
     const litTiles = [];
     if (chest) chest = { ...chest, ...chestPose(chest.elapsed) };
     let animatedEnemies = false;
     let view;
-    rect(0, 0, width, height, '#101619');
+    const mapWidth = game.map[0].length;
+    const mapHeight = game.map.length;
+    rect(0, 0, width, height, fog);
+    drawOutside(ctx, outside, game.save.floor, offsetX);
     ctx.save();
     if (exitProgress !== null) {
       const zoom = 1 - (1 - exitProgress) ** 2;
@@ -894,6 +1003,8 @@ export function mazeScene(canvas) {
       ctx.scale(1, Math.max(.001, Math.cos(angle)));
       ctx.translate(0, -threshold);
     }
+    // The veil shows the landscape beneath it. Only the seen tiles are drawn above it.
+    drawMapFog(ctx, rect, Math.round(-offsetX * size), Math.round(-offsetY * size), mapWidth * size, mapHeight * size);
     for (let mapY = Math.floor(offsetY); mapY < offsetY + rows; mapY++) {
       for (let mapX = Math.floor(offsetX); mapX < offsetX + columns; mapX++) {
         const key = tileKey(mapX, mapY);
@@ -904,9 +1015,12 @@ export function mazeScene(canvas) {
         const wall = breakingWall || game.seen.get(key);
         const rock = wall && isRockWall(game, mapX, mapY);
         const variation = (mapX * 3 + mapY) % 5 < 2;
-        if (rock) drawRockWall(ctx, rect, x, y, false, variation);
-        else if (wall) drawBreakableWall(rect, x, y, false, variation);
-        else rect(x, y, size - 1, size - 1, floor.edge);
+        if (rock) drawRockWall(ctx, rect, x, y, variation, walls.rock[0]);
+        else if (wall) drawBreakableWall(rect, x, y, variation, walls.brick[0]);
+        else {
+          rect(x, y, size, size, fog);
+          rect(x, y, size - 1, size - 1, floor.edge);
+        }
         if (game.lit.has(key)) {
           const closedChest = chest?.x === mapX && chest.y === mapY && chest.elapsed < chestTiming.lid;
           const tile = breakingWall ? TILE.WALL : closedChest ? chest.closedTile : game.map[mapY][mapX];
@@ -923,8 +1037,8 @@ export function mazeScene(canvas) {
     for (const { x, y } of litTiles) ctx.rect(x, y, size, size);
     ctx.clip();
     for (const { x, y, tile, variation, rock } of litTiles) {
-      if (rock) drawRockWall(ctx, rect, x, y, true, variation);
-      else if (tile === TILE.WALL) drawBreakableWall(rect, x, y, true, variation);
+      if (rock) drawRockWall(ctx, rect, x, y, variation, walls.rock[1]);
+      else if (tile === TILE.WALL) drawBreakableWall(rect, x, y, variation, walls.brick[1]);
       else drawStone(ctx, rect, x, y, false, variation, floor);
     }
     const light = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);

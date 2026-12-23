@@ -176,6 +176,7 @@
         <div class="maze-board-area">
           <div class="cabinet maze-screen">
             <canvas id="board" aria-hidden="true"></canvas>
+            <img id="maze-outside" src="./maze-outside.webp" alt="" hidden>
             <div id="lamp-fuel" class="maze-fuel" role="group" aria-label="ランタンの残り歩数" hidden>
               <span id="lamp-steps"></span>
             </div>
@@ -287,15 +288,16 @@
       return image.decode();
     }
 
-    // Load the title assets before initializing the game's title animation.
+    // Decode background art before either the title animation or the maze can use it.
     // The module preload fetches the program while these checks are running.
     try {
       await Promise.all([
         checkAsset('graphics', Promise.allSettled([
           decodeImage('./maze-title-forest.webp'),
           decodeImage('./maze-title-leaves.webp'),
+          find('maze-outside').decode(),
         ]).then(results => {
-          if (results.some(result => result.status === 'rejected')) throw new Error('Title art unavailable');
+          if (results.some(result => result.status === 'rejected')) throw new Error('Background art unavailable');
         })),
         checkAsset('font', document.fonts.load('700 2rem "Cinzel Decorative"')),
       ]);

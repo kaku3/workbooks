@@ -344,11 +344,11 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
   top: var(--reveal-y);
 }
 .maze-wall-fragment {
-  background: linear-gradient(145deg, #eee4c5 25%, #acac8d 26% 61%, #585b4e 62%);
+  background: linear-gradient(145deg, var(--wall-edge) 25%, var(--wall-top) 26% 61%, var(--wall-seam) 62%);
   clip-path: polygon(8% 22%, 57% 0, 100% 29%, 77% 100%, 20% 86%, 0 58%);
 }
 .maze-wall-fragment:nth-child(3n) {
-  background: linear-gradient(25deg, #67685c 19%, #bfc1a5 20% 71%, #dfd7b9 72%);
+  background: linear-gradient(25deg, var(--wall-seam) 19%, var(--wall-top) 20% 71%, var(--wall-edge) 72%);
   clip-path: polygon(0 20%, 76% 0, 100% 56%, 48% 100%, 8% 74%);
 }
 .maze-wall-fragment:nth-child(3n + 1) {
@@ -357,7 +357,8 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
 .maze-wall-dust {
   width: 48px;
   height: 29px;
-  background: radial-gradient(ellipse, #dfccb2a8 15%, #b1a3926d 40%, transparent 70%);
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--wall-edge) 66%, transparent) 15%,
+    color-mix(in srgb, var(--wall-top) 43%, transparent) 40%, transparent 70%);
 }
 .maze-head-effect {
   --head-top: 2.8rem;
