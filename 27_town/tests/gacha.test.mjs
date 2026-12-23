@@ -13,7 +13,8 @@ test('one tower adventure per day can buy multiple coins that settle once when i
   const act=(type,action,date=first)=>transactGacha({type,...action},{storage,locks,date,notify:false});
   const buy=(runId,floor,date)=>act('tower-purchase',{runId,floor},date);
   const finish=(runId,purchaseDays,cleared,date)=>act('tower-finish',{runId,purchaseDays,cleared},date);
-  await Promise.all([buy('first-run',3),buy('second-run',12)]);
+  await buy('practice',0);
+  await Promise.all([buy('first-run',1),buy('second-run',2)]);
   const purchaseDay='2026-12-08',nextDay='2026-12-09';
   assert.equal(readGacha(storage).grants[purchaseDay].towerPurchase.runId,'first-run');
   assert.equal(readGacha(storage).coins,2);

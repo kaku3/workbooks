@@ -110,7 +110,7 @@ export function initialGacha(date=new Date()){
   return {version:1,firstDay:localDay(date),coins:2,introSeen:false,bonusLineDay:null,grants:{},owned:{},history:[]};
 }
 function validTowerPurchase(purchase){
-  return typeof purchase?.runId==='string'&&purchase.runId.length>0&&Number.isInteger(purchase.floor)&&purchase.floor>=3&&purchase.floor<=20;
+  return typeof purchase?.runId==='string'&&purchase.runId.length>0&&Number.isInteger(purchase.floor)&&purchase.floor>=1&&purchase.floor<=20;
 }
 export function changeGacha(state,action,date=new Date(),random=Math.random){
   const next=structuredClone(state),day=localDay(date);

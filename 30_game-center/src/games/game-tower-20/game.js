@@ -6,7 +6,7 @@ import {
   buy, canBuy, coinBundles, directions, enterFloor, GACHA_FIRST_FLOOR, GACHA_LIST_PRICE, heal, items, LANTERN, LAMP_STEPS, move, movementTool, newSave,
   open, price, TILE, TRAP_KIT, updateSight, validSave,
 } from './tower-rules.js';
-import { chestTiming, coinStackIcon, combatAnimation, drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
+import { chestTiming, coinStackIcon, combatAnimation, doorTiming, drawMazeShop, itemIcon, mazePoint, mazeScene } from './scene.js';
 
 const find = id => document.getElementById(id);
 const coins = find('coins');
@@ -1101,6 +1101,7 @@ function playEffects(result, before, delay, combat, now) {
     revealChestLoot(key, amount, now);
   } else {
     const dropDelay = combat?.strikes.at(-1) ?? approachDuration + 45;
+    const lootDelay = dropDelay + (swordsUsed === 1 ? 110 : 0);
     if (combat && swordsUsed) {
       const spent = pickupNotice(TILE.SWORD, `−${swordsUsed}`, healthChanged);
       spent.classList.add('maze-sword-spent');
@@ -1110,7 +1111,7 @@ function playEffects(result, before, delay, combat, now) {
       if (key === 'key2' && result.goldKeyPickup && !reducedMotion.matches) continue;
       const amount = run[key] - before[key];
       if (amount <= 0) continue;
-      if (combat) lootEnd = Math.max(lootEnd, dropCombatLoot(key, amount, dropDelay, now));
+      if (combat) lootEnd = Math.max(lootEnd, dropCombatLoot(key, amount, lootDelay, now));
       else collectAnimation(key, amount, delay, healthChanged, swordsUsed);
     }
   }
@@ -1159,16 +1160,35 @@ function finishDoorway() {
   if (animated) doorReveal = doorFade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 230 });
 }
 
+function playDoorSounds(openDelay, landings, isCurrent) {
+  if (openDelay === 0) audio('door');
+  else {
+    setTimeout(() => { if (isCurrent()) audio('door'); }, openDelay);
+  }
+  for (const [index, landing] of landings.entries()) {
+    setTimeout(() => { if (isCurrent()) audio('step', index % 2 ? 1.04 : .94); }, landing);
+  }
+}
+
 function goThroughDoor() {
   clearHint();
   keyLift = null;
   if (run.floor < 21) saveCheckpoint();
+  audio('floorClear');
   if (reducedMotion.matches) {
+    const currentRun = run;
     finishDoorway();
+    const destination = phase;
+    playDoorSounds(doorTiming.openAt * doorDuration, doorTiming.landings.map(time => time * doorDuration),
+      () => run === currentRun && phase === destination);
     return;
   }
   const now = performance.now();
   doorway = { start: motion ? Math.max(now, motion.start + stepDuration) : now };
+  const transition = doorway;
+  const wait = transition.start - now;
+  playDoorSounds(wait + doorTiming.openAt * doorDuration, doorTiming.landings.map(time => wait + time * doorDuration),
+    () => doorway === transition && phase === 'play');
   find('controls').inert = true;
   find('quit').disabled = true;
   playHelp.disabled = true;
@@ -1180,6 +1200,14 @@ function showReward(id, text, delay = 0) {
   clearTimeout(rewardTimers.get(label));
   const display = () => {
     label.textContent = text;
+    if (id === 'perfect-reward' && !reducedMotion.matches) {
+      for (const animation of label.getAnimations()) animation.cancel();
+      label.animate([
+        { opacity: 0, transform: 'translateY(-8px) scale(1.95)', filter: 'blur(10px)' },
+        { opacity: .9, transform: 'translateY(1px) scale(1.11)', filter: 'blur(2px)', offset: .62 },
+        { opacity: 1, transform: 'translateY(0) scale(1)', filter: 'blur(0)' },
+      ], { duration: 340, easing: 'cubic-bezier(.15,.62,.28,1)' });
+    }
     rewardTimers.set(label, setTimeout(() => {
       label.textContent = '';
       rewardTimers.delete(label);
@@ -1210,6 +1238,10 @@ function respond(result, before) {
   const combat = result.combat && !reducedMotion.matches
     ? { ...result.combat, ...combatAnimation(result.combat.swordsUsed) } : null;
   updateRewards(result, run.coin - before.coin, combat);
+  if (result.advance) {
+    goThroughDoor();
+    return;
+  }
   const impact = result.trap ? 'spike' : result.brokeWall ? 'wall'
     : result.goldKeyPickup ? 'goldKey' : result.combat?.swordsUsed ? 'slash' : null;
   if (impact) {
@@ -1219,10 +1251,6 @@ function respond(result, before) {
   } else if (result.sound) {
     const pitch = result.coinPickup ? 2 ** (Math.min(coinChain.count - 1, 6) / 12) : 1;
     audio(result.sound, pitch);
-  }
-  if (result.advance) {
-    goThroughDoor();
-    return;
   }
   if (result.message) showLog(result.message);
   if (result.hint) showHint(result.hint);
@@ -1394,7 +1422,12 @@ find('resume').onclick = () => {
     if (run) shop();
   });
 };
-find('enter').onclick = enter;
+find('enter').onclick = () => {
+  if (phase !== 'shop' || shopBusy) return;
+  enter();
+  const floor = game;
+  if (phase === 'play') playDoorSounds(0, [220, 390, 560], () => phase === 'play' && game === floor);
+};
 find('retry').onclick = start;
 find('quit').onclick = () => {
   if (!finishTimer) title();

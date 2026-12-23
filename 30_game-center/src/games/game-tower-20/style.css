@@ -456,24 +456,33 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
 }
 .maze-rewards {
   position: absolute;
-  inset: 22% .35rem auto;
+  inset: 0 .35rem;
   z-index: 2;
-  display: grid;
-  justify-items: center;
-  gap: .15rem;
   pointer-events: none;
   font: 700 clamp(.72rem, 3.8vw, 1.05rem)/1.45 var(--crt-digits);
   color: var(--crt-amber);
   text-align: center;
 }
-.maze-rewards span {
+#coin-chain {
+  position: absolute;
+  inset: 22% auto auto 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 100%;
   padding: .15rem .5rem;
   border: 1px solid currentColor;
   background: #101b12f2;
   overflow-wrap: anywhere;
 }
 .maze-rewards span:empty { display: none; }
-#perfect-reward { color: #a0ffdc; }
+#perfect-reward {
+  position: absolute;
+  inset: 12% 0 auto;
+  color: #a0ffdc;
+  font-size: clamp(1.03rem, 5.2vw, 1.85rem);
+  line-height: 1.2;
+  text-shadow: 0 2px #10251e, 0 0 6px #0a1b14;
+}
 .maze-effects { --chest-token-size: clamp(48px, 15vw, 68px); }
 .maze-chest-reveal {
   --chest-token-size: min(clamp(48px, 15vw, 68px), calc((min(100cqw, 100cqh) - 22px) / var(--chest-count)));

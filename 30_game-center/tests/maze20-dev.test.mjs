@@ -75,6 +75,13 @@ test('public combat shows one strike per sword spent, and only five trigger the 
     assert.equal(animation.special, used === 5);
     assert(animation.strikes.every((time, index) => time < animation.duration && (!index || time > animation.strikes[index - 1])));
     if (used) assert(animation.strikes[0] - animation.lead >= 110);
+    if (used === 5) {
+      const [first, second, , fourth, fifth] = animation.strikes;
+      assert.equal(fifth - fourth, second - first + animation.finisherCharge);
+      assert(animation.finisherCharge >= 150);
+      assert(animation.finishHold >= 600);
+      assert(animation.duration > fifth + animation.finishHold);
+    }
   }
 });
 
@@ -166,7 +173,7 @@ test('coin bundles preserve the amount in descending denominations plus any rema
 });
 
 test('the score counts coin pickups, treasure and fights without subtracting shop costs', () => {
-  const save = { ...tower.newSave(7), floor: 3, coin: 2500, earnedCoins: 2500, sword: 1, key1: 1 };
+  const save = { ...tower.newSave(7), floor: 3, coin: 3500, earnedCoins: 3500, sword: 1, key1: 1 };
   const game = tower.enterFloor(save);
   game.map[1][2] = TILE.COIN;
   game.map[1][3] = TILE.CHEST2;
@@ -175,11 +182,11 @@ test('the score counts coin pickups, treasure and fights without subtracting sho
   tower.move(game, 'right');
   tower.open(game, () => .5);
   tower.move(game, 'right');
-  assert.equal(save.earnedCoins, 2925);
+  assert.equal(save.earnedCoins, 3925);
   assert.equal(tower.buy(save, 'mattock'), true);
   assert.equal(tower.buy(save, 'gachaCoin', '2026-12-23'), true);
   assert.equal(save.coin, 915);
-  assert.equal(save.earnedCoins, 2925);
+  assert.equal(save.earnedCoins, 3925);
   assert.equal(tower.validSave(structuredClone(save)), true);
 
   const legacy = { ...save, coin: 2500 };
@@ -257,12 +264,12 @@ test('public shop raises repeat prices and charges the price shown', () => {
   assert.equal(save.coin, 33);
 });
 
-test('the shop sells as many pending gacha coins as the player can afford, with a price cap at 12F', () => {
-  const save = { ...tower.newSave(19), floor: 2, coin: 4500 };
+test('the shop sells pending gacha coins from 1F and adds 1,000 coins to the price on each floor', () => {
+  const save = { ...tower.newSave(19), floor: 0, coin: 2500 };
   const day = '2026-12-22';
   assert.equal(tower.buy(save, 'gachaCoin', day), false);
-  save.floor = 3;
-  assert.equal(tower.price(save, 'gachaCoin'), 2000);
+  save.floor = 1;
+  assert.equal(tower.price(save, 'gachaCoin'), 1000);
   assert.equal(tower.buy(save, 'gachaCoin', day), true);
   assert.equal(tower.buy(save, 'gachaCoin', day), true);
   assert.equal(tower.buy(save, 'gachaCoin', day), false);
@@ -273,8 +280,8 @@ test('the shop sells as many pending gacha coins as the player can afford, with 
   save.coin = 4000;
   assert.equal(tower.price(save, 'gachaCoin'), 4000);
   assert.equal(tower.buy(save, 'gachaCoin', '2026-12-23'), true);
-  for (const [floor, cost] of [[11, 18000], [12, 20000], [20, 20000]]) {
-    assert.equal(tower.price({ ...save, floor }, 'gachaCoin'), cost);
+  for (let floor = 1; floor <= 20; floor++) {
+    assert.equal(tower.price({ ...save, floor }, 'gachaCoin'), floor * 1000);
   }
 });
 

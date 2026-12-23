@@ -15,13 +15,13 @@ const shopItems = Object.fromEntries(Object.entries(originalItems).map(([key, it
   const firstPrice = item.price(0);
   return [key, { ...item, price: count => firstPrice + Math.ceil((item.price(count) - firstPrice) * 112 / 100) }];
 }));
-export const GACHA_FIRST_FLOOR = 3;
+export const GACHA_FIRST_FLOOR = 1;
 export const GACHA_LIST_PRICE = 20000;
 export const items = {
   ...shopItems,
   trapKit: { label: '罠解除具' },
   lantern: { label: 'ランタン' },
-  gachaCoin: { label: 'ガチャコイン', price: floor => Math.min(GACHA_LIST_PRICE, (floor - GACHA_FIRST_FLOOR + 1) * 2000) },
+  gachaCoin: { label: 'ガチャコイン', price: floor => Math.min(GACHA_LIST_PRICE, floor * 1000) },
 };
 const floorSizes = { 5: [13, 15], 11: [11, 11] };
 

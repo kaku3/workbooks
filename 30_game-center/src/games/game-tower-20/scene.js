@@ -145,13 +145,18 @@ function cameraOffset(position, length, visible) {
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const ease = progress => progress * progress * (3 - 2 * progress);
 export const chestTiming = { lid: 270, closeUp: 420, pullBack: 660, end: 800 };
+export const doorTiming = { openAt: .39, walkAt: .64, landings: [.69, .81, .93] };
 
 export function combatAnimation(swordsUsed) {
   const special = swordsUsed === 5;
   const lead = special ? 100 : 82;
   const first = special ? 310 : 192;
-  const strikes = Array.from({ length: swordsUsed }, (_, index) => first + index * (special ? 205 : 180));
-  return { special, lead, strikes, duration: (strikes.at(-1) ?? 20) + (special ? 340 : 275) };
+  const finisherCharge = special ? 190 : 0;
+  const strikes = Array.from({ length: swordsUsed }, (_, index) =>
+    first + index * (special ? 205 : 180) + (index === swordsUsed - 1 ? finisherCharge : 0));
+  const finishHold = special ? 690 : swordsUsed === 1 ? 570 : 440;
+  return { special, lead, strikes, finisherCharge, finishHold,
+    duration: swordsUsed ? strikes.at(-1) + finishHold + 155 : 250 };
 }
 
 function reactionCamera(combat, trap, chest, offsetX, offsetY) {
@@ -480,24 +485,33 @@ function drawMovementTools(ctx, rect, game, offsetX, offsetY, time) {
   return visibleTool;
 }
 
+const swordPassDirection = index => index % 2 ? -1 : 1;
+
 function swordMotion(combat, x, y, elapsed) {
-  const { dx, dy, lead, special, strikes, duration, from } = combat;
+  const { dx, dy, lead, special, strikes, finisherCharge, finishHold, duration, from } = combat;
   const first = strikes[0];
   const startX = from ? (from.x - combat.x) * size : -dx * size;
   const startY = from ? (from.y - combat.y) * size : -dy * size;
   const pass = strikes.findLastIndex(time => elapsed >= time - lead);
   if (pass < 0) {
-    const charge = special ? 6 * ease(clamp01(elapsed / (first - lead))) : 0;
-    return { x: x + startX - dx * charge, y: y + startY - dy * charge,
+    const charge = special ? clamp01(elapsed / (first - lead)) : undefined;
+    const pull = 6 * ease(charge ?? 0);
+    return { x: x + startX - dx * pull, y: y + startY - dy * pull, charge,
       attack: { weapon: 'sword', facing: dx || dy, progress: .13 } };
   }
 
   const hit = strikes[pass];
-  const direction = pass % 2 ? -1 : 1;
+  const direction = swordPassDirection(pass);
   const facing = (dx || dy) * direction;
   const reach = special ? 43 : 36;
   const exitTime = special ? 50 : 45;
   const age = elapsed - hit;
+  const chargeStart = strikes.at(-1) - lead - finisherCharge;
+  if (finisherCharge && pass === strikes.length - 2 && elapsed >= chargeStart) {
+    const charge = clamp01((elapsed - chargeStart) / finisherCharge);
+    return { x: x + dx * direction * reach, y: y + dy * direction * reach, charge,
+      attack: { weapon: 'sword', facing: -facing, progress: .13 + charge * .13 } };
+  }
   if (age < 0) {
     const remaining = 1 - clamp01(1 + age / lead) ** 1.4;
     const offset = -direction * reach * remaining;
@@ -507,7 +521,7 @@ function swordMotion(combat, x, y, elapsed) {
       attack: { weapon: 'sword', facing, progress: .18 + (1 - remaining) * .48 },
     };
   }
-  const settle = pass === strikes.length - 1 ? ease(clamp01((age - 158) / (duration - hit - 158))) : 0;
+  const settle = pass === strikes.length - 1 ? ease(clamp01((age - finishHold) / (duration - hit - finishHold))) : 0;
   const slide = 1 - (1 - clamp01(age / exitTime)) ** 2;
   const forward = direction * reach * slide * (1 - settle);
   const lane = direction * (special ? 11 : 7) * Math.sin(Math.PI * slide);
@@ -518,21 +532,40 @@ function swordMotion(combat, x, y, elapsed) {
 function drawSplitEnemy(ctx, rect, x, y, { tile, dx, dy, special, strikes }, progress) {
   const icon = enemies[tile];
   const [pattern] = icon;
+  const singleHit = strikes.length === 1;
   const bounds = Math.hypot(pattern[0].length, pattern.length) * 1.5 + 2;
-  const angle = Math.atan2(dy, dx) + (strikes.length % 2 ? -.65 : .65);
+  const swing = swordPassDirection(strikes.length - 1);
+  const angle = Math.atan2(dy, dx) - swing * .65;
   const alongX = Math.cos(angle) * bounds;
   const alongY = Math.sin(angle) * bounds;
   const acrossX = -alongY;
   const acrossY = alongX;
-  const spread = 1 - (1 - progress) ** 3;
-  const distance = (special ? 50 : 33) * spread;
-  const split = (special ? 17 : 11) * spread;
-  const rise = Math.sin(progress * Math.PI) * (special ? 13 : 7);
+  const flight = clamp01(progress / .76);
+  const spread = 1 - (1 - flight) ** 2;
+  const knockX = dx * swing;
+  const knockY = dy * swing;
+  const view = ctx.getTransform();
+  const screenX = view.a * x + view.e;
+  const screenY = view.d * y + view.f;
+  const room = knockX
+    ? (knockX > 0 ? width - screenX : screenX) / view.a - pattern[0].length * 1.5
+    : (knockY > 0 ? height - screenY : screenY) / view.d - pattern.length * 1.5;
+  const reach = Math.min(special ? 65 : 46, Math.max(8, room - 9));
+  const distance = reach * spread;
+  const separation = singleHit ? 1 - (1 - clamp01(progress / .48)) ** 2 : spread;
+  const split = Math.min((special ? 17 : singleHit ? 14 : 11) * separation, distance * .7);
+  const rise = Math.sin(flight * Math.PI) * (special ? 13 : 7);
+  const driftX = -knockY * rise;
+  const driftY = knockX ? -rise : 0;
+  const fadeAt = singleHit ? .64 : .54;
+  const transparency = singleHit ? .18 : .26;
+  const opacity = (1 - transparency * ease(clamp01(progress / .15))) * (1 - ease(clamp01((progress - fadeAt) / (1 - fadeAt))));
   for (const side of [-1, 1]) {
     ctx.save();
-    ctx.translate(x + dx * distance + side * acrossX / bounds * split, y + dy * distance - rise + side * acrossY / bounds * split);
+    ctx.translate(x + knockX * distance + driftX + side * acrossX / bounds * split,
+      y + knockY * distance + driftY + side * acrossY / bounds * split);
     ctx.rotate(side * .55 * spread);
-    ctx.globalAlpha = 1 - progress ** 1.4;
+    ctx.globalAlpha = opacity;
     ctx.beginPath();
     ctx.moveTo(-alongX, -alongY);
     ctx.lineTo(alongX, alongY);
@@ -548,13 +581,13 @@ function drawSplitEnemy(ctx, rect, x, y, { tile, dx, dy, special, strikes }, pro
 function drawSlash(ctx, rect, x, y, { dx, dy, special, strikes }, index, age) {
   const last = index === strikes.length - 1;
   const long = special && last;
-  const mirror = index % 2 ? -1 : 1;
+  const direction = swordPassDirection(index);
   const span = long ? 54 : special ? 41 : 32;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(dy, dx));
-  ctx.scale(1, mirror);
-  ctx.translate((index % 2 ? -1 : 1) * 12 * age, 0);
+  ctx.scale(1, direction);
+  ctx.translate(direction * 12 * age, 0);
   ctx.beginPath();
   ctx.moveTo(-span, span * .68);
   ctx.quadraticCurveTo(span * .28, span * .35, span, -span * .72);
@@ -568,16 +601,18 @@ function drawSlash(ctx, rect, x, y, { dx, dy, special, strikes }, index, age) {
   ctx.stroke();
   for (const side of [-1, 1]) {
     const reach = (long ? 32 : 17) * age;
-    rect(8 + reach, side * (7 + reach * .55), long ? 6 : 3, 2, '#fff1b6');
+    rect(direction * (8 + reach), side * (7 + reach * .55), long ? 6 : 3, 2, '#fff1b6');
   }
   ctx.restore();
 }
 
 function drawSwordFight(ctx, rect, x, y, combat) {
-  const { tile, dx, dy, strikes, elapsed, duration, special } = combat;
+  const { tile, dx, dy, strikes, elapsed, finishHold, special } = combat;
   const finalHit = strikes.at(-1);
-  if (elapsed >= finalHit) drawSplitEnemy(ctx, rect, x, y, combat, clamp01((elapsed - finalHit) / (duration - finalHit)));
-  else {
+  if (elapsed >= finalHit) {
+    const split = (elapsed - finalHit) / finishHold;
+    if (split < 1) drawSplitEnemy(ctx, rect, x, y, combat, split);
+  } else {
     const lastHit = strikes.findLast(time => time <= elapsed);
     const recoil = lastHit === undefined ? 0 : Math.max(0, 1 - (elapsed - lastHit) / 80) * 5;
     drawCenteredIcon(rect, enemies[tile], x + dx * recoil, y + dy * recoil, 3);
@@ -588,21 +623,26 @@ function drawSwordFight(ctx, rect, x, y, combat) {
   }
 }
 
-function drawConcentrationLines(ctx, x, y, { elapsed, duration, special }) {
-  const opacity = ease(clamp01((elapsed + 55) / 155)) * ease(clamp01((duration - elapsed) / 170));
+const bareStrike = [0];
+function drawConcentrationLines(ctx, x, y, { elapsed, strikes, special }) {
+  const hits = strikes.length ? strikes : bareStrike;
+  const strike = hits.findIndex(time => elapsed >= time - 85 && elapsed < time + 84);
+  if (strike < 0) return;
+  const age = elapsed - hits[strike];
+  const opacity = ease(clamp01((age + 85) / 70)) * ease(clamp01((84 - age) / 66));
   if (!opacity) return;
   ctx.save();
   ctx.globalAlpha = opacity * (special ? .54 : .39);
   ctx.fillStyle = special ? '#ffe4a1' : '#d6f5ef';
   ctx.beginPath();
   for (let i = 0; i < 28; i++) {
-    const angle = i * Math.PI / 14 + Math.sin(i * 12.3) * .105;
+    const angle = i * Math.PI / 14 + strike * .079 + Math.sin(i * 12.3 + strike * 1.7) * .105;
     const dx = Math.cos(angle);
     const dy = Math.sin(angle);
     const reach = Math.min((dx > 0 ? width - x : x) / Math.max(.001, Math.abs(dx)),
       (dy > 0 ? height - y : y) / Math.max(.001, Math.abs(dy)));
     if (reach < 40) continue;
-    const inner = Math.max(42, reach * (.48 + (i % 5) * .072));
+    const inner = Math.max(42, reach * (.57 - opacity * .09 + ((i + strike) % 5) * .072));
     const thickness = i % 3 === 0 ? 2.4 : .9;
     ctx.moveTo(x + dx * inner, y + dy * inner);
     ctx.lineTo(x + dx * reach - dy * thickness, y + dy * reach + dx * thickness);
@@ -746,7 +786,7 @@ export function mazeScene(canvas) {
     const centerY = playerY + size / 2;
     const doorX = (game.x - offsetX + .5) * size;
     const doorY = (game.y - offsetY + .5) * size;
-    const growth = Math.min(1, (exitProgress ?? 0) / .39);
+    const growth = Math.min(1, (exitProgress ?? 0) / doorTiming.openAt);
     const doorGrowth = growth * growth * (3 - 2 * growth);
     const targetScale = doorOpeningHeight / (doorPattern.length - 2);
     const doorScale = doorMapScale + (targetScale - doorMapScale) * doorGrowth;
@@ -851,7 +891,7 @@ export function mazeScene(canvas) {
     }
     ctx.restore();
     if (exitProgress !== null) {
-      const opening = Math.max(0, Math.min(1, (exitProgress - .39) / .25));
+      const opening = clamp01((exitProgress - doorTiming.openAt) / (doorTiming.walkAt - doorTiming.openAt));
       drawOpeningDoor(ctx, rect, doorX, doorY + sill, doorScale, opening);
     }
     let fighter = { x: centerX, y: centerY };
@@ -864,8 +904,8 @@ export function mazeScene(canvas) {
         fighter = swordMotion(combat, x, y, elapsed);
         attack = fighter.attack;
         const chargeEnd = strikes[0] - lead;
-        if (special && elapsed < chargeEnd) {
-          const charge = clamp01(elapsed / chargeEnd);
+        if (fighter.charge !== undefined) {
+          const { charge } = fighter;
           ctx.beginPath();
           ctx.ellipse(fighter.x, fighter.y + 10, 18 - charge * 10, 6 - charge * 3, 0, 0, 2 * Math.PI);
           ctx.strokeStyle = `rgba(255, 198, 108, ${charge})`;
@@ -890,7 +930,7 @@ export function mazeScene(canvas) {
       const drawAttack = swordsUsed ? drawSwordFight : drawBareHit;
       drawAttack(ctx, rect, x, y, combat);
     }
-    const walkIn = exitProgress === null ? 0 : Math.max(0, (exitProgress - .64) / .36);
+    const walkIn = exitProgress === null ? 0 : clamp01((exitProgress - doorTiming.walkAt) / (1 - doorTiming.walkAt));
     shadow(ctx, fighter.x, fighter.y + 12 - walkIn * 15, 8 - walkIn * 4, 2.5 - walkIn);
     if (aura >= 0 && aura < 1) drawHealAura(ctx, rect, fighter.x, fighter.y - bob, aura);
     ctx.save();
@@ -906,7 +946,7 @@ export function mazeScene(canvas) {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    drawRunner(ctx, rect, 0, 0, walkIn ? Math.sin(walkIn * 2 * Math.PI) : stride, meal, attack, injured, raisedKey, chest);
+    drawRunner(ctx, rect, 0, 0, walkIn ? Math.sin(walkIn * 3 * Math.PI) : stride, meal, attack, injured, raisedKey, chest);
     if (injured) dangerMark(rect);
     ctx.restore();
     if (trap) {

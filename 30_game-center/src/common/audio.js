@@ -10,9 +10,10 @@ const notes = {
   hit: [160, 100],
 };
 
-const goldKeyJingle = [
-  [784, 0, .10], [1047, .07, .11], [1319, .14, .17], [1568, .14, .17],
-];
+const jingles = {
+  goldKey: [[784, 0, .10], [1047, .07, .11], [1319, .14, .17], [1568, .14, .17]],
+  floorClear: [[523, 0, .12], [659, .08, .11], [784, .16, .13], [659, .24, .16], [1047, .24, .16]],
+};
 
 function playNote(context, frequency, start, duration = .11, volume = .055) {
   const oscillator = context.createOscillator();
@@ -31,6 +32,7 @@ const impacts = {
   spike: { filter: 'bandpass', cutoff: [1120, 410], tone: [340, 105], volume: .19, duration: .14 },
   wall: { filter: 'lowpass', cutoff: [2700, 350], tone: [175, 65], volume: .21, duration: .19 },
   step: { filter: 'lowpass', cutoff: [720, 240], tone: [117, 64], volume: .085, toneLevel: .024, duration: .078 },
+  door: { filter: 'bandpass', cutoff: [540, 182], tone: [230, 98], volume: .14, toneLevel: .048, duration: .31 },
   register: { filter: 'bandpass', cutoff: [2450, 880], tone: [470, 220], volume: .17, duration: .065 },
   chest: { filter: 'bandpass', cutoff: [1500, 450], tone: [240, 115], volume: .14, duration: .13 },
 };
@@ -142,9 +144,9 @@ export function gameAudio(button, { iconOnly = false, music } = {}) {
     if (!enabled || !pageActive || document.hidden || typeof AudioContext === 'undefined') return;
     try {
       openAudio();
-      if (name === 'goldKey') {
+      if (Object.hasOwn(jingles, name)) {
         const now = context.currentTime;
-        for (const [frequency, offset, duration] of goldKeyJingle) {
+        for (const [frequency, offset, duration] of jingles[name]) {
           playNote(context, frequency * pitch, now + offset, duration, .04);
         }
         return;
