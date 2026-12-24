@@ -175,18 +175,22 @@
       <section class="stack" id="play" hidden>
         <div class="maze-board-area">
           <div class="cabinet maze-screen">
-            <canvas id="board" aria-hidden="true"></canvas>
+            <div class="maze-view" id="maze-view">
+              <canvas id="maze-landscape" aria-hidden="true"></canvas>
+              <canvas id="board" aria-hidden="true"></canvas>
+              <div id="effects" class="maze-effects" aria-hidden="true"></div>
+            </div>
             <img id="maze-outside" src="./maze-outside.webp" alt="" hidden>
             <div id="lamp-fuel" class="maze-fuel" role="group" aria-label="ランタンの残り歩数" hidden>
               <span id="lamp-steps"></span>
             </div>
             <div id="flash" class="maze-flash" aria-hidden="true"></div>
-            <div id="effects" class="maze-effects" aria-hidden="true"></div>
             <p id="player-status" class="maze-player-status" role="status"></p>
             <div class="maze-rewards" role="status" aria-label="獲得コイン" aria-atomic="true">
               <span id="coin-chain"></span><span id="perfect-reward"></span>
             </div>
             <div class="maze-map-log" id="message" role="log" aria-label="探索ログ"></div>
+            <p class="maze-floor-callout" id="floor-callout" lang="en" aria-hidden="true" hidden><span></span></p>
             <div class="maze-result" id="result" hidden>
               <div class="arcade-result-display" lang="en">
                 <h2 id="result-title" aria-describedby="summary result-coins"></h2>

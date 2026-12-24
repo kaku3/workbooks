@@ -36,7 +36,11 @@ const hintBubble = find('maze-hint');
 const shopNote = find('shop-note');
 const setup = find('setup');
 const titleArt = find('title-art');
-const gamePanel = setup.closest('.maze-frame');
+const board = find('board');
+const mazeView = find('maze-view');
+const outside = find('maze-outside');
+const floorCallout = find('floor-callout');
+const practiceFloorLabel = 'TO THE TOWER';
 const stepDuration = 145;
 const approachDuration = stepDuration * .7;
 const wallImpactDelay = 160;
@@ -122,6 +126,7 @@ let phase;
 let titleIntro;
 let titleZoom;
 let gameArrival;
+let floorCalloutAnimation;
 let run;
 let game;
 let render;
@@ -163,8 +168,7 @@ function show(next) {
   if (next !== 'setup') clearTitleIntro();
   phase = next;
   audio.setMusic(next === 'setup' ? 'title' : next === 'shop' ? 'shop' : next === 'play' ? explorationTrack(game.map) : null);
-  gameArrival?.cancel();
-  gameArrival = null;
+  clearFloorArrival();
   doorReveal?.cancel();
   clearTimeout(shopNoteTimer);
   shopNote.textContent = '';
@@ -531,13 +535,57 @@ async function buyGachaCoin() {
   }
 }
 
+function clearFloorArrival() {
+  gameArrival?.cancel();
+  gameArrival = null;
+  floorCalloutAnimation?.cancel();
+  floorCalloutAnimation = null;
+  floorCallout.hidden = true;
+}
+
+function showFloorArrival() {
+  const reduce = reducedMotion.matches;
+  if (!reduce) {
+    gameArrival = board.animate([
+      { opacity: 0, transform: 'translateY(3.5%)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ], { delay: 140, duration: 430, easing: 'cubic-bezier(.19,.76,.32,1)', fill: 'backwards' });
+  }
+  const label = floorCallout.firstElementChild;
+  if (run.floor === 0) {
+    label.textContent = practiceFloorLabel;
+  } else {
+    const number = document.createElement('b');
+    number.textContent = run.floor;
+    label.replaceChildren('FLOOR ', number);
+  }
+  floorCallout.hidden = false;
+  const animation = floorCallout.animate(reduce ? [
+    { opacity: 1, offset: 0 },
+    { opacity: 1, offset: .78, easing: 'ease-in-out' },
+    { opacity: 0 },
+  ] : [
+    { opacity: 0, transform: 'translateY(3px)', easing: 'ease-out' },
+    { opacity: 1, transform: 'translateY(0)', offset: .07 },
+    { opacity: 1, transform: 'translateY(0)', offset: .78, easing: 'ease-in-out' },
+    { opacity: 0, transform: 'translateY(-6px)' },
+  ], { delay: reduce ? 0 : 205, duration: 1300, fill: 'both' });
+  floorCalloutAnimation = animation;
+  animation.onfinish = () => {
+    if (floorCalloutAnimation !== animation) return;
+    floorCallout.hidden = true;
+    animation.cancel();
+    floorCalloutAnimation = null;
+  };
+}
+
 function enter() {
   try {
-    render ??= mazeScene(find('board'), find('maze-outside'));
+    render ??= mazeScene(board, find('maze-landscape'), outside);
     game = enterFloor(run);
     show('play');
     find('launch-status').textContent = '';
-    find('floor').textContent = run.floor ? `${run.floor}F` : 'PRACTICE';
+    find('floor').textContent = run.floor ? `${run.floor}F` : practiceFloorLabel;
     if (lanternGuide) clearHint();
     updatePlay();
     const lessons = [];
@@ -548,12 +596,7 @@ function enter() {
     if (run.floor === 4) lessons.push('罠解除具を持っていれば、トゲのマスに入ると自動で解除する。');
     if (run.floor === 10) lessons.push('赤い床では、移動するたびにHPが2減る。');
     if (lessons.length) showHint(lessons.join(' '));
-    if (!reducedMotion.matches) {
-      gameArrival = gamePanel.animate([
-        { opacity: 0, transform: 'translateY(15px)' },
-        { opacity: 1, transform: 'translateY(0)' },
-      ], { duration: 390, easing: 'cubic-bezier(.19,.76,.32,1)' });
-    }
+    showFloorArrival();
   } catch {
     title();
     find('launch-status').textContent = 'ゲーム画面を表示できませんでした。';
@@ -665,7 +708,14 @@ function drawFrame(now, force = false) {
   }
   lastDrawnAt = now;
   let position = playerPosition(now);
-  const intactWall = motion?.wall && now < motion.wall.impactAt ? motion.wall : null;
+  const wall = motion?.wall;
+  const intactWall = wall && now < wall.impactAt ? wall : null;
+  const wallSwing = wall && now < motion.start ? {
+    dx: wall.dx,
+    dy: wall.dy,
+    progress: Math.min(1, (now - wall.impactAt + wallImpactDelay) / wallImpactDelay),
+    recoil: Math.max(0, (now - wall.impactAt) / (wallStepDelay - wallImpactDelay)),
+  } : null;
   let raisedKey;
   if (keyLift) {
     const elapsed = now - keyLift.start;
@@ -734,7 +784,7 @@ function drawFrame(now, force = false) {
   const deathProgress = deathStartedAt == null || now < deathStartedAt ? null
     : reducedMotion.matches ? 1 : Math.min(1, (now - deathStartedAt) / deathDuration);
   const animatedEnemies = render(game, position, {
-    trap, chest, aura, bounce, meal, exitProgress, deathProgress, combat, intactWall, raisedKey,
+    trap, chest, aura, bounce, meal, exitProgress, deathProgress, combat, intactWall, wallSwing, raisedKey,
     enemyTime: reducedMotion.matches ? null : now,
   });
   const reactionView = exitProgress === null ? { combat, trap, chest } : undefined;
@@ -754,6 +804,10 @@ function drawFrame(now, force = false) {
   }
 }
 
+outside.addEventListener('load', () => {
+  if (phase === 'play' && !frame) drawFrame(performance.now(), true);
+});
+
 reducedMotion.addEventListener('change', () => {
   if (reducedMotion.matches) {
     if (titleIntro) {
@@ -761,7 +815,7 @@ reducedMotion.addEventListener('change', () => {
       if (!find('resume').hidden) find('resume').focus({ preventScroll: true });
     }
     titleZoom?.finish();
-    gameArrival?.cancel();
+    clearFloorArrival();
   }
   if (phase !== 'play') return;
   if (reducedMotion.matches) {
@@ -1072,7 +1126,7 @@ function stepDamageNumber(amount, delay, now) {
 function shakeScreen(delay, duration, strength = 1) {
   screenShake?.cancel();
   const offsets = [[0, 0], [-4, 2], [4, -2], [-2, 1], [2, 0], [0, 0]];
-  screenShake = find('board').closest('.maze-screen').animate(
+  screenShake = mazeView.animate(
     offsets.map(([x, y]) => ({ transform: `translate(${x * strength}px, ${y * strength}px)` })),
     { delay, duration },
   );
@@ -1104,11 +1158,6 @@ function wallBreakEffects(dx, dy, impact) {
       if (layer.isConnected) audio('wall');
     }, impact);
     const swing = Math.atan2(dy, dx) * 180 / Math.PI;
-    sceneEffect(itemIcon(TILE.MATTOCK), origin, [
-      { transform: `translate(${-dx * 28}px,${-dy * 28 - 9}px) rotate(${swing - 82}deg)`, opacity: 1 },
-      { transform: `translate(${-dx * 4}px,${-dy * 4}px) rotate(${swing + 36}deg)`, opacity: 1, offset: .8 },
-      { transform: `translate(${dx * 6}px,${dy * 6}px) rotate(${swing + 62}deg)`, opacity: 0 },
-    ], { duration: wallImpactDelay / .8 }, cleanup, layer);
     sceneEffect(effectText('', 'maze-wall-dust'), origin, [
       { transform: `rotate(${swing}deg) scale(.5)`, opacity: 0 },
       { transform: `translate(${dx * 13}px,${dy * 13}px) rotate(${swing}deg) scale(1)`, opacity: .62, offset: .18 },
@@ -1421,7 +1470,11 @@ function respond(result, before) {
       motion = { x: from.x, y: from.y, start: now };
       if (result.brokeWall) {
         motion.start += wallStepDelay;
-        motion.wall = { x: game.x, y: game.y, impactAt: now + wallImpactDelay };
+        motion.wall = {
+          x: game.x, y: game.y,
+          dx: game.x - before.x, dy: game.y - before.y,
+          impactAt: now + wallImpactDelay,
+        };
       }
     }
   }

@@ -454,11 +454,32 @@ function drawMealParticles(ctx, rect, mouthX, mouthY, progress, sick) {
   ctx.restore();
 }
 
+function mattockAttack({ dx, dy, progress, recoil }) {
+  const facing = dx || 1;
+  const lift = ease(clamp01(progress / .58));
+  const strike = ease(clamp01((progress - .58) / .42));
+  const followThrough = strike * (1 - ease(recoil));
+  const aim = Math.atan2(dy, Math.abs(dx)) + Math.PI / 2;
+  const raisedAngle = dy < 0 ? -.95 : -.58;
+  return {
+    facing,
+    mattock: {
+      handX: facing * (5 + 2 * lift + (dx ? 6 : 1) * followThrough),
+      handY: 1 - 11 * lift + (dy * 8 + 6) * strike,
+      angle: .08 + (raisedAngle - .08) * lift + (aim - raisedAngle) * strike + .28 * recoil,
+      lean: facing * (.14 * followThrough - .1 * lift * (1 - strike)),
+      opacity: 1 - ease(clamp01((recoil - .42) / .58)),
+    },
+  };
+}
+
 function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, chest) {
   ctx.save();
   ctx.translate(x, y);
   const finish = attack?.finish;
+  const mattock = attack?.mattock;
   if (finish) ctx.rotate(finish.lean * attack.facing);
+  if (mattock) ctx.rotate(mattock.lean);
   const chestTurn = chest?.turn ?? 0;
   const reach = chest?.reach ?? 0;
   if (chestTurn > 0) {
@@ -490,8 +511,8 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
   const handY = 1 - 14 * bite - 3 * heave;
   const swing = attack?.progress ?? 0;
   const strike = Math.sin(swing * Math.PI);
-  const attackHandY = finish?.handY ?? (attack?.weapon === 'sword' ? -8 + 10 * swing : -5);
-  const attackHandX = (attack?.facing ?? 1) * (finish?.reach ?? 7 + 8 * strike);
+  const attackHandY = mattock?.handY ?? finish?.handY ?? (attack?.weapon === 'sword' ? -8 + 10 * swing : -5);
+  const attackHandX = mattock?.handX ?? (attack?.facing ?? 1) * (finish?.reach ?? 7 + 8 * strike);
   const lift = raisedKey === undefined ? 0 : ease(clamp01(raisedKey * 5)) * ease(clamp01((1 - raisedKey) * 5));
   const lootLift = chest?.lootTile === undefined ? 0 : ease(clamp01((chest.elapsed - chestTiming.closeUp) / 90))
     * ease(clamp01((chestTiming.end - chest.elapsed) / (chestTiming.end - chestTiming.pullBack)));
@@ -569,6 +590,15 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
     ctx.scale(attack.facing, 1);
     ctx.rotate(finish?.blade ?? (swing - .45) * 1.6);
     drawIcon(rect, icons[TILE.SWORD], -4, -9, 1.8);
+    ctx.restore();
+  }
+  if (mattock) {
+    ctx.save();
+    ctx.translate(attackHandX, attackHandY);
+    ctx.scale(attack.facing, 1);
+    ctx.rotate(mattock.angle);
+    ctx.globalAlpha *= mattock.opacity;
+    drawIcon(rect, icons[TILE.MATTOCK], -6.3, -11.7, 1.8);
     ctx.restore();
   }
   if (meal && eating < .78) {
@@ -944,16 +974,17 @@ function drawHealAura(ctx, rect, x, y, progress) {
   }
 }
 
-export function mazeScene(canvas, outside) {
-  canvas.width = width;
-  canvas.height = height;
+export function mazeScene(canvas, landscape, outside) {
+  canvas.width = landscape.width = width;
+  canvas.height = landscape.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas unavailable');
+  const landscapeContext = landscape.getContext('2d', { alpha: false });
+  if (!ctx || !landscapeContext) throw new Error('Canvas unavailable');
   const rect = (x, y, w, h, color) => {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   };
-  return (game, position = game, { trap, chest, aura = -1, bounce = 0, meal, combat, intactWall, raisedKey,
+  return (game, position = game, { trap, chest, aura = -1, bounce = 0, meal, combat, intactWall, wallSwing, raisedKey,
     exitProgress = null, deathProgress = null, enemyTime = null } = {}) => {
     const { bob = 0, stride = 0 } = position;
     const offsetX = cameraOffset(position.x, game.map[0].length, columns);
@@ -979,8 +1010,10 @@ export function mazeScene(canvas, outside) {
     let view;
     const mapWidth = game.map[0].length;
     const mapHeight = game.map.length;
-    rect(0, 0, width, height, fog);
-    drawOutside(ctx, outside, game.save.floor, offsetX);
+    landscapeContext.fillStyle = fog;
+    landscapeContext.fillRect(0, 0, width, height);
+    drawOutside(landscapeContext, outside, game.save.floor, offsetX);
+    ctx.clearRect(0, 0, width, height);
     ctx.save();
     if (exitProgress !== null) {
       const zoom = 1 - (1 - exitProgress) ** 2;
@@ -1095,7 +1128,7 @@ export function mazeScene(canvas, outside) {
       fighter.x += ((chest.x - offsetX + .5) * size - 15 - centerX) * chest.turn;
       fighter.y += ((chest.y - offsetY + .5) * size + 2 - centerY) * chest.turn;
     }
-    let attack;
+    let attack = wallSwing ? mattockAttack(wallSwing) : null;
     if (combat && game.visible.has(tileKey(combat.x, combat.y))) {
       const x = (combat.x - offsetX + .5) * size;
       const y = (combat.y - offsetY + .5) * size;

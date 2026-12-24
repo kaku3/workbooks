@@ -308,6 +308,32 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
 }
 #hp-change[data-change="gain"] { background: #70ffe4; transform-origin: right; }
 .maze-screen { color: var(--crt-light); }
+.maze-view { position: absolute; inset: 0; }
+.maze-screen #maze-landscape { position: absolute; inset: 0; pointer-events: none; }
+.maze-screen #board { position: relative; }
+.maze-floor-callout {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #fff1ca;
+  font-family: "DotGothic16", monospace;
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: .12em;
+  text-shadow: 2px 2px #101619;
+  pointer-events: none;
+}
+.maze-floor-callout span {
+  border-bottom: 2px solid #efca85;
+  padding: 0 .22em .22em;
+}
+.maze-floor-callout b {
+  color: #ffdc98;
+  font-weight: inherit;
+}
 .maze-door-fade {
   position: fixed;
   inset: 0;
