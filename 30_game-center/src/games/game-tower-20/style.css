@@ -844,6 +844,30 @@ body:is([data-maze-view="play"], [data-maze-view="result"]) .maze-status { posit
     inset 0 3px 6px #080e0acc;
 }
 .crt-page .maze-console button:focus-visible { outline: 2px solid #fff0bb; outline-offset: 3px; }
+.maze-dpad button, .maze-actions #open { position: relative; overflow: visible; }
+.maze-controls button:has(.maze-button-ripple) { z-index: 1; }
+.crt-page .maze-dpad button[data-tool="mattock"] { --key-ring: #f4c27d; }
+.crt-page .maze-dpad button[data-tool="sword"] { --key-ring: #acdafa; }
+.crt-page .maze-dpad button[data-tool="trapKit"] { --key-ring: #87e6c8; }
+.maze-dpad .maze-direction,
+.maze-dpad .maze-direction-tool { grid-area: 1 / 1; }
+.maze-dpad button[data-tool] .maze-direction { opacity: 0; }
+.maze-direction-tool {
+  width: clamp(23px, 6vw, 29px);
+  height: auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.maze-button-ripple {
+  position: absolute;
+  inset: -2px;
+  z-index: 2;
+  border: 2px solid var(--key-ring);
+  border-radius: inherit;
+  opacity: 0;
+  box-shadow: 0 0 7px var(--key-ring), 0 0 0 5px color-mix(in srgb, var(--key-ring) 32%, transparent);
+  pointer-events: none;
+}
 [data-direction="left"] .maze-direction { rotate: -90deg; }
 [data-direction="right"] .maze-direction { rotate: 90deg; }
 [data-direction="down"] .maze-direction { rotate: 180deg; }

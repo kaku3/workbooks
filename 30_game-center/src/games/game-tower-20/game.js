@@ -40,6 +40,7 @@ const board = find('board');
 const mazeView = find('maze-view');
 const outside = find('maze-outside');
 const floorCallout = find('floor-callout');
+const openButton = find('open');
 const practiceFloorLabel = 'TO THE TOWER';
 const stepDuration = 145;
 const approachDuration = stepDuration * .7;
@@ -63,6 +64,7 @@ const healthNumberDuration = healthNumberHold + stockFlightDuration;
 const healthSettleDuration = 360;
 const deathDuration = 940;
 const doorDuration = 1100;
+const buttonRippleDuration = 330;
 const itemTiles = {
   mattock: TILE.MATTOCK, portion: TILE.PLUS_PORTION, key1: TILE.KEY1,
   sword: TILE.SWORD, key2: TILE.KEY2,
@@ -127,6 +129,7 @@ let titleIntro;
 let titleZoom;
 let gameArrival;
 let floorCalloutAnimation;
+let keyTarget = null;
 let run;
 let game;
 let render;
@@ -183,6 +186,12 @@ function show(next) {
   log.hidden = next !== 'play';
   lanternGuide = next === 'play' && run.floor === 0;
   if (next !== 'play') {
+    keyTarget = null;
+    openButton.querySelector('.maze-button-ripple')?.remove();
+    for (const { button, label } of directionButtons.values()) {
+      updateDirectionTool(button);
+      button.setAttribute('aria-label', label);
+    }
     playerStatus.textContent = '';
     wallGuideDirection = undefined;
     clearHint();
@@ -545,14 +554,15 @@ function clearFloorArrival() {
 
 function showFloorArrival() {
   const reduce = reducedMotion.matches;
+  const practice = run.floor === 0;
   if (!reduce) {
     gameArrival = board.animate([
-      { opacity: 0, transform: 'translateY(3.5%)' },
-      { opacity: 1, transform: 'translateY(0)' },
+      { opacity: 0, transform: practice ? 'translateX(3.5%)' : 'translateY(3.5%)' },
+      { opacity: 1, transform: 'translate(0, 0)' },
     ], { delay: 140, duration: 430, easing: 'cubic-bezier(.19,.76,.32,1)', fill: 'backwards' });
   }
   const label = floorCallout.firstElementChild;
-  if (run.floor === 0) {
+  if (practice) {
     label.textContent = practiceFloorLabel;
   } else {
     const number = document.createElement('b');
@@ -649,6 +659,55 @@ function updateHealth(previous = run.hp, delay = 0) {
   ], { duration });
 }
 
+function showButtonRipple(button, delay = 0) {
+  if (reducedMotion.matches) return;
+  const ripple = document.createElement('span');
+  ripple.className = 'maze-button-ripple';
+  ripple.setAttribute('aria-hidden', 'true');
+  button.append(ripple);
+  ripple.animate([
+    { transform: 'scale(1.72)', opacity: .7, easing: 'cubic-bezier(.4,0,.65,1)' },
+    { transform: 'scale(1.04)', opacity: 1, offset: .67, easing: 'ease-out' },
+    { transform: 'scale(1)', opacity: 0 },
+  ], { delay, duration: buttonRippleDuration }).onfinish = () => ripple.remove();
+}
+
+function updateDirectionTool(button, key) {
+  const previous = button.dataset.tool;
+  if (previous === key) return;
+  button.querySelector('.maze-direction-tool')?.remove();
+  button.querySelector('.maze-button-ripple')?.remove();
+  const arrow = button.firstElementChild;
+  for (const animation of arrow.getAnimations()) animation.cancel();
+  if (!key) {
+    delete button.dataset.tool;
+    return;
+  }
+
+  button.dataset.tool = key;
+  const icon = itemIcon(itemTiles[key]);
+  icon.className = 'maze-direction-tool';
+  button.append(icon);
+  if (reducedMotion.matches) return;
+
+  showButtonRipple(button);
+  if (!previous) {
+    arrow.animate([
+      { opacity: 1 },
+      { opacity: 1, offset: .29 },
+      { opacity: 0, offset: .55 },
+      { opacity: 0 },
+    ], { duration: buttonRippleDuration });
+  }
+  const initialOpacity = previous ? .45 : 0;
+  icon.animate([
+    { opacity: initialOpacity, transform: 'scale(.8)' },
+    { opacity: initialOpacity, transform: 'scale(.8)', offset: .29 },
+    { opacity: 1, transform: 'scale(1.1)', offset: .67 },
+    { opacity: 1, transform: 'scale(1)' },
+  ], { duration: buttonRippleDuration });
+}
+
 function updatePlay(previousHp, delay) {
   updateSight(game);
   updateHealth(previousHp, delay);
@@ -661,6 +720,12 @@ function updatePlay(previousHp, delay) {
   const requiredKey = tile === TILE.DOOR ? 'key2' : tile === TILE.CHEST1 || tile === TILE.CHEST2 ? 'key1' : null;
   const shownKey = requiredKey ?? (run.key2 ? 'key2' : 'key1');
   updateAction('open', shownKey, requiredKey && run[requiredKey], '開ける');
+  const target = requiredKey && `${game.x},${game.y}:${requiredKey}`;
+  if (target !== keyTarget) {
+    keyTarget = target;
+    openButton.querySelector('.maze-button-ripple')?.remove();
+    if (target) showButtonRipple(openButton, delay);
+  }
   updateAction('heal', 'portion', run.portion && run.hp < run.hpMax, '回復');
   let wallDirection;
   for (const [direction, [dx, dy]] of Object.entries(directions)) {
@@ -668,6 +733,7 @@ function updatePlay(previousHp, delay) {
     const y = game.y + dy;
     const { button, label } = directionButtons.get(direction);
     const tool = movementTool(game, x, y);
+    updateDirectionTool(button, tool?.key);
     if (!tool) {
       button.setAttribute('aria-label', label);
       continue;
