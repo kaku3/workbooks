@@ -51,8 +51,11 @@ const spikeDuration = 265;
 const chainStepLimit = 3;
 const rewardDisplayDuration = 1250;
 const chainFlightDuration = 520;
-const eatDuration = 540;
-const sickDuration = 680;
+const eatDuration = 650;
+const sickDuration = 875;
+const medicinePickupDuration = 430;
+const medicineUseDuration = 845;
+const medicineHealAt = 450;
 const pickupHold = 850;
 const chestRevealDuration = 650;
 const lootDropDuration = 500;
@@ -142,6 +145,7 @@ let fight;
 let spikeTrap;
 let chestOpening;
 let eating;
+let medicine;
 let doorway;
 let doorReveal;
 let logTimer;
@@ -187,6 +191,7 @@ function show(next) {
   lanternGuide = next === 'play' && run.floor === 0;
   if (next !== 'play') {
     keyTarget = null;
+    openButton.removeAttribute('data-key-ready');
     openButton.querySelector('.maze-button-ripple')?.remove();
     for (const { button, label } of directionButtons.values()) {
       updateDirectionTool(button);
@@ -209,6 +214,7 @@ function show(next) {
     spikeTrap = null;
     chestOpening = null;
     eating = null;
+    medicine = null;
     doorway = null;
     find('controls').inert = false;
     find('quit').disabled = false;
@@ -550,6 +556,27 @@ function clearFloorArrival() {
   floorCalloutAnimation?.cancel();
   floorCalloutAnimation = null;
   floorCallout.hidden = true;
+  for (const animation of floorCallout.firstElementChild.getAnimations()) animation.cancel();
+  for (const band of floorCallout.querySelectorAll('.maze-floor-raster')) band.remove();
+}
+
+function animateFloorRaster(label, delay, duration) {
+  label.animate([{ opacity: 0 }, { opacity: 0 }], { delay, duration });
+  const bandCount = 8;
+  for (let row = 0; row < bandCount; row++) {
+    const band = label.cloneNode(true);
+    band.className = 'maze-floor-raster';
+    band.style.setProperty('--raster-row', `${row * 3}px`);
+    floorCallout.append(band);
+    const phase = row / bandCount;
+    const frames = Array.from({ length: 25 }, (_, frame) => {
+      const progress = frame / 24;
+      const amplitude = 28 * progress ** 1.45;
+      const x = Math.round(amplitude * Math.sin(2 * Math.PI * (phase - progress)));
+      return { transform: `translateX(${x}px)`, opacity: 1, easing: 'steps(1, end)' };
+    });
+    band.animate(frames, { delay, duration });
+  }
 }
 
 function showFloorArrival() {
@@ -570,22 +597,26 @@ function showFloorArrival() {
     label.replaceChildren('FLOOR ', number);
   }
   floorCallout.hidden = false;
+  const delay = reduce ? 0 : 205;
+  const holdUntil = 1014;
+  const fadeDuration = reduce ? 286 : 620;
+  const duration = holdUntil + fadeDuration;
+  const fadeAt = holdUntil / duration;
+  if (!reduce) animateFloorRaster(label, delay + holdUntil, fadeDuration);
   const animation = floorCallout.animate(reduce ? [
     { opacity: 1, offset: 0 },
-    { opacity: 1, offset: .78, easing: 'ease-in-out' },
+    { opacity: 1, offset: fadeAt, easing: 'ease-in-out' },
     { opacity: 0 },
   ] : [
     { opacity: 0, transform: 'translateY(3px)', easing: 'ease-out' },
-    { opacity: 1, transform: 'translateY(0)', offset: .07 },
-    { opacity: 1, transform: 'translateY(0)', offset: .78, easing: 'ease-in-out' },
-    { opacity: 0, transform: 'translateY(-6px)' },
-  ], { delay: reduce ? 0 : 205, duration: 1300, fill: 'both' });
+    { opacity: 1, transform: 'translateY(0)', offset: 91 / duration },
+    { opacity: 1, transform: 'translateY(0)', offset: fadeAt, easing: 'ease-in' },
+    { opacity: 0, transform: 'translateY(0)' },
+  ], { delay, duration, fill: 'both' });
   floorCalloutAnimation = animation;
   animation.onfinish = () => {
     if (floorCalloutAnimation !== animation) return;
-    floorCallout.hidden = true;
-    animation.cancel();
-    floorCalloutAnimation = null;
+    clearFloorArrival();
   };
 }
 
@@ -719,10 +750,12 @@ function updatePlay(previousHp, delay) {
   const tile = game.map[game.y][game.x];
   const requiredKey = tile === TILE.DOOR ? 'key2' : tile === TILE.CHEST1 || tile === TILE.CHEST2 ? 'key1' : null;
   const shownKey = requiredKey ?? (run.key2 ? 'key2' : 'key1');
-  updateAction('open', shownKey, requiredKey && run[requiredKey], '開ける');
-  const target = requiredKey && `${game.x},${game.y}:${requiredKey}`;
+  const canOpen = Boolean(requiredKey && run[requiredKey]);
+  updateAction('open', shownKey, canOpen, '開ける');
+  const target = canOpen ? `${game.x},${game.y}:${requiredKey}` : null;
   if (target !== keyTarget) {
     keyTarget = target;
+    openButton.toggleAttribute('data-key-ready', canOpen);
     openButton.querySelector('.maze-button-ripple')?.remove();
     if (target) showButtonRipple(openButton, delay);
   }
@@ -766,7 +799,7 @@ function playerPosition(now, destination = game) {
 
 function drawFrame(now, force = false) {
   frame = null;
-  const hasEffects = motion || keyLift || spikeTrap || chestOpening || eating || doorway
+  const hasEffects = motion || keyLift || spikeTrap || chestOpening || eating || medicine || doorway
     || deathStartedAt != null || healAura !== null || fight;
   if (!force && !hasEffects && !reducedMotion.matches && now - lastDrawnAt < 50) {
     frame = requestAnimationFrame(drawFrame);
@@ -827,6 +860,13 @@ function drawFrame(now, force = false) {
     if (progress >= 1) eating = null;
     else if (progress >= 0) meal = { ...eating, progress };
   }
+  let bottle;
+  if (medicine) {
+    const duration = medicine.drinking ? medicineUseDuration : medicinePickupDuration;
+    const progress = (now - medicine.start) / duration;
+    if (progress >= 1) medicine = null;
+    else if (progress >= 0) bottle = { ...medicine, progress };
+  }
   const aura = healAura === null ? -1 : (now - healAura) / 540;
   if (aura >= 1) healAura = null;
   if (fight && now >= fight.start + fight.duration) fight = null;
@@ -850,7 +890,7 @@ function drawFrame(now, force = false) {
   const deathProgress = deathStartedAt == null || now < deathStartedAt ? null
     : reducedMotion.matches ? 1 : Math.min(1, (now - deathStartedAt) / deathDuration);
   const animatedEnemies = render(game, position, {
-    trap, chest, aura, bounce, meal, exitProgress, deathProgress, combat, intactWall, wallSwing, raisedKey,
+    trap, chest, aura, bounce, meal, bottle, exitProgress, deathProgress, combat, intactWall, wallSwing, raisedKey,
     enemyTime: reducedMotion.matches ? null : now,
   });
   const reactionView = exitProgress === null ? { combat, trap, chest } : undefined;
@@ -864,7 +904,7 @@ function drawFrame(now, force = false) {
     }
   }
   if (position.done) motion = null;
-  if (motion || keyLift || spikeTrap || chestOpening || eating || doorway || healAura !== null
+  if (motion || keyLift || spikeTrap || chestOpening || eating || medicine || doorway || healAura !== null
     || fight || animatedEnemies || (deathStartedAt != null && deathProgress !== 1)) {
     frame = requestAnimationFrame(drawFrame);
   }
@@ -891,6 +931,7 @@ reducedMotion.addEventListener('change', () => {
     spikeTrap = null;
     chestOpening = null;
     eating = null;
+    medicine = null;
     screenShake?.cancel();
     for (const reveal of mapReveals.keys()) {
       if (reveal.matches('.maze-chest-reveal, .maze-stock-pickup, .maze-wall-break, .maze-step-damage')) {
@@ -1265,6 +1306,7 @@ function wallBreakEffects(dx, dy, impact) {
 function playEffects(result, before, delay, combat, now, healthDelta) {
   const healthChanged = healthDelta !== 0;
   const swordsUsed = result.combat?.swordsUsed ?? 0;
+  const medicinePickedUp = result.step && run.portion > before.portion && !reducedMotion.matches;
   let lootEnd = 0;
   if (result.lanternPickup) {
     const notice = pickupNotice(LANTERN, `+${LAMP_STEPS}歩`, healthChanged);
@@ -1286,7 +1328,7 @@ function playEffects(result, before, delay, combat, now, healthDelta) {
       const amount = run[key] - before[key];
       if (amount <= 0) continue;
       if (combat) lootEnd = Math.max(lootEnd, dropCombatLoot(key, amount, lootDelay, now));
-      else collectAnimation(key, amount, delay, healthChanged, swordsUsed);
+      else collectAnimation(key, amount, delay + (key === 'portion' && medicinePickedUp ? 280 : 0), healthChanged, swordsUsed);
     }
   }
   if (result.brokeWall) {
@@ -1294,6 +1336,15 @@ function playEffects(result, before, delay, combat, now, healthDelta) {
     wallBreakEffects(game.x - before.x, game.y - before.y, reducedMotion.matches ? 0 : wallImpactDelay);
   }
   if (reducedMotion.matches) return lootEnd;
+  if (result.medicineUsed || medicinePickedUp) {
+    medicine = {
+      drinking: Boolean(result.medicineUsed),
+      start: result.medicineUsed ? now : now + delay,
+      facing: Math.sign(game.x - before.x) || 1,
+    };
+  } else if (result.step || result.openedChest) {
+    medicine = null;
+  }
   if (result.goldKeyPickup) keyLift = { start: now + delay };
   if (result.openedChest) {
     keyLift = null;
@@ -1311,7 +1362,7 @@ function playEffects(result, before, delay, combat, now, healthDelta) {
   }
   if (result.meat !== undefined) {
     eating = { tile: result.meat, start: now + delay, sick: healthDelta < 0, facing: Math.sign(game.x - before.x) || 1 };
-  } else if (result.trap || result.openedChest || result.goldKeyPickup || result.combat || result.brokeWall) {
+  } else if (result.medicineUsed || result.trap || result.openedChest || result.goldKeyPickup || result.combat || result.brokeWall) {
     eating = null;
   }
   if (combat) {
@@ -1354,6 +1405,7 @@ function goThroughDoor() {
   clearHint();
   keyLift = null;
   eating = null;
+  medicine = null;
   if (run.floor < 21) saveCheckpoint();
   audio('floorClear');
   if (reducedMotion.matches) {
@@ -1544,8 +1596,9 @@ function respond(result, before) {
       }
     }
   }
-  const delay = result.step && !reducedMotion.matches
-    ? stepDuration - 10 + (result.brokeWall ? wallStepDelay : 0) : 0;
+  const delay = reducedMotion.matches ? 0
+    : result.medicineUsed ? medicineHealAt
+    : result.step ? stepDuration - 10 + (result.brokeWall ? wallStepDelay : 0) : 0;
   updateRewards(result, run.coin - before.coin, combat, delay, now);
   const impact = result.trap ? 'spike' : result.brokeWall ? 'wall'
     : result.goldKeyPickup ? 'goldKey' : result.combat?.swordsUsed ? 'slash' : null;
@@ -1708,7 +1761,7 @@ function action(handler) {
 function useMedicine() {
   const hp = run.hp;
   const message = heal(run);
-  return run.hp > hp ? { message, sound: 'correct' } : { hint: message };
+  return run.hp > hp ? { message, sound: 'correct', medicineUsed: true } : { hint: message };
 }
 
 const restartDialog = find('restart-confirm');

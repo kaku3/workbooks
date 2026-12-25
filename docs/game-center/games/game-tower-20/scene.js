@@ -421,10 +421,11 @@ const finishPoses = [
   { reach: 16, handY: -5, lean: .23, blade: 1.58 },
 ];
 
+const vomitStart = .52;
 function drawMealParticles(ctx, rect, mouthX, mouthY, progress, sick) {
-  const bursts = sick ? [.36, .55] : [.08, .33, .58];
+  const bursts = sick ? [vomitStart, .67] : [.08, .33, .58];
   const colors = sick ? ['#84a93d', '#cfe879', '#f4e38e'] : ['#e58b5c', '#ffca91', '#fff0c2'];
-  const duration = sick ? .34 : .2;
+  const duration = sick ? .27 : .2;
   ctx.save();
   for (const start of bursts) {
     const burst = (progress - start) / duration;
@@ -473,7 +474,20 @@ function mattockAttack({ dx, dy, progress, recoil }) {
   };
 }
 
-function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, chest) {
+function bottlePose({ drinking, progress }) {
+  if (drinking) {
+    const tip = ease(clamp01(progress / .31)) * ease(clamp01((1 - progress) / .26));
+    const swallow = Math.sin(progress * 40) * .55 * tip;
+    return { x: 8 + 3 * tip, y: -3 - 10 * tip + swallow, angle: -1.48 * tip, lean: -.16 * tip,
+      crouch: 0, alpha: 1 - ease(clamp01((progress - .85) / .15)) };
+  }
+  const lift = ease(clamp01((progress - .08) / .52));
+  const stash = ease(clamp01((progress - .72) / .28));
+  return { x: 8 - 4 * stash, y: 7 - 15 * lift + 6 * stash, angle: -.24 * lift,
+    lean: .16 * (1 - lift), crouch: 3.5 * (1 - lift), alpha: 1 - stash };
+}
+
+function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, chest, bottle) {
   ctx.save();
   ctx.translate(x, y);
   const finish = attack?.finish;
@@ -492,15 +506,25 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
     stride *= .42;
   }
   const mealProgress = meal?.progress ?? 0;
-  const eating = meal?.sick ? clamp01(mealProgress / .31) : mealProgress;
+  const eating = meal?.sick ? clamp01(mealProgress / .32) : mealProgress;
   const chew = meal ? Math.max(0, Math.sin(eating * 8 * Math.PI))
     * Math.min(1, eating * 12, (1 - eating) * 10) : 0;
-  const heave = meal?.sick ? ease(clamp01((mealProgress - .23) / .16)) * ease(clamp01((1 - mealProgress) / .24)) : 0;
+  const nausea = meal?.sick ? ease(clamp01((mealProgress - .30) / .13))
+    * ease(clamp01((.91 - mealProgress) / .27)) : 0;
+  const heave = meal?.sick ? ease(clamp01((mealProgress - (vomitStart - .055)) / .09))
+    * ease(clamp01((1 - mealProgress) / .24)) : 0;
   if (meal) {
     ctx.scale(meal.facing, 1);
-    ctx.translate(0, 2.6 * chew + heave * (3 + Math.sin(mealProgress * 22) * 1.5));
+    ctx.translate(0, 2.6 * chew - nausea + heave * (3 + Math.sin(mealProgress * 22) * 1.5));
     ctx.rotate(.13 * chew + .52 * heave);
     stride *= 1 - Math.max(chew, heave) * .85;
+  }
+  const holding = bottle && bottlePose(bottle);
+  if (holding) {
+    ctx.scale(bottle.facing, 1);
+    ctx.translate(0, holding.crouch);
+    ctx.rotate(holding.lean);
+    stride *= .35;
   }
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -528,7 +552,9 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
     const step = side * stride;
     const forward = Math.max(0, step);
     ctx.moveTo(side * 3.2, -7.6);
-    if (side === 1 && chestTurn > 0) {
+    if (holding) {
+      ctx.lineTo(holding.x + side * 3.4, holding.y + 3.7);
+    } else if (side === 1 && chestTurn > 0) {
       ctx.lineTo(4.5 + 4.5 * reach, -3 + 2 * lootLift);
       ctx.lineTo(chestHandX, chestHandY);
     } else if (raisedKey !== undefined) ctx.lineTo(side * (7 - 4 * lift), -5 - 24 * lift);
@@ -564,12 +590,19 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(1.1 * chestTurn, -15.8 + 1.3 * reach, 4.55, 0, Math.PI * 2);
+  ctx.ellipse(1.1 * chestTurn, -15.8 + 1.3 * reach, 4.55 + 1.15 * nausea, 4.55 + .9 * nausea, 0, 0, Math.PI * 2);
   ctx.strokeStyle = outline;
   ctx.lineWidth = 1.7;
   ctx.stroke();
   ctx.fill();
-  ctx.fillStyle = outline;
+  if (nausea > 0) {
+    ctx.save();
+    ctx.globalAlpha *= nausea;
+    ctx.fillStyle = '#6ba8f5';
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = nausea > .35 ? '#152c59' : outline;
   for (const eye of [-1.55, 1.55]) {
     ctx.beginPath();
     const eyeX = eye * (1 - .35 * chestTurn) + 2.55 * chestTurn;
@@ -577,7 +610,7 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
     if (heave > .45) {
       ctx.fillRect(eyeX - .8, eyeY, 1.6, .7);
     } else {
-      ctx.arc(eyeX, eyeY, eye < 0 ? .8 * (1 - .7 * chestTurn) : .8, 0, Math.PI * 2);
+      ctx.arc(eyeX, eyeY, (eye < 0 ? .8 * (1 - .7 * chestTurn) : .8) + .22 * nausea, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -606,6 +639,14 @@ function drawRunner(ctx, rect, x, y, stride, meal, attack, injured, raisedKey, c
     drawCenteredIcon(rect, icons[meal.tile], handX + 1, handY - 2, scale);
   }
   if (meal) drawMealParticles(ctx, rect, mouthX + 1.3, mouthY + 1, mealProgress, meal.sick);
+  if (holding) {
+    ctx.save();
+    ctx.globalAlpha *= holding.alpha;
+    ctx.translate(holding.x, holding.y);
+    ctx.rotate(holding.angle);
+    drawCenteredIcon(rect, icons[TILE.PLUS_PORTION], 0, 0, 2.25);
+    ctx.restore();
+  }
   if (chest && reach > 0 && chest.elapsed < chestTiming.lid) {
     ctx.save();
     ctx.globalAlpha = ease(clamp01(reach * 2));
@@ -695,6 +736,23 @@ function drawMovementTools(ctx, rect, game, offsetX, offsetY, time, playerAtTile
 
 const swordPassDirection = index => index % 2 ? -1 : 1;
 
+function jumpingFinisher({ dx, dy, lead, finishHold, duration }, x, y, hit, age, facing, reach) {
+  const approach = ease(clamp01(1 + age / lead));
+  const landing = clamp01(age / 125);
+  const settle = ease(clamp01((age - finishHold) / (duration - hit - finishHold)));
+  const forward = age < 0 ? -reach * (1 - approach) : reach * .62 * ease(landing) * (1 - settle);
+  const height = age < 0 ? 13 * approach : 13 * (1 - landing ** 2);
+  const chop = ease(clamp01((age + 45) / 105));
+  return {
+    x: x + dx * forward,
+    y: y + dy * forward,
+    height,
+    attack: settle < .5 ? { weapon: 'sword', facing, finish: {
+      reach: 6 + 6 * chop, handY: -18 + 23 * chop, lean: -.13 + .34 * chop, blade: -.8 + 3 * chop,
+    } } : null,
+  };
+}
+
 function swordMotion(combat, x, y, elapsed) {
   const { dx, dy, lead, special, strikes, finisherCharge, finishHold, duration, from } = combat;
   const first = strikes[0];
@@ -720,6 +778,7 @@ function swordMotion(combat, x, y, elapsed) {
     return { x: x + dx * direction * reach, y: y + dy * direction * reach, charge,
       attack: { weapon: 'sword', facing: -facing, progress: .13 + charge * .13 } };
   }
+  if (special && pass === strikes.length - 1) return jumpingFinisher(combat, x, y, hit, age, facing, reach);
   if (age < 0) {
     const remaining = 1 - clamp01(1 + age / lead) ** 1.4;
     const offset = -direction * reach * remaining;
@@ -793,12 +852,18 @@ function drawSlash(ctx, rect, x, y, { dx, dy, special, strikes }, index, age) {
   const span = long ? 54 : special ? 41 : 32;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(Math.atan2(dy, dx));
-  ctx.scale(1, direction);
-  ctx.translate(direction * 12 * age, 0);
   ctx.beginPath();
-  ctx.moveTo(-span, span * .68);
-  ctx.quadraticCurveTo(span * .28, span * .35, span, -span * .72);
+  if (long) {
+    ctx.translate(dx * 5, 8 * age);
+    ctx.moveTo(-10, -span);
+    ctx.quadraticCurveTo(10, -span * .25, 3, span * .66);
+  } else {
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.scale(1, direction);
+    ctx.translate(direction * 12 * age, 0);
+    ctx.moveTo(-span, span * .68);
+    ctx.quadraticCurveTo(span * .28, span * .35, span, -span * .72);
+  }
   ctx.globalAlpha = (1 - age) ** 1.3;
   ctx.lineCap = 'round';
   ctx.strokeStyle = last ? '#ffbe68' : '#63e8cf';
@@ -984,7 +1049,7 @@ export function mazeScene(canvas, landscape, outside) {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   };
-  return (game, position = game, { trap, chest, aura = -1, bounce = 0, meal, combat, intactWall, wallSwing, raisedKey,
+  return (game, position = game, { trap, chest, aura = -1, bounce = 0, meal, bottle, combat, intactWall, wallSwing, raisedKey,
     exitProgress = null, deathProgress = null, enemyTime = null } = {}) => {
     const { bob = 0, stride = 0 } = position;
     const offsetX = cameraOffset(position.x, game.map[0].length, columns);
@@ -1150,7 +1215,7 @@ export function mazeScene(canvas, landscape, outside) {
             const trail = swordMotion(combat, x, y, Math.max(chargeEnd, elapsed - lag));
             ctx.save();
             ctx.globalAlpha = .29 - lag / 360;
-            drawRunner(ctx, rect, trail.x, trail.y + 3, 2, null, null, false);
+            drawRunner(ctx, rect, trail.x, trail.y + 3 - (trail.height ?? 0), 2, null, null, false);
             ctx.restore();
           }
         }
@@ -1172,7 +1237,7 @@ export function mazeScene(canvas, landscape, outside) {
     shadow(ctx, fighter.x, fighter.y + 12 - walkIn * 15, (8 - walkIn * 4) * (.65 + .35 * fade), 2.5 - walkIn);
     if (!dying && aura >= 0 && aura < 1) drawHealAura(ctx, rect, fighter.x, fighter.y - bob, aura);
     const drift = dying ? 2 * Math.sin(deathProgress * 2 * Math.PI) : 0;
-    ctx.translate(fighter.x + drift, fighter.y + 3 - bob - bounce - walkIn * 12 - rise);
+    ctx.translate(fighter.x + drift, fighter.y + 3 - bob - bounce - walkIn * 12 - rise - (fighter.height ?? 0));
     ctx.scale(1 - walkIn * .5, 1 - walkIn * .5);
     ctx.globalAlpha *= 1 - walkIn;
     const injured = !dying && game.save.hp / game.save.hpMax <= .25;
@@ -1188,7 +1253,7 @@ export function mazeScene(canvas, landscape, outside) {
       drawRunner(ctx, rect, 0, 0, 0);
       drawHalo(ctx, ease(clamp01(deathProgress * 8)));
     } else {
-      drawRunner(ctx, rect, 0, 0, walkIn ? Math.sin(walkIn * 3 * Math.PI) : stride, meal, attack, injured, raisedKey, chest);
+      drawRunner(ctx, rect, 0, 0, walkIn ? Math.sin(walkIn * 3 * Math.PI) : stride, meal, attack, injured, raisedKey, chest, bottle);
       if (injured) dangerMark(rect);
     }
     ctx.restore();

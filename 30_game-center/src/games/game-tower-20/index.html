@@ -192,6 +192,7 @@
             <div class="maze-map-log" id="message" role="log" aria-label="探索ログ"></div>
             <p class="maze-floor-callout" id="floor-callout" lang="en" aria-hidden="true" hidden><span></span></p>
             <div class="maze-result" id="result" hidden>
+              <img class="maze-ending-art" id="maze-ending-art" src="./maze-clear-summit.webp" alt="">
               <div class="arcade-result-display" lang="en">
                 <h2 id="result-title" aria-describedby="summary result-coins"></h2>
                 <p id="summary"></p>
@@ -300,6 +301,7 @@
           decodeImage('./maze-title-forest.webp'),
           decodeImage('./maze-title-leaves.webp'),
           find('maze-outside').decode(),
+          find('maze-ending-art').decode(),
         ]).then(results => {
           if (results.some(result => result.status === 'rejected')) throw new Error('Background art unavailable');
         })),
