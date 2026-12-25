@@ -4,6 +4,9 @@ import { HEIGHT, WIDTH } from './rules.js';
 const skies = [
   [20, 39, 45], [48, 27, 40], [17, 39, 57], [39, 23, 53], [20, 44, 37], [71, 56, 63], [20, 44, 55],
 ];
+const dioramaSkies = [
+  [114, 124, 87], [26, 36, 70], [44, 91, 113], [76, 62, 104], [49, 79, 70], [105, 58, 43], [128, 91, 107],
+];
 const upperSky = [23, 37, 75];
 const spaceSky = [7, 10, 32];
 const horizonColors = [[38,55,80], [62,49,70], [41,58,96], [54,63,89], [32,68,63], [82,49,57], [38,74,90]];
@@ -71,10 +74,17 @@ function drawDunes(rect, sky, horizon, scale, light) {
   }
 }
 
-export function drawJumpBackground(rect, fillScreen, { stage, ascent, reducedMotion, height = HEIGHT }) {
+export function drawJumpBackground(rect, fillScreen, { stage, ascent, reducedMotion, height = HEIGHT, paintDiorama }) {
   const space = transition(ascent, 650, 1650);
-  const sky = mix(mix(skies[stage], upperSky, transition(ascent, 100, 950)), spaceSky, space);
-  fillScreen(0, 0, WIDTH, height, rgb(sky));
+  const baseSky = paintDiorama ? dioramaSkies[stage] : skies[stage];
+  const sky = mix(mix(baseSky, upperSky, transition(ascent, 100, 950)), spaceSky, space);
+  if (paintDiorama) {
+    const opacity = 1 - transition(ascent, 360, 1150);
+    paintDiorama(rgb(sky), opacity, reducedMotion ? 0 : Math.min(ascent * .14, height * .34) / height);
+    if (opacity > .65) return;
+  } else {
+    fillScreen(0, 0, WIDTH, height, rgb(sky));
+  }
 
   // Distant objects move by a fraction of the camera's rise.
   const drift = reducedMotion ? 0 : ascent;
@@ -90,7 +100,7 @@ export function drawJumpBackground(rect, fillScreen, { stage, ascent, reducedMot
   }
 
   const city = 1 - transition(ascent, 560, 1050);
-  if (city > 0) {
+  if (city > 0 && !paintDiorama) {
     const skylineOffset = Math.round(drift * .22);
     const buildings = rgb(mix(sky, horizonColors[stage], city));
     const windows = rgb(mix(sky, [83, 103, 128], city));

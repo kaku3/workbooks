@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cards, CARD_HEIGHT, stepCards } from '../src/games/game-jump-man/cards.js';
+import { cards, CARD_HEIGHT, CARD_WIDTH, stepCards } from '../src/games/game-jump-man/cards.js';
 import { HEIGHT, hasFloorBarrier, newJump, jumpChargeHeight, jumpChargeLevel, releaseCharge, startCharge, stepJump } from '../src/games/game-jump-man/rules.js';
 
 function prepare(seed = 12) {
@@ -61,6 +61,39 @@ test('returning to a row allows several unique pickups', () => {
   assert.equal(looping.collected.size, 3);
   assert.equal(looping.cardRow, null);
   assert.equal(newJump(0, 0).collected.size, 0);
+});
+
+test('walking into a settled card collects it at the edge of the visible card', () => {
+  const game = prepare();
+  stepCards(game, 1, game, HEIGHT);
+  const [entry] = game.cardRow.options;
+  game.y = entry.y + CARD_HEIGHT / 2 + 5;
+  game.scroll = 240 - game.y;
+  game.x = entry.x - CARD_WIDTH / 2 - 10;
+  game.hazards = [];
+
+  stepJump(game, .02);
+  assert.equal(entry.taken, false);
+  stepJump(game, .02);
+  assert.equal(game.phase, 'walk');
+  assert.equal(entry.taken, true);
+  assert.equal(game.collected.get(entry.card), 1);
+  assert.equal(game.cardEffects.barrier, 5);
+  stepJump(game, .02);
+  assert.equal(game.collected.get(entry.card), 1);
+});
+
+test('TOWN cards use a retained platform row when a nearby row was removed', () => {
+  const game = newJump(1, 0, 12);
+  game.nextCardHeight = 1152;
+  game.y = -1002;
+  game.scroll = 890;
+  game.platforms = game.platforms.filter(platform => platform.y < 0);
+  game.platforms.push({ x: 0, y: -993, w: 100, h: 18 });
+
+  stepCards(game, 0, game, HEIGHT);
+  assert.equal(game.cardRow.y + CARD_HEIGHT / 2 + 5, -993);
+  assert(game.platforms.every(platform => platform.y >= -993));
 });
 
 test('card effects use the same charge model as the actual jump and a shield consumes one hit', () => {

@@ -3,7 +3,10 @@ import test from 'node:test';
 import { save } from '../src/common/storage.js';
 import { drawJumpBackground } from '../src/games/game-jump-man/background.js';
 import { characters } from '../src/games/game-jump-man/characters.js';
+import { drawFigurine } from '../src/games/game-jump-man/figurine.js';
+import { drawHazards } from '../src/games/game-jump-man/hazard-art.js';
 import { stepHazards } from '../src/games/game-jump-man/hazards.js';
+import { drawBarrierFloor, drawPlatform } from '../src/games/game-jump-man/platform-art.js';
 import { jumpFramePosition } from '../src/games/game-jump-man/scene.js';
 import { HEIGHT, WIDTH, characterClearKey, clearKey, jumpChargeHeight, jumpChargeLevel, jumpStageProgress, newJump, releaseCharge, stageNames, startCharge, stepJump, unlocked, unlockProgress } from '../src/games/game-jump-man/rules.js';
 
@@ -58,9 +61,17 @@ test('VILLAGE alternates large platforms between the left and right, with a gap 
   }
 });
 
-test('TOWN, CITY, and MOUNTAIN skip progressively more platform rows', () => {
+test('TOWN alternates groups of three and two platform rows with one skipped row between groups', () => {
+  const platforms = generateCourse(newJump(1, 0));
+  const heights = [...new Set(platforms.map(platform => -platform.y || 0))];
+  assert.deepEqual(heights, [0, 56, 118, 240, 417, 485, 677, 817, 888, 1080, 1211, 1403, 1467, 1591, 1783, 1858, 1920]);
+  for (let index = 1; index < heights.length; index++) {
+    assert.ok(heights[index] - heights[index - 1] <= 192);
+  }
+});
+
+test('CITY and MOUNTAIN skip progressively more platform rows', () => {
   for (const [stage, minGap, maxGap, pattern] of [
-    [1, 57, 71, [1, 2]],
     [2, 56, 72, [1, 2, 2]],
     [3, 60, 78, [1, 2, 2, 2]],
   ]) {
@@ -136,11 +147,11 @@ test('CITY has faster normal scrolling and the camera speeds up near the top in 
   lower.scrollSpeed = 24;
   const start = lower.scroll;
   stepJump(lower, step);
-  assert.ok(Math.abs(lower.scroll - start - 24 * step) < .001);
+  assert.ok(Math.abs(lower.scroll - start - 30 * step) < .001);
   const city = newJump(2, 0);
   city.scrollSpeed = 24;
   stepJump(city, step);
-  assert.ok(Math.abs(city.scroll - start - 24 * 1.12 * step) < .001);
+  assert.ok(Math.abs(city.scroll - start - 30 * 1.12 * step) < .001);
 
   for (const phase of ['walk', 'charge', 'air']) {
     const upper = newJump(0, 0);
@@ -148,8 +159,7 @@ test('CITY has faster normal scrolling and the camera speeds up near the top in 
     upper.platforms.push({ x: 0, y: upper.y, w: WIDTH, h: 18 });
     upper.phase = phase;
     stepJump(upper, step);
-    assert.ok(upper.scroll - start > 3 * 72 * step, phase);
-    assert.ok(upper.scroll - start < 241 * step, phase);
+    assert.ok(Math.abs(upper.scroll - start - 300 * step) < .001, phase);
   }
 });
 
@@ -301,6 +311,7 @@ test('landing ratings compare the landing height with the takeoff height', () =>
 
 test('consecutive COOL or better landings add points and misses reset only the streak', () => {
   const game = newJump(0, 0);
+  game.nextCardHeight = Infinity;
   landJump(game, 0, 96);
   assert.equal(game.praise.bonus, 1);
   landJump(game, game.y, 144);
@@ -312,10 +323,21 @@ test('consecutive COOL or better landings add points and misses reset only the s
   assert.equal(game.bonusScore, 14);
   assert.equal(game.score, game.heightScore + 14);
 
+  for (let frame = 0; frame < 65; frame++) stepJump(game, step);
+  assert.equal(game.praise, null);
+  assert.equal(game.combo, 3);
+  assert.equal(game.comboBonus, 9);
+
+  game.cardEffects.keep = 1;
+  landJump(game, game.y, 48);
+  assert.equal(game.combo, 3);
+  assert.equal(game.comboBonus, 9);
+
   landJump(game, game.y, 48);
   assert.equal(game.praise.rank, 'NICE');
   assert.equal(game.praise.bonus, 0);
   assert.equal(game.combo, 0);
+  assert.equal(game.comboBonus, 0);
   assert.equal(game.score, game.heightScore + 14);
 
   landJump(game, game.y, 96);
@@ -323,8 +345,26 @@ test('consecutive COOL or better landings add points and misses reset only the s
   game.y = HEIGHT + 96 - game.scroll;
   stepJump(game, step);
   assert.equal(game.combo, 0);
+  assert.equal(game.comboBonus, 0);
   assert.equal(game.praise, null);
   assert.equal(game.bonusScore, 15);
+});
+
+test('scoring landings renew the combo timer and expiration preserves earned points', () => {
+  const game = newJump(0, 0);
+  landJump(game, 0, 96);
+  game.scrollSpeed = 0;
+  for (let frame = 0; frame < 210; frame++) stepJump(game, step);
+  assert.equal(game.combo, 1);
+  assert.ok(game.comboTime <= 1);
+
+  landJump(game, game.y, 96);
+  assert.equal(game.combo, 2);
+  assert.equal(game.comboTime, 5);
+  game.scrollSpeed = 0;
+  for (let frame = 0; frame < 251; frame++) stepJump(game, step);
+  assert.deepEqual([game.combo, game.comboBonus, game.comboTime], [0, 0, 0]);
+  assert.equal(game.bonusScore, 3);
 });
 
 test('distant layers drift at different speeds and give way to space', () => {
@@ -351,6 +391,85 @@ test('distant layers drift at different speeds and give way to space', () => {
   assert.equal(space[0].color, 'rgb(7, 10, 32)');
   assert.equal(building(space), undefined);
   assert(space.some(shape => shape.x === 51 && shape.width === 9));
+});
+
+test('each diorama has a distinct sky, drifts and fades into the star field', () => {
+  const sample = (stage, ascent, reducedMotion = false, withDiorama = true) => {
+    const background = { filled: false, stars: false };
+    drawJumpBackground(() => { background.stars = true; }, () => { background.filled = true; }, {
+      stage, ascent, reducedMotion,
+      paintDiorama: withDiorama ? (sky, opacity, drift) => { Object.assign(background, { sky, opacity, drift }); } : undefined,
+    });
+    return background;
+  };
+  const initialSkies = stageNames.map((_, stage) => sample(stage, 0).sky);
+  assert.equal(new Set(initialSkies).size, stageNames.length);
+  assert.deepEqual(sample(1, 0), { filled: false, stars: false, sky: 'rgb(26, 36, 70)', opacity: 1, drift: 0 });
+  const rising = sample(1, 800);
+  assert.ok(rising.opacity > 0 && rising.opacity < 1 && rising.drift > 0 && rising.stars);
+  assert.equal(sample(1, 800, true).drift, 0);
+  assert.equal(sample(1, 1700).opacity, 0);
+  assert.deepEqual(sample(2, 0, false, false), { filled: true, stars: true });
+});
+
+test('every roster figurine uses its own standing and walking cells', () => {
+  const image = {};
+  const calls = [];
+  const context = new Proxy({}, {
+    get: (_, method) => (...args) => calls.push([method, ...args]),
+  });
+  const cell = (character, distance, reduced) => {
+    calls.length = 0;
+    drawFigurine(context, image, { character, x: 100, feet: 200, direction: 1, phase: 'walk', distance, reduced });
+    const [, , x, y] = calls.find(([method]) => method === 'drawImage');
+    return x / 96 + y / 112 * (character === 0 ? 3 : 8);
+  };
+  for (const { id } of characters) {
+    const stance = id === 0 ? 0 : (id - 1) * 2;
+    assert.equal(cell(id, 0, true), stance);
+    assert.equal(cell(id, 8, false), id === 0 ? 2 : stance + 1);
+  }
+});
+
+test('stage platform finishes stay within the collision surface and scroll without shifting the texture', () => {
+  const platform = { x: 27, y: -504, w: 39, h: 18 };
+  const render = (stage, y) => {
+    const draws = [];
+    drawPlatform((x, top, w, h, color) => draws.push({ x, top, w, h, color }), platform, y, stage);
+    return draws;
+  };
+  const faces = stageNames.map((_, stage) => render(stage, 100)[1].color);
+  assert.equal(new Set(faces).size, stageNames.length);
+  const town = render(1, 100);
+  assert(town.every(({ x, top, w, h }) =>
+    x >= platform.x && x + w <= platform.x + platform.w && top >= 100 && top + h <= 100 + platform.h));
+  const surface = town.find(draw => draw.top === 100 && draw.h === 1);
+  assert.deepEqual([surface.x, surface.w], [platform.x, platform.w]);
+  const lip = town.find(draw => draw.top === 103 && draw.w === platform.w);
+  assert.notEqual(lip.color, surface.color);
+  assert.deepEqual(render(1, 125), town.map(draw => ({ ...draw, top: draw.top + 25 })));
+
+  const barrier = [];
+  drawBarrierFloor((x, y, w, h) => barrier.push({ x, y, w, h }), 180);
+  assert.deepEqual(barrier[0], { x: 0, y: 180, w: WIDTH, h: 10 });
+});
+
+test('hazard sprites have contrasting outlines and the crow carries a distinct overhead marker', () => {
+  const paint = (kind, reducedMotion) => {
+    const draws = [];
+    const hazards = [{ kind, floor: 120, age: .2, pose: { direction: -1, body: { x: 80, y: 80, h: 14 } } }];
+    drawHazards((x, y, w, h, color) => draws.push({ x, y, w, h, color }), { hazards, scroll: 0 }, HEIGHT, reducedMotion);
+    return draws;
+  };
+  for (const reducedMotion of [false, true]) {
+    const crow = paint('crow', reducedMotion);
+    assert.equal(crow[0].color, '#130f24');
+    assert.deepEqual(crow.at(-1), { x: 78, y: 64, w: 4, h: 3, color: '#ffda75' });
+  }
+  const spy = paint('spy', false);
+  assert.equal(spy[0].color, '#130f24');
+  assert.ok(spy.some(rect => rect.color === '#ffc4af'));
+  assert.ok(spy.every(rect => rect.color !== '#ffda75'));
 });
 
 test('each course introduces its signature obstacle away from the start and goal with a second platform on its row', () => {

@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `monaca:${scope.pathname}:`;
-const cacheName = `${cachePrefix}3`;
+const cacheName = `${cachePrefix}8`;
 
 const appDirectories = ['', 'games/game-jump-man/', 'games/game-tower-20/', 'games/math/'];
 const appFiles = ['index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png'];
@@ -24,8 +24,10 @@ const cachedFiles = [
   'common/three.module.min.js',
   'games/math/game.js',
   ...[
-    'background.js', 'card-art.js', 'cards.js', 'character-art.js', 'characters.js',
-    'game.js', 'hazard-art.js', 'hazards.js', 'rules.js', 'scene.js',
+    'background.js', 'card-art.js', 'cards.js', 'character-art.js', 'character-figurines.webp', 'characters.js',
+    'figurine.js', 'fork-figurine.webp', 'game.js', 'hazard-art.js', 'hazards.js', 'platform-art.js', 'rules.js', 'scene.js',
+    'village-diorama.webp', 'town-diorama.webp', 'city-diorama.webp', 'mountain-diorama.webp',
+    'forest-diorama.webp', 'desert-diorama.webp', 'coast-diorama.webp',
   ].map(file => 'games/game-jump-man/' + file),
   ...[
     'balance.js', 'CinzelDecorative-Bold.ttf', 'game.js', 'layout.js',

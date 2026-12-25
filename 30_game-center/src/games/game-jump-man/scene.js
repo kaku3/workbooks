@@ -1,10 +1,12 @@
-import { createStage, drawPixels } from '../../common/stage.js';
+import { createStage, drawOutlinedPixels, drawPixels } from '../../common/stage.js';
 import { drawJumpBackground } from './background.js';
 import { drawHazards } from './hazard-art.js';
 import { barrierWarning, cardEffect, hasCardPower } from './cards.js';
 import { characterFrame, FRAME_WIDTH, FRAME_HEIGHT } from './character-art.js';
 import { characterPalette } from './characters.js';
-import { HEIGHT, START_SCROLL, WIDTH, hasFloorBarrier, jumpChargeHeight, jumpChargeLevel } from './rules.js';
+import { drawFigurine, loadFigurine } from './figurine.js';
+import { drawBarrierFloor, drawPlatform } from './platform-art.js';
+import { HEIGHT, START_SCROLL, WIDTH, hasFloorBarrier, jumpChargeHeight, jumpChargeLevel, stageNames } from './rules.js';
 
 const spriteSize = 3;
 const spriteHalfWidth = Math.floor(FRAME_WIDTH * spriteSize / 2);
@@ -15,7 +17,19 @@ const powerTrail = ['#264551', '#3e6976', '#66a7a1'];
 const feverColors = ['#54e7ec', '#ffe28e', '#f396df'];
 const feverTrail = ['#4f4d9e', '#3d99a8', '#b477b8'];
 
-export function jumpPreview(canvas) {
+const dioramaImages = new Map();
+
+function loadDioramaImage(stage) {
+  if (!dioramaImages.has(stage)) {
+    const image = new Image();
+    image.alt = '';
+    image.src = new URL(`./${stageNames[stage].toLowerCase()}-diorama.webp`, import.meta.url).href;
+    dioramaImages.set(stage, image);
+  }
+  return dioramaImages.get(stage);
+}
+
+export function jumpPreview(canvas, onSceneryLoad) {
   const context = canvas.getContext('2d');
   const scenery = document.createElement('canvas');
   scenery.width = canvas.width = WIDTH;
@@ -25,6 +39,7 @@ export function jumpPreview(canvas) {
 
   const ground = 136;
   let lastStage;
+  const pendingImages = new WeakSet();
   const paint = context => (x, y, w, h, color) => {
     context.fillStyle = color;
     context.fillRect(x, y, w, h);
@@ -33,61 +48,45 @@ export function jumpPreview(canvas) {
   const sprite = paint(context);
   return (stage, character, time) => {
     if (stage !== lastStage) {
-      drawJumpBackground(land, land, { stage, ascent: 0, reducedMotion: true, height: ground });
+      const image = loadDioramaImage(stage);
+      if (!image.complete && !pendingImages.has(image)) {
+        pendingImages.add(image);
+        image.addEventListener('load', () => {
+          if (lastStage !== stage) return;
+          lastStage = undefined;
+          onSceneryLoad();
+        }, { once: true });
+      }
+      if (image.naturalWidth) {
+        background.drawImage(image, 0, image.naturalHeight * .39, image.naturalWidth,
+          image.naturalWidth * ground / WIDTH, 0, 0, WIDTH, ground);
+      } else {
+        drawJumpBackground(land, land, { stage, ascent: 0, reducedMotion: true, height: ground });
+      }
       drawPlatform(land, { x: 0, y: 0, w: WIDTH, h: canvas.height - ground }, ground, stage);
       lastStage = stage;
     }
     context.drawImage(scenery, 0, 0);
     const edge = 26;
     const lane = WIDTH - edge * 2;
-    const distance = Math.floor(time * .042);
+    const figure = loadFigurine(character);
+    if (!figure.complete && !pendingImages.has(figure)) {
+      pendingImages.add(figure);
+      figure.addEventListener('load', onSceneryLoad, { once: true });
+    }
+    const distance = figure.naturalWidth ? time * .042 : Math.floor(time * .042);
     const offset = distance % (lane * 2);
     const x = time ? edge + Math.min(offset, lane * 2 - offset) : WIDTH / 2;
     const direction = offset < lane ? 1 : -1;
-    const pattern = characterFrame(character, 'walk', direction, distance);
-    drawPixels(sprite, pattern, x - spriteHalfWidth, ground - FRAME_HEIGHT * spriteSize - 1,
-      spriteSize, characterPalette(character));
+    if (figure.naturalWidth) {
+      drawFigurine(context, figure, { character, x, feet: ground, direction, phase: 'walk', distance, reduced: !time });
+    } else {
+      const pattern = characterFrame(character, 'walk', direction, distance);
+      drawOutlinedPixels(sprite, pattern, x - spriteHalfWidth, ground - FRAME_HEIGHT * spriteSize - 1,
+        spriteSize, characterPalette(character));
+    }
     return { x, direction, walkDistance: distance };
   };
-}
-
-const materials = [
-  { ceiling: 144, fill: '#384854', rim: '#a9bac3', detail: '#28343e',
-    pattern: ['....1...', '....1...', '11111111', '1.......', '1.......'] },
-  { ceiling: 384, fill: '#6b4535', rim: '#e8b581', detail: '#a06b48',
-    pattern: ['...11...', '.11..11.', '........', '11111111', '........'] },
-  { ceiling: 768, fill: '#385777', rim: '#99d6f5', detail: '#7894ac',
-    pattern: ['........', '.11..11.', '.11..11.', '........', '11111111'] },
-  { ceiling: 1280, fill: '#326747', rim: '#afff82', detail: '#62af74',
-    pattern: ['.1...1..', '..1...1.', '...1...1', '....1...', '11111111'] },
-  { ceiling: Infinity, fill: '#533768', rim: '#e6afff', detail: '#a968c3',
-    pattern: ['..1...1.', '.1.1.1.1', '1...1...', '.1.1.1.1', '..1...1.'] },
-];
-
-const sandPlatform = { fill: '#a66e40', rim: '#edbe76', detail: '#c39560',
-  pattern: ['.1......', '.....1..', '...1....', '.......1', '1....1..'] };
-
-function drawPlatform(rect, platform, y, stage) {
-  const { x, w, h } = platform;
-  const material = stage === 5 && -platform.y < materials[0].ceiling
-    ? sandPlatform : materials.find(({ ceiling }) => -platform.y < ceiling);
-  rect(x, y, w, h, material.fill);
-  rect(x, y, w, 4, material.rim);
-  const palette = { 1: material.detail };
-  const textureHeight = material.pattern.length * 2;
-  for (let row = 6; row + textureHeight <= h; row += textureHeight) {
-    for (let col = 0; col + 16 <= w; col += 16) {
-      drawPixels(rect, material.pattern, x + col, y + row, 2, palette);
-    }
-  }
-}
-
-function drawSpecialFloor(rect, y, goal) {
-  rect(0, y, WIDTH, goal ? 18 : 10, goal ? '#324343' : '#176464');
-  rect(0, y, WIDTH, 2, goal ? '#ffdc81' : '#a3ffe2');
-  for (let x = 0; x < WIDTH; x += 8) {
-    rect(x, y + 2, 8, 4, (x / 8) % 2 ? '#2b3a3e' : goal ? '#ffedaa' : '#81e1d4');
-  }
 }
 
 function drawFeverParticles(rect, travel) {
@@ -175,12 +174,12 @@ function drawRollingFigure(rect, pattern, x, headY, palette, roll) {
   const vertical = Math.sin(angle);
   const centerX = x + .5;
   const centerY = headY + FRAME_HEIGHT * spriteSize / 2;
-  drawPixels((px, py, w, h, fill) => {
+  drawOutlinedPixels((px, py, w, h, fill) => {
     const offsetX = px + w / 2 - centerX;
     const offsetY = py + h / 2 - centerY;
     const rotatedX = centerX + offsetX * horizontal - offsetY * vertical;
     const rotatedY = centerY + offsetX * vertical + offsetY * horizontal;
-    rect(Math.round(rotatedX) - 2, Math.round(rotatedY) - 2, 4, 4, fill);
+    rect(Math.round(rotatedX) - (w + 1) / 2, Math.round(rotatedY) - (h + 1) / 2, w + 1, h + 1, fill);
   }, pattern, x - spriteHalfWidth, headY, spriteSize, palette);
 }
 
@@ -227,17 +226,31 @@ export function jumpFramePosition(game, reducedMotion) {
   return {
     x: Math.round(game.x),
     headY: Math.round(footY + fall) - FRAME_HEIGHT * spriteSize - (game.phase === 'charge' ? -3 : 1),
+    feet: footY + fall,
     dx,
     dy,
   };
 }
 
-export function jumpScene(element, currentGame) {
+export async function jumpScene(element, currentGame) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const backdrop = document.createElement('div');
+  backdrop.className = 'jump-diorama-backdrop';
+  backdrop.hidden = true;
+  backdrop.setAttribute('aria-hidden', 'true');
+  const figureLayer = document.createElement('canvas');
+  figureLayer.className = 'jump-figure-layer';
+  figureLayer.setAttribute('aria-hidden', 'true');
+  figureLayer.hidden = true;
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  figureLayer.width = WIDTH * ratio;
+  figureLayer.height = HEIGHT * ratio;
+  const figureContext = figureLayer.getContext('2d');
+  figureContext?.scale(ratio, ratio);
   let lastGame;
   let previousScroll = 0;
   const trail = [];
-  return createStage(element, WIDTH, HEIGHT, screenRect => {
+  const render = await createStage(element, WIDTH, HEIGHT, screenRect => {
     const game = currentGame();
     if (!game) return;
     if (game !== lastGame) {
@@ -246,16 +259,29 @@ export function jumpScene(element, currentGame) {
       lastGame = game;
     }
     const reduced = reducedMotion.matches;
-    const { x, headY, dx, dy } = jumpFramePosition(game, reduced);
+    const { x, headY, feet, dx, dy } = jumpFramePosition(game, reduced);
     const rect = dx || dy ? (x, y, w, h, fill) => screenRect(x + dx, y + dy, w, h, fill) : screenRect;
+    const diorama = loadDioramaImage(game.stage);
+    backdrop.hidden = !diorama.naturalWidth;
+    if (!backdrop.hidden && !backdrop.contains(diorama)) backdrop.replaceChildren(diorama);
     drawJumpBackground(rect, screenRect, { stage: game.stage,
-      ascent: Math.max(0, game.scroll - START_SCROLL), reducedMotion: reduced });
+      ascent: Math.max(0, game.scroll - START_SCROLL), reducedMotion: reduced,
+      paintDiorama: backdrop.hidden ? undefined : (sky, opacity, drift) => {
+        backdrop.style.backgroundColor = sky;
+        diorama.style.opacity = opacity;
+        diorama.style.transform = `translateY(${drift * 100}%)`;
+      },
+    });
     const feverTime = cardEffect(game, 'barrier');
     const warningGlow = barrierWarning(feverTime, reduced);
     const feverTravel = reduced ? 0 : Math.round(feverTime * 118);
     if (feverTime && !reduced) drawFeverParticles(rect, feverTravel);
     const boost = game.powerFlash;
     const powered = boost > 0 || hasCardPower(game);
+    const figure = figureContext && loadFigurine(game.character.id);
+    const useFigure = Boolean(figure?.naturalWidth);
+    figureLayer.hidden = !useFigure;
+    if (useFigure) figureContext.clearRect(0, 0, WIDTH, HEIGHT);
     const scroll = game.scroll - previousScroll;
     if (powered && !feverTime && !reduced && (scroll > .1 || boost > 0)) {
       const length = Math.min(120, Math.round(12 + scroll * 9 + boost * 42));
@@ -271,12 +297,11 @@ export function jumpScene(element, currentGame) {
     for (const platform of game.platforms) {
       const y = Math.round(platform.y + game.scroll);
       if (y > HEIGHT || y + platform.h < 0) continue;
-      if (platform.goal) drawSpecialFloor(rect, y, true);
-      else drawPlatform(rect, platform, y, game.stage);
+      drawPlatform(rect, platform, y, game.stage);
       if (hasFloorBarrier(game, platform)) barrierRows.add(y);
     }
     for (const y of barrierRows) {
-      drawSpecialFloor(rect, y, false);
+      drawBarrierFloor(rect, y);
       for (let x = -(feverTravel % 48); x < WIDTH; x += 48) {
         rect(x, y + 2, 14, 4, feverColors[1]);
         rect(x + 14, y + 2, 7, 4, feverColors[2]);
@@ -288,9 +313,17 @@ export function jumpScene(element, currentGame) {
     }
     drawHazards(rect, game, HEIGHT, reduced);
     if (game.hitStop || game.defeatProgress !== null) {
-      const body = characterFrame(game.character.id, game.hitStop?.phase ?? 'air', game.direction);
-      if (!game.hitStop) body.reverse();
-      drawPixels(rect, body, x - spriteHalfWidth, headY, spriteSize, characterPalette(game.character.id));
+      if (useFigure) {
+        drawFigurine(figureContext, figure, {
+          character: game.character.id,
+          x: game.x + dx, feet: feet + dy, direction: game.direction,
+          phase: game.hitStop?.phase ?? 'air', defeated: !game.hitStop, reduced,
+        });
+      } else {
+        const body = characterFrame(game.character.id, game.hitStop?.phase ?? 'air', game.direction);
+        if (!game.hitStop) body.reverse();
+        drawOutlinedPixels(rect, body, x - spriteHalfWidth, headY, spriteSize, characterPalette(game.character.id));
+      }
       if (game.hitStop) drawImpact(rect, x, headY + 15, game.hitStop.blocked);
       trail.length = 0;
       return;
@@ -312,22 +345,40 @@ export function jumpScene(element, currentGame) {
       palette[3] = feverTime ? '#ffe9a5' : '#a3ffe2';
     }
     if (powered && !reduced) {
-      trail.push({ x, worldY: headY - game.scroll });
+      trail.push({ x, feet: feet - game.scroll, worldY: headY - game.scroll });
       if (trail.length > 12) trail.shift();
-      for (let index = 0; index < trail.length - 1; index += 2) {
+      for (let index = 0; index < trail.length - 1; index += useFigure ? 4 : 2) {
         const echo = trail[index];
-        const color = (feverTime ? feverTrail : powerTrail)[Math.floor(index / 4)];
-        drawPixels(rect, pattern, echo.x - spriteHalfWidth, Math.round(echo.worldY + game.scroll), spriteSize,
-          { 1: color, 2: color, 3: color, 4: color, 5: color, 6: color, 7: color });
+        if (useFigure) {
+          drawFigurine(figureContext, figure, {
+            character: game.character.id, x: echo.x + dx, feet: echo.feet + game.scroll + dy,
+            direction, phase: game.phase, distance: walkDistance,
+            opacity: .12 + .15 * index / trail.length,
+          });
+        } else {
+          const color = (feverTime ? feverTrail : powerTrail)[Math.floor(index / 4)];
+          drawPixels(rect, pattern, echo.x - spriteHalfWidth, Math.round(echo.worldY + game.scroll), spriteSize,
+            { 1: color, 2: color, 3: color, 4: color, 5: color, 6: color, 7: color });
+        }
       }
     } else trail.length = 0;
-    if (roll) drawRollingFigure(rect, pattern, x, headY, palette, roll);
-    else drawPixels(rect, pattern, x - spriteHalfWidth + tremble, headY, spriteSize, palette);
+    if (useFigure) {
+      drawFigurine(figureContext, figure, {
+        character: game.character.id,
+        x: game.x + dx, feet: feet + dy, direction, phase: game.phase,
+        distance: walkDistance, velocity: game.velocity, landingAge: game.y < 0 ? game.landingAge : Infinity,
+        chargeLevel, roll: roll?.progress, lit: Boolean(fullCharge || boost || feverTime), reduced,
+      });
+    } else if (roll) drawRollingFigure(rect, pattern, x, headY, palette, roll);
+    else drawOutlinedPixels(rect, pattern, x - spriteHalfWidth + tremble, headY, spriteSize, palette);
     if (game.hazardGrace > 0) {
       const color = '#fff1ac';
       rect(x - 15, headY + 7, 2, 15, color);
       rect(x + 13, headY + 7, 2, 15, color);
     }
     if (game.wallKick) drawWallKick(rect, game.wallKick, game.scroll, reduced);
-  });
+  }, { transparent: true });
+  element.prepend(backdrop);
+  if (figureContext) element.append(figureLayer);
+  return render;
 }

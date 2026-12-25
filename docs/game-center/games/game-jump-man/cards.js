@@ -43,8 +43,8 @@ export const cards = [
 
 const counterKeys = ['wind', 'soft', 'heel', 'highWall', 'shield', 'recovery', 'net', 'safe', 'keep', 'wet'];
 const modifierKeys = ['max', 'tap', 'charge', 'fall', 'runup', 'quick', 'walk', 'air', 'wall', 'brake'];
-export const CARD_WIDTH = 84;
-export const CARD_HEIGHT = 44;
+export const CARD_WIDTH = 44;
+export const CARD_HEIGHT = 60;
 const halfHeight = CARD_HEIGHT / 2;
 
 export const cardEffect = (game, key) => game.cardEffects[key] ?? 0;
@@ -109,7 +109,8 @@ function startRow(game) {
     Math.abs(candidate.y - target) < Math.abs((nearest?.y ?? Infinity) - target) ? candidate : nearest
   ), null);
   const clearance = halfHeight + 5;
-  const ledgeY = platform && Math.abs(platform.y - target) < 120 ? platform.y : target + clearance;
+  // In TOWN, use an existing row even when the closest one is farther from the target.
+  const ledgeY = platform && (game.stage === 1 || Math.abs(platform.y - target) < 120) ? platform.y : target + clearance;
   const y = ledgeY - clearance;
   const pool = [...cards];
   const options = [52, 160, 268].map((x, index) => {
@@ -166,7 +167,7 @@ export function stepCards(game, seconds, previous, screenHeight) {
     if (entry.taken) continue;
     const oldY = entry.y;
     entry.y = Math.min(row.y, entry.y + 320 * seconds);
-    if (!previous.air || offscreen(entry)) continue;
+    if (offscreen(entry)) continue;
     const time = contact(previous.x - entry.x, previous.y - 11 - oldY,
       game.x - entry.x, game.y - 11 - entry.y);
     if (Number.isFinite(time)) hits.push({ entry, time });

@@ -12,8 +12,12 @@ const ROW_HEIGHT = 48;
 const GRAVITY = 400;
 const MIN_JUMP_SPEED = 245;
 const MAX_JUMP_SPEED = 400;
+const TOWN_MAX_PLATFORM_GAP = 192;
+const TOWN_PLATFORM_PATTERN = [true, true, true, false, true, true, false];
+const COMBO_DURATION = 5;
 const ROLL_SPEED_WINDOW = 56;
 const FAST_SCROLL_LINE = HEIGHT * .4;
+const SCROLL_SPEED_SCALE = 1.25;
 const HEAVY_LANDING_DROP = ROW_HEIGHT * 4;
 const DEFEAT_DURATION = .65;
 const landingRanks = [
@@ -96,7 +100,11 @@ function extendPlatforms(game) {
   const limit = game.mapHeight + HEIGHT;
   while (game.mapHeight < limit && game.mapHeight < goalHeight) {
     const row = game.row++;
-    const y = -game.mapHeight;
+    const isTown = stage === 1;
+    // Keep the original random draws so removing TOWN rows preserves the remaining platform widths and lanes.
+    const keepRow = !isTown || TOWN_PLATFORM_PATTERN[row % TOWN_PLATFORM_PATTERN.length];
+    const height = isTown ? Math.min(game.mapHeight, game.townPlatformHeight + TOWN_MAX_PLATFORM_GAP) : game.mapHeight;
+    const y = -height;
     const rowStart = game.platforms.length;
     if (stage === 0) {
       const wide = random.nextInt(194, 206);
@@ -113,10 +121,15 @@ function extendPlatforms(game) {
         const shift = Math.min(40, Math.floor((slot - width) / 2) - 2);
         const x = index * slot + Math.floor((slot - width) / 2) + random.nextInt(-shift, shift);
         const narrowedWidth = Math.round(width * widthScale);
-        game.platforms.push({ x: x + Math.floor((width - narrowedWidth) / 2), y, w: narrowedWidth, h: 18 });
+        if (keepRow) {
+          game.platforms.push({ x: x + Math.floor((width - narrowedWidth) / 2), y, w: narrowedWidth, h: 18 });
+        }
       }
     }
-    addHazardRow(game, game.platforms.slice(rowStart), WIDTH);
+    if (keepRow) {
+      addHazardRow(game, game.platforms.slice(rowStart), WIDTH);
+      if (isTown) game.townPlatformHeight = height;
+    }
     const steps = gapSteps[row % gapSteps.length];
     game.mapHeight += random.nextInt(minGap, maxGap) * steps;
     if (goalHeight - game.mapHeight < ROW_HEIGHT / 2) {
@@ -133,7 +146,8 @@ export function newJump(stage, characterId, cardSeed = Math.floor(Math.random() 
     x: WIDTH / 4, y: 0, direction: 1, velocity: 0,
     scroll: START_SCROLL, scrollSpeed: 0, mapHeight: 56, row: 0, goalHeight: stageGoalHeight(stage),
     phase: 'walk', charge: 0, score: 0, heightScore: 0, lives: characters[characterId].life,
-    combo: 0, bonusScore: 0, praise: null,
+    combo: 0, comboBonus: 0, comboTime: 0, bonusScore: 0, praise: null,
+    townPlatformHeight: 0,
     walkDistance: 0, airborneTop: 0, launchY: null, takeoff: null, roll: null, wallKick: null, shake: null,
     landingWalkDistance: 0, landingAge: 0, hardLanding: false, rolled: false, kicked: false,
     ...newCardRun(cardSeed),
@@ -213,8 +227,10 @@ function scoreLanding(game) {
     bonus = rank.points * game.combo * (cardEffect(game, 'double') ? 2 : 1) + cardEffect(game, 'cool')
       + (rank.label === 'EXCELLENT' ? cardEffect(game, 'excellent') : 0)
       + (game.rolled ? cardEffect(game, 'roll') : 0) + (game.kicked ? cardEffect(game, 'wallScore') : 0);
+    game.comboBonus = bonus;
+    game.comboTime = COMBO_DURATION;
   } else if (game.combo && !(game.hardLanding && useCardEffect(game, 'safe')) && !(rank && useCardEffect(game, 'keep'))) {
-    game.combo = 0;
+    game.combo = game.comboBonus = game.comboTime = 0;
   }
   game.bonusScore += bonus;
   game.heightScore = Math.max(game.heightScore, Math.floor(-game.y / 32));
@@ -226,7 +242,7 @@ function takeHit(game) {
   const blocked = useCardEffect(game, 'shield');
   if (!blocked) game.lives--;
   delete game.cardEffects.clean;
-  game.combo = 0;
+  game.combo = game.comboBonus = game.comboTime = 0;
   game.praise = null;
   game.launchY = null;
   game.roll = null;
@@ -277,6 +293,10 @@ export function stepJump(game, seconds) {
   game.wallKick = advanceEffect(game.wallKick, seconds, .28);
   game.shake = advanceEffect(game.shake, seconds, .32);
   game.praise = advanceEffect(game.praise, seconds, 1.25);
+  if (game.combo) {
+    game.comboTime = Math.max(0, game.comboTime - seconds);
+    if (!game.comboTime) game.combo = game.comboBonus = 0;
+  }
   if (game.phase === 'walk') game.landingAge += seconds;
 
   const oldScroll = game.scroll;
@@ -285,7 +305,7 @@ export function stepJump(game, seconds) {
   const fastSpeed = Math.min(240, Math.max(0, FAST_SCROLL_LINE - screenY) * 5);
   const stageSpeed = game.stage === 2 ? 1.12 : 1;
   const scrollModifier = cardMultiplier(cardEffect(game, 'hurry') - (cardEffect(game, 'breath') ? .3 : 0));
-  game.scroll += Math.max(normalSpeed * stageSpeed * scrollModifier, fastSpeed) * seconds;
+  game.scroll += Math.max(normalSpeed * stageSpeed * scrollModifier, fastSpeed) * SCROLL_SPEED_SCALE * seconds;
   if (Math.floor(oldScroll / HEIGHT) !== Math.floor(game.scroll / HEIGHT)) extendPlatforms(game);
 
   const onPlatform = x => game.platforms.some(p => p.y === game.y && (hasFloorBarrier(game, p) || supports(p, x)));

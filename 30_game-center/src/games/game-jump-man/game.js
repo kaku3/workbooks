@@ -1,10 +1,11 @@
 import { gameAudio } from '../../common/audio.js';
-import { drawPixels } from '../../common/stage.js';
+import { drawOutlinedPixels } from '../../common/stage.js';
 import { load, save } from '../../common/storage.js';
 import { cardIcon } from './card-art.js';
 import { barrierWarning, cardEffect, cards, CARD_WIDTH, CARD_HEIGHT } from './cards.js';
-import { characterFrame, FRAME_WIDTH, FRAME_HEIGHT } from './character-art.js';
+import { characterFrame } from './character-art.js';
 import { characterPalette, characters } from './characters.js';
+import { drawFigurine, loadFigurine } from './figurine.js';
 import { hazardHints } from './hazards.js';
 import { HEIGHT, WIDTH, characterClearKey, characterKey, clearKey, jumpStageProgress, newJump, releaseCharge, stageGoalHeight, stageKey, stageNames, startCharge, stepJump, unlocked, unlockProgress } from './rules.js';
 import { jumpFramePosition, jumpPreview, jumpScene } from './scene.js';
@@ -64,6 +65,7 @@ root.innerHTML = `
         <div class="jump-card-field" id="card-field" aria-hidden="true"></div>
         <div class="jump-hud" lang="en">
           <span id="score"></span>
+          <div class="jump-combo" id="combo" role="status" aria-atomic="true" hidden></div>
           <span id="fever" hidden></span>
           <span id="left"></span>
           <span id="life-loss" role="status" hidden>LIFE &minus;1</span>
@@ -77,7 +79,6 @@ root.innerHTML = `
         <div class="jump-card-log" id="card-log" role="log" aria-label="カード取得ログ"></div>
         <div class="jump-praise" id="praise" lang="en" role="status" aria-atomic="true">
           <strong id="praise-rank"></strong>
-          <span id="praise-combo" hidden></span>
         </div>
         <div class="jump-result-overlay" id="result" hidden>
           <section class="arcade-result-display" lang="en" aria-labelledby="result-title">
@@ -123,7 +124,9 @@ const find = selector => root.querySelector(selector);
 const stage = find('#stage');
 const setup = find('#setup');
 const preview = find('#stage-preview');
-const renderPreview = jumpPreview(preview.querySelector('canvas'));
+const renderPreview = jumpPreview(preview.querySelector('canvas'), () => {
+  if (!setup.hidden) drawPreview(performance.now());
+});
 const character = find('#character');
 const jump = find('#jump');
 const screen = find('#screen');
@@ -138,7 +141,7 @@ const goalDistance = find('#goal-distance');
 const distanceFormat = new Intl.NumberFormat('ja-JP');
 const praise = find('#praise');
 const praiseRank = find('#praise-rank');
-const praiseCombo = find('#praise-combo');
+const combo = find('#combo');
 const cardField = find('#card-field');
 const cardLog = find('#card-log');
 const cardList = find('#card-list');
@@ -337,35 +340,54 @@ for (const entry of characters) {
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.character = entry.id;
-  button.lang = 'en';
   const label = available ? entry.name : `キャラ ${entry.id + 1} の入手条件`;
+  const portrait = document.createElement('canvas');
+  portrait.width = portrait.height = 112;
+  portrait.setAttribute('aria-hidden', 'true');
+  const context = portrait.getContext('2d');
+  if (context) {
+    context.scale(2, 2);
+    const figure = loadFigurine(entry.id);
+    const paintPortrait = () => {
+      context.clearRect(0, 0, 56, 56);
+      if (figure.naturalWidth) {
+        drawFigurine(context, figure, { character: entry.id, x: 28, feet: 52, direction: 1,
+          phase: 'walk', reduced: true, height: 51 });
+      } else {
+        drawOutlinedPixels((x, y, width, height, color) => {
+          context.fillStyle = color;
+          context.fillRect(x, y, width, height);
+        }, characterFrame(entry.id), 6, 9, 4, characterPalette(entry.id));
+      }
+    };
+    if (!figure.complete) figure.addEventListener('load', paintPortrait, { once: true });
+    paintPortrait();
+  }
+  const caption = document.createElement('span');
+  caption.className = 'jump-character-name';
+  caption.textContent = available ? entry.name : '未解放';
+  button.append(portrait, caption);
   if (available) {
-    const portrait = document.createElement('canvas');
-    portrait.width = FRAME_WIDTH * 4;
-    portrait.height = FRAME_HEIGHT * 4;
-    portrait.setAttribute('aria-hidden', 'true');
-    const context = portrait.getContext('2d');
-    if (context) {
-      drawPixels((x, y, width, height, color) => {
-        context.fillStyle = color;
-        context.fillRect(x, y, width, height);
-      }, characterFrame(entry.id), 0, 0, 4, characterPalette(entry.id));
-    }
-    button.append(portrait);
+    button.lang = 'en';
     button.setAttribute('aria-pressed', String(entry.id === selectedCharacter));
-    button.addEventListener('click', event => {
-      selectedCharacter = entry.id;
-      saveSelection();
-      selectTile(character, button);
-      refreshSetup();
-      showCharacterFeatures(entry, event);
-    });
   } else {
     button.className = 'jump-locked';
-    button.textContent = '?';
-    button.removeAttribute('lang');
-    button.addEventListener('click', event => showUnlock(entry, event));
   }
+  button.addEventListener('click', event => {
+    if (toastAnchor === button) {
+      hideCharacterToast();
+      return;
+    }
+    if (!available) {
+      showUnlock(entry, event);
+      return;
+    }
+    selectedCharacter = entry.id;
+    saveSelection();
+    selectTile(character, button);
+    refreshSetup();
+    showCharacterFeatures(entry, event);
+  });
   const badge = document.createElement('span');
   badge.className = 'jump-clear-badge jump-character-clear';
   badge.textContent = '✓';
@@ -510,12 +532,15 @@ function score() {
     goalDistance.textContent = distance;
   }
   jump.toggleAttribute('data-held', game.phase === 'charge');
+  const comboText = game.combo ? `COMBO ${game.combo}\n+${game.comboBonus} pts` : '';
+  combo.hidden = !comboText;
+  combo.toggleAttribute('data-expiring', game.comboTime > 0 && game.comboTime <= 1);
+  if (combo.textContent !== comboText) combo.textContent = comboText;
+
   const result = game.praise;
   if (result !== displayedPraise) {
     displayedPraise = result;
     praiseRank.textContent = result ? `${result.rank}!` : '';
-    praiseCombo.hidden = !result?.bonus;
-    praiseCombo.textContent = result?.bonus ? `COMBO ${result.combo} · +${result.bonus} PTS` : '';
     if (result) praise.dataset.rank = result.rank;
     else delete praise.dataset.rank;
   }
@@ -692,7 +717,7 @@ function showResult() {
     clear = { stage: game.stage, character: game.character.id, date: new Date() };
   }
   const { points, record, stageRecord } = finishRun();
-  jump.hidden = pauseButton.hidden = cardLog.hidden = praise.hidden = true;
+  jump.hidden = pauseButton.hidden = cardLog.hidden = praise.hidden = combo.hidden = true;
   find('#summary').textContent = `${points} PTS`;
   find('#result-best').textContent = `BEST ${record} PTS`;
   find('#result-stage-best').textContent = `STAGE ${stageRecord} PTS`;
