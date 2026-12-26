@@ -35,7 +35,7 @@ function drawMesh(context, model, { centerX, centerY, scale, yaw, level, pitch =
 
   const projected = [];
   const pointCache = new Map();
-  for (const [part, faces] of model.parts.entries()) {
+  for (const [part, faces] of model.parts.slice(0, level).entries()) {
     for (const { vertices, color } of faces) {
       const points = vertices.map(vertex => {
         if (!pointCache.has(vertex)) pointCache.set(vertex, project(vertex, part));
@@ -56,22 +56,17 @@ function drawMesh(context, model, { centerX, centerY, scale, yaw, level, pitch =
 
   context.lineJoin = 'round';
   context.lineWidth = 1;
-  for (const { points, part, color, depth, area } of projected) {
+  for (const { points, color, depth, area } of projected) {
     context.beginPath();
     context.moveTo(points[0].x, points[0].y);
     for (const point of points.slice(1)) context.lineTo(point.x, point.y);
     context.closePath();
-    const active = part < level;
     const front = Math.min(1, (depth + 2) / 4);
     const shade = .64 + .18 * front + .13 * Math.min(1, area / (scale * scale * .48));
     const [red, green, blue] = color.map(value => Math.round(value * shade));
-    context.fillStyle = active
-      ? `rgba(${red}, ${green}, ${blue}, ${.82 + completionGlow * .14})`
-      : 'rgba(21, 50, 34, .31)';
+    context.fillStyle = `rgba(${red}, ${green}, ${blue}, ${.82 + completionGlow * .14})`;
     context.fill();
-    context.strokeStyle = active
-      ? `rgba(184, 255, 162, ${.24 + front * .24 + completionGlow * .22})`
-      : 'rgba(116, 227, 152, .18)';
+    context.strokeStyle = `rgba(184, 255, 162, ${.24 + front * .24 + completionGlow * .22})`;
     context.stroke();
   }
   return projected;
@@ -199,7 +194,7 @@ export function createMathWireframe(canvas, reducedMotion, { centered = false, i
       });
     }
 
-    if (rotating && (!view || view.moving)) scheduleDraw();
+    if (rotating && (dancers || (level && (!view || view.moving)))) scheduleDraw();
     if (!pulse) return;
     let largest;
     let hitFace;

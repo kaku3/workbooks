@@ -167,14 +167,21 @@ function mountMathGame() {
         </div>
       </div>
       <div class="stack" id="result" hidden>
-        <div class="math-screen math-result-screen" lang="en">
-          <canvas class="math-wireframe math-wireframe-result" id="result-wireframe" aria-hidden="true"></canvas>
-          <h2 id="result-title" class="math-feedback" tabindex="-1">
-            <span class="math-feedback-icon" aria-hidden="true"></span><span id="result-outcome"></span>
-          </h2>
-          <p id="result-metric"></p>
-          <p id="result-correct"></p>
-          <p id="result-build-count" lang="ja" hidden></p>
+        <div class="math-screen math-result-screen">
+          <div class="math-result-summary" lang="en">
+            <h2 id="result-title" class="math-feedback" tabindex="-1">
+              <span class="math-feedback-icon" aria-hidden="true"></span><span id="result-outcome"></span>
+            </h2>
+            <p id="result-metric"></p>
+            <p id="result-correct"></p>
+            <p id="result-build-count" lang="ja" hidden></p>
+          </div>
+          <figure class="math-result-model">
+            <div class="math-result-model-preview">
+              <canvas class="math-wireframe math-wireframe-result" id="result-wireframe" aria-hidden="true"></canvas>
+            </div>
+            <figcaption id="result-model-name" hidden></figcaption>
+          </figure>
         </div>
         <dl class="math-record math-result-record">
           <div lang="en"><dt>BEST</dt><dd id="best"></dd></div>
@@ -220,6 +227,7 @@ function mountMathGame() {
   const feedbackText = find('#feedback-text');
   const feedbackPenalty = find('#feedback-penalty');
   const resultTitle = find('#result-title');
+  const resultModelName = find('#result-model-name');
   const resultActions = find('#result-actions');
   const coinStatus = find('#coin-status');
   const pad = find('#pad');
@@ -311,8 +319,12 @@ function mountMathGame() {
     description.textContent = unlocked ? model.description : '';
     description.hidden = !unlocked;
     catalog.querySelector('#catalog-hint').hidden = unlocked;
-    catalogWireframe.setModel(model);
-    catalogWireframe.show(unlocked ? buildSteps : 0);
+    catalog.querySelector('.math-catalog-preview').hidden = !unlocked;
+    catalog.querySelector('#catalog-controls').hidden = !unlocked;
+    if (unlocked) {
+      catalogWireframe.setModel(model);
+      catalogWireframe.show(buildSteps);
+    }
   }
 
   catalog.querySelector('#catalog-back').onclick = () => {
@@ -493,7 +505,7 @@ function mountMathGame() {
     const { drawQuestion, firstQuestion } = pending;
     pending = null;
     state = {
-      correct: 0, points: 0, penalty: 0, started: performance.now(),
+      correct: 0, streak: 0, points: 0, penalty: 0, started: performance.now(),
       selected: new Set(), drawQuestion,
     };
     show('play');
@@ -642,7 +654,9 @@ function mountMathGame() {
       : sumGame ? '合計が目標を超えたよ。' : 'TRY AGAIN';
     feedbackPenalty.textContent = correct ? ''
       : count ? `タイムに ${penaltySeconds} 秒加算` : `残り時間が ${penaltySeconds} 秒減少`;
-    audio(correct ? 'correct' : 'wrong');
+    state.streak = correct ? state.streak + 1 : 0;
+    const pitch = correct ? 2 ** (Math.min(state.streak - 1, 8) / 16) : 1;
+    audio(correct ? 'correct' : 'wrong', pitch);
     showReaction(feedback, correct ? 'correct' : 'wrong');
 
     if (!correct) {
@@ -728,6 +742,8 @@ function mountMathGame() {
       return;
     }
     find('#result-outcome').textContent = outcomes[outcome];
+    resultModelName.hidden = outcome !== 'clear';
+    resultModelName.textContent = outcome === 'clear' ? modelForMode(game, count).name : '';
     find('#result-metric').textContent = formatScore(points, count);
     find('#result-correct').textContent = `CORRECT ${state.correct}${count ? ` / ${count}` : ''}`;
     find('#best').textContent = formatScore(record.best, count);

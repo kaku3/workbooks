@@ -1610,13 +1610,17 @@ html:has(.math-page.math-playing) { overflow: hidden; }
   .math-keypad { grid-auto-rows: minmax(0, 1fr); }
   .math-page .math-keypad button { min-height: 0; }
 }
-.math-result-screen { text-align: center; padding: 1rem .5rem; }
-.math-wireframe.math-wireframe-result {
-  inset-inline-start: auto;
-  width: 50%;
-  mask-image: none;
+.math-result-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  align-items: center;
+  text-align: center;
+  padding: 1rem .5rem;
 }
-.math-result-screen > :is(h2, p) { width: 52%; }
+.math-result-model { margin: 0; }
+.math-result-model-preview { position: relative; min-block-size: clamp(5.5rem, 25vw, 8.5rem); }
+.math-wireframe.math-wireframe-result { mask-image: none; }
+.math-result-model figcaption { color: var(--crt-light); font-size: .95rem; font-weight: 700; }
 .math-page .math-result-screen h2 { justify-content: center; border: 0; padding: 0; }
 .math-result-screen #result-metric {
   color: var(--crt-light);
