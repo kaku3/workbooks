@@ -1,5 +1,6 @@
 import { createStage, drawOutlinedPixels, drawPixels } from '../../common/stage.js';
 import { jumpBackdrop, loadBackgroundImage, loadDioramaImage } from './background.js';
+import { chargeTarget, drawCharge, drawTakeoff } from './charge-art.js';
 import { drawHazards } from './hazard-art.js';
 import { barrierWarning, cardEffect, hasCardPower } from './cards.js';
 import { characterFrame, FRAME_WIDTH, FRAME_HEIGHT } from './character-art.js';
@@ -13,7 +14,6 @@ const spriteSize = 3;
 const spriteHalfWidth = Math.floor(FRAME_WIDTH * spriteSize / 2);
 const chargedPalette = { 1: '#ffe987', 2: '#fff0b6', 3: '#fcffcb', 4: '#d49835',
   5: '#ffbc40', 6: '#fff8d6', 7: '#745130' };
-const chargeColors = ['#529b9c', '#abf9ff', '#e3fff5'];
 const powerTrail = ['#264551', '#3e6976', '#66a7a1'];
 const feverColors = ['#54e7ec', '#ffe28e', '#f396df'];
 const feverTrail = ['#4f4d9e', '#3d99a8', '#b477b8'];
@@ -77,69 +77,6 @@ function drawFeverParticles(rect, travel) {
       rect(x, y, 2, 6 + index % 5 * 4, color);
       rect(x + 2, y - 5, 2, 4, color);
     }
-  }
-}
-
-function drawTakeoff(rect, { x, y, strength, progress }, scroll, reducedMotion) {
-  const age = reducedMotion ? 0 : progress;
-  const floorY = Math.round(y + scroll);
-  const spread = Math.round((12 + 32 * strength) * (.35 + .65 * age));
-  const size = Math.max(1, Math.round((2 + 4 * strength) * (1 - .65 * age)));
-  const lift = Math.round((8 + 18 * strength) * (.25 + .75 * age));
-  for (const side of [-1, 1]) {
-    rect(Math.round(x + side * spread) - size, floorY - size, 2 * size, size, '#afff82');
-    rect(Math.round(x + side * spread * .72), floorY - lift, size, size, '#ffe29c');
-    rect(Math.round(x + side * spread * .4), floorY - lift - size * 2, size, size, '#f7ffdc');
-  }
-}
-
-function drawChargeArc(rect, x, y, radius, color) {
-  const size = 2;
-  for (let inset = 0; inset <= radius * Math.SQRT1_2; inset += size) {
-    const reach = Math.round(Math.sqrt(radius ** 2 - inset ** 2));
-    const upper = y - Math.round(reach * .72);
-    const lower = y - Math.round(inset * .72);
-    rect(x - inset, upper, size, size, color);
-    rect(x + inset, upper, size, size, color);
-    // Thinner, spaced pixels taper the tips and let the scene show through.
-    const tip = inset < radius / 5 ? 1 : size;
-    rect(x - reach, lower, tip, tip, color);
-    rect(x + reach, lower, tip, tip, color);
-  }
-  const curl = Math.round(radius * .16);
-  for (let tail = 2; tail <= curl; tail += 2) {
-    const spread = Math.round(Math.sqrt(radius ** 2 - (tail / .72) ** 2));
-    rect(x - spread + 1, y + tail, 1, 1, color);
-    rect(x + spread, y + tail, 1, 1, color);
-  }
-}
-
-function drawCharge(rect, game, x, level, reducedMotion) {
-  const footY = Math.round(game.y + game.scroll);
-  const y = footY - 2;
-  const apexY = Math.round(footY - jumpChargeHeight(game));
-  const markerY = Math.max(4, apexY);
-  const markerX = Math.max(14, Math.min(WIDTH - 14, x));
-  const markerColor = level === 1 ? '#ffe889' : '#abf9ff';
-  rect(markerX - 13, markerY, 8, 2, markerColor);
-  rect(markerX + 5, markerY, 8, 2, markerColor);
-  rect(markerX - 1, markerY - 2, 2, 2, markerColor);
-  if (apexY < markerY) rect(markerX - 3, markerY, 6, 2, markerColor);
-
-  if (level === 1) {
-    drawChargeArc(rect, x, y, 31, '#ffb943');
-    drawChargeArc(rect, x, y, 24, '#ffe889');
-    rect(x - 13, y, 26, 2, '#ffe889');
-    return;
-  }
-
-  const travel = reducedMotion ? 0 : game.charge / 320;
-  const outerRadius = reducedMotion ? 70 : 70 + level * 24;
-  for (let ring = 0; ring < chargeColors.length; ring++) {
-    const progress = (travel + ring / chargeColors.length) % 1;
-    const radius = Math.round(10 + (outerRadius - 10) * (1 - progress));
-    const color = chargeColors[Math.floor(progress * chargeColors.length)];
-    drawChargeArc(rect, x, y, radius, color);
   }
 }
 
@@ -215,15 +152,15 @@ export async function jumpScene(element, currentGame) {
   const upperSky = loadBackgroundImage('upper-sky-diorama.webp', 'low');
   upperSky.className = 'jump-upper-sky';
   backdrop.append(upperSky);
-  const figureLayer = document.createElement('canvas');
-  figureLayer.className = 'jump-figure-layer';
-  figureLayer.setAttribute('aria-hidden', 'true');
-  figureLayer.hidden = true;
+  const overlay = document.createElement('canvas');
+  overlay.className = 'jump-overlay-layer';
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.hidden = true;
   const ratio = Math.min(devicePixelRatio || 1, 2);
-  figureLayer.width = WIDTH * ratio;
-  figureLayer.height = HEIGHT * ratio;
-  const figureContext = figureLayer.getContext('2d');
-  figureContext?.scale(ratio, ratio);
+  overlay.width = WIDTH * ratio;
+  overlay.height = HEIGHT * ratio;
+  const overlayContext = overlay.getContext('2d');
+  overlayContext?.scale(ratio, ratio);
   let lastGame;
   let previousScroll = 0;
   const trail = [];
@@ -256,10 +193,10 @@ export async function jumpScene(element, currentGame) {
     if (feverTime && !reduced) drawFeverParticles(rect, feverTravel);
     const boost = game.powerFlash;
     const powered = boost > 0 || hasCardPower(game);
-    const figure = figureContext && loadFigurine(game.character.id);
+    const figure = overlayContext && loadFigurine(game.character.id);
     const useFigure = Boolean(figure?.naturalWidth);
-    figureLayer.hidden = !useFigure;
-    if (useFigure) figureContext.clearRect(0, 0, WIDTH, HEIGHT);
+    overlay.hidden = !overlayContext || !(useFigure || game.phase === 'charge' || game.takeoff);
+    if (!overlay.hidden) overlayContext.clearRect(0, 0, WIDTH, HEIGHT);
     const scroll = game.scroll - previousScroll;
     if (powered && !feverTime && !reduced && (scroll > .1 || boost > 0)) {
       const length = Math.min(120, Math.round(12 + scroll * 9 + boost * 42));
@@ -292,7 +229,7 @@ export async function jumpScene(element, currentGame) {
     drawHazards(rect, game, HEIGHT, reduced);
     if (game.hitStop || game.defeatProgress !== null) {
       if (useFigure) {
-        drawFigurine(figureContext, figure, {
+        drawFigurine(overlayContext, figure, {
           character: game.character.id,
           x: game.x + dx, feet: feet + dy, direction: game.direction,
           phase: game.hitStop?.phase ?? 'air', defeated: !game.hitStop, reduced,
@@ -306,11 +243,21 @@ export async function jumpScene(element, currentGame) {
       trail.length = 0;
       return;
     }
-    if (game.takeoff) drawTakeoff(rect, game.takeoff, game.scroll, reduced);
+    if (game.takeoff && overlayContext) drawTakeoff(overlayContext, game.takeoff, game.scroll, dx, dy, reduced);
     const charging = game.phase === 'charge';
     const chargeLevel = charging ? jumpChargeLevel(game) : 0;
     const fullCharge = chargeLevel === 1;
-    if (charging) drawCharge(rect, game, x, chargeLevel, reduced);
+    if (charging) {
+      const height = jumpChargeHeight(game);
+      const chargeX = game.x + dx;
+      const chargeY = feet + dy;
+      if (overlayContext) {
+        drawCharge(overlayContext, { x: chargeX, feet: chargeY, height, level: chargeLevel, time: game.charge, reduced });
+      } else {
+        const target = chargeTarget(chargeX, chargeY, height);
+        screenRect(target.x - 11, target.y, 22, 1, fullCharge ? '#ffd18a' : '#b9dbff');
+      }
+    }
 
     const roll = !reduced && game.roll?.progress ? game.roll : null;
     const direction = roll?.direction ?? game.direction;
@@ -328,7 +275,7 @@ export async function jumpScene(element, currentGame) {
       for (let index = 0; index < trail.length - 1; index += useFigure ? 4 : 2) {
         const echo = trail[index];
         if (useFigure) {
-          drawFigurine(figureContext, figure, {
+          drawFigurine(overlayContext, figure, {
             character: game.character.id, x: echo.x + dx, feet: echo.feet + game.scroll + dy,
             direction, phase: game.phase, distance: walkDistance,
             opacity: .12 + .15 * index / trail.length,
@@ -341,7 +288,7 @@ export async function jumpScene(element, currentGame) {
       }
     } else trail.length = 0;
     if (useFigure) {
-      drawFigurine(figureContext, figure, {
+      drawFigurine(overlayContext, figure, {
         character: game.character.id,
         x: game.x + dx, feet: feet + dy, direction, phase: game.phase,
         distance: walkDistance, velocity: game.velocity, landingAge: game.y < 0 ? game.landingAge : Infinity,
@@ -357,6 +304,6 @@ export async function jumpScene(element, currentGame) {
     if (game.wallKick) drawWallKick(rect, game.wallKick, game.scroll, reduced);
   }, { transparent: true });
   element.prepend(backdrop);
-  if (figureContext) element.append(figureLayer);
+  if (overlayContext) element.append(overlay);
   return render;
 }

@@ -339,11 +339,9 @@ stage.addEventListener('keydown', event => {
   stage.children[next].focus();
 });
 for (const entry of characters) {
-  const available = unlocked(entry);
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.character = entry.id;
-  const label = available ? entry.name : `キャラ ${entry.id + 1} の入手条件`;
   const portrait = document.createElement('canvas');
   portrait.width = portrait.height = 112;
   portrait.setAttribute('aria-hidden', 'true');
@@ -367,24 +365,17 @@ for (const entry of characters) {
     paintPortrait();
   }
   button.append(portrait);
-  if (available) {
-    button.lang = 'en';
-    button.setAttribute('aria-pressed', String(entry.id === selectedCharacter));
-  } else {
-    button.className = 'jump-locked';
-  }
   button.addEventListener('click', event => {
     if (toastAnchor === button) {
       hideCharacterToast();
       return;
     }
-    if (!available) {
+    if (!unlocked(entry)) {
       showUnlock(entry, event);
       return;
     }
     selectedCharacter = entry.id;
     saveSelection();
-    selectTile(character, button);
     refreshSetup();
     showCharacterFeatures(entry, event);
   });
@@ -393,7 +384,7 @@ for (const entry of characters) {
   badge.textContent = '✓';
   badge.setAttribute('aria-hidden', 'true');
   button.append(badge);
-  characterTiles.push({ button, badge, label, id: entry.id });
+  characterTiles.push({ button, badge, entry });
   character.append(button);
 }
 
@@ -456,6 +447,7 @@ function drawPreview(time) {
 }
 
 function refreshSetup() {
+  if (!unlocked(characters[selectedCharacter])) selectedCharacter = 0;
   stageProgress = jumpStageProgress(rewardedClears);
   const { stages, lastUnlocked, lastVisible } = stageProgress;
   selectedStage = Math.min(requestedStage, lastVisible);
@@ -486,16 +478,32 @@ function refreshSetup() {
   find('#stage-hazard').textContent = hazardHints[selectedStage];
   find('#stage-goal').textContent = `GOAL ${stageGoalHeight(selectedStage)} PX`;
   find('#selected-character-name').textContent = characters[selectedCharacter].name;
-  refreshClearBadges(stages[selectedStage].clearedCharacters);
+  refreshCharacterTiles(stages[selectedStage].clearedCharacters);
   drawPreview(performance.now());
 }
 
-function refreshClearBadges(clearedCharacters) {
-  for (const { button, badge, label, id } of characterTiles) {
-    const cleared = clearedCharacters.has(id);
+function refreshCharacterTiles(clearedCharacters) {
+  for (const { button, badge, entry } of characterTiles) {
+    const available = unlocked(entry);
+    const label = available ? entry.name : `キャラ ${entry.id + 1} の入手条件`;
+    const cleared = clearedCharacters.has(entry.id);
+    button.classList.toggle('jump-locked', !available);
+    if (available) {
+      button.lang = 'en';
+      button.setAttribute('aria-pressed', String(entry.id === selectedCharacter));
+    } else {
+      button.removeAttribute('lang');
+      button.removeAttribute('aria-pressed');
+    }
     badge.hidden = !cleared;
     button.setAttribute('aria-label', cleared ? `${label}、${stageNames[selectedStage]} クリア済み` : label);
   }
+}
+
+function refreshReturnedSetup() {
+  if (document.hidden || setup.hidden || busy) return;
+  hideCharacterToast();
+  refreshSetup();
 }
 
 async function loadRewardedClears() {
@@ -850,6 +858,8 @@ quit.onclick = async () => {
 reducedMotion.addEventListener('change', () => {
   if (!setup.hidden) drawPreview(performance.now());
 });
+window.addEventListener('pageshow', event => { if (event.persisted) refreshReturnedSetup(); });
+document.addEventListener('visibilitychange', refreshReturnedSetup);
 refreshSetup();
 stage.children[selectedStage].scrollIntoView({ block: 'nearest', inline: 'nearest' });
 void loadRewardedClears();

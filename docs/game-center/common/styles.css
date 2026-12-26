@@ -65,7 +65,7 @@ progress { display: block; width: 100%; accent-color: var(--green); }
 }
 .jump-screen #screen { position: relative; }
 .jump-screen #screen > canvas { position: relative; }
-.jump-screen #screen > .jump-figure-layer {
+.jump-screen #screen > .jump-overlay-layer {
   position: absolute;
   inset: 0;
   height: 100%;

@@ -1,13 +1,13 @@
-import { drawOutlinedPixels } from '../../common/stage.js';
+import { drawPixels } from '../../common/stage.js';
 
-const crowRim = '#ffda75';
+const crowMarker = '#ead096';
 const sprites = {
   crow: {
     frames: [
       ['..1.........', '..141...11..', '...441.12313', '....44411233', '1..4411111..', '11111111....', '..111.......'],
       ['.........1..', '.......12313', '1....4411233', '1144441111..', '..111111....', '....121.....', '.....11.....'],
     ],
-    palette: { 1: '#302844', 2: '#aaa7ce', 3: '#fff1ad', 4: '#6e6595' },
+    palette: { 1: '#383449', 2: '#a5a5bc', 3: '#f2deaa', 4: '#746e91' },
   },
   spikes: {
     frames: [['.2...2...2.', '.11..11..11', '121.121.121', '11111111111']],
@@ -93,14 +93,14 @@ export function drawHazards(rect, game, height, reducedMotion) {
     const frame = frames[reducedMotion ? 0 : Math.floor(hazard.age * 9) % frames.length];
     const x = Math.round(body.x - frame[0].length);
     const y = Math.round(body.y + body.h / 2 + scroll - frame.length * 2);
-    const crow = kind === 'crow';
-    drawOutlinedPixels(rect, frame, x, y, 2, sprite.palette, crow ? crowRim : '#ffc4af', crow ? 2 : 1);
-    if (crow) {
+    drawPixels((px, py, w, h) => rect(px - .45, py, w + .9, h + .95, '#282635'), frame, x, y, 2, sprite.palette);
+    drawPixels(rect, frame, x, y, 2, sprite.palette);
+    if (kind === 'crow') {
       const middle = Math.round(body.x);
-      rect(middle - 5, y - 12, 10, 4, '#130f24');
-      rect(middle - 3, y - 9, 6, 4, '#130f24');
-      rect(middle - 4, y - 11, 8, 2, crowRim);
-      rect(middle - 2, y - 9, 4, 3, crowRim);
+      rect(middle - 4, y - 10, 8, 3, '#282635');
+      rect(middle - 2, y - 8, 4, 3, '#282635');
+      rect(middle - 3, y - 10, 6, 1.5, crowMarker);
+      rect(middle - 1, y - 8.5, 2, 2, crowMarker);
     }
     if (warning && kind !== 'rock') {
       rect(Math.round(warning.x - direction * warning.w / 2) - 2, Math.round(warning.y + scroll) - 2, 5, 5, '#fff4a2');

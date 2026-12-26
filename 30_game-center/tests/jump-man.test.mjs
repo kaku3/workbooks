@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { save } from '../src/common/storage.js';
 import { jumpBackdrop } from '../src/games/game-jump-man/background.js';
+import { chargeTarget, drawCharge, drawTakeoff } from '../src/games/game-jump-man/charge-art.js';
 import { characters } from '../src/games/game-jump-man/characters.js';
 import { drawFigurine } from '../src/games/game-jump-man/figurine.js';
 import { drawHazards } from '../src/games/game-jump-man/hazard-art.js';
@@ -477,7 +478,29 @@ test('stage platform finishes stay within the collision surface and scroll witho
   assert.deepEqual(barrier[0], { x: 0, y: 180, w: WIDTH, h: 10 });
 });
 
-test('hazard sprites have contrasting outlines and the crow carries a distinct overhead marker', () => {
+test('charge light keeps the height marker, switches to gold at MAX, and holds the particles in reduced motion', () => {
+  const commands = [];
+  const gradient = { addColorStop() {} };
+  const context = new Proxy({}, {
+    get: (_, method) => (...args) => { commands.push([method, ...args]); return gradient; },
+    set: (_, property, value) => { commands.push([property, value]); return true; },
+  });
+  assert.deepEqual(chargeTarget(5, 200, 250), { x: 14, y: 4, clipped: true });
+  const pose = { x: 160, feet: 220, height: 120, time: 100 };
+  drawCharge(context, { ...pose, level: .5, reduced: false });
+  assert(commands.some(([property, value]) => property === 'strokeStyle' && value === '#b9dbff'));
+  assert(commands.some(([method, , y]) => method === 'moveTo' && y === 100));
+  assert(commands.some(([method]) => method === 'arc'));
+  commands.length = 0;
+  drawCharge(context, { ...pose, level: 1, reduced: true });
+  assert(commands.some(([property, value]) => property === 'strokeStyle' && value === '#ffd18a'));
+  assert(!commands.some(([method]) => method === 'arc'));
+  commands.length = 0;
+  drawTakeoff(context, { x: 160, y: 0, strength: 1, progress: .25 }, 220, 0, 0, false);
+  assert(commands.some(([method]) => method === 'ellipse'));
+});
+
+test('hazard sprites use a muted shadow and the crow keeps its overhead marker', () => {
   const paint = (kind, reducedMotion) => {
     const draws = [];
     const hazards = [{ kind, floor: 120, age: .2, pose: { direction: -1, body: { x: 80, y: 80, h: 14 } } }];
@@ -486,13 +509,13 @@ test('hazard sprites have contrasting outlines and the crow carries a distinct o
   };
   for (const reducedMotion of [false, true]) {
     const crow = paint('crow', reducedMotion);
-    assert.equal(crow[0].color, '#130f24');
-    assert.deepEqual(crow.at(-1), { x: 78, y: 64, w: 4, h: 3, color: '#ffda75' });
+    assert.equal(crow[0].color, '#282635');
+    assert.deepEqual(crow.at(-1), { x: 79, y: 64.5, w: 2, h: 2, color: '#ead096' });
   }
   const spy = paint('spy', false);
-  assert.equal(spy[0].color, '#130f24');
-  assert.ok(spy.some(rect => rect.color === '#ffc4af'));
-  assert.ok(spy.every(rect => rect.color !== '#ffda75'));
+  assert.equal(spy[0].color, '#282635');
+  assert.ok(spy.every(rect => rect.w <= 3 && rect.h <= 3));
+  assert.ok(spy.every(rect => rect.color !== '#ead096' && rect.color !== '#ffc4af'));
 });
 
 test('each course introduces its signature obstacle away from the start and goal with a second platform on its row', () => {
