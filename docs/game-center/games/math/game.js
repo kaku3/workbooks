@@ -163,7 +163,7 @@ function mountMathGame() {
         <div class="keypad math-keypad" id="pad" role="group" aria-label="数字の入力ボタン"></div>
         <div class="math-round-actions">
           <button type="button" id="cancel" lang="en" hidden>BACK</button>
-          <button type="button" id="stop" lang="en" hidden>STOP</button>
+          <button type="button" id="stop" lang="en" hidden>QUIT</button>
         </div>
       </div>
       <div class="stack" id="result" hidden>
@@ -370,8 +370,9 @@ function mountMathGame() {
     const playing = waiting || view === 'play';
     audio.setMusic(choosing ? 'title' : playing ? game.mode : null);
     document.body.classList.toggle('math-playing', playing);
-    const soundHost = playing ? roundActions : soundHome;
-    if (sound.parentElement !== soundHost) soundHost.prepend(sound);
+    if (view === 'play') roundActions.append(sound);
+    else if (waiting) roundActions.prepend(sound);
+    else if (sound.parentElement !== soundHome) soundHome.prepend(sound);
     selection.hidden = !choosing;
     round.hidden = choosing;
     round.classList.toggle('round-ready', waiting);
