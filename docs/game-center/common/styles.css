@@ -1115,7 +1115,7 @@ fieldset { min-inline-size: 0; }
 .jump-play-actions { min-height: 5.25rem; padding-inline: .25rem; }
 .jump-play-actions .actions { gap: .35rem; }
 .jump-play-actions #quit, .jump-play-actions #pause { padding-inline: .65rem; }
-.jump-page[data-jump-transition] :is(.jump-stage-preview canvas, #screen) { view-transition-name: jump-preview; }
+.jump-page[data-jump-transition="start"] :is(.jump-stage-preview canvas, #screen) { view-transition-name: jump-preview; }
 html:has(.jump-page[data-jump-transition="start"])::view-transition-old(root) {
   animation: jump-title-out 460ms ease-in both;
 }
@@ -1123,10 +1123,10 @@ html:has(.jump-page[data-jump-transition="start"])::view-transition-new(root) {
   animation: jump-play-in 460ms ease-out both;
 }
 html:has(.jump-page[data-jump-transition="return"])::view-transition-old(root) {
-  animation: jump-play-in 460ms ease-in reverse both;
+  animation: jump-play-in 280ms ease-in-out reverse both;
 }
 html:has(.jump-page[data-jump-transition="return"])::view-transition-new(root) {
-  animation: jump-title-out 460ms ease-out reverse both;
+  animation: jump-play-in 280ms ease-in-out both;
 }
 ::view-transition-group(jump-preview) {
   animation-duration: 460ms;
@@ -1139,10 +1139,8 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-new(root) {
   image-rendering: pixelated;
   animation-duration: 460ms;
 }
-html:has(.jump-page[data-jump-transition="start"])::view-transition-old(jump-preview),
-html:has(.jump-page[data-jump-transition="return"])::view-transition-new(jump-preview) { object-fit: contain; }
-html:has(.jump-page[data-jump-transition="start"])::view-transition-new(jump-preview),
-html:has(.jump-page[data-jump-transition="return"])::view-transition-old(jump-preview) { object-fit: cover; }
+::view-transition-old(jump-preview) { object-fit: contain; }
+::view-transition-new(jump-preview) { object-fit: cover; }
 @keyframes jump-title-out {
   to { opacity: 0; transform: scale(1.16); }
 }

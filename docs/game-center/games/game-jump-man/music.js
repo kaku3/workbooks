@@ -14,57 +14,80 @@ function smoothLoop(buffer) {
 }
 
 export function jumpMusic() {
+  const cache = new Map();
   let requested;
-  let source;
-  let cachedTitle;
-  let cachedTrack;
+  let active;
+  let stageTrack;
+  let interruptedStage;
+
+  function prepare(context, track) {
+    if (track !== 'TITLE' && track !== 'FEVER' && track !== stageTrack) {
+      cache.delete(stageTrack);
+      stageTrack = track;
+    }
+    const cached = cache.get(track);
+    if (cached?.sampleRate === context.sampleRate) return cached.loading;
+    const loading = (async () => {
+      const url = new URL(`./assets/bgm-${track.toLowerCase()}.wav`, import.meta.url);
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Music unavailable: ${track}`);
+      const buffer = await context.decodeAudioData(await response.arrayBuffer());
+      return { buffer, loopStart: smoothLoop(buffer) };
+    })();
+    cache.set(track, { sampleRate: context.sampleRate, loading });
+    void loading.catch(() => {
+      if (cache.get(track)?.loading === loading) cache.delete(track);
+    });
+    return loading;
+  }
 
   function stop() {
     requested = null;
-    if (!source) return;
-    source.stop();
-    source = null;
+    active?.source.stop();
+    active = null;
   }
 
   async function play(context, track) {
     if (requested?.context === context && requested.track === track) return;
-    stop();
     const request = { context, track };
     requested = request;
+    if (active?.track === track && active.context === context) return;
+    if (track !== 'TITLE' && track !== 'FEVER') void prepare(context, 'FEVER').catch(() => {});
 
     try {
-      let decoded = track === 'TITLE' ? cachedTitle : cachedTrack;
-      if (decoded?.track !== track || decoded.buffer.sampleRate !== context.sampleRate) {
-        const url = new URL(`./assets/bgm-${track.toLowerCase()}.wav`, import.meta.url);
-        const response = await fetch(url);
-        if (!response.ok || requested !== request) return;
-        const buffer = await context.decodeAudioData(await response.arrayBuffer());
-        if (requested !== request || context.state === 'closed') return;
-        decoded = { track, buffer, loopStart: smoothLoop(buffer) };
-        if (track === 'TITLE') cachedTitle = decoded;
-        else cachedTrack = decoded;
+      const { buffer, loopStart } = await prepare(context, track);
+      if (requested !== request || context.state === 'closed') return;
+      const now = context.currentTime;
+      if (track === 'FEVER' && active && active.track === stageTrack) {
+        const elapsed = active.offset + now - active.started;
+        const { duration } = active.source.buffer;
+        const loopStart = active.source.loopStart;
+        const offset = elapsed < duration ? elapsed : loopStart + (elapsed - duration) % (duration - loopStart);
+        interruptedStage = { track: stageTrack, offset };
       }
 
       const loop = context.createBufferSource();
       const gain = context.createGain();
-      loop.buffer = decoded.buffer;
+      loop.buffer = buffer;
       loop.loop = true;
-      loop.loopStart = decoded.loopStart;
-      gain.gain.setValueAtTime(0, context.currentTime);
-      gain.gain.linearRampToValueAtTime(.22, context.currentTime + .2);
+      loop.loopStart = loopStart;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(track === 'FEVER' ? .16 : .22, now + (track === 'FEVER' ? .025 : .10));
       loop.connect(gain).connect(context.destination);
       loop.onended = () => {
         loop.disconnect();
         gain.disconnect();
       };
-      loop.start();
-      source = loop;
+      const offset = interruptedStage?.track === track ? interruptedStage.offset : 0;
+      if (track !== 'FEVER') interruptedStage = null;
+      active?.source.stop();
+      loop.start(now, offset);
+      active = { source: loop, context, track, started: now, offset };
     } catch {
       // A missing or unavailable track must not interrupt gameplay.
-    } finally {
-      if (requested === request && !source) requested = null;
+      if (requested === request) requested = null;
     }
   }
 
-  return { play, stop };
+  return { play, stop, reset: () => { interruptedStage = null; } };
 }

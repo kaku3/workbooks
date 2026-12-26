@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `monaca:${scope.pathname}:`;
-const cacheName = `${cachePrefix}14`;
+const cacheName = `${cachePrefix}16`;
 
 const appDirectories = ['', 'games/game-jump-man/', 'games/game-tower-20/', 'games/math/'];
 const appFiles = ['index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png'];
@@ -54,7 +54,7 @@ const walletURLs = [
 ].map(file => new URL(file, townScripts).href);
 const cachedURLs = new Set([...appURLs, ...walletURLs]);
 // Cache each music track on demand to keep the install small.
-const jumpMusicURLs = new Set(['title', 'village', 'town', 'city', 'mountain', 'forest', 'desert', 'coast'].map(track =>
+const jumpMusicURLs = new Set(['title', 'fever', 'village', 'town', 'city', 'mountain', 'forest', 'desert', 'coast'].map(track =>
   new URL(`games/game-jump-man/assets/bgm-${track}.wav`, scope).href,
 ));
 const directoryIndexes = new Map(appDirectories.map(directory => [

@@ -182,7 +182,8 @@ const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_g
 const coinWallet = new URL(sourceLayout ? '../../../../27_town/src/scripts/gacha-state.js' : '../../../town/scripts/gacha-state.js', import.meta.url);
 const sound = document.querySelector('#sound');
 const titleTools = sound.parentElement;
-const audio = gameAudio(sound, { iconOnly: true, music: jumpMusic() });
+const music = jumpMusic();
+const audio = gameAudio(sound, { iconOnly: true, music });
 let game;
 let render;
 let frame = 0;
@@ -709,7 +710,7 @@ async function start() {
     };
     if (fromTitle) await transitionScreen('start', showPlay);
     else showPlay();
-    audio.setMusic(stageNames[game.stage]);
+    updateRunMusic();
     lastTime = 0;
     frame = requestAnimationFrame(tick);
     plays.focus({ preventScroll: true });
@@ -727,24 +728,32 @@ async function start() {
   }
 }
 
+function updateRunMusic() {
+  audio.setMusic(cardEffect(game, 'barrier') > 0 ? 'FEVER' : stageNames[game.stage]);
+}
+
 function tick(now) {
   if (!canPlay()) return;
   const elapsed = lastTime ? Math.min((now - lastTime) / 1000, .045) : 0;
   lastTime = now;
   const previousAbility = game.abilityEffect;
   const effect = stepJump(game, elapsed);
-  if (effect) audio(effect === 'clear' ? 'correct' : effect);
+  if (effect && game.phase !== 'over') audio(effect === 'clear' ? 'correct' : effect);
   if (game.abilityEffect && previousAbility !== game.abilityEffect) audio('item');
   score(elapsed);
   showCards();
   render();
   if (game.phase === 'over' || game.phase === 'clear') showResult();
-  else frame = requestAnimationFrame(tick);
+  else {
+    updateRunMusic();
+    frame = requestAnimationFrame(tick);
+  }
 }
 
 function finishRun() {
   cancelAnimationFrame(frame);
   audio.setMusic(null);
+  music.reset();
   comboFeedback.reset();
   const points = game.score;
   const record = updateBest(characterKey(game.stage, game.character.id), points);
@@ -764,6 +773,7 @@ function showResult() {
     clear = { stage: game.stage, character: game.character.id, date: new Date() };
   }
   const { points, record, stageRecord } = finishRun();
+  if (!cleared) audio('gameOver');
   jump.hidden = pauseButton.hidden = cardLog.hidden = praise.hidden = abilityNotice.hidden = true;
   find('#summary').textContent = `${points} PTS`;
   find('#result-best').textContent = `BEST ${record} PTS`;
@@ -826,7 +836,7 @@ function pause() {
 pauseButton.onclick = pause;
 pauseDialog.addEventListener('close', () => {
   if (!canPlay()) return;
-  audio.setMusic(stageNames[game.stage]);
+  updateRunMusic();
   lastTime = 0;
   frame = requestAnimationFrame(tick);
   plays.focus({ preventScroll: true });

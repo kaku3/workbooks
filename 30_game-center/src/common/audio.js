@@ -13,6 +13,7 @@ const notes = {
 const jingles = {
   goldKey: [[784, 0, .10], [1047, .07, .11], [1319, .14, .17], [1568, .14, .17]],
   floorClear: [[523, 0, .12], [659, .08, .11], [784, .16, .13], [659, .24, .16], [1047, .24, .16]],
+  gameOver: [[392, 0, .13], [311, .10, .16], [196, .22, .25]],
 };
 
 function playNote(context, frequency, start, duration = .11, volume = .055) {
