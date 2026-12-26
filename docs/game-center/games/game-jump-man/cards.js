@@ -41,6 +41,29 @@ export const cards = [
   ['床バリアー','floorBarrier','+', '5秒間フィーバー！上の足場が全段、横いっぱいに広がる', { barrier: 5 }],
 ].map(([name, icon, kind, text, effects, storageName = name]) => ({ name, icon, kind, text, effects, storageName }));
 
+const commonCardIcons = ['charge', 'shield', 'heart', 'net'];
+const coastOnlyCardIcons = ['collector', 'roll', 'excellent', 'wetBoot'];
+const stageCardIcons = [
+  // VILLAGE: learn the basics with low-risk cards.
+  ['lightBoot', 'toe', 'speedBoot', 'grip', 'breath', 'cool', 'floorBarrier'],
+  // TOWN: longer jumps between rows.
+  ['springBoot', 'tailwind', 'runup', 'heel', 'breath', 'floorBarrier', 'rocketBoot', 'heavySpring', 'weight', 'noMiss'],
+  // CITY: faster scrolling and narrow ledges.
+  ['cape', 'brake', 'grip', 'wallSpring', 'heel', 'noMiss', 'slipperyBoot', 'hurry', 'wallLanding'],
+  // MOUNTAIN: longer falls and wall rebounds.
+  ['feather', 'softSole', 'highWall', 'wallSpring', 'wallLanding', 'landing', 'recovery', 'heavySpring', 'weight'],
+  // FOREST: recover and keep the combo around hazards.
+  ['runup', 'speedBoot', 'breath', 'recovery', 'floorBarrier', 'landing', 'combo', 'noMiss', 'risk'],
+  // DESERT: winds and aerial movement.
+  ['tailwind', 'cape', 'brake', 'highWall', 'rocketBoot', 'headwind', 'hurry'],
+  // COAST: stay on narrow ledges and build points on the long climb.
+  ['grip', 'heel', 'feather', 'recovery', 'combo', 'risk', ...coastOnlyCardIcons],
+];
+
+export function itemBookCards(coastReached) {
+  return coastReached ? cards : cards.filter(card => !coastOnlyCardIcons.includes(card.icon));
+}
+
 const counterKeys = ['wind', 'soft', 'heel', 'highWall', 'shield', 'recovery', 'net', 'safe', 'keep', 'wet'];
 const modifierKeys = ['max', 'tap', 'charge', 'fall', 'runup', 'quick', 'walk', 'air', 'wall', 'brake'];
 export const CARD_WIDTH = 44;
@@ -112,12 +135,14 @@ function startRow(game) {
   // In TOWN, use an existing row even when the closest one is farther from the target.
   const ledgeY = platform && (game.stage === 1 || Math.abs(platform.y - target) < 120) ? platform.y : target + clearance;
   const y = ledgeY - clearance;
-  const pool = [...cards];
+  const stageIcons = stageCardIcons[game.stage];
+  const pool = cards.filter(card => commonCardIcons.includes(card.icon) || stageIcons.includes(card.icon));
   const options = [52, 160, 268].map((x, index) => {
     if (!game.platforms.some(p => p.y === ledgeY && p.x <= x && p.x + p.w >= x)) {
       game.platforms.push({ x: x - 27, y: ledgeY, w: 54, h: 18 });
     }
-    const available = first && index < 2 ? pool.filter(card => card.kind === '+') : pool;
+    const available = pool.filter(card =>
+      (index !== 0 || stageIcons.includes(card.icon)) && (!first || index >= 2 || card.kind === '+'));
     const card = first && game.stage === 0 && index === 0
       ? available.find(card => card.icon === 'floorBarrier')
       : available[game.cardRandom.nextInt(0, available.length - 1)];

@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `monaca:${scope.pathname}:`;
-const cacheName = `${cachePrefix}10`;
+const cacheName = `${cachePrefix}14`;
 
 const appDirectories = ['', 'games/game-jump-man/', 'games/game-tower-20/', 'games/math/'];
 const appFiles = ['index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png'];
@@ -24,8 +24,8 @@ const cachedFiles = [
   'common/three.module.min.js',
   'games/math/game.js',
   ...[
-    'background.js', 'card-art.js', 'cards.js', 'character-art.js', 'character-figurines.webp', 'characters.js', 'charge-art.js',
-    'figurine.js', 'fork-figurine.webp', 'game.js', 'hazard-art.js', 'hazards.js', 'platform-art.js', 'preview-backdrop.js', 'rules.js', 'scene.js',
+    'background.js', 'card-art.js', 'cards.js', 'character-art.js', 'character-figurines.webp', 'characters.js', 'charge-art.js', 'combo-art.js',
+    'figurine.js', 'fork-figurine.webp', 'game.js', 'hazard-art.js', 'hazards.js', 'music.js', 'platform-art.js', 'preview-backdrop.js', 'rules.js', 'scene.js',
     'village-diorama.webp', 'town-diorama.webp', 'city-diorama.webp', 'mountain-diorama.webp',
     'forest-diorama.webp', 'desert-diorama.webp', 'coast-diorama.webp', 'upper-sky-diorama.webp',
   ].map(file => 'games/game-jump-man/' + file),
@@ -53,6 +53,10 @@ const walletURLs = [
   'thinklab-rewards.js',
 ].map(file => new URL(file, townScripts).href);
 const cachedURLs = new Set([...appURLs, ...walletURLs]);
+// Cache each music track on demand to keep the install small.
+const jumpMusicURLs = new Set(['title', 'village', 'town', 'city', 'mountain', 'forest', 'desert', 'coast'].map(track =>
+  new URL(`games/game-jump-man/assets/bgm-${track}.wav`, scope).href,
+));
 const directoryIndexes = new Map(appDirectories.map(directory => [
   new URL(directory, scope).pathname,
   new URL(directory + 'index.html', scope).href,
@@ -89,7 +93,7 @@ self.addEventListener('fetch', event => {
   const cacheKey = request.mode === 'navigate'
     ? directoryIndexes.get(url.pathname) ?? url.origin + url.pathname
     : url.href;
-  if (!cachedURLs.has(cacheKey)) return;
+  if (!cachedURLs.has(cacheKey) && !jumpMusicURLs.has(cacheKey)) return;
 
   event.respondWith(networkWithOfflineFallback(request, cacheKey, url.search));
 });

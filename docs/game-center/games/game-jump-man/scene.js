@@ -1,7 +1,7 @@
 import { createStage, drawOutlinedPixels, drawPixels } from '../../common/stage.js';
 import { jumpBackdrop, loadBackgroundImage, loadDioramaImage } from './background.js';
 import { chargeTarget, drawCharge, drawTakeoff } from './charge-art.js';
-import { drawHazards } from './hazard-art.js';
+import { drawAbilityEffect, drawHazards } from './hazard-art.js';
 import { barrierWarning, cardEffect, hasCardPower } from './cards.js';
 import { characterFrame, FRAME_WIDTH, FRAME_HEIGHT } from './character-art.js';
 import { characterPalette } from './characters.js';
@@ -195,7 +195,7 @@ export async function jumpScene(element, currentGame) {
     const powered = boost > 0 || hasCardPower(game);
     const figure = overlayContext && loadFigurine(game.character.id);
     const useFigure = Boolean(figure?.naturalWidth);
-    overlay.hidden = !overlayContext || !(useFigure || game.phase === 'charge' || game.takeoff);
+    overlay.hidden = !overlayContext || !(useFigure || game.phase === 'charge' || game.takeoff || game.abilityEffect);
     if (!overlay.hidden) overlayContext.clearRect(0, 0, WIDTH, HEIGHT);
     const scroll = game.scroll - previousScroll;
     if (powered && !feverTime && !reduced && (scroll > .1 || boost > 0)) {
@@ -227,6 +227,9 @@ export async function jumpScene(element, currentGame) {
       }
     }
     drawHazards(rect, game, HEIGHT, reduced);
+    if (game.abilityEffect && overlayContext) {
+      drawAbilityEffect(overlayContext, game.abilityEffect, game.scroll, dx, dy, reduced);
+    }
     if (game.hitStop || game.defeatProgress !== null) {
       if (useFigure) {
         drawFigurine(overlayContext, figure, {

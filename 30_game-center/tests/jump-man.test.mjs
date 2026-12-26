@@ -4,9 +4,10 @@ import { save } from '../src/common/storage.js';
 import { jumpBackdrop } from '../src/games/game-jump-man/background.js';
 import { chargeTarget, drawCharge, drawTakeoff } from '../src/games/game-jump-man/charge-art.js';
 import { characters } from '../src/games/game-jump-man/characters.js';
+import { createComboFeedback } from '../src/games/game-jump-man/combo-art.js';
 import { drawFigurine } from '../src/games/game-jump-man/figurine.js';
 import { drawHazards } from '../src/games/game-jump-man/hazard-art.js';
-import { stepHazards } from '../src/games/game-jump-man/hazards.js';
+import { addHazardRow, stepHazards } from '../src/games/game-jump-man/hazards.js';
 import { drawBarrierFloor, drawPlatform } from '../src/games/game-jump-man/platform-art.js';
 import { createPreviewBackdrop } from '../src/games/game-jump-man/preview-backdrop.js';
 import { jumpFramePosition } from '../src/games/game-jump-man/scene.js';
@@ -352,6 +353,57 @@ test('consecutive COOL or better landings add points and misses reset only the s
   assert.equal(game.bonusScore, 15);
 });
 
+test('the combo display counts in order when the orbs arrive and clears pending gains on a miss', () => {
+  const box = (left, top, width, height) => ({ left, top, width, height });
+  const commands = [];
+  const gradient = { addColorStop() {} };
+  const context = new Proxy({}, {
+    get: (_, method) => (...args) => { commands.push([method, ...args]); return gradient; },
+  });
+  const canvas = {
+    parentElement: { getBoundingClientRect: () => box(10, 20, 320, 448) },
+    getContext: () => context,
+  };
+  const attrs = new Map();
+  const label = { toggleAttribute: (key, value) => attrs.set(key, value) };
+  const count = { textContent: '', getBoundingClientRect: () => box(20, 52, 80, 20) };
+  const points = { textContent: '' };
+  const praise = { getBoundingClientRect: () => box(218, 270, 85, 25) };
+  const feedback = createComboFeedback(canvas, label, count, points, praise);
+  const game = { combo: 1, comboBonus: 3, comboTime: 5 };
+  const previousRatio = globalThis.devicePixelRatio;
+  try {
+    globalThis.devicePixelRatio = 2;
+    feedback.update(game, { combo: 1, bonus: 3 }, 0, false);
+    assert.equal(count.textContent, 'COMBO 0');
+    assert.equal(points.textContent, '');
+    assert.ok(!canvas.hidden && commands.some(([method]) => method === 'createRadialGradient'));
+    Object.assign(game, { combo: 2, comboBonus: 6 });
+    feedback.update(game, { combo: 2, bonus: 6 }, .22, false);
+    assert.equal(count.textContent, 'COMBO 0');
+    feedback.update(game, null, .22, false);
+    assert.equal(count.textContent, 'COMBO 1');
+    assert.equal(points.textContent, '+3 pts');
+    assert.equal(attrs.get('data-impact'), true);
+    feedback.update(game, null, .43, false);
+    assert.equal(count.textContent, 'COMBO 2');
+    assert.equal(points.textContent, '+6 pts');
+
+    Object.assign(game, { combo: 3, comboBonus: 3 });
+    feedback.update(game, { combo: 3, bonus: 3 }, .1, false);
+    Object.assign(game, { combo: 0, comboBonus: 0, comboTime: 0 });
+    feedback.update(game, null, .1, false);
+    assert.ok(canvas.hidden && label.hidden);
+    Object.assign(game, { combo: 1, comboBonus: 1, comboTime: 5 });
+    feedback.update(game, { combo: 1, bonus: 1 }, 0, true);
+    assert.equal(count.textContent, 'COMBO 1');
+    assert.ok(canvas.hidden && !label.hidden);
+  } finally {
+    if (previousRatio === undefined) delete globalThis.devicePixelRatio;
+    else globalThis.devicePixelRatio = previousRatio;
+  }
+});
+
 test('scoring landings renew the combo timer and expiration preserves earned points', () => {
   const game = newJump(0, 0);
   landJump(game, 0, 96);
@@ -518,6 +570,72 @@ test('hazard sprites use a muted shadow and the crow keeps its overhead marker',
   assert.ok(spy.every(rect => rect.color !== '#ead096' && rect.color !== '#ffc4af'));
 });
 
+test('character abilities remove their matching hazards before contact or a trap triggers', () => {
+  for (const [stage, character, kind, height, age] of [
+    [4, 12, 'dragon', 0, 3],
+    [0, 8, 'crow', 29, 0],
+    [1, 7, 'spikes', 0, 0],
+    [3, 4, 'rock', 26, 2.5],
+    [2, 9, 'drone', 30, 0],
+    [6, 11, 'crab', 0, 0],
+  ]) {
+    const game = newJump(stage, character, 12);
+    if (!game.hazards.length) {
+      addHazardRow(game, [{ x: 20, y: -450, w: 105 }, { x: 170, y: -450, w: 105 }], WIDTH);
+    }
+    const hazard = game.hazards.find(candidate => candidate.kind === kind);
+    assert.ok(hazard, kind);
+    hazard.span = 0;
+    hazard.age = age;
+    game.hazards = [hazard];
+    game.phase = 'charge';
+    game.x = hazard.center;
+    game.y = hazard.floor - height;
+    game.scroll = 240 - hazard.floor;
+    game.nextCardHeight = Infinity;
+    const lives = game.lives;
+    assert.equal(stepJump(game, step), undefined, kind);
+    assert.deepEqual(game.hazards, []);
+    assert.equal(game.lives, lives);
+    assert.equal(game.abilityEffect.ability, game.character.ability);
+    assert.equal(game.abilityCooldown, game.character.ability.cooldown);
+  }
+});
+
+test('a ranged ability selects one visible target in range and can be used again after its cooldown', () => {
+  const game = newJump(0, 8, 12);
+  const crow = game.hazards[0];
+  const near = { ...crow, center: 80, span: 0 };
+  const far = { ...crow, center: 125, span: 0 };
+  const offscreen = { ...crow, floor: crow.floor - 190, center: 60, span: 0 };
+  const outOfRange = { ...crow, center: 220, span: 0 };
+  game.hazards = [far, outOfRange, near, offscreen];
+  game.phase = 'charge';
+  game.x = 45;
+  game.y = crow.floor - 29;
+  game.scroll = 200 - crow.floor;
+  assert.equal(stepHazards(game, step, game, HEIGHT), false);
+  assert.deepEqual(game.hazards, [far, outOfRange, offscreen]);
+  const firstEffect = game.abilityEffect;
+  assert.equal(stepHazards(game, 1, game, HEIGHT), false);
+  assert.equal(game.abilityEffect, firstEffect);
+  assert.equal(stepHazards(game, 2.5, game, HEIGHT), false);
+  assert.deepEqual(game.hazards, [outOfRange, offscreen]);
+  assert.notEqual(game.abilityEffect, firstEffect);
+});
+
+test('an ability does not remove enemies and traps outside its specialties', () => {
+  const game = newJump(1, 8, 12);
+  const spikes = game.hazards[0];
+  game.phase = 'charge';
+  game.x = spikes.center;
+  game.y = spikes.floor;
+  game.scroll = 220 - spikes.floor;
+  assert.equal(stepJump(game, step), 'hit');
+  assert.equal(game.abilityEffect, null);
+  assert.ok(game.hazards.includes(spikes));
+});
+
 test('each course introduces its signature obstacle away from the start and goal with a second platform on its row', () => {
   const expected = ['crow', 'spikes', 'drone', 'rock', 'dragon', 'spy', 'crab'];
   expected.forEach((kind, stage) => {
@@ -537,6 +655,31 @@ test('each course introduces its signature obstacle away from the start and goal
       assert.ok([...platforms].filter(platform => platform.y === hazard.floor).length >= 2);
     }
   });
+});
+
+test('hazards stay out of a card’s falling path even when their initial pose is clear', () => {
+  const game = newJump(0, 0, 12);
+  const platforms = [{ x: 20, y: -450, w: 120 }, { x: 200, y: -450, w: 100 }];
+  game.hazards = [];
+  game.hazardCount = 0;
+  game.nextHazardHeight = 420;
+  addHazardRow(game, platforms, WIDTH);
+  const crow = game.hazards[0];
+  const card = { x: 127, y: -590, taken: false };
+  assert.ok(Math.abs(crow.pose.body.x - card.x) > 40);
+
+  game.cardRow = { y: -485, options: [card] };
+  game.scroll = 600;
+  stepHazards(game, 0, game, HEIGHT);
+  assert.deepEqual(game.hazards, []);
+
+  game.hazardCount = 0;
+  game.nextHazardHeight = 420;
+  addHazardRow(game, platforms, WIDTH);
+  assert.equal(game.hazards.length, 1);
+  assert.equal(game.hazards[0].center, 250);
+  stepHazards(game, 0, game, HEIGHT);
+  assert.equal(game.hazards.length, 1);
 });
 
 test('dragon and spy warn before attacking and only hit in their displayed range', () => {

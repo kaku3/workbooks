@@ -1,3 +1,5 @@
+import { CARD_HEIGHT, CARD_WIDTH } from './cards.js';
+
 export const hazardHints = [
   'カラスが低い空を横切る。',
   'トゲは足場の端にある。',
@@ -28,6 +30,20 @@ const shapes = {
   crab: { w: 26, h: 15, speed: 57, patrol: 58 },
 };
 
+function crossesCardRow(hazard, row) {
+  if (!row) return false;
+  const { kind, center, floor, span } = hazard;
+  const { w, h, lift = 0, range = 0 } = shapes[kind];
+  const drift = kind === 'drone' ? 15 : 0;
+  const top = kind === 'rock' ? floor - 78 - h / 2 : floor - lift - h - drift;
+  const bottom = floor - lift + drift;
+  // Reserve the card's falling path against the full patrol and attack range.
+  const halfWidth = (w + span + CARD_WIDTH) / 2 + range + 6;
+  const padding = CARD_HEIGHT / 2 + 10;
+  return row.options.some(card => !card.taken && Math.abs(card.x - center) < halfWidth &&
+    card.y - padding < bottom && row.y + padding > top);
+}
+
 export function addHazardRow(game, platforms, width) {
   const course = courses[game.stage];
   const height = -platforms[0].y;
@@ -38,21 +54,25 @@ export function addHazardRow(game, platforms, width) {
   const shape = shapes[kind];
   const hosts = platforms.filter(platform => platform.w >= shape.w + 10);
   if (!hosts.length) return;
-  const host = hosts[index % hosts.length];
-  const middle = host.x + host.w / 2;
-  const wallMargin = shape.w / 2 + 3;
-  const edge = host.x + (middle < width / 2 ? wallMargin : host.w - wallMargin);
-  const center = kind === 'spikes' ? edge : middle;
-  const span = Math.min(shape.patrol ?? 0, host.w - wallMargin * 2);
-  const hazard = {
-    kind, center, span, floor: host.y, age: 0,
-    side: middle < width / 2 ? 1 : -1,
-    delay: index % 3 * .27,
-  };
-  hazard.pose = hazardPose(hazard);
-  game.hazards.push(hazard);
-  game.hazardCount++;
-  game.nextHazardHeight = height + course.gap;
+  for (let offset = 0; offset < hosts.length; offset++) {
+    const host = hosts[(index + offset) % hosts.length];
+    const middle = host.x + host.w / 2;
+    const wallMargin = shape.w / 2 + 3;
+    const edge = host.x + (middle < width / 2 ? wallMargin : host.w - wallMargin);
+    const center = kind === 'spikes' ? edge : middle;
+    const span = Math.min(shape.patrol ?? 0, host.w - wallMargin * 2);
+    const hazard = {
+      kind, center, span, floor: host.y, age: 0,
+      side: middle < width / 2 ? 1 : -1,
+      delay: index % 3 * .27,
+    };
+    if (crossesCardRow(hazard, game.cardRow)) continue;
+    hazard.pose = hazardPose(hazard);
+    game.hazards.push(hazard);
+    game.hazardCount++;
+    game.nextHazardHeight = height + course.gap;
+    return;
+  }
 }
 
 function hazardPose(hazard) {
@@ -115,16 +135,47 @@ function touches(previous, game, before, after) {
 
 export function stepHazards(game, seconds, previous, screenHeight) {
   game.hazardGrace = Math.max(0, game.hazardGrace - seconds);
-  game.hazards = game.hazards.filter(hazard => hazard.floor + game.scroll < screenHeight + 85);
-  let hit = false;
+  game.abilityCooldown = Math.max(0, game.abilityCooldown - seconds);
+  game.hazards = game.hazards.filter(hazard => hazard.floor + game.scroll < screenHeight + 85 &&
+    !crossesCardRow(hazard, game.cardRow));
+  const active = [];
   for (const hazard of game.hazards) {
     if (hazard.floor + game.scroll < -40) continue;
     const before = hazard.pose;
     hazard.age += seconds;
-    const pose = hazard.pose = hazardPose(hazard);
-    if (!hit && !game.hazardGrace && game.phase !== 'clear') {
-      hit = touches(previous, game, before.body, pose.body) || touches(previous, game, before.attack, pose.attack);
+    hazard.pose = hazardPose(hazard);
+    active.push({ hazard, before });
+  }
+  if (game.phase === 'clear') return false;
+  const removed = useAbility(game, active, screenHeight);
+  if (game.hazardGrace) return false;
+  return active.some(({ hazard, before }) => hazard !== removed &&
+    (touches(previous, game, before.body, hazard.pose.body) ||
+      touches(previous, game, before.attack, hazard.pose.attack)));
+}
+
+function useAbility(game, active, screenHeight) {
+  const ability = game.character.ability;
+  if (!ability || game.abilityCooldown > 0) return null;
+  const origin = { x: game.x, y: game.y - 13 };
+  let nearest = null;
+  let distance = Infinity;
+  for (const { hazard } of active) {
+    if (!ability.targets.includes(hazard.kind)) continue;
+    const target = hazard.pose.body ?? (hazard.kind === 'rock' ? hazard.pose.warning : null);
+    if (!target || target.y + game.scroll < 0 || target.y + game.scroll > screenHeight) continue;
+    const dx = target.x - origin.x;
+    const dy = target.y - origin.y;
+    const reach = (dx / ability.reach) ** 2 + (dy / ability.lift) ** 2;
+    if (reach <= 1 && reach < distance) {
+      nearest = { hazard, target };
+      distance = reach;
     }
   }
-  return hit;
+  if (!nearest) return null;
+  const { hazard, target } = nearest;
+  game.hazards = game.hazards.filter(candidate => candidate !== hazard);
+  game.abilityCooldown = ability.cooldown;
+  game.abilityEffect = { ability, origin, x: target.x, y: target.y, progress: 0 };
+  return hazard;
 }

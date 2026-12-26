@@ -2,11 +2,13 @@ import { gameAudio } from '../../common/audio.js';
 import { drawOutlinedPixels } from '../../common/stage.js';
 import { load, save } from '../../common/storage.js';
 import { cardIcon } from './card-art.js';
-import { barrierWarning, cardEffect, cards, CARD_WIDTH, CARD_HEIGHT } from './cards.js';
+import { barrierWarning, cardEffect, cards, CARD_WIDTH, CARD_HEIGHT, itemBookCards } from './cards.js';
 import { characterFrame } from './character-art.js';
-import { characterPalette, characters } from './characters.js';
+import { characterPalette, characters, describeAbility } from './characters.js';
+import { createComboFeedback } from './combo-art.js';
 import { drawFigurine, loadFigurine } from './figurine.js';
 import { hazardHints } from './hazards.js';
+import { jumpMusic } from './music.js';
 import { HEIGHT, WIDTH, characterClearKey, characterKey, clearKey, jumpStageProgress, newJump, releaseCharge, stageGoalHeight, stageKey, stageNames, startCharge, stepJump, unlocked, unlockProgress } from './rules.js';
 import { jumpFramePosition, jumpPreview, jumpScene } from './scene.js';
 
@@ -30,7 +32,7 @@ root.innerHTML = `
     <div class="actions arcade-play-actions jump-title-actions">
       <div class="actions" id="title-tools">
         <a class="button" href="../../" lang="en">EXIT</a>
-        <button type="button" class="crt-sound" id="sound" aria-label="効果音"><span aria-hidden="true">♪</span></button>
+        <button type="button" class="crt-sound" id="sound" aria-label="BGMと効果音"><span aria-hidden="true">♪</span></button>
       </div>
       <div class="actions">
         <button type="button" id="items" lang="en" aria-haspopup="dialog">ITEM BOOK</button>
@@ -52,6 +54,7 @@ root.innerHTML = `
           <div><dt>溜め速度</dt><dd id="character-charge"></dd></div>
           <div><dt>スクロール速度</dt><dd id="character-scroll"></dd></div>
         </dl>
+        <p class="jump-character-ability" id="character-ability" hidden></p>
         <div id="unlock-details" hidden>
           <p id="unlock-condition"></p>
           <progress id="unlock-progress" max="1" aria-label="キャラ解放の進み具合"></progress>
@@ -68,7 +71,10 @@ root.innerHTML = `
         <div class="jump-card-field" id="card-field" aria-hidden="true"></div>
         <div class="jump-hud" lang="en">
           <span id="score"></span>
-          <div class="jump-combo" id="combo" role="status" aria-atomic="true" hidden></div>
+          <div class="jump-combo" id="combo" role="status" aria-atomic="true" hidden>
+            <span id="combo-count"></span>
+            <span id="combo-points"></span>
+          </div>
           <span id="fever" hidden></span>
           <span id="left"></span>
           <span id="life-loss" role="status" hidden>LIFE &minus;1</span>
@@ -83,6 +89,8 @@ root.innerHTML = `
         <div class="jump-praise" id="praise" lang="en" role="status" aria-atomic="true">
           <strong id="praise-rank"></strong>
         </div>
+        <canvas class="jump-combo-effects" id="combo-effects" aria-hidden="true" hidden></canvas>
+        <span class="jump-ability-notice" id="ability-notice" role="status" hidden></span>
         <div class="jump-result-overlay" id="result" hidden>
           <section class="arcade-result-display" lang="en" aria-labelledby="result-title">
             <h2 id="result-title" tabindex="-1" aria-describedby="summary result-best result-stage-best">GAME OVER</h2>
@@ -106,7 +114,7 @@ root.innerHTML = `
   </section>
   <dialog class="panel stack jump-unlock jump-pause" id="pause-dialog" aria-labelledby="pause-title">
     <h2 id="pause-title" lang="en">PAUSE</h2>
-    <div class="jump-pause-sound" id="pause-sound">効果音</div>
+    <div class="jump-pause-sound" id="pause-sound">BGM・効果音</div>
     <section class="jump-pause-cards" aria-labelledby="pause-items-title">
       <h3 id="pause-items-title">取得アイテム</h3>
       <p id="pause-items-empty">まだアイテムを取っていません。</p>
@@ -118,6 +126,7 @@ root.innerHTML = `
   <dialog class="panel stack jump-unlock" id="items-dialog" aria-labelledby="items-title">
     <h2 id="items-title" lang="en">ITEM BOOK <span id="items-count"></span></h2>
     <p id="items-empty">プレイ中にカードを取ると、ここに記録されます。</p>
+    <p class="muted" id="items-coast-hint" hidden>限定カードは最終面 COAST で見つかります。</p>
     <div class="jump-item-list" id="item-list" role="group" aria-label="取得済みカード"></div>
     <p class="jump-item-effect" id="item-effect" role="status" hidden></p>
     <form method="dialog"><button type="submit" lang="en">CLOSE</button></form>
@@ -144,13 +153,16 @@ const goalDistance = find('#goal-distance');
 const distanceFormat = new Intl.NumberFormat('ja-JP');
 const praise = find('#praise');
 const praiseRank = find('#praise-rank');
-const combo = find('#combo');
+const comboFeedback = createComboFeedback(find('#combo-effects'), find('#combo'),
+  find('#combo-count'), find('#combo-points'), praiseRank);
+const abilityNotice = find('#ability-notice');
 const cardField = find('#card-field');
 const cardLog = find('#card-log');
 const cardList = find('#card-list');
 const cardRemaining = find('#card-remaining');
 const characterToast = find('#character-toast');
 const characterFeatures = find('#character-features');
+const characterAbility = find('#character-ability');
 const unlockDetails = find('#unlock-details');
 const unlockGo = find('#unlock-go');
 const itemsDialog = find('#items-dialog');
@@ -170,7 +182,7 @@ const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_g
 const coinWallet = new URL(sourceLayout ? '../../../../27_town/src/scripts/gacha-state.js' : '../../../town/scripts/gacha-state.js', import.meta.url);
 const sound = document.querySelector('#sound');
 const titleTools = sound.parentElement;
-const audio = gameAudio(sound, { iconOnly: true });
+const audio = gameAudio(sound, { iconOnly: true, music: jumpMusic() });
 let game;
 let render;
 let frame = 0;
@@ -248,10 +260,12 @@ function positionCharacterToast() {
   characterToast.style.top = `${Math.max(edge, top)}px`;
 }
 
-function showCharacterToast(title, event, locked = false) {
+function showCharacterToast(title, event, ability, locked = false) {
   const replacingFocusedLink = document.activeElement === unlockGo;
   find('#character-toast-title').textContent = title;
   characterFeatures.hidden = locked;
+  characterAbility.hidden = !ability;
+  characterAbility.textContent = describeAbility(ability);
   unlockDetails.hidden = unlockGo.hidden = !locked;
   toastAnchor = event.currentTarget;
   const anchor = toastAnchor.getBoundingClientRect();
@@ -268,7 +282,7 @@ function showCharacterFeatures(entry, event) {
   find('#character-move').textContent = `${Math.round(entry.spx * 100)}%`;
   find('#character-charge').textContent = `${Math.round(entry.jp * 100)}%`;
   find('#character-scroll').textContent = `${Math.round(entry.spy * 100)}%`;
-  showCharacterToast(entry.name, event);
+  showCharacterToast(entry.name, event, entry.ability);
 }
 
 function unlockDestination(mode) {
@@ -290,7 +304,7 @@ function showUnlock(entry, event) {
   if (entry.mode === 'maze20') label += '（工事中）';
   find('#unlock-count').textContent = label;
   unlockGo.href = unlockDestination(entry.mode);
-  showCharacterToast('LOCKED', event, true);
+  showCharacterToast('LOCKED', event, entry.ability, true);
 }
 
 unlockGo.addEventListener('pointerenter', () => clearTimeout(toastTimer));
@@ -389,6 +403,13 @@ for (const entry of characters) {
 }
 
 const itemKey = card => `jump:item:${card.storageName}`;
+const coastStage = stageNames.length - 1;
+const coastStartedKey = 'jump:coast:started';
+
+function coastReached() {
+  return load(coastStartedKey, false) === true ||
+    Number.isFinite(load(stageKey(coastStage), null)) || load(clearKey(coastStage), false) === true;
+}
 
 function cardSymbol(card) {
   const symbol = document.createElement('span');
@@ -402,15 +423,18 @@ function cardSymbol(card) {
 
 find('#items').onclick = () => {
   hideCharacterToast();
-  const discovered = cards.filter(card => load(itemKey(card), false) === true);
+  const reachedCoast = coastReached();
+  const discovered = itemBookCards(reachedCoast).filter(card => load(itemKey(card), false) === true);
   find('#items-count').textContent = `${discovered.length}/${cards.length}`;
   find('#items-empty').hidden = discovered.length > 0;
+  find('#items-coast-hint').hidden = reachedCoast;
   itemList.hidden = !discovered.length;
   itemEffect.hidden = true;
   itemList.replaceChildren(...discovered.map(card => {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.kind = card.kind;
+    button.dataset.card = card.icon;
     button.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-label', `${card.kind} ${card.name}`);
     button.append(cardSymbol(card), card.name);
@@ -516,7 +540,7 @@ async function loadRewardedClears() {
   }
 }
 
-function score() {
+function score(seconds = 0) {
   const barrierSeconds = cardEffect(game, 'barrier');
   const barrierTime = Math.ceil(barrierSeconds);
   for (const [label, text] of [[scoreLabel, `SCORE ${game.score}`], [leftLabel, `LEFT ${game.lives}`],
@@ -541,27 +565,35 @@ function score() {
     goalDistance.textContent = distance;
   }
   jump.toggleAttribute('data-held', game.phase === 'charge');
-  const comboText = game.combo ? `COMBO ${game.combo}\n+${game.comboBonus} pts` : '';
-  combo.hidden = !comboText;
-  combo.toggleAttribute('data-expiring', game.comboTime > 0 && game.comboTime <= 1);
-  if (combo.textContent !== comboText) combo.textContent = comboText;
+  const activation = game.abilityEffect;
+  const abilityY = activation ? activation.y + game.scroll : 0;
+  abilityNotice.hidden = !activation || abilityY < 0 || abilityY > HEIGHT;
+  if (!abilityNotice.hidden) {
+    const name = activation.ability.name;
+    if (abilityNotice.textContent !== name) abilityNotice.textContent = name;
+    abilityNotice.style.left = `clamp(2.7rem, ${activation.x / WIDTH * 100}%, calc(100% - 2.7rem))`;
+    abilityNotice.style.top = `${Math.max(8, (abilityY - 15) / HEIGHT * 100)}%`;
+    abilityNotice.style.opacity = String(Math.min(1, (1 - activation.progress) / .4));
+  }
 
   const result = game.praise;
+  const gain = result !== displayedPraise && result?.bonus > 0 ? result : null;
   if (result !== displayedPraise) {
     displayedPraise = result;
     praiseRank.textContent = result ? `${result.rank}!` : '';
     if (result) praise.dataset.rank = result.rank;
     else delete praise.dataset.rank;
   }
-  if (!result) return;
-
   const reduced = reducedMotion.matches;
-  const progress = reduced ? 0 : result.progress;
-  const rise = 36 * (1 - (1 - progress) ** 2);
-  const { x, headY, dx, dy } = jumpFramePosition(game, reduced);
-  praise.style.setProperty('--praise-x', `${(x + dx) / WIDTH * 100}%`);
-  praise.style.setProperty('--praise-y', `${(headY + dy - 6 - rise) / HEIGHT * 100}%`);
-  praise.style.opacity = String(Math.min(1, (1 - progress) / .55));
+  if (result) {
+    const progress = reduced ? 0 : result.progress;
+    const rise = 36 * (1 - (1 - progress) ** 2);
+    const { x, headY, dx, dy } = jumpFramePosition(game, reduced);
+    praise.style.setProperty('--praise-x', `${(x + dx) / WIDTH * 100}%`);
+    praise.style.setProperty('--praise-y', `${(headY + dy - 6 - rise) / HEIGHT * 100}%`);
+    praise.style.opacity = String(Math.min(1, (1 - progress) / .55));
+  }
+  comboFeedback.update(game, gain, seconds, reduced);
 }
 
 function showCards() {
@@ -575,6 +607,7 @@ function showCards() {
         const tile = document.createElement('div');
         tile.className = 'jump-card';
         tile.dataset.kind = card.kind;
+        tile.dataset.card = card.icon;
         tile.style.left = `${x / WIDTH * 100}%`;
         tile.style.width = `${CARD_WIDTH / WIDTH * 100}%`;
         tile.style.height = `${CARD_HEIGHT / HEIGHT * 100}%`;
@@ -672,12 +705,13 @@ async function start() {
       score();
       showCards();
       render();
+      if (game.stage === coastStage && !coastReached()) save(coastStartedKey, true);
     };
     if (fromTitle) await transitionScreen('start', showPlay);
     else showPlay();
+    audio.setMusic(stageNames[game.stage]);
     lastTime = 0;
     frame = requestAnimationFrame(tick);
-    delete plays.dataset.spaceInput;
     plays.focus({ preventScroll: true });
   } catch {
     game = null;
@@ -697,9 +731,11 @@ function tick(now) {
   if (!canPlay()) return;
   const elapsed = lastTime ? Math.min((now - lastTime) / 1000, .045) : 0;
   lastTime = now;
+  const previousAbility = game.abilityEffect;
   const effect = stepJump(game, elapsed);
   if (effect) audio(effect === 'clear' ? 'correct' : effect);
-  score();
+  if (game.abilityEffect && previousAbility !== game.abilityEffect) audio('item');
+  score(elapsed);
   showCards();
   render();
   if (game.phase === 'over' || game.phase === 'clear') showResult();
@@ -708,6 +744,8 @@ function tick(now) {
 
 function finishRun() {
   cancelAnimationFrame(frame);
+  audio.setMusic(null);
+  comboFeedback.reset();
   const points = game.score;
   const record = updateBest(characterKey(game.stage, game.character.id), points);
   const stageRecord = updateBest(stageKey(game.stage), points);
@@ -726,7 +764,7 @@ function showResult() {
     clear = { stage: game.stage, character: game.character.id, date: new Date() };
   }
   const { points, record, stageRecord } = finishRun();
-  jump.hidden = pauseButton.hidden = cardLog.hidden = praise.hidden = combo.hidden = true;
+  jump.hidden = pauseButton.hidden = cardLog.hidden = praise.hidden = abilityNotice.hidden = true;
   find('#summary').textContent = `${points} PTS`;
   find('#result-best').textContent = `BEST ${record} PTS`;
   find('#result-stage-best').textContent = `STAGE ${stageRecord} PTS`;
@@ -761,6 +799,7 @@ function showSetup() {
   titleTools.append(sound);
   plays.hidden = true;
   setup.hidden = false;
+  audio.setMusic('TITLE');
   window.scrollTo(0, 0);
   refreshSetup();
 }
@@ -781,11 +820,13 @@ function pause() {
   }
   showPauseItems();
   pauseDialog.showModal();
+  audio.setMusic(null);
 }
 
 pauseButton.onclick = pause;
 pauseDialog.addEventListener('close', () => {
   if (!canPlay()) return;
+  audio.setMusic(stageNames[game.stage]);
   lastTime = 0;
   frame = requestAnimationFrame(tick);
   plays.focus({ preventScroll: true });
@@ -822,7 +863,6 @@ jump.addEventListener('click', event => {
   }
 });
 document.addEventListener('keydown', event => {
-  if (event.code === 'Tab') delete plays.dataset.spaceInput;
   if (!canPlay()) return;
   if (event.key === 'Escape' && !event.repeat) {
     event.preventDefault();
@@ -831,7 +871,6 @@ document.addEventListener('keydown', event => {
   }
   if (event.code !== 'Space' || event.target.closest('a, button:not(#jump), select')) return;
   event.preventDefault();
-  plays.dataset.spaceInput = '';
   if (!event.repeat) press();
 });
 document.addEventListener('keyup', event => {
@@ -861,5 +900,6 @@ reducedMotion.addEventListener('change', () => {
 window.addEventListener('pageshow', event => { if (event.persisted) refreshReturnedSetup(); });
 document.addEventListener('visibilitychange', refreshReturnedSetup);
 refreshSetup();
+audio.setMusic('TITLE');
 stage.children[selectedStage].scrollIntoView({ block: 'nearest', inline: 'nearest' });
 void loadRewardedClears();

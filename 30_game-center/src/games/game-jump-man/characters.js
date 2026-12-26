@@ -10,6 +10,27 @@ export const characterPalette = id => ({
   5: '#ffd66d', 6: '#edf0ef', 7: '#242738',
 });
 
+const abilities = {
+  horn: { name: '追い払い', targets: ['crow'], reach: 72, lift: 52, cooldown: 3, style: 'horn' },
+  traps: { name: '罠解除', targets: ['spikes', 'rock'], reach: 42, lift: 35, cooldown: 3, style: 'trap' },
+  bow: { name: '援護射撃', targets: ['crow', 'drone'], reach: 108, lift: 64, cooldown: 3.5, style: 'shot' },
+  seal: { name: '魔力封じ', targets: ['drone', 'rock'], reach: 76, lift: 48, cooldown: 4, style: 'spell' },
+  hammer: { name: '重撃', targets: ['crab'], reach: 46, lift: 30, cooldown: 3, style: 'slash' },
+  dragon: { name: '竜討ち', targets: ['dragon'], reach: 58, lift: 34, cooldown: 4, style: 'slash' },
+};
+const traits = {
+  1: 'horn', 4: 'traps', 7: 'traps', 8: 'bow', 9: 'seal',
+  11: 'hammer', 12: 'dragon', 13: 'hammer', 15: 'dragon', 16: 'dragon',
+};
+const targetLabels = {
+  crow: 'カラス', spikes: 'トゲ', drone: 'ドローン', rock: '落石', dragon: 'ドラゴン', crab: 'カニ',
+};
+
+export function describeAbility(ability) {
+  if (!ability) return '';
+  return `${ability.name}　${ability.targets.map(kind => targetLabels[kind]).join('・')}に自動発動（再使用 ${ability.cooldown}秒）`;
+}
+
 export const characters = [
   {"id":0,"name":"FORK","spx":1,"spy":1,"jp":1,"life":1,"mode":"","field":"","condition":"なし","cond":"GE","value":0},
   {"id":1,"name":"HERALD","spx":0.95,"spy":1,"jp":1,"life":1,"mode":"modeSprint-30","field":"count","condition":"たしテン：３０問モードを8回","cond":"GE","value":8},
@@ -35,4 +56,4 @@ export const characters = [
   {"id":21,"name":"QUEEN","spx":1,"spy":1,"jp":1,"life":3,"mode":"modeSingle","field":"count","condition":"ヒトケタス：100回","cond":"GE","value":100},
   {"id":22,"name":"KING","spx":1.1,"spy":1.1,"jp":1.1,"life":3,"mode":"minusSprint-10","field":"count","condition":"ヒク２０：10問モード500回","cond":"GE","value":500},
   {"id":23,"name":"MOUNTAIN KING","spx":1.1,"spy":1.1,"jp":1.1,"life":4,"mode":"mul99Sprint-10","field":"count","condition":"カケ９９：10問モード300回","cond":"GE","value":300},
-];
+].map(character => ({ ...character, ability: abilities[traits[character.id]] }));

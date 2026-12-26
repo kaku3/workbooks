@@ -107,3 +107,53 @@ export function drawHazards(rect, game, height, reducedMotion) {
     }
   }
 }
+
+const abilityColors = {
+  horn: '#e9d6aa', trap: '#a6e6c5', shot: '#f7d883', spell: '#c7bbff', slash: '#eaf1ff',
+};
+
+export function drawAbilityEffect(context, { ability, origin, x, y, progress }, scroll, dx, dy, reduced) {
+  const style = ability.style;
+  const color = abilityColors[style];
+  const travel = reduced ? .32 : progress;
+  const tx = x + dx;
+  const ty = y + scroll + dy;
+  const fromX = origin.x + dx;
+  const fromY = origin.y + scroll + dy;
+  const angle = Math.atan2(ty - fromY, tx - fromX);
+  context.save();
+  context.globalAlpha = (1 - progress) ** 1.7;
+  context.strokeStyle = color;
+  context.lineCap = 'round';
+  context.shadowColor = color;
+  context.shadowBlur = 7;
+  context.lineWidth = 2;
+  context.beginPath();
+  if (style === 'shot') {
+    context.moveTo(fromX, fromY);
+    context.lineTo(tx, ty);
+  } else if (style === 'horn') {
+    const distance = Math.hypot(tx - fromX, ty - fromY);
+    for (const offset of [.55, .83, 1.08]) {
+      const radius = Math.max(2, distance * offset * (.85 + travel * .24));
+      context.moveTo(fromX + radius * Math.cos(angle - .35), fromY + radius * Math.sin(angle - .35));
+      context.arc(fromX, fromY, radius, angle - .35, angle + .35);
+    }
+  } else if (style === 'slash') {
+    context.moveTo(tx - 15, ty + 9);
+    context.quadraticCurveTo(tx + 1, ty + 2, tx + 15, ty - 12);
+  } else {
+    context.ellipse(tx, ty, 10 + travel * 14, 5 + travel * 6, -.26, 0, Math.PI * 2);
+    if (style === 'spell') {
+      const radius = 5 + travel * 5;
+      context.moveTo(tx + radius, ty);
+      context.arc(tx, ty, radius, 0, Math.PI * 2);
+    }
+  }
+  context.stroke();
+  context.beginPath();
+  context.ellipse(tx, ty, 4 + travel * 11, 3 + travel * 7, 0, 0, Math.PI * 2);
+  context.lineWidth = 1.2;
+  context.stroke();
+  context.restore();
+}

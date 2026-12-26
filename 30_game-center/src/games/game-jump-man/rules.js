@@ -152,6 +152,7 @@ export function newJump(stage, characterId, cardSeed = Math.floor(Math.random() 
     landingWalkDistance: 0, landingAge: 0, hardLanding: false, rolled: false, kicked: false,
     ...newCardRun(cardSeed),
     hazards: [], hazardCount: 0, hazardGrace: 0, hitStop: null, defeatProgress: null,
+    abilityCooldown: 0, abilityEffect: null,
     platforms: [{ x: 0, y: 0, w: WIDTH, h: GROUND_HEIGHT }],
   };
   extendPlatforms(game);
@@ -292,6 +293,7 @@ export function stepJump(game, seconds) {
   game.takeoff = advanceEffect(game.takeoff, seconds, .36);
   game.wallKick = advanceEffect(game.wallKick, seconds, .28);
   game.shake = advanceEffect(game.shake, seconds, .32);
+  game.abilityEffect = advanceEffect(game.abilityEffect, seconds, 1.05);
   game.praise = advanceEffect(game.praise, seconds, 1.25);
   if (game.combo) {
     game.comboTime = Math.max(0, game.comboTime - seconds);

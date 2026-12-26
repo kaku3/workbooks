@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cards, CARD_HEIGHT, CARD_WIDTH, stepCards } from '../src/games/game-jump-man/cards.js';
+import { cards, CARD_HEIGHT, CARD_WIDTH, itemBookCards, stepCards } from '../src/games/game-jump-man/cards.js';
 import { HEIGHT, hasFloorBarrier, newJump, jumpChargeHeight, jumpChargeLevel, releaseCharge, startCharge, stepJump } from '../src/games/game-jump-man/rules.js';
 
 function prepare(seed = 12) {
@@ -31,6 +31,53 @@ test('three different cards descend to one row, with useful cards in the first d
       entry.x <= platform.x + platform.w));
   }
   assert.deepEqual(prepare(9).platforms, game.platforms);
+});
+
+test('each stage has a smaller pool with common support cards and one stage card in each row', () => {
+  const common = ['charge', 'shield', 'heart', 'net'];
+  const poolSizes = [11, 14, 13, 13, 13, 11, 14];
+  const allDrawn = new Set();
+  const stagePools = poolSizes.map((size, stage) => {
+    const drawn = new Set();
+    for (let seed = 1; seed <= 64; seed++) {
+      const game = newJump(stage, 0, seed);
+      while (game.nextCardHeight + 120 < game.goalHeight) {
+        const height = game.nextCardHeight;
+        game.cardRow = null;
+        game.y = 150 - height;
+        game.scroll = height + 50;
+        stepCards(game, 0, game, HEIGHT);
+        const lineup = game.cardRow.options.map(entry => entry.card);
+        assert.equal(new Set(lineup).size, 3);
+        assert.ok(!common.includes(lineup[0].icon));
+        if (height === 512) assert.ok(lineup.slice(0, 2).every(card => card.kind === '+'));
+        if (stage === 0) assert.ok(lineup.every(card => card.kind === '+'));
+        for (const card of lineup) {
+          drawn.add(card.icon);
+          allDrawn.add(card);
+        }
+      }
+    }
+    assert.equal(drawn.size, size);
+    assert.ok(common.every(icon => drawn.has(icon)));
+    return drawn;
+  });
+  assert.equal(new Set(stagePools.map(pool => [...pool].sort().join(','))).size, 7);
+  assert.deepEqual(allDrawn, new Set(cards));
+  const [coast, ...earlierStages] = stagePools.toReversed();
+  const beforeCoast = new Set(earlierStages.flatMap(pool => [...pool]));
+  assert.equal(beforeCoast.size, 33);
+  assert.deepEqual([...coast].filter(icon => !beforeCoast.has(icon)).sort(), ['collector', 'excellent', 'roll', 'wetBoot']);
+  const beforeStageFive = new Set(stagePools.slice(0, 4).flatMap(pool => [...pool]));
+  assert.equal(beforeStageFive.size, 30);
+});
+
+test('the item book cannot count older discoveries of exclusive cards before reaching COAST', () => {
+  const previouslyDiscovered = new Set(cards);
+  const visible = coastReached => itemBookCards(coastReached).filter(card => previouslyDiscovered.has(card));
+  assert.equal(visible(false).length, 33);
+  assert.equal(visible(true).length, 37);
+  assert.equal(previouslyDiscovered.size, 37);
 });
 
 test('untaken cards stay after climbing past them until the whole card scrolls offscreen', () => {
