@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `monaca:${scope.pathname}:`;
-const cacheName = `${cachePrefix}16`;
+const cacheName = `${cachePrefix}17`;
 
 const appDirectories = ['', 'games/game-jump-man/', 'games/game-tower-20/', 'games/math/'];
 const appFiles = ['index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png'];
@@ -22,17 +22,19 @@ const cachedFiles = [
   'common/styles.css',
   'common/three.LICENSE.txt',
   'common/three.module.min.js',
-  'games/math/game.js',
+  ...[
+    'dog-mesh.js', 'favicon-poly.png', 'game.js', 'model-mesh.js', 'model-orbit.js', 'models.js', 'music.js', 'thumbnail.webp', 'wireframe.js',
+  ].map(file => 'games/math/' + file),
   ...[
     'background.js', 'card-art.js', 'cards.js', 'character-art.js', 'character-figurines.webp', 'characters.js', 'charge-art.js', 'combo-art.js',
-    'figurine.js', 'fork-figurine.webp', 'game.js', 'hazard-art.js', 'hazards.js', 'music.js', 'platform-art.js', 'preview-backdrop.js', 'rules.js', 'scene.js',
+    'figurine.js', 'fork-figurine.webp', 'game.js', 'hazard-art.js', 'hazards.js', 'music.js', 'platform-art.js', 'preview-backdrop.js', 'rules.js', 'scene.js', 'thumbnail.webp',
     'village-diorama.webp', 'town-diorama.webp', 'city-diorama.webp', 'mountain-diorama.webp',
     'forest-diorama.webp', 'desert-diorama.webp', 'coast-diorama.webp', 'upper-sky-diorama.webp',
   ].map(file => 'games/game-jump-man/' + file),
   ...[
     'balance.js', 'CinzelDecorative-Bold.ttf', 'game.js', 'layout.js',
     'maze-clear-summit.webp', 'maze-outside.webp', 'maze-title-forest.webp', 'maze-title-leaves.webp', 'music.js', 'rules.js',
-    'scene.js', 'style.css', 'tower-rules.js',
+    'scene.js', 'style.css', 'thumbnail.webp', 'tower-rules.js',
   ].map(file => 'games/game-tower-20/' + file),
 ];
 const appURLs = cachedFiles.map(file => new URL(file, scope).href);
@@ -54,9 +56,12 @@ const walletURLs = [
 ].map(file => new URL(file, townScripts).href);
 const cachedURLs = new Set([...appURLs, ...walletURLs]);
 // Cache each music track on demand to keep the install small.
-const jumpMusicURLs = new Set(['title', 'fever', 'village', 'town', 'city', 'mountain', 'forest', 'desert', 'coast'].map(track =>
-  new URL(`games/game-jump-man/assets/bgm-${track}.wav`, scope).href,
-));
+const musicURLs = new Set([
+  ...['title', 'fever', 'village', 'town', 'city', 'mountain', 'forest', 'desert', 'coast'].map(track =>
+    `games/game-jump-man/assets/bgm-${track}.wav`),
+  ...['title', 'plus-10', 'plus-single', 'minus-20', 'mul-99', 'mul-1x', 'mul-9x', 'mix'].map(track =>
+    `games/math/bgm-${track}.wav`),
+].map(file => new URL(file, scope).href));
 const directoryIndexes = new Map(appDirectories.map(directory => [
   new URL(directory, scope).pathname,
   new URL(directory + 'index.html', scope).href,
@@ -93,7 +98,7 @@ self.addEventListener('fetch', event => {
   const cacheKey = request.mode === 'navigate'
     ? directoryIndexes.get(url.pathname) ?? url.origin + url.pathname
     : url.href;
-  if (!cachedURLs.has(cacheKey) && !jumpMusicURLs.has(cacheKey)) return;
+  if (!cachedURLs.has(cacheKey) && !musicURLs.has(cacheKey)) return;
 
   event.respondWith(networkWithOfflineFallback(request, cacheKey, url.search));
 });

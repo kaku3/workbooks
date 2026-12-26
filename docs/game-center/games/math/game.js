@@ -1,6 +1,9 @@
 import { gameAudio } from '../../common/audio.js';
 import { bindPush } from '../../common/input.js';
-import { mathRecord, recordMath } from '../../common/storage.js';
+import { load, mathRecord, recordMath, save } from '../../common/storage.js';
+import { createMathWireframe, drawModelThumbnail } from './wireframe.js';
+import { buildSteps, modelForMode } from './models.js';
+import { mathMusic } from './music.js';
 
 function integer(min, max, random) {
   return min + Math.floor(random() * (max - min + 1));
@@ -109,6 +112,8 @@ function loadCoinWallet() {
 }
 
 const readyDuration = 1800;
+const wrongAnswerPenalty = 1000;
+const wrongAnswerDuration = 420;
 const inputHints = {
   choice: '数字パッドで、□に入る数字を選択。',
   sum: 'たして答えになる数字を選択。',
@@ -118,7 +123,8 @@ const inputHints = {
 function mountMathGame() {
   const selection = document.querySelector('#math-selection');
   const modes = selection.querySelector('#modes');
-  const modeLabel = count => modes.querySelector(`input[value="${count}"]`).labels[0].textContent.trim();
+  const modeInputs = [...modes.querySelectorAll('input')];
+  const modeLabel = count => modeInputs.find(input => Number(input.value) === count).nextElementSibling.textContent.trim();
   selection.querySelector('#fixed-mode-label').textContent = modeLabel(0);
   const startButton = selection.querySelector('#start');
   const root = document.querySelector('#game');
@@ -129,22 +135,30 @@ function mountMathGame() {
         <p id="round-mode" lang="en"></p>
       </header>
       <div class="math-play" id="play" hidden>
-        <div class="math-stats" id="round-stats">
-          <p class="stats" lang="en"><span id="progress-text"></span><span id="time"></span></p>
+        <div class="math-stats">
+          <dl class="math-readouts" lang="en">
+            <div><dt>CORRECT</dt><dd id="progress-text"></dd></div>
+            <div id="score-stat" hidden><dt>PTS</dt><dd id="score"></dd></div>
+            <div><dt id="time-label">TIME</dt><dd id="time"></dd></div>
+          </dl>
           <progress id="progress"></progress>
         </div>
         <div class="question-display math-screen">
+          <canvas class="math-wireframe" id="play-wireframe" aria-hidden="true"></canvas>
+          <p class="math-build-count" id="play-build-count" role="status" hidden></p>
           <div class="ready-display" id="ready" hidden>
             <p id="ready-title" lang="en" tabindex="-1">READY</p>
           </div>
-          <div id="problem" hidden>
-            <p class="question-kind math-game-name muted" id="question-kind" hidden></p>
-            <p class="equation" id="question" tabindex="-1" aria-describedby="question-kind input-hint"><span></span><span class="math-answer" data-empty aria-live="polite">□</span><span></span></p>
-            <p id="input-hint" class="math-input-hint"></p>
+          <div class="math-problem-stage">
+            <div id="problem" hidden>
+              <p class="question-kind math-game-name muted" id="question-kind" hidden></p>
+              <p class="equation" id="question" tabindex="-1" aria-describedby="question-kind input-hint"><span></span><span class="math-answer" data-empty aria-live="polite">□</span><span></span></p>
+              <p id="input-hint" class="math-input-hint"></p>
+            </div>
           </div>
         </div>
         <p class="feedback math-feedback" id="feedback" role="status" aria-atomic="true">
-          <span class="math-feedback-icon" aria-hidden="true"></span><span id="feedback-text"></span>
+          <span class="math-feedback-icon" aria-hidden="true"></span><span id="feedback-text"></span><span class="math-feedback-penalty" id="feedback-penalty"></span>
         </p>
         <div class="keypad math-keypad" id="pad" role="group" aria-label="数字の入力ボタン"></div>
         <div class="math-round-actions">
@@ -154,11 +168,13 @@ function mountMathGame() {
       </div>
       <div class="stack" id="result" hidden>
         <div class="math-screen math-result-screen" lang="en">
+          <canvas class="math-wireframe math-wireframe-result" id="result-wireframe" aria-hidden="true"></canvas>
           <h2 id="result-title" class="math-feedback" tabindex="-1">
             <span class="math-feedback-icon" aria-hidden="true"></span><span id="result-outcome"></span>
           </h2>
           <p id="result-metric"></p>
           <p id="result-correct"></p>
+          <p id="result-build-count" lang="ja" hidden></p>
         </div>
         <dl class="math-record math-result-record">
           <div lang="en"><dt>BEST</dt><dd id="best"></dd></div>
@@ -175,15 +191,34 @@ function mountMathGame() {
   const find = selector => root.querySelector(selector);
   const round = find('#round');
   const ready = find('#ready');
+  const problem = find('#problem');
   const questionText = find('#question');
   const [questionBefore, answerBox, questionAfter] = questionText.children;
   const questionKind = find('#question-kind');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const playWireframe = createMathWireframe(find('#play-wireframe'), reducedMotion);
+  const resultWireframe = createMathWireframe(find('#result-wireframe'), reducedMotion, { centered: true });
+  const playBuildCount = find('#play-build-count');
+  const resultBuildCount = find('#result-build-count');
+  const catalogButton = document.querySelector('#catalog-open');
+  const catalog = document.querySelector('#catalog-dialog');
+  const catalogList = catalog.querySelector('#catalog-list');
+  const catalogDetail = catalog.querySelector('#catalog-detail');
+  const catalogDetailTitle = catalog.querySelector('#catalog-detail-title');
+  const catalogWireframe = createMathWireframe(catalog.querySelector('#catalog-wireframe'), reducedMotion, {
+    centered: true, interactive: true,
+  });
+  const catalogEntries = new Map();
+  const unlockedModels = new Set();
   const progress = find('#progress');
   const progressText = find('#progress-text');
+  const scoreStat = find('#score-stat');
+  const scoreText = find('#score');
+  const timeLabel = find('#time-label');
   const timeText = find('#time');
   const feedback = find('#feedback');
   const feedbackText = find('#feedback-text');
+  const feedbackPenalty = find('#feedback-penalty');
   const resultTitle = find('#result-title');
   const resultActions = find('#result-actions');
   const coinStatus = find('#coin-status');
@@ -191,7 +226,7 @@ function mountMathGame() {
   const sound = document.querySelector('#sound');
   const soundHome = sound.parentElement;
   const roundActions = find('.math-round-actions');
-  const audio = gameAudio(sound, { iconOnly: true });
+  const audio = gameAudio(sound, { iconOnly: true, music: mathMusic() });
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'clear', 0, 'submit'];
   const labels = { clear: 'CLEAR', submit: 'OK' };
   const numberButtons = [];
@@ -202,9 +237,120 @@ function mountMathGame() {
   let count;
   let frame = 0;
   let readyTimer;
-  let answerAnimation;
+  let answerHitTimer;
+  let answerHit;
   let reactionAnimation;
   let coinResult;
+  let wireRound;
+  let catalogKey;
+  let catalogScroll = 0;
+  let thumbnailsDrawn = false;
+
+  for (const type of [...Object.values(games), mixGame]) {
+    const group = document.createElement('section');
+    const heading = document.createElement('h3');
+    const row = document.createElement('div');
+    heading.className = 'math-game-name';
+    heading.textContent = type.title;
+    row.className = 'math-catalog-row';
+    group.append(heading, row);
+    for (const limit of type.input === 'sum' ? [0] : [10, 30, 0]) {
+      const key = modeKey(type, limit);
+      const label = modeLabel(limit);
+      const model = modelForMode(type, limit);
+      const card = document.createElement('button');
+      const thumbnail = document.createElement('canvas');
+      const mode = document.createElement('small');
+      const name = document.createElement('strong');
+      card.type = 'button';
+      card.className = 'math-catalog-card';
+      card.dataset.mode = key;
+      card.setAttribute('aria-label', `${type.title} ${label} 未登録`);
+      thumbnail.width = 144;
+      thumbnail.height = 94;
+      thumbnail.setAttribute('aria-hidden', 'true');
+      mode.lang = 'en';
+      mode.textContent = label;
+      name.textContent = '未登録';
+      card.append(thumbnail, mode, name);
+      card.onclick = () => {
+        catalogKey = key;
+        catalogScroll = catalog.scrollTop;
+        catalogList.hidden = true;
+        catalogDetail.hidden = false;
+        showCatalogEntry(key);
+        catalog.scrollTop = 0;
+        catalogDetailTitle.focus();
+      };
+      row.append(card);
+      catalogEntries.set(key, { limit, model, card, thumbnail, name, label, title: type.title });
+      if (load(`math:catalog:${key}`, false) === true) unlockModel(key, false);
+      else if (limit && mathRecord(key).count > 0) unlockModel(key);
+    }
+    catalogList.append(group);
+  }
+  if (load('math:catalog:dog', false) === true) unlockModel(modeKey(games['game-plus-10'], 10));
+
+  function unlockModel(key, persist = true) {
+    if (unlockedModels.has(key)) return;
+    unlockedModels.add(key);
+    const { card, thumbnail, name, label, model, title } = catalogEntries.get(key);
+    card.dataset.owned = '';
+    card.setAttribute('aria-label', `${title} ${label} ${model.name} 取得済み`);
+    name.textContent = model.name;
+    if (thumbnailsDrawn) drawModelThumbnail(thumbnail, model, true);
+    if (persist) save(`math:catalog:${key}`, true);
+  }
+
+  function showCatalogEntry(key) {
+    const { model, title, label } = catalogEntries.get(key);
+    const unlocked = unlockedModels.has(key);
+    catalogDetailTitle.textContent = `${title} · ${label}`;
+    catalog.querySelector('#catalog-name').textContent = unlocked ? model.name : '未登録';
+    const description = catalog.querySelector('#catalog-description');
+    description.textContent = unlocked ? model.description : '';
+    description.hidden = !unlocked;
+    catalog.querySelector('#catalog-hint').hidden = unlocked;
+    catalogWireframe.setModel(model);
+    catalogWireframe.show(unlocked ? buildSteps : 0);
+  }
+
+  catalog.querySelector('#catalog-back').onclick = () => {
+    catalogDetail.hidden = true;
+    catalogList.hidden = false;
+    catalogEntries.get(catalogKey).card.focus({ preventScroll: true });
+    catalog.scrollTop = catalogScroll;
+    catalogKey = undefined;
+  };
+  catalogButton.onclick = () => {
+    catalogKey = undefined;
+    catalogDetail.hidden = true;
+    catalogList.hidden = false;
+    if (!thumbnailsDrawn) {
+      for (const [key, { thumbnail, model }] of catalogEntries) {
+        drawModelThumbnail(thumbnail, model, unlockedModels.has(key));
+      }
+      thumbnailsDrawn = true;
+    }
+    catalog.showModal();
+    catalog.scrollTop = 0;
+    catalog.querySelector('#catalog-title').focus();
+  };
+  catalog.addEventListener('close', () => {
+    catalogKey = undefined;
+    catalogButton.focus();
+  });
+
+  function restoreEndlessModels(wallet) {
+    for (const [key, { limit }] of catalogEntries) {
+      if (limit || unlockedModels.has(key)) continue;
+      const goal = wallet?.mathCoinTarget(key)?.value;
+      if (goal && mathRecord(key).best >= goal) {
+        unlockModel(key);
+        if (catalog.open && catalogKey === key) showCatalogEntry(key);
+      }
+    }
+  }
 
   for (const digit of digits) {
     const button = document.createElement('button');
@@ -222,6 +368,7 @@ function mountMathGame() {
     const choosing = view === 'setup';
     const waiting = view === 'ready';
     const playing = waiting || view === 'play';
+    audio.setMusic(choosing ? 'title' : playing ? game.mode : null);
     document.body.classList.toggle('math-playing', playing);
     const soundHost = playing ? roundActions : soundHome;
     if (sound.parentElement !== soundHost) soundHost.prepend(sound);
@@ -229,8 +376,8 @@ function mountMathGame() {
     round.hidden = choosing;
     round.classList.toggle('round-ready', waiting);
     ready.hidden = !waiting;
-    find('#round-stats').setAttribute('aria-hidden', String(waiting));
-    find('#problem').hidden = view !== 'play';
+    problem.hidden = view !== 'play';
+    problem.parentElement.hidden = problem.hidden;
     find('#play').hidden = !playing;
     find('#result').hidden = view !== 'result';
     find('#cancel').hidden = !waiting;
@@ -247,9 +394,20 @@ function mountMathGame() {
     selection.querySelector('#setup-best').textContent = formatScore(mathRecord(mode).best, limit);
     const goal = selection.querySelector('#setup-coin-goal');
     goal.textContent = '—';
+    showModeUnlocks();
     void loadCoinWallet().then(wallet => {
+      restoreEndlessModels(wallet);
+      showModeUnlocks();
       if (mode === modeKey(game, selectedCount())) goal.textContent = formatCoinGoal(wallet?.mathCoinTarget(mode));
     });
+  }
+
+  function showModeUnlocks() {
+    for (const input of modeInputs) {
+      const key = modeKey(game, Number(input.value));
+      input.labels[0].querySelector('.math-mode-earned').hidden = !unlockedModels.has(key);
+    }
+    selection.querySelector('#fixed-mode .math-mode-earned').hidden = !unlockedModels.has(modeKey(game, 0));
   }
 
   function selectGame(selectedGame) {
@@ -267,22 +425,62 @@ function mountMathGame() {
   function prepareRound(limit) {
     coinResult = null;
     count = limit;
+    const key = modeKey(game, limit);
+    const model = modelForMode(game, limit);
+    const newWireRound = { value: 0, goal: limit, key };
+    wireRound = newWireRound;
+    playWireframe.setModel(model);
+    resultWireframe.setModel(model);
+    playWireframe.show(0);
+    resultWireframe.show(0);
+    playBuildCount.hidden = true;
+    resultBuildCount.hidden = true;
+    if (!limit) {
+      void loadCoinWallet().then(wallet => {
+        if (wireRound !== newWireRound) return;
+        newWireRound.goal = wallet?.mathCoinTarget(key)?.value;
+        showBuild(coinResult ? 'result' : 'play');
+      });
+    }
     const drawQuestion = createQuestionQueue(game, count);
     const firstQuestion = drawQuestion();
     pending = { drawQuestion, firstQuestion };
     reactionAnimation?.cancel();
     delete feedback.dataset.reaction;
     feedbackText.textContent = '';
+    feedbackPenalty.textContent = '';
     updatePad(firstQuestion.game.input, true);
     syncInput(firstQuestion.game.input);
-    progressText.textContent = count ? `CORRECT 0 / ${count}` : 'CORRECT 0 · 0 PTS';
-    timeText.textContent = count ? 'TIME 0.00s' : 'LEFT 0.0s';
+    progressText.textContent = count ? `0/${count}` : '0';
+    scoreStat.hidden = Boolean(count);
+    scoreText.textContent = '0';
+    timeLabel.textContent = count ? 'TIME' : 'LEFT';
+    timeText.textContent = count ? '0.00s' : `${(firstQuestion.duration / 1000).toFixed(1)}s`;
+    progress.max = count || firstQuestion.duration;
+    progress.value = count ? 0 : firstQuestion.duration;
     find('#round-title').textContent = game.title;
     find('#round-mode').textContent = modeLabel(count);
     progress.setAttribute('aria-label', count ? '正解数の進みぐあい' : '残り時間');
     show('ready');
     find('#ready-title').focus();
     scheduleStart();
+  }
+
+  function showBuild(view, reaction) {
+    const { goal, value, key } = wireRound;
+    const dancers = !count && goal ? Math.floor(value / goal) : 0;
+    const progress = count ? value : value - dancers * (goal ?? 0);
+    const level = goal ? Math.min(buildSteps, Math.floor(progress * buildSteps / goal)) : 0;
+    if (dancers || level === buildSteps) unlockModel(key);
+
+    const onResult = view === 'result';
+    const label = onResult ? resultBuildCount : playBuildCount;
+    label.hidden = !dancers;
+    if (dancers) {
+      const text = `完成 ${dancers}体`;
+      if (label.textContent !== text) label.textContent = text;
+    }
+    (onResult ? resultWireframe : playWireframe).show(level, reaction, dancers);
   }
 
   function scheduleStart() {
@@ -328,12 +526,56 @@ function mountMathGame() {
     for (const button of pad.children) button.disabled = disabled;
   }
 
-  function showAnswer(value, wrong = false) {
+  function showAnswer(value) {
     const text = value || '□';
     answerBox.toggleAttribute('data-empty', !value);
-    answerBox.toggleAttribute('data-wrong', wrong);
     if (answerBox.textContent !== text) answerBox.textContent = text;
     answerBox.style.setProperty('--answer-length', text.length);
+  }
+
+  function clearAnswerHit() {
+    clearTimeout(answerHitTimer);
+    answerHit?.remove();
+    answerHit = null;
+    problem.removeAttribute('data-hit');
+  }
+
+  function showAnswerHit(value, { penalty, onFinish } = {}) {
+    answerHit = problem.cloneNode(true);
+    answerHit.className = 'math-answer-hit';
+    answerHit.setAttribute('aria-hidden', 'true');
+    answerHit.removeAttribute('id');
+    for (const element of answerHit.querySelectorAll('[id]')) element.removeAttribute('id');
+    const equation = answerHit.querySelector('.equation');
+    equation.removeAttribute('tabindex');
+    equation.removeAttribute('aria-describedby');
+    const answer = equation.querySelector('.math-answer');
+    answer.removeAttribute('aria-live');
+    answer.removeAttribute('data-empty');
+    answer.textContent = value;
+    answer.style.setProperty('--answer-length', value.length);
+    if (penalty) {
+      answerHit.setAttribute('data-penalty', '');
+      const digits = document.createElement('span');
+      digits.className = 'math-answer-fragments';
+      for (const [index, character] of Array.from(value).entries()) {
+        const fragment = document.createElement('span');
+        fragment.textContent = character;
+        fragment.style.setProperty('--fall-delay', `${index % 4 * 14}ms`);
+        fragment.style.setProperty('--fall-direction', index % 2 ? '1' : '-1');
+        digits.append(fragment);
+      }
+      const badge = document.createElement('span');
+      badge.className = 'math-answer-penalty';
+      badge.textContent = penalty;
+      answer.replaceChildren(digits, badge);
+    }
+    problem.after(answerHit);
+    problem.setAttribute('data-hit', '');
+    answerHitTimer = setTimeout(() => {
+      clearAnswerHit();
+      onFinish?.();
+    }, penalty ? wrongAnswerDuration : 175);
   }
 
   function sumExpression() {
@@ -357,18 +599,19 @@ function mountMathGame() {
   }
 
   function input(action) {
-    if (!state || answerAnimation) return;
+    if (!state || (count && state.correct === count)) return;
     const now = performance.now();
     if (!count && now >= state.deadline) {
-      finish('timeout', now);
+      finishAfterPenalty(now);
       return;
     }
+    if (answerHit) clearAnswerHit();
     const inputType = state.question.game.input;
     if (inputType === 'number') {
       if (action === 'clear') state.entry = '';
       else if (action === 'delete') state.entry = state.entry.slice(0, -1);
       else if (action === 'submit') {
-        if (state.entry) void answer(Number(state.entry), now);
+        if (state.entry) answer(Number(state.entry), now);
         return;
       } else if (state.entry.length < String(state.question.answer).length + 1) state.entry += action;
     } else if (inputType === 'sum') {
@@ -376,58 +619,45 @@ function mountMathGame() {
       else state.selected.add(action);
       const total = sum();
       if (total >= state.question.answer) {
-        void answer(total, now);
+        answer(total, now);
         return;
       }
     } else {
-      void answer(action, now);
+      answer(action, now);
       return;
     }
 
     syncInput(inputType);
   }
 
-  async function answer(value, now) {
+  function answer(value, now) {
     const correct = value === state.question.answer;
     const sumGame = state.question.game.input === 'sum';
+    const submitted = sumGame ? sumExpression() : state.entry || String(value);
+    const penaltySeconds = (wrongAnswerPenalty / 1000).toFixed(1);
     cancelAnimationFrame(frame);
-    showAnswer(sumGame ? sumExpression() : state.entry || String(value), !correct);
     feedbackText.lang = !correct && sumGame ? 'ja' : 'en';
     feedbackText.textContent = correct ? `${value} · CORRECT!`
       : sumGame ? '合計が目標を超えたよ。' : 'TRY AGAIN';
+    feedbackPenalty.textContent = correct ? ''
+      : count ? `タイムに ${penaltySeconds} 秒加算` : `残り時間が ${penaltySeconds} 秒減少`;
     audio(correct ? 'correct' : 'wrong');
     showReaction(feedback, correct ? 'correct' : 'wrong');
-
-    let resumedAt = now;
-    if (!reducedMotion.matches) {
-      const movement = correct ? [
-        { opacity: 1, transform: 'scale(1)' },
-        { opacity: 1, transform: 'scale(1.08)', offset: .35 },
-        { opacity: 0, transform: 'scale(1.22)' },
-      ] : [
-        { opacity: 1, transform: 'translate(0, 0)' },
-        { opacity: 1, transform: 'translate(-4px, 0)', offset: .16 },
-        { opacity: 1, transform: 'translate(4px, 0)', offset: .32 },
-        { opacity: 1, transform: 'translate(-2px, 0)', offset: .47 },
-        { opacity: 1, transform: 'translate(0, 0)', offset: .6, easing: 'ease-in' },
-        { opacity: 0, transform: 'translate(0, 18px)' },
-      ];
-      answerAnimation = answerBox.animate(movement, { duration: correct ? 240 : 320, easing: correct ? 'ease-out' : 'linear' });
-      try {
-        await answerAnimation.finished;
-      } catch {
-        return;
-      }
-      answerAnimation = null;
-      resumedAt = performance.now();
-    }
 
     if (!correct) {
       state.entry = '';
       state.selected.clear();
-      state.penalty += 1000;
-      state.deadline += resumedAt - now - 1000;
+      state.penalty += wrongAnswerPenalty;
+      state.deadline -= wrongAnswerPenalty;
+      showAnswerHit(submitted, {
+        penalty: `${count ? '+' : '−'}${penaltySeconds}s`,
+        onFinish: () => {
+          const endedAt = performance.now();
+          if (!count && state && endedAt >= state.deadline) finish('timeout', endedAt);
+        },
+      });
       syncInput(state.question.game.input);
+      showBuild('play', 'wrong');
     } else {
       state.correct++;
       const remaining = Math.max(0, state.deadline - now);
@@ -435,15 +665,16 @@ function mountMathGame() {
         state.points += sumGame
           ? Math.floor(state.correct + remaining / 50) * (2 ** state.selected.size)
           : Math.floor(remaining / 20);
+        scoreText.textContent = state.points;
       }
-      if (count && state.correct === count) {
-        finish('clear', now);
-        return;
-      }
+      progressText.textContent = count ? `${state.correct}/${count}` : state.correct;
+      wireRound.value = count ? state.correct : state.points;
+      const cleared = count && state.correct === count;
+      showAnswerHit(submitted, { onFinish: cleared ? () => finish('clear', now) : undefined });
+      showBuild('play', 'correct');
+      if (cleared) return;
       nextQuestion();
     }
-    // Keep the answer animation out of the measured play time.
-    state.started += resumedAt - now;
     tick();
   }
 
@@ -467,14 +698,18 @@ function mountMathGame() {
   function tick(now = performance.now()) {
     if (!state) return;
     const remaining = Math.max(0, state.deadline - now);
-    progressText.textContent = count ? `CORRECT ${state.correct} / ${count}` : `CORRECT ${state.correct} · ${state.points} PTS`;
     progress.max = count || state.duration;
     progress.value = count ? state.correct : remaining;
-    timeText.textContent = count
-      ? `TIME ${formatTime(Math.max(0, now - state.started) + state.penalty)}`
-      : `LEFT ${(remaining / 1000).toFixed(1)}s`;
-    if (!count && remaining === 0) finish('timeout', now);
+    const time = count
+      ? formatTime(Math.max(0, now - state.started) + state.penalty)
+      : `${(remaining / 1000).toFixed(1)}s`;
+    if (timeText.textContent !== time) timeText.textContent = time;
+    if (!count && remaining === 0) finishAfterPenalty(now);
     else frame = requestAnimationFrame(tick);
+  }
+
+  function finishAfterPenalty(now) {
+    if (!answerHit?.hasAttribute('data-penalty')) finish('timeout', now);
   }
 
   function finish(outcome, now) {
@@ -499,6 +734,7 @@ function mountMathGame() {
     state = null;
     coinResult = result;
     show('result');
+    showBuild('result', outcome === 'clear' ? 'complete' : undefined);
     showReaction(resultTitle, outcome === 'clear' ? 'correct' : null);
     resultTitle.focus();
     void showCoinResult(coinResult);
@@ -535,13 +771,13 @@ function mountMathGame() {
 
   function returnToSelection(moveFocus = true) {
     clearTimeout(readyTimer);
+    clearAnswerHit();
     cancelAnimationFrame(frame);
     reactionAnimation?.cancel();
-    answerAnimation?.cancel();
-    answerAnimation = null;
     pending = null;
     state = null;
     coinResult = null;
+    wireRound = null;
     show('setup');
     showRecords();
     if (moveFocus) startButton.focus();
@@ -551,7 +787,7 @@ function mountMathGame() {
   modes.addEventListener('change', showRecords);
   find('#cancel').onclick = () => returnToSelection();
   find('#stop').onclick = () => {
-    if (state) finish('stopped', performance.now());
+    if (state && (!count || state.correct < count)) finish('stopped', performance.now());
   };
   find('#again').onclick = () => prepareRound(count);
   find('#back').onclick = () => returnToSelection();

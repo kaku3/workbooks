@@ -431,7 +431,7 @@ fieldset { min-inline-size: 0; }
 }
 :is(.crt-page, .arcade-menu-page) .arcade-room { filter: saturate(.38) brightness(.72); }
 .arcade-menu-page { display: flex; flex-direction: column; min-height: 100svh; }
-.arcade-menu-page .wrap { max-width: 920px; }
+.arcade-menu-page .wrap { width: min(66rem, calc(100% - 28px)); }
 .arcade-marquee {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -499,26 +499,17 @@ fieldset { min-inline-size: 0; }
   grid-template-rows: auto minmax(min-content, 1fr);
   padding-block: 1rem 0;
 }
-.arcade-menu-page .arcade-cabinet {
+.arcade-selection {
   align-self: center;
-  max-width: 48rem;
-  margin-block: clamp(1.25rem, 4vw, 2.75rem);
-  padding: clamp(.28rem, 1vw, .55rem);
-  border: clamp(.5rem, 1.3vw, 1rem) solid #343e38;
-  border-top-color: #535f56;
-  border-bottom-color: #141c17;
-  border-radius: .65rem .65rem .4rem .4rem;
-  background: #0b120f12;
-  box-shadow: 0 0 0 2px #0b120f, 0 .5rem 0 #101713, 0 .75rem 1.4rem #050b08ba;
+  margin-block: clamp(1.35rem, 4vw, 3rem);
 }
-.arcade-cabinet::after {
-  content: "";
-  display: block;
-  height: clamp(.6rem, 2vw, 1.1rem);
-  margin-top: .35rem;
-  border-top: 1px solid #576457;
-  background: repeating-linear-gradient(90deg, #111c16 0 2px, transparent 2px 5px) center / 3.5rem 50% no-repeat,
-    linear-gradient(#354237, #232d25);
+.arcade-selection h2 {
+  margin-bottom: .85rem;
+  color: #e5f1eb;
+  font: 700 .95rem var(--crt-digits);
+  letter-spacing: .14em;
+  text-align: center;
+  text-shadow: 0 2px 8px #080b15;
 }
 .arcade-menu {
   padding: clamp(.55rem, 2vw, 1.15rem);
@@ -535,11 +526,13 @@ fieldset { min-inline-size: 0; }
   letter-spacing: .12em;
 }
 .arcade-game-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(.72rem, 2.5vw, 1.5rem);
   list-style: none;
-  margin: .2rem 0 0;
+  margin: 0;
   padding: 0;
 }
-.arcade-game-list li + li { border-top: 1px solid #9ecb9754; }
 .arcade-menu-button {
   border: 1px solid var(--crt-border);
   border-radius: 0;
@@ -552,30 +545,44 @@ fieldset { min-inline-size: 0; }
   font: 700 .875rem var(--crt-digits);
   letter-spacing: .045em;
 }
-.arcade-game-link, .arcade-game-closed {
+.arcade-game-link {
+  --cabinet-accent: #c4ffab;
+  --cabinet-edge: #50745c;
+  --cabinet-shell: #203a32;
   display: grid;
-  grid-template-columns: clamp(2.45rem, 7vw, 3.5rem) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(.6rem, 2vw, 1.2rem);
-  min-height: 44px;
-  padding: clamp(.6rem, 1.8vw, 1.05rem) clamp(.5rem, 2vw, 1rem);
-  color: var(--crt-light);
+  grid-template: "copy" auto "screen" auto "controls" 1fr / minmax(0, 1fr);
+  height: 100%;
+  padding: .45rem .45rem .54rem;
+  border: 1px solid var(--cabinet-edge);
+  border-radius: .68rem .68rem .27rem .27rem;
+  background: linear-gradient(165deg, var(--cabinet-shell), #101519 84%);
+  box-shadow: inset 0 2px #ffffff21, inset 0 -3px #080c12, 0 .38rem 0 #0a0e14, 0 .7rem 1rem #05080bc0;
+  color: #e4e9ea;
   text-decoration: none;
+}
+.arcade-game-link[data-arcade-cabinet="jump"] {
+  --cabinet-accent: #ffbddb;
+  --cabinet-edge: #795674;
+  --cabinet-shell: #3b283b;
+}
+.arcade-game-link[data-arcade-cabinet="tower"] {
+  --cabinet-accent: #ffda9b;
+  --cabinet-edge: #826746;
+  --cabinet-shell: #3c3228;
 }
 .arcade-menu-button:is(:hover, :focus-visible) {
   border-color: var(--crt-light);
   background: #253d25;
 }
 .arcade-game-link:is(:hover, :focus-visible) {
-  background: #afff821f;
-  box-shadow: inset .2rem 0 var(--crt-light);
+  border-color: var(--cabinet-accent);
+  box-shadow: inset 0 2px #ffffff42, inset 0 -3px #080c12, 0 .38rem 0 #0a0e14, 0 0 1.4rem color-mix(in srgb, var(--cabinet-accent) 30%, transparent);
 }
 .arcade-menu-page :is(.arcade-menu-button, .arcade-game-link, .arcade-credits a):focus-visible {
   outline: 2px dashed var(--crt-amber);
   outline-offset: 3px;
 }
-.arcade-game-link:active { background: #afff8233; }
-.arcade-game-closed .arcade-game-description { color: var(--crt-amber); }
+.arcade-game-link:active { transform: translateY(2px); }
 .arcade-exit-icon {
   display: inline-block;
   position: relative;
@@ -590,68 +597,88 @@ fieldset { min-inline-size: 0; }
 .arcade-exit-icon::after {
   clip-path: polygon(34% 45%, 74% 45%, 74% 29%, 100% 50%, 74% 71%, 74% 55%, 34% 55%);
 }
-.arcade-game-icon {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
-}
-.arcade-game-icon::before,
-.arcade-game-icon::after { content: ""; position: absolute; }
-.arcade-math-icon::before {
-  inset: 0 17%;
-  background: currentColor;
-  clip-path: polygon(12% 0, 88% 0, 88% 8%, 100% 8%, 100% 92%, 88% 92%, 88% 100%, 12% 100%, 12% 92%, 0 92%, 0 8%, 12% 8%);
-}
-.arcade-math-icon::after {
-  inset: 15% 27%;
-  --calculator-keys: linear-gradient(90deg, var(--crt-dark) 22%, transparent 22% 39%, var(--crt-dark) 39% 61%, transparent 61% 78%, var(--crt-dark) 78%);
-  background:
-    linear-gradient(var(--crt-dark) 0 0) top / 100% 30%,
-    var(--calculator-keys) center / 100% 17%,
-    var(--calculator-keys) bottom / 100% 17%;
-  background-repeat: no-repeat;
-}
-.arcade-jump-icon::before {
-  inset: 0;
-  background:
-    linear-gradient(90deg, currentColor 37.5%, transparent 37.5% 50%, currentColor 50% 62.5%,
-      transparent 62.5% 75%, currentColor 75%) 0 18% / 100% 12.5%,
-    linear-gradient(90deg, transparent 12.5%, currentColor 12.5% 25%, transparent 25% 37.5%,
-      currentColor 37.5% 50%, transparent 50% 62.5%, currentColor 62.5% 87.5%, transparent 87.5%) 0 82% / 100% 12.5%;
-  background-repeat: no-repeat;
-}
-.arcade-jump-icon::after {
-  inset: 37.5% 31.25% 37.5% 43.75%;
-  background: var(--crt-amber);
-  clip-path: polygon(25% 0, 75% 0, 75% 25%, 100% 25%, 100% 75%, 75% 75%, 75% 100%, 25% 100%, 25% 75%, 0 75%, 0 25%, 25% 25%);
-}
-.arcade-maze-icon::before {
-  inset: 3%;
-  border: 4px solid currentColor;
-  background:
-    linear-gradient(currentColor 0 0) 34% 0 / 8% 68%,
-    linear-gradient(currentColor 0 0) 100% 34% / 40% 8%,
-    linear-gradient(currentColor 0 0) 0 84% / 68% 8%,
-    linear-gradient(currentColor 0 0) 71% 67% / 8% 36%;
-  background-repeat: no-repeat;
-}
-.arcade-maze-icon::after { inset: 71% 16% 17% 72%; background: var(--crt-amber); }
 .arcade-game-copy {
+  grid-area: copy;
   display: grid;
-  gap: .2rem;
-  color: var(--crt-text);
-  font-size: .825rem;
+  align-content: center;
+  gap: .16rem;
+  margin: .12rem .12rem .45rem;
+  padding: .5rem .35rem;
+  border: 1px solid var(--cabinet-edge);
+  border-radius: .34rem .34rem .14rem .14rem;
+  background: linear-gradient(#0b1017, var(--cabinet-shell));
+  text-align: center;
 }
-.arcade-game-description { text-wrap: pretty; }
 .arcade-game-category {
-  color: var(--crt-muted);
-  font: 700 .75rem var(--crt-digits);
-  letter-spacing: .09em;
+  color: var(--cabinet-accent);
+  font: 700 .68rem var(--crt-digits);
+  letter-spacing: .12em;
 }
 .arcade-game-copy strong {
-  color: var(--crt-light);
-  font-size: clamp(1rem, 2.4vw, 1.45rem);
-  line-height: 1.3;
+  color: #f7f7f0;
+  font-size: clamp(1rem, 2.1vw, 1.45rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.arcade-game-screen {
+  grid-area: screen;
+  display: block;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1;
+  margin-inline: .12rem;
+  border: clamp(.3rem, 1vw, .7rem) solid #0b1116;
+  border-radius: .46rem;
+  background: #111b1e;
+  box-shadow: 0 0 0 1px var(--cabinet-edge), inset 0 0 0 1px #000;
+}
+.arcade-game-screen img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.arcade-game-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(135deg, #f3ffff19, transparent 33%);
+  box-shadow: inset 0 0 .65rem #07090b8c;
+}
+.arcade-game-controls {
+  grid-area: controls;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem .75rem;
+  margin-top: .48rem;
+  padding: .45rem .5rem;
+  border-top: 2px solid var(--cabinet-edge);
+  border-radius: .2rem;
+  background: linear-gradient(#1a2026, #101419);
+}
+.arcade-game-description { font-size: .8rem; line-height: 1.45; text-wrap: pretty; }
+.arcade-game-play {
+  flex: none;
+  padding: .34em .62em .44em;
+  border: 1px solid var(--cabinet-accent);
+  border-radius: 1rem;
+  background: var(--cabinet-accent);
+  box-shadow: inset 0 -2px #2021274d;
+  color: #151a19;
+  font: 700 .8rem var(--crt-digits);
+  letter-spacing: .06em;
+}
+@media (max-width: 680px) {
+  .arcade-game-list { grid-template-columns: minmax(0, 1fr); gap: .95rem; }
+  .arcade-game-link {
+    grid-template: "screen copy" auto "screen controls" 1fr / minmax(0, .82fr) minmax(0, 1fr);
+    column-gap: .58rem;
+    align-items: center;
+  }
+  .arcade-game-screen { margin: 0; }
+  .arcade-game-copy { margin: 0 0 .27rem; text-align: start; padding: .31rem .39rem; }
+  .arcade-game-copy strong { font-size: clamp(.92rem, 4.1vw, 1.3rem); }
+  .arcade-game-category { font-size: .64rem; }
+  .arcade-game-controls { flex-wrap: wrap; gap: .24rem; margin-top: 0; padding: .32rem .38rem; }
+  .arcade-game-description { font-size: .75rem; }
+  .arcade-game-play { margin-inline-start: auto; font-size: .73rem; }
 }
 .arcade-menu-page .arcade-menu-footer {
   display: flex;
@@ -1240,6 +1267,8 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-new(root) {
 .math-menu-actions .primary { min-inline-size: 8rem; }
 .math-start-actions, .math-result-actions { justify-content: space-between; }
 .math-start-actions .button { min-inline-size: 5rem; justify-content: center; }
+.math-start-actions #catalog-open { margin-inline-start: auto; }
+.math-start-actions .primary { min-inline-size: clamp(5rem, 24vw, 8rem); }
 .math-result-actions .primary { min-inline-size: 0; }
 .math-result-actions[inert] { opacity: .5; }
 .math-coin-status { color: var(--crt-amber); }
@@ -1270,6 +1299,17 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-new(root) {
   font: 700 clamp(.75rem, 3vw, 1rem) var(--crt-digits);
   white-space: nowrap;
 }
+.math-modes label:has(.math-mode-earned:not([hidden])) > span { padding-bottom: .85rem; }
+.math-mode-earned { color: var(--crt-light); font-size: .66rem; font-weight: 700; line-height: 1; }
+.math-modes .math-mode-earned {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: .37rem;
+  pointer-events: none;
+  text-align: center;
+}
+.math-modes input:checked ~ .math-mode-earned { color: var(--crt-dark); }
+.math-fixed-mode-value { display: flex; align-items: center; gap: .55rem; }
 #fixed-mode-label, #round-mode { font-family: var(--crt-digits); }
 .math-record { padding: .6rem .75rem; border: 1px dashed var(--crt-border); color: var(--crt-muted); }
 .math-selection-record {
@@ -1303,7 +1343,35 @@ html:has(.math-page.math-playing) { overflow: hidden; }
   gap: clamp(.2rem, 1dvh, .55rem);
 }
 .math-play .math-stats { grid-area: stats; }
-.math-play .math-stats progress { display: block; }
+.math-readouts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  border: 1px solid var(--crt-border);
+  background: linear-gradient(180deg, #152b1b, var(--crt-dark));
+  font-family: var(--crt-digits);
+  font-variant-numeric: tabular-nums;
+}
+.math-readouts > div { padding: .23rem .4rem .27rem; text-align: center; }
+.math-readouts > div + div { border-inline-start: 1px solid var(--crt-border); }
+.math-readouts dt {
+  color: #9be285;
+  font-size: clamp(.72rem, 2.9vw, .95rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: .12em;
+}
+.math-readouts dd {
+  margin: .08em 0 0;
+  color: var(--crt-light);
+  font-size: clamp(1.15rem, min(5.8vw, 6dvh), 2.15rem);
+  font-weight: 700;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 .55em #9cff8666;
+}
+.math-play .math-stats progress { height: .4rem; border-top: 0; }
 .math-page .math-play .question-display {
   grid-area: question;
   min-height: 0;
@@ -1318,8 +1386,6 @@ html:has(.math-page.math-playing) { overflow: hidden; }
 }
 .math-page .round-header h2 { border: 0; padding: 0; }
 .round-header p { color: var(--crt-muted); font-weight: 700; }
-.math-stats .stats { min-height: 1.65em; }
-.math-round.round-ready .math-stats { visibility: hidden; }
 .ready-display {
   display: grid;
   place-content: center;
@@ -1339,14 +1405,43 @@ html:has(.math-page.math-playing) { overflow: hidden; }
 .math-page .guide pre,
 .math-page .math-screen {
   border: 1px solid var(--crt-border);
-  background: var(--crt-dark);
+  background-color: var(--crt-dark);
+}
+.math-page .math-screen {
+  position: relative;
+  overflow: hidden;
+  background-image:
+    linear-gradient(90deg, var(--crt-dark) 20%, transparent 84%),
+    radial-gradient(ellipse at 79% 56%, #3974522b, transparent 65%),
+    repeating-linear-gradient(0deg, #9fe8b215 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, #9fe8b215 0 1px, transparent 1px 24px);
+}
+.math-wireframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent 30%, #0006 56%, #000 83%);
+}
+.math-wireframe[data-dancing] {
+  mask-image:
+    linear-gradient(90deg, transparent 30%, #0006 56%, #000 83%),
+    linear-gradient(#000 0 27%, transparent 36%);
+}
+.math-wireframe ~ * { position: relative; }
+.math-page .math-build-count {
+  position: absolute;
+  inset-block-start: .3rem;
+  inset-inline-start: .5rem;
+  color: var(--crt-text);
+  font-size: .78rem;
 }
 .math-page .question-display {
   display: grid;
   align-content: center;
   min-height: 6.5rem;
   padding: .55rem .35rem;
-  overflow-x: clip;
 }
 .math-page :is(.equation, #result-metric, .math-result-record dd, .math-keypad button[data-digit]:not([data-digit="clear"], [data-digit="submit"])) {
   font-family: var(--crt-digits);
@@ -1380,8 +1475,62 @@ html:has(.math-page.math-playing) { overflow: hidden; }
   font-size: min(1.2em, calc((100cqi - 5ch - 6px) / (.62 * var(--answer-length, 1) + .44)));
 }
 .math-answer[data-empty] { color: transparent; }
-.math-answer[data-wrong] { border-color: currentColor; }
-.math-page .stats { justify-content: space-between; font-weight: 700; }
+.math-problem-stage #problem[data-hit] { opacity: 0; }
+.math-answer-hit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  pointer-events: none;
+}
+.math-answer-hit:not([data-penalty]) .math-answer {
+  color: #efffd3;
+  border-color: #cbffa9;
+  background: #2c542e;
+  box-shadow: 0 0 .55em #9cff8677, inset 0 0 .4em #bbff9166;
+  animation: math-answer-hit .175s ease-out both;
+}
+@keyframes math-answer-hit {
+  from { box-shadow: 0 0 .75em #aaff8cbb, inset 0 0 .5em #d4ff9b88; }
+  to { box-shadow: 0 0 .3em #9cff8655, inset 0 0 .3em #bbff9144; }
+}
+.math-answer-hit[data-penalty] .math-answer {
+  position: relative;
+  color: #ff9a9a;
+  border-color: #ff7676;
+  background: #321917;
+  box-shadow: 0 0 .35em #ff6c6c57;
+}
+.math-answer-hit[data-penalty] .math-input-hint { visibility: hidden; }
+.math-answer-fragments { white-space: pre; }
+.math-answer-fragments > span {
+  display: inline-block;
+  animation: math-answer-fall .34s cubic-bezier(.42, 0, .8, .72) var(--fall-delay) both;
+}
+.math-answer-penalty {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(100% + 3px);
+  inset-inline-start: 50%;
+  translate: -50%;
+  color: #ff6868;
+  font: 700 clamp(.8rem, 3.6vw, 1.05rem)/1.15 var(--crt-digits);
+  text-shadow: 0 1px 2px #190606, 0 0 .42em #ff3c45a8;
+  white-space: nowrap;
+  animation: math-penalty-fade .42s linear both;
+}
+@keyframes math-answer-fall {
+  0%, 30% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  52% { opacity: .94; }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--fall-direction) * .38em), 1.2em) rotate(calc(var(--fall-direction) * 29deg)) scale(.68);
+  }
+}
+@keyframes math-penalty-fade {
+  0%, 78% { opacity: 1; }
+  100% { opacity: 0; }
+}
 .math-input-hint { color: var(--crt-text); font-size: .875rem; }
 .crt-page progress {
   appearance: none;
@@ -1399,8 +1548,14 @@ html:has(.math-page.math-playing) { overflow: hidden; }
   min-height: 1.65em;
   color: var(--crt-light);
 }
-.math-answer[data-wrong],
-.math-page .math-feedback[data-reaction="wrong"] { color: #ff827d; }
+.math-page .math-feedback[data-reaction="wrong"] { color: var(--crt-amber); }
+.math-feedback-penalty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .math-feedback-icon { display: none; flex: 0 0 1rem; block-size: 1rem; background: currentColor; }
 .math-feedback[data-reaction] .math-feedback-icon { display: block; }
 .math-feedback[data-reaction="correct"] .math-feedback-icon {
@@ -1432,7 +1587,6 @@ html:has(.math-page.math-playing) { overflow: hidden; }
 .math-page .math-keypad :is([data-digit="clear"], [data-digit="submit"]) { font-size: .9rem; }
 .math-round-actions { grid-area: actions; display: flex; justify-content: space-between; gap: .5rem; }
 @media (max-height: 29rem) {
-  .math-play .stats,
   .math-page .math-play .math-feedback { min-height: 1.25em; line-height: 1.25; }
   .math-page .math-play .equation {
     font-size: clamp(1.15rem, min(6vw, 6dvh), 2.5rem);
@@ -1455,10 +1609,16 @@ html:has(.math-page.math-playing) { overflow: hidden; }
   .math-page .math-keypad button { min-height: 0; }
 }
 .math-result-screen { text-align: center; padding: 1rem .5rem; }
+.math-wireframe.math-wireframe-result {
+  inset-inline-start: auto;
+  width: 50%;
+  mask-image: none;
+}
+.math-result-screen > :is(h2, p) { width: 52%; }
 .math-page .math-result-screen h2 { justify-content: center; border: 0; padding: 0; }
 .math-result-screen #result-metric {
   color: var(--crt-light);
-  font-size: clamp(2rem, 9vw, 3.65rem);
+  font-size: clamp(1.65rem, 7vw, 3.65rem);
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -1468,21 +1628,48 @@ html:has(.math-page.math-playing) { overflow: hidden; }
 .math-result-record div + div { border-inline-start: 1px dashed var(--crt-border); }
 .math-result-record dd { margin: 0; color: var(--crt-text); text-align: center; overflow-wrap: anywhere; }
 .math-page dialog.panel { width: min(30rem, calc(100% - 24px)); margin: auto; }
+.math-page .math-catalog-dialog { width: min(38rem, calc(100% - 24px)); }
+.math-catalog-list { display: grid; gap: .85rem; }
+.math-catalog-list h3 { margin-block-end: .3rem; color: var(--crt-text); font-size: .9rem; }
+.math-catalog-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(.25rem, 1.5vw, .6rem);
+}
+.math-catalog-row > :only-child { grid-column: 3; }
+.math-page .math-catalog-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+  gap: .16rem;
+  min-width: 0;
+  padding: .25rem .2rem .4rem;
+  text-align: center;
+  line-height: 1.25;
+}
+.math-catalog-card canvas { display: block; width: 100%; max-height: 5.25rem; object-fit: contain; }
+.math-catalog-card small { color: var(--crt-muted); font: 700 clamp(.58rem, 2.6vw, .8rem) var(--crt-digits); }
+.math-catalog-card strong { font-size: clamp(.69rem, 2.8vw, .9rem); overflow-wrap: anywhere; }
+.math-catalog-card:not([data-owned]) strong { color: var(--crt-muted); font-weight: 400; }
+.math-catalog-card[data-owned] strong { color: var(--crt-light); }
+.math-catalog-card[data-owned] strong::before { content: "✓ "; }
+.math-catalog-detail-header { display: flex; align-items: center; gap: .65rem; }
+.math-catalog-detail-header h3 { font-size: .95rem; color: var(--crt-text); }
+.math-catalog-entry { margin-inline: 0; }
+.math-catalog-preview { height: clamp(8rem, 32vh, 15rem); }
+.math-catalog-preview .math-wireframe {
+  mask-image: none;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.math-catalog-preview .math-wireframe:active { cursor: grabbing; }
+.math-catalog-preview .math-wireframe:focus-visible { outline-offset: -3px; }
+.math-catalog-entry figcaption { margin-block-start: .5rem; color: var(--crt-light); font-weight: 700; }
+.math-catalog-description { margin-block-start: .15rem; color: var(--crt-text); font-size: .9rem; font-weight: 400; }
+.math-catalog-controls { color: var(--crt-muted); font-size: .85rem; }
 .math-page .math-guide-dialog { width: min(34rem, calc(100% - 24px)); }
 .math-page dialog.panel::backdrop { background: #09130dcc; }
-@media (min-width: 661px) {
-  .arcade-game-copy {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    grid-template-areas: "category description" "name description";
-    column-gap: 1rem;
-  }
-  .arcade-game-category { grid-area: category; }
-  .arcade-game-copy strong { grid-area: name; }
-  .arcade-game-description { grid-area: description; align-self: center; }
-}
-@media (max-width: 660px) {
-  .arcade-maze-icon::before { border-width: 2px; }
-}
 @media (max-width: 440px) {
   .wrap { width: calc(100% - 24px); }
   .jump-page:has(.jump-play:not([hidden])) .wrap { --jump-page-gutter: 24px; }
@@ -1504,5 +1691,8 @@ html:has(.math-page.math-playing) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .arcade-marquee { animation: none; }
   .round-ready .math-screen { animation: none; }
+  .math-answer-hit:not([data-penalty]) .math-answer,
+  .math-answer-fragments > span,
+  .math-answer-penalty { animation: none; }
   .jump-combo[data-expiring] { animation: none; }
 }

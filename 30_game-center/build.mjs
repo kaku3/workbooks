@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const source = fileURLToPath(new URL('./src/', import.meta.url));
 const output = fileURLToPath(new URL('../docs/game-center/', import.meta.url));
 const check = process.argv.includes('--check');
+// The promotional videos are published directly, outside the game source tree.
+const publishedVideos = new Set(['jump-man.mp4', 'tower20.mp4']);
 
 async function files(directory, prefix = '') {
   const entries = await readdir(join(directory, prefix), { withFileTypes: true });
@@ -22,7 +24,7 @@ const publishedFiles = await files(output).catch(error => {
   if (error.code === 'ENOENT') return [];
   throw error;
 });
-const staleFiles = publishedFiles.filter(name => !sourceFiles.has(name));
+const staleFiles = publishedFiles.filter(name => !sourceFiles.has(name) && !publishedVideos.has(name));
 const differences = check ? [...staleFiles] : [];
 
 for (const name of sourceFiles) {
