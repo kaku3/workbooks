@@ -30,43 +30,56 @@
     <header class="arcade-marquee">
       <h1 lang="en" aria-label="MONACa"><span>M</span><span>O</span><span>N</span><span>A</span><span>C</span><span>a</span></h1>
     </header>
-    <div class="wrap arcade-cabinet">
-      <nav class="arcade-menu" aria-labelledby="game-select">
-        <h2 id="game-select" lang="en">GAME SELECT</h2>
-        <ul class="arcade-game-list">
-          <li>
-            <a class="arcade-game-link" href="games/math/" data-arcade-cabinet="math" aria-labelledby="math-name" aria-describedby="math-category math-description">
-              <span class="arcade-game-icon arcade-math-icon" aria-hidden="true"></span>
-              <span class="arcade-game-copy">
-                <span class="arcade-game-category" id="math-category" lang="en">BRAIN TRINING</span>
-                <strong id="math-name">脳トレ数字ゲーム</strong>
-                <span class="arcade-game-description" id="math-description">いろいろなちいさな計算で脳トレ。</span>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a class="arcade-game-link" href="games/game-jump-man/" data-arcade-cabinet="jump" aria-labelledby="jump-name" aria-describedby="jump-category jump-description">
-              <span class="arcade-game-icon arcade-jump-icon" aria-hidden="true"></span>
-              <span class="arcade-game-copy">
-                <span class="arcade-game-category" id="jump-category" lang="en">ACTION</span>
-                <strong id="jump-name" lang="en">JUMP MAN</strong>
-                <span class="arcade-game-description" id="jump-description">長押しジャンプでせまい足場をのぼろう。</span>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a class="arcade-game-link" href="games/game-tower-20/" data-arcade-cabinet="tower" aria-labelledby="maze-name" aria-describedby="maze-category maze-description">
-              <span class="arcade-game-icon arcade-maze-icon" aria-hidden="true"></span>
-              <span class="arcade-game-copy">
-                <span class="arcade-game-category" id="maze-category" lang="en">PUZZLE</span>
-                <strong id="maze-name" lang="en">TOWER 20</strong>
-                <span class="arcade-game-description" id="maze-description">迷路を探索し、鍵を集めて塔の20階を目指そう。</span>
-              </span>
-            </a>
-          </li>
-        </ul>
-      </nav>
-    </div>
+    <nav class="wrap arcade-selection" aria-labelledby="game-select">
+      <h2 id="game-select" lang="en">GAME SELECT</h2>
+      <ul class="arcade-game-list">
+        <li>
+          <a class="arcade-game-link" href="games/math/" data-arcade-cabinet="math" aria-labelledby="math-name" aria-describedby="math-category math-description">
+            <span class="arcade-game-copy">
+              <span class="arcade-game-category" id="math-category" lang="en">BRAIN TRAINING</span>
+              <strong id="math-name">脳トレ数字ゲーム</strong>
+            </span>
+            <span class="arcade-game-screen">
+              <img src="games/math/thumbnail.webp" width="512" height="512" alt="" decoding="async">
+            </span>
+            <span class="arcade-game-controls">
+              <span class="arcade-game-description" id="math-description">計算を解いて、ローポリの立体を組み立てよう。</span>
+              <span class="arcade-game-play" lang="en" aria-hidden="true">PLAY</span>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a class="arcade-game-link" href="games/game-jump-man/" data-arcade-cabinet="jump" aria-labelledby="jump-name" aria-describedby="jump-category jump-description">
+            <span class="arcade-game-copy">
+              <span class="arcade-game-category" id="jump-category" lang="en">ACTION</span>
+              <strong id="jump-name" lang="en">JUMP MAN</strong>
+            </span>
+            <span class="arcade-game-screen">
+              <img src="games/game-jump-man/thumbnail.webp" width="512" height="512" alt="" decoding="async">
+            </span>
+            <span class="arcade-game-controls">
+              <span class="arcade-game-description" id="jump-description">長押しジャンプでせまい足場をのぼろう。</span>
+              <span class="arcade-game-play" lang="en" aria-hidden="true">PLAY</span>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a class="arcade-game-link" href="games/game-tower-20/" data-arcade-cabinet="tower" aria-labelledby="maze-name" aria-describedby="maze-category maze-description">
+            <span class="arcade-game-copy">
+              <span class="arcade-game-category" id="maze-category" lang="en">PUZZLE</span>
+              <strong id="maze-name" lang="en">TOWER 20</strong>
+            </span>
+            <span class="arcade-game-screen">
+              <img src="games/game-tower-20/thumbnail.webp" width="512" height="512" alt="" decoding="async">
+            </span>
+            <span class="arcade-game-controls">
+              <span class="arcade-game-description" id="maze-description">迷路を探索し、鍵を集めて塔の20階を目指そう。</span>
+              <span class="arcade-game-play" lang="en" aria-hidden="true">PLAY</span>
+            </span>
+          </a>
+        </li>
+      </ul>
+    </nav>
   </main>
   <footer class="wrap arcade-menu-footer">
     <a class="arcade-menu-button" href="../../27_town/src/" aria-label="まちに戻る" title="まちに戻る"><span class="arcade-exit-icon" aria-hidden="true"></span></a>
