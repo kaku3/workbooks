@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { save } from '../src/common/storage.js';
-import { drawJumpBackground } from '../src/games/game-jump-man/background.js';
+import { jumpBackdrop } from '../src/games/game-jump-man/background.js';
 import { characters } from '../src/games/game-jump-man/characters.js';
 import { drawFigurine } from '../src/games/game-jump-man/figurine.js';
 import { drawHazards } from '../src/games/game-jump-man/hazard-art.js';
 import { stepHazards } from '../src/games/game-jump-man/hazards.js';
 import { drawBarrierFloor, drawPlatform } from '../src/games/game-jump-man/platform-art.js';
+import { createPreviewBackdrop } from '../src/games/game-jump-man/preview-backdrop.js';
 import { jumpFramePosition } from '../src/games/game-jump-man/scene.js';
 import { HEIGHT, WIDTH, characterClearKey, clearKey, jumpChargeHeight, jumpChargeLevel, jumpStageProgress, newJump, releaseCharge, stageNames, startCharge, stepJump, unlocked, unlockProgress } from '../src/games/game-jump-man/rules.js';
 
@@ -367,49 +368,71 @@ test('scoring landings renew the combo timer and expiration preserves earned poi
   assert.equal(game.bonusScore, 3);
 });
 
-test('distant layers drift at different speeds and give way to space', () => {
-  function background(ascent, reducedMotion = false) {
-    const shapes = [];
-    const draw = (x, y, width, height, color) => shapes.push({ x, y, width, height, color });
-    drawJumpBackground(draw, draw, { stage: 0, ascent, reducedMotion });
-    return shapes;
-  }
-  const building = shapes => shapes.find(shape => shape.x === 12 && shape.width === 28);
-  const star = shapes => shapes.find(shape => shape.x === 88 && shape.width === 3);
-  const start = background(0);
-  const higher = background(100);
-  const staticLayers = background(100, true);
-  assert.equal(building(higher).y - building(start).y, 22);
-  assert.equal(star(higher).y - star(start).y, 8);
-  assert.equal(building(staticLayers).y, building(start).y);
-  assert.equal(star(staticLayers).y, star(start).y);
-
-  const atmosphere = background(900);
-  const space = background(2000);
-  assert.notEqual(atmosphere[0].color, start[0].color);
-  assert.notEqual(atmosphere[0].color, space[0].color);
-  assert.equal(space[0].color, 'rgb(7, 10, 32)');
-  assert.equal(building(space), undefined);
-  assert(space.some(shape => shape.x === 51 && shape.width === 9));
+test('the upper sky fades in above the color of each diorama and keeps a static crop in reduced motion', () => {
+  const initial = stageNames.map((_, stage) => jumpBackdrop(stage, 0, false));
+  assert.equal(new Set(initial.map(backdrop => backdrop.sky)).size, stageNames.length);
+  assert(initial.every(backdrop => backdrop.upperOpacity === 0 && backdrop.groundDrift === 0));
+  const rising = jumpBackdrop(1, 800, false);
+  assert.ok(rising.upperOpacity > 0 && rising.upperOpacity < 1);
+  assert.ok(rising.groundDrift > 0 && rising.upperDrift > 0);
+  const above = jumpBackdrop(1, 1800, false);
+  assert.equal(above.upperOpacity, 1);
+  assert.equal(above.upperDrift, .375);
+  assert.equal(jumpBackdrop(1, 800, true).groundDrift, 0);
+  assert.equal(jumpBackdrop(1, 800, true).upperDrift, jumpBackdrop(1, 1800, true).upperDrift);
 });
 
-test('each diorama has a distinct sky, drifts and fades into the star field', () => {
-  const sample = (stage, ascent, reducedMotion = false, withDiorama = true) => {
-    const background = { filled: false, stars: false };
-    drawJumpBackground(() => { background.stars = true; }, () => { background.filled = true; }, {
-      stage, ascent, reducedMotion,
-      paintDiorama: withDiorama ? (sky, opacity, drift) => { Object.assign(background, { sky, opacity, drift }); } : undefined,
-    });
-    return background;
+test('title preview holds existing scenery while loading and blurs only during the crossfade', t => {
+  const savedImage = globalThis.Image;
+  const savedDocument = globalThis.document;
+  t.after(() => {
+    if (savedImage === undefined) delete globalThis.Image;
+    else globalThis.Image = savedImage;
+    if (savedDocument === undefined) delete globalThis.document;
+    else globalThis.document = savedDocument;
+  });
+  const images = new Map();
+  globalThis.Image = class {
+    complete = false;
+    naturalWidth = 0;
+    listeners = {};
+    set src(url) { images.set(url.split('/').at(-1), this); }
+    addEventListener(type, callback) { this.listeners[type] = callback; }
+    finish() {
+      this.complete = true;
+      this.naturalWidth = 800;
+      this.listeners.load?.();
+    }
   };
-  const initialSkies = stageNames.map((_, stage) => sample(stage, 0).sky);
-  assert.equal(new Set(initialSkies).size, stageNames.length);
-  assert.deepEqual(sample(1, 0), { filled: false, stars: false, sky: 'rgb(26, 36, 70)', opacity: 1, drift: 0 });
-  const rising = sample(1, 800);
-  assert.ok(rising.opacity > 0 && rising.opacity < 1 && rising.drift > 0 && rising.stars);
-  assert.equal(sample(1, 800, true).drift, 0);
-  assert.equal(sample(1, 1700).opacity, 0);
-  assert.deepEqual(sample(2, 0, false, false), { filled: true, stars: true });
+  globalThis.document = { createElement() {
+    const commands = [];
+    const context = { globalAlpha: 1, drawImage(...args) { commands.push({ args, alpha: this.globalAlpha }); } };
+    return { getContext: () => context, commands };
+  } };
+  let redraws = 0;
+  const painted = [];
+  const render = createPreviewBackdrop(176, (_, stage, image) => painted.push({ stage, image }), () => redraws++);
+  const visible = render(0, 100, false);
+  images.get('village-diorama.webp').finish();
+  render(0, 110, true);
+  render(1, 120, false);
+  assert.equal(painted.at(-1).stage, 0);
+  render(2, 130, false);
+  images.get('town-diorama.webp').finish();
+  assert.equal(redraws, 1);
+  images.get('city-diorama.webp').finish();
+  assert.equal(redraws, 2);
+  render(2, 140, false);
+  assert.equal(painted.at(-1).stage, 2);
+  visible.commands.length = 0;
+  render(2, 275, false);
+  assert.equal(visible.commands.length, 10);
+  assert.ok(visible.commands.some(command => command.args[1] < 0 && command.args[2] === 0));
+  assert.ok(visible.commands.some(command => command.alpha > 0 && command.alpha < 1));
+  visible.commands.length = 0;
+  render(2, 500, false);
+  assert.equal(visible.commands.length, 1);
+  assert.equal(visible.commands[0].alpha, 1);
 });
 
 test('every roster figurine uses its own standing and walking cells', () => {

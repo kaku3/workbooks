@@ -79,13 +79,23 @@ progress { display: block; width: 100%; accent-color: var(--green); }
   pointer-events: none;
 }
 .jump-diorama-backdrop img {
+  position: absolute;
+  inset-inline-start: 0;
   display: block;
   width: 100%;
-  height: 100%;
   object-fit: cover;
   object-position: center bottom;
+}
+.jump-ground-diorama {
+  top: 0;
+  height: 100%;
   filter: brightness(.78) saturate(.88);
   mask-image: linear-gradient(transparent, black 27%);
+}
+.jump-upper-sky {
+  bottom: 0;
+  height: 160%;
+  filter: brightness(.87) saturate(.94);
 }
 .jump-screen[data-fever] #screen::after {
   content: "";

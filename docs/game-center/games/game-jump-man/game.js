@@ -451,7 +451,7 @@ function animatePreview(time) {
 }
 
 function drawPreview(time) {
-  previewPose = renderPreview(selectedStage, selectedCharacter, reducedMotion.matches ? 0 : time);
+  previewPose = renderPreview(selectedStage, selectedCharacter, time, reducedMotion.matches);
   if (!reducedMotion.matches && !previewFrame) previewFrame = requestAnimationFrame(animatePreview);
 }
 

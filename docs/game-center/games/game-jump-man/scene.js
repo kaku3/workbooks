@@ -1,12 +1,13 @@
 import { createStage, drawOutlinedPixels, drawPixels } from '../../common/stage.js';
-import { drawJumpBackground } from './background.js';
+import { jumpBackdrop, loadBackgroundImage, loadDioramaImage } from './background.js';
 import { drawHazards } from './hazard-art.js';
 import { barrierWarning, cardEffect, hasCardPower } from './cards.js';
 import { characterFrame, FRAME_WIDTH, FRAME_HEIGHT } from './character-art.js';
 import { characterPalette } from './characters.js';
 import { drawFigurine, loadFigurine } from './figurine.js';
 import { drawBarrierFloor, drawPlatform } from './platform-art.js';
-import { HEIGHT, START_SCROLL, WIDTH, hasFloorBarrier, jumpChargeHeight, jumpChargeLevel, stageNames } from './rules.js';
+import { createPreviewBackdrop } from './preview-backdrop.js';
+import { HEIGHT, START_SCROLL, WIDTH, hasFloorBarrier, jumpChargeHeight, jumpChargeLevel } from './rules.js';
 
 const spriteSize = 3;
 const spriteHalfWidth = Math.floor(FRAME_WIDTH * spriteSize / 2);
@@ -17,56 +18,30 @@ const powerTrail = ['#264551', '#3e6976', '#66a7a1'];
 const feverColors = ['#54e7ec', '#ffe28e', '#f396df'];
 const feverTrail = ['#4f4d9e', '#3d99a8', '#b477b8'];
 
-const dioramaImages = new Map();
-
-function loadDioramaImage(stage) {
-  if (!dioramaImages.has(stage)) {
-    const image = new Image();
-    image.alt = '';
-    image.src = new URL(`./${stageNames[stage].toLowerCase()}-diorama.webp`, import.meta.url).href;
-    dioramaImages.set(stage, image);
-  }
-  return dioramaImages.get(stage);
-}
-
 export function jumpPreview(canvas, onSceneryLoad) {
   const context = canvas.getContext('2d');
-  const scenery = document.createElement('canvas');
-  scenery.width = canvas.width = WIDTH;
-  scenery.height = canvas.height = 176;
-  const background = scenery.getContext('2d');
-  if (!context || !background) return () => null;
-
+  canvas.width = WIDTH;
+  canvas.height = 176;
   const ground = 136;
-  let lastStage;
   const pendingImages = new WeakSet();
   const paint = context => (x, y, w, h, color) => {
     context.fillStyle = color;
     context.fillRect(x, y, w, h);
   };
-  const land = paint(background);
-  const sprite = paint(context);
-  return (stage, character, time) => {
-    if (stage !== lastStage) {
-      const image = loadDioramaImage(stage);
-      if (!image.complete && !pendingImages.has(image)) {
-        pendingImages.add(image);
-        image.addEventListener('load', () => {
-          if (lastStage !== stage) return;
-          lastStage = undefined;
-          onSceneryLoad();
-        }, { once: true });
-      }
-      if (image.naturalWidth) {
-        background.drawImage(image, 0, image.naturalHeight * .39, image.naturalWidth,
-          image.naturalWidth * ground / WIDTH, 0, 0, WIDTH, ground);
-      } else {
-        drawJumpBackground(land, land, { stage, ascent: 0, reducedMotion: true, height: ground });
-      }
-      drawPlatform(land, { x: 0, y: 0, w: WIDTH, h: canvas.height - ground }, ground, stage);
-      lastStage = stage;
+  const drawBackdrop = createPreviewBackdrop(canvas.height, (background, stage, image) => {
+    const land = paint(background);
+    if (image) {
+      background.drawImage(image, 0, image.naturalHeight * .39, image.naturalWidth,
+        image.naturalWidth * ground / WIDTH, 0, 0, WIDTH, ground);
+    } else {
+      land(0, 0, WIDTH, ground, jumpBackdrop(stage, 0, true).sky);
     }
-    context.drawImage(scenery, 0, 0);
+    drawPlatform(land, { x: 0, y: 0, w: WIDTH, h: canvas.height - ground }, ground, stage);
+  }, onSceneryLoad);
+  if (!context || !drawBackdrop) return () => null;
+  const sprite = paint(context);
+  return (stage, character, time, reduced = false) => {
+    context.drawImage(drawBackdrop(stage, time, reduced), 0, 0);
     const edge = 26;
     const lane = WIDTH - edge * 2;
     const figure = loadFigurine(character);
@@ -74,12 +49,12 @@ export function jumpPreview(canvas, onSceneryLoad) {
       pendingImages.add(figure);
       figure.addEventListener('load', onSceneryLoad, { once: true });
     }
-    const distance = figure.naturalWidth ? time * .042 : Math.floor(time * .042);
+    const distance = reduced ? 0 : figure.naturalWidth ? time * .042 : Math.floor(time * .042);
     const offset = distance % (lane * 2);
-    const x = time ? edge + Math.min(offset, lane * 2 - offset) : WIDTH / 2;
+    const x = time && !reduced ? edge + Math.min(offset, lane * 2 - offset) : WIDTH / 2;
     const direction = offset < lane ? 1 : -1;
     if (figure.naturalWidth) {
-      drawFigurine(context, figure, { character, x, feet: ground, direction, phase: 'walk', distance, reduced: !time });
+      drawFigurine(context, figure, { character, x, feet: ground, direction, phase: 'walk', distance, reduced: reduced || !time });
     } else {
       const pattern = characterFrame(character, 'walk', direction, distance);
       drawOutlinedPixels(sprite, pattern, x - spriteHalfWidth, ground - FRAME_HEIGHT * spriteSize - 1,
@@ -236,8 +211,10 @@ export async function jumpScene(element, currentGame) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const backdrop = document.createElement('div');
   backdrop.className = 'jump-diorama-backdrop';
-  backdrop.hidden = true;
   backdrop.setAttribute('aria-hidden', 'true');
+  const upperSky = loadBackgroundImage('upper-sky-diorama.webp', 'low');
+  upperSky.className = 'jump-upper-sky';
+  backdrop.append(upperSky);
   const figureLayer = document.createElement('canvas');
   figureLayer.className = 'jump-figure-layer';
   figureLayer.setAttribute('aria-hidden', 'true');
@@ -262,16 +239,17 @@ export async function jumpScene(element, currentGame) {
     const { x, headY, feet, dx, dy } = jumpFramePosition(game, reduced);
     const rect = dx || dy ? (x, y, w, h, fill) => screenRect(x + dx, y + dy, w, h, fill) : screenRect;
     const diorama = loadDioramaImage(game.stage);
-    backdrop.hidden = !diorama.naturalWidth;
-    if (!backdrop.hidden && !backdrop.contains(diorama)) backdrop.replaceChildren(diorama);
-    drawJumpBackground(rect, screenRect, { stage: game.stage,
-      ascent: Math.max(0, game.scroll - START_SCROLL), reducedMotion: reduced,
-      paintDiorama: backdrop.hidden ? undefined : (sky, opacity, drift) => {
-        backdrop.style.backgroundColor = sky;
-        diorama.style.opacity = opacity;
-        diorama.style.transform = `translateY(${drift * 100}%)`;
-      },
-    });
+    if (backdrop.firstChild !== diorama) {
+      diorama.className = 'jump-ground-diorama';
+      backdrop.replaceChildren(diorama, upperSky);
+    }
+    const sky = jumpBackdrop(game.stage, Math.max(0, game.scroll - START_SCROLL), reduced);
+    backdrop.style.backgroundColor = sky.sky;
+    const upperReady = upperSky.complete && upperSky.naturalWidth;
+    diorama.style.opacity = diorama.complete && diorama.naturalWidth ? (upperReady ? 1 : 1 - sky.upperOpacity) : 0;
+    diorama.style.transform = `translateY(${sky.groundDrift * 100}%)`;
+    upperSky.style.opacity = upperReady ? sky.upperOpacity : 0;
+    upperSky.style.transform = `translateY(${sky.upperDrift * 100}%)`;
     const feverTime = cardEffect(game, 'barrier');
     const warningGlow = barrierWarning(feverTime, reduced);
     const feverTravel = reduced ? 0 : Math.round(feverTime * 118);
