@@ -38,7 +38,10 @@ root.innerHTML = `
       </div>
     </div>
     <p role="status" id="launch-status"></p>
-    <h2 id="character-title" lang="en">CHARACTER SELECT</h2>
+    <div class="jump-character-heading">
+      <h2 id="character-title" lang="en">CHARACTERS</h2>
+      <span id="selected-character-name" lang="en"></span>
+    </div>
     <div class="jump-character-select" id="character" role="group" aria-labelledby="character-title"></div>
     <div class="jump-character-toast" id="character-toast" hidden>
       <div role="status" aria-atomic="true">
@@ -363,10 +366,7 @@ for (const entry of characters) {
     if (!figure.complete) figure.addEventListener('load', paintPortrait, { once: true });
     paintPortrait();
   }
-  const caption = document.createElement('span');
-  caption.className = 'jump-character-name';
-  caption.textContent = available ? entry.name : '未解放';
-  button.append(portrait, caption);
+  button.append(portrait);
   if (available) {
     button.lang = 'en';
     button.setAttribute('aria-pressed', String(entry.id === selectedCharacter));
@@ -485,6 +485,7 @@ function refreshSetup() {
   find('#stage-best').textContent = `HI ${best(stageKey(selectedStage))}`;
   find('#stage-hazard').textContent = hazardHints[selectedStage];
   find('#stage-goal').textContent = `GOAL ${stageGoalHeight(selectedStage)} PX`;
+  find('#selected-character-name').textContent = characters[selectedCharacter].name;
   refreshClearBadges(stages[selectedStage].clearedCharacters);
   drawPreview(performance.now());
 }
