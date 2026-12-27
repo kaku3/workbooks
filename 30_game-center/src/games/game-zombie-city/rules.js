@@ -51,6 +51,8 @@ export const exitDistance = stage => isDock(stage) ? 14.6 : 10.8;
 export const fallDuration = .64;
 export const defeatedLifetime = 1.48;
 export const hitDuration = .22;
+export const punchDuration = .44;
+export const punchStagger = .15;
 export const maxBaseExperience = 15;
 export const baseLevel = experience => Math.floor(experience / 3);
 export const upgrades = {
@@ -71,11 +73,11 @@ const stockWeapon = weapon => ({ ammo: weapons[weapon].capacity, cooldown: 0 });
 export const burstDuration = .34;
 
 export const monsters = {
-  walker: { health: 4, speed: .72, reach: 1.75, warning: 1.2, shirt: 0x536b51, skin: 0x94ba73, scale: 1 },
-  runner: { health: 3, speed: 1.4, reach: 2.15, warning: .9, shirt: 0xa64248, skin: 0xb2a86f, scale: .9 },
-  spitter: { health: 4, speed: .58, reach: -4.4, warning: 1.4, ranged: true, shirt: 0x60447e, skin: 0x9fbe85, scale: 1 },
-  sniper: { health: 4, speed: 0, warning: .68, ranged: true, shirt: 0x403956, skin: 0xb2c188, scale: 1 },
-  brute: { health: 7, speed: .59, reach: 1.4, warning: 1.5, shirt: 0x926330, skin: 0xa4aa6e, scale: 1.28 },
+  walker: { health: 4, speed: .72, reach: 1.75, warning: 1.2, shirt: 0xc47b52, skin: 0xc4d88a, scale: 1 },
+  runner: { health: 3, speed: 1.4, reach: 2.15, warning: .9, shirt: 0xc94d58, skin: 0xe8bd78, scale: .9 },
+  spitter: { health: 4, speed: .58, reach: -4.4, warning: 1.4, ranged: true, shirt: 0x9765bf, skin: 0xbadf8d, scale: 1 },
+  sniper: { health: 4, speed: 0, warning: .68, ranged: true, shirt: 0x7775c3, skin: 0xe2d18d, scale: 1 },
+  brute: { health: 7, speed: .59, reach: 1.4, warning: 1.5, shirt: 0xc69540, skin: 0xe7c67c, scale: 1.28 },
 };
 
 export const playerDepth = 4.4;
@@ -336,32 +338,38 @@ function damage(run, enemy, amount, push = 0) {
 
 export function collectWaveLoot(run) {
   if (run.phase !== 'collect' || !run.pickups.length) return false;
-  const acquired = new Map();
-  const names = [];
+  const gains = new Map();
+  const unlocked = [];
   let totalCredits = 0;
-  const add = (name, amount) => acquired.set(name, (acquired.get(name) ?? 0) + amount);
+  const add = (id, label, amount) => gains.set(id, { id, label, amount: (gains.get(id)?.amount ?? 0) + amount });
   for (const pickup of run.pickups) {
     if (pickup.weapon && !run.arsenal[pickup.weapon]) {
       run.arsenal[pickup.weapon] = stockWeapon(pickup.weapon);
-      names.push(weapons[pickup.weapon].name);
+      unlocked.push(pickup.weapon);
     }
     const supply = weapons[pickup.supply];
     run.reserves[pickup.supply] += supply.drop;
-    add(supply.supply, supply.drop);
+    add(pickup.supply, supply.supply, supply.drop);
     let credits = pickup.credits;
     if (pickup.upgrade) {
       if (run.levels[pickup.upgrade] === maxLevel) credits += 2;
       else {
         run.levels[pickup.upgrade]++;
-        add(upgrades[pickup.upgrade].name, 1);
+        add(pickup.upgrade, upgrades[pickup.upgrade].name, 1);
       }
     }
     totalCredits += credits;
   }
   run.credits += totalCredits;
-  add('CR', totalCredits);
+  add('credits', 'CR', totalCredits);
   run.pickups = [];
-  run.collected = { items: [...names, ...Array.from(acquired, ([name, amount]) => `${name} +${amount}`)], remaining: 2.6 };
+  const amounts = Array.from(gains.values());
+  run.collected = {
+    items: [...unlocked.map(weapon => weapons[weapon].name), ...amounts.map(({ label, amount }) => `${label} +${amount}`)],
+    gains: amounts,
+    unlocked,
+    remaining: 2.6,
+  };
   return true;
 }
 
@@ -415,13 +423,14 @@ function advanceProjectiles(run, dt) {
 }
 
 function closeFight(run) {
-  run.melee = .36;
+  run.melee = punchDuration;
   const grappler = grapplerAt(run);
+  const damagePerPunch = 1.2 + run.levels.power * .14 + baseLevel(run.baseExperience) * .08;
   for (const enemy of run.enemies) {
-    if (!enemy.breached || (enemy !== grappler && (enemy.view !== run.view || Math.abs(enemy.x - run.x) > 1.55
-      || Math.abs(enemy.z - depthPosition(run, enemy.view)) > 1.85))) continue;
-    enemy.stagger = .56;
-    damage(run, enemy, 2.35 * shotPower(run));
+    if (!enemy.breached || (enemy !== grappler && (enemy.view !== run.view || Math.abs(enemy.x - run.x) > .82
+      || Math.abs(enemy.z - depthPosition(run, enemy.view)) > 1.35))) continue;
+    enemy.stagger = punchStagger;
+    damage(run, enemy, damagePerPunch);
   }
 }
 

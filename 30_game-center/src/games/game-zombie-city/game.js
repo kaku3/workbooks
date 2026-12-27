@@ -11,6 +11,8 @@ const weaponButtons = controls.filter(button => button.hasAttribute('data-weapon
 const reloadButton = find('reload');
 const reloadPrompt = find('reload-prompt');
 const leaveShopButton = find('leave-shop');
+const lootLayer = find('loot-flights');
+const lootGainLayer = find('loot-gains');
 const lootTransferDuration = .48;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -41,6 +43,8 @@ function mount() {
   let closeup = 0;
   let reloadCloseup = 0;
   let lootProgress = 0;
+  let lootFlights = [];
+  let displayedLoot = null;
   let shopTime = 0;
   const saveKey = 'zombie:base-experience';
   const saved = load(saveKey, 0);
@@ -111,6 +115,8 @@ function mount() {
       return;
     }
     run = createRun(experience);
+    displayedLoot = null;
+    lootGainLayer.replaceChildren();
     settledExperience = 0;
     enterStage();
   }
@@ -122,6 +128,8 @@ function mount() {
     closeup = 0;
     reloadCloseup = 0;
     lootProgress = 0;
+    lootFlights = [];
+    lootLayer.replaceChildren();
     shopTime = 0;
     find('stage-number').textContent = String(run.stage + 1).padStart(2, '0');
     find('stage-label').textContent = stages[run.stage];
@@ -257,7 +265,14 @@ function mount() {
         || (breach ? !selected : run.reload > 0);
       button.dataset.punch = String(punch);
       button.setAttribute('aria-pressed', String(selected));
-      button.setAttribute('aria-label', punch ? 'パンチ' : weapon === 'grenade' ? 'グレネードを投げる' : `${weapons[weapon].name}で発砲`);
+      const reserve = run.reserves[weapon];
+      const loaded = run.arsenal[weapon]?.ammo ?? 0;
+      const count = weapon === 'grenade' ? String(reserve)
+        : `${Math.ceil(loaded)}/${reserve === Infinity ? '∞' : Math.ceil(reserve)}`;
+      const counter = button.querySelector('.ammo-count');
+      if (counter.textContent !== count) counter.textContent = count;
+      const action = weapon === 'grenade' ? 'グレネードを投げる' : `${weapons[weapon].name}で発砲`;
+      button.setAttribute('aria-label', punch ? 'パンチ' : `${action} ${count}`);
     }
     const threats = playing ? approachingSides(run) : new Set();
     if (playing) updateRadar(threats);
@@ -268,9 +283,6 @@ function mount() {
     find('credits').textContent = String(run.credits);
     const { ammo } = run.arsenal[run.weapon];
     const reserve = run.reserves[run.weapon];
-    find('ammo-kind').textContent = run.weapon === 'sidearm' ? 'AMMO' : weapons[run.weapon].supply;
-    find('ammo').textContent = run.weapon === 'grenade' ? String(reserve)
-      : `${Math.ceil(ammo)}/${reserve === Infinity ? '∞' : Math.ceil(reserve)}`;
     const reloadAvailable = playing && !motion && canReload(run);
     reloadButton.disabled = !reloadAvailable;
     reloadPrompt.hidden = !reloadAvailable || ammo > 0;
@@ -282,16 +294,21 @@ function mount() {
     else if (breach) defense = 'BREACH · PUNCH';
     else if (run.phase === 'exit') defense = 'EXIT OPEN';
     find('defense').textContent = defense;
-    let weaponState = weapons[run.weapon].name;
-    if (run.weapon === 'beam') weaponState = run.overheated ? 'COOLING' : `BEAM · HEAT ${Math.round(run.heat * 100)}%`;
-    else if (run.weapon === 'shotgun') weaponState = 'SHOTGUN · CLOSE RANGE';
-    if (run.reload > 0) weaponState = `RELOADING ${Math.ceil(run.reload * 10) / 10}s`;
-    else if (reserve === 0 && (run.weapon === 'grenade' || ammo <= 0)) weaponState = 'EMPTY';
-    find('weapon-state').textContent = run.combo > 1 ? `${weaponState} · ×${run.combo}` : weaponState;
+    let status = '';
+    if (run.reload > 0) status = `RELOADING ${Math.ceil(run.reload * 10) / 10}s`;
+    else if (reserve === 0 && ammo <= 0) status = 'EMPTY';
+    else if (run.weapon === 'beam' && run.overheated) status = 'COOLING';
+    else if (run.weapon === 'beam' && run.heat > 0) status = `HEAT ${Math.round(run.heat * 100)}%`;
+    const combo = run.combo > 1 ? `×${run.combo}` : '';
+    find('combat-status').textContent = [status, combo].filter(Boolean).join(' · ');
     const note = find('pickup-note');
     note.hidden = !run.collected;
     const pickupText = run.collected?.items.join(' · ') ?? '';
     if (note.textContent !== pickupText) note.textContent = pickupText;
+    if (run.collected && run.collected !== displayedLoot) {
+      displayedLoot = run.collected;
+      showLootGains(note);
+    }
   }
 
   function requestTurn(direction) {
@@ -316,6 +333,88 @@ function mount() {
     attackQueued = true;
     dirty = true;
     return true;
+  }
+
+  function beginLootFlights() {
+    const layer = lootLayer.getBoundingClientRect();
+    const sceneBounds = field.getBoundingClientRect();
+    const consoleBounds = find('console').getBoundingClientRect();
+    const center = rect => ({ x: rect.left + rect.width / 2 - layer.left, y: rect.top + rect.height / 2 - layer.top });
+    const credits = center(find('credits').getBoundingClientRect());
+    const summary = { x: consoleBounds.left - layer.left + 28, y: consoleBounds.bottom - layer.top - 10 };
+    const handgun = weaponButtons[0];
+    const handgunBounds = handgun.getBoundingClientRect();
+    const counter = center(handgun.querySelector('.ammo-count').getBoundingClientRect());
+    const gap = Number.parseFloat(getComputedStyle(handgun.parentElement).columnGap);
+    const acquired = new Set(run.pickups.map(pickup => pickup.weapon));
+    const armed = weaponButtons.filter(button => button.dataset.weapon !== 'grenade'
+      && (hasWeapon(run, button.dataset.weapon) || acquired.has(button.dataset.weapon)));
+    const destinations = new Map(armed.map((button, index) => [
+      button.dataset.weapon, { x: counter.x - index * (handgunBounds.width + gap), y: counter.y },
+    ]));
+    if (hasWeapon(run, 'grenade') || acquired.has('grenade')
+      || (run.arsenal.grenade && run.pickups.some(pickup => pickup.supply === 'grenade'))) {
+      const reload = reloadButton.getBoundingClientRect();
+      destinations.set('grenade', { x: counter.x - handgunBounds.width - gap, y: counter.y + reload.top - handgunBounds.top });
+    }
+
+    for (const pickup of run.pickups) {
+      const position = scene.lootOrigin(run, pickup);
+      const from = { x: sceneBounds.left - layer.left + position.x, y: sceneBounds.top - layer.top + position.y };
+      const targets = new Map([[credits, '#ffd068']]);
+      targets.set(destinations.get(pickup.supply) ?? summary, weapons[pickup.supply].color);
+      if (pickup.weapon) targets.set(destinations.get(pickup.weapon) ?? summary, weapons[pickup.weapon].color);
+      if (pickup.upgrade) targets.set(summary, upgrades[pickup.upgrade].color);
+      for (const [to, color] of targets) {
+        const mark = document.createElement('i');
+        mark.style.color = color;
+        lootLayer.append(mark);
+        lootFlights.push({ mark, from, to });
+      }
+    }
+  }
+
+  function drawLootFlights() {
+    const blend = lootProgress ** 2;
+    for (const { mark, from, to } of lootFlights) {
+      const x = from.x + (to.x - from.x) * blend;
+      const y = from.y + (to.y - from.y) * blend - Math.sin(lootProgress * Math.PI) * 26;
+      mark.style.translate = `${x}px ${y}px`;
+    }
+  }
+
+  function showLootGains(note) {
+    const groups = new Map();
+    const creditCounter = find('credits');
+    const counters = new Map(weaponButtons.filter(button => !button.hidden).map(button => [
+      button.dataset.weapon, button.querySelector('.ammo-count'),
+    ]));
+    const add = (anchor, text, color) => {
+      if (!groups.has(anchor)) groups.set(anchor, { text: [], color });
+      groups.get(anchor).text.push(text);
+    };
+
+    for (const weapon of run.collected.unlocked) {
+      add(counters.get(weapon) ?? note, 'NEW', weapons[weapon].color);
+    }
+    for (const { id, label, amount } of run.collected.gains) {
+      if (!amount) continue;
+      const counter = id === 'credits' ? creditCounter : counters.get(id);
+      add(counter ?? note, counter ? `+${amount}` : `${label} +${amount}`, weapons[id]?.color);
+    }
+
+    const layer = lootGainLayer.getBoundingClientRect();
+    for (const [anchor, gain] of groups) {
+      const rect = anchor.getBoundingClientRect();
+      const badge = document.createElement('span');
+      badge.className = 'loot-gain';
+      badge.textContent = gain.text.join(' · ');
+      badge.style.left = `${rect.left + rect.width / 2 - layer.left}px`;
+      badge.style.top = `${(anchor === creditCounter ? rect.bottom + 23 : rect.top - 2) - layer.top}px`;
+      if (gain.color) badge.style.color = gain.color;
+      badge.addEventListener('animationend', () => badge.remove(), { once: true });
+      lootGainLayer.append(badge);
+    }
   }
 
   function advanceMotion(dt) {
@@ -373,9 +472,14 @@ function mount() {
     }
     if (run.phase === 'collect') {
       if (run.pickups.length && !motion) {
+        if (!reducedMotion.matches && lootFlights.length === 0) beginLootFlights();
         lootProgress = reducedMotion.matches ? 1 : Math.min(1, lootProgress + dt / lootTransferDuration);
         dirty = true;
-        if (lootProgress === 1) collectWaveLoot(run);
+        if (lootProgress === 1) {
+          collectWaveLoot(run);
+          lootLayer.replaceChildren();
+          lootFlights = [];
+        } else drawLootFlights();
       }
       if (completeStage(run)) {
         dirty = true;
@@ -437,7 +541,7 @@ function mount() {
       || closeup !== previousCloseup || reloadCloseup !== previousReloadCloseup) {
       const moveDirection = playing && run.moving && !entering ? direction : 0;
       scene.render(run, playing && entry === 1 && !transitioning, entry, motion?.frame,
-        moveDirection, fire || run.melee > 0, grappler, closeup, lootProgress, reloadCloseup);
+        moveDirection, fire || run.melee > 0, grappler, closeup, reloadCloseup);
       updateHud(running && playing);
       dirty = false;
     }

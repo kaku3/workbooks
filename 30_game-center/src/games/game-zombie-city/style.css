@@ -33,7 +33,7 @@ button:disabled { opacity: .45; cursor: default; }
 .cabinet-link { font: 700 .69rem monospace; letter-spacing: .03em; color: var(--muted); text-decoration: none; white-space: nowrap; }
 .cabinet-link:hover { color: var(--paper); }
 
-.cabinet { border: 1px solid var(--line); background: var(--panel); box-shadow: 0 .7rem 2.5rem #080e0b99; }
+.cabinet { position: relative; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 .7rem 2.5rem #080e0b99; }
 .stage-heading { min-height: 2.5rem; padding: .35rem .7rem; border-bottom: 1px solid var(--line); }
 .stage-heading h2 { margin: 0; font: 700 .82rem monospace; letter-spacing: .11em; }
 .stage-heading h2 span { margin-right: .45rem; color: var(--amber); }
@@ -121,7 +121,17 @@ button:disabled { opacity: .45; cursor: default; }
   margin: 0;
   pointer-events: none;
 }
-.hud > div { min-width: min(4.3rem, 16%); padding: .26rem clamp(.28rem, 1vw, .55rem); border-left: 1px solid var(--mint); background: #13221de8; }
+.hud {
+  inset: .65rem .7rem;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-rows: auto 1fr auto;
+}
+.hud > div { min-width: 2.75rem; padding: .26rem clamp(.28rem, 1vw, .55rem); border-left: 1px solid var(--mint); background: #13221de8; }
+.hud-enemy { grid-area: 1 / 1; }
+.hud-score { grid-area: 1 / 3; }
+.hud-credits { grid-area: 1 / 4; }
+.hud > .hud-hp { grid-area: 3 / 1; min-width: 3.7rem; }
 .hud dt { color: var(--muted); font: 700 .65rem monospace; letter-spacing: .08em; }
 .hud dd { margin: 0; color: var(--paper); font: 700 clamp(.92rem, 3.7vw, 1.32rem) monospace; }
 .health-track { block-size: 3px; margin-top: 2px; background: #263e35; }
@@ -146,9 +156,47 @@ button:disabled { opacity: .45; cursor: default; }
   text-shadow: 0 2px 2px #080c0a, 0 3px 8px #080c0a, 0 0 3px #080c0a;
   pointer-events: none;
 }
-.combat-footer { inset: auto .7rem .65rem; align-items: end; font: 700 .7rem monospace; }
+.combat-footer { inset: auto .7rem .65rem 4.75rem; align-items: end; font: 700 .7rem monospace; }
 .combat-footer span:not(:empty) { padding: .25rem .42rem; background: #172921e8; color: var(--mint); }
-.combat-footer #weapon-state:not(:empty) { color: var(--amber); }
+.combat-footer #combat-status:not(:empty) { color: var(--amber); }
+.loot-flights, .loot-gains { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.loot-flights i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: .52rem;
+  height: .52rem;
+  margin: -.26rem;
+  rotate: 45deg;
+  background: currentColor;
+  box-shadow: 0 0 .45rem currentColor;
+}
+.loot-gain {
+  position: absolute;
+  translate: -50% -100%;
+  max-width: min(78vw, 15rem);
+  padding: .12rem .3rem;
+  border-radius: .24rem;
+  background: #13221de8;
+  color: var(--amber);
+  text-shadow: 0 1px 2px #080c0a;
+  font: 800 .83rem/1.15 monospace;
+  text-align: center;
+  overflow-wrap: normal;
+  animation: show-loot-gain 1.65s ease-out both;
+}
+@keyframes show-loot-gain {
+  from { opacity: 0; transform: translateY(.35rem); }
+  17%, 74% { opacity: 1; }
+  to { opacity: 0; transform: translateY(-.72rem); }
+}
+@keyframes fade-loot-gain {
+  from, 74% { opacity: 1; }
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loot-gain { animation-name: fade-loot-gain; animation-timing-function: ease-in; }
+}
 
 .screen-overlay {
   position: absolute;
@@ -211,7 +259,8 @@ button:disabled { opacity: .45; cursor: default; }
   display: grid;
   gap: clamp(.25rem, 1.15vw, .5rem);
 }
-.control-row { display: flex; flex-direction: row-reverse; gap: inherit; }
+.control-row { display: flex; flex-direction: row-reverse; gap: inherit; padding-block-start: .85rem; }
+.control-row button { position: relative; }
 .control-row button, .move-pad button { width: var(--key-size); height: var(--key-size); }
 .controls button {
   --key-ring: #a0db79;
@@ -227,6 +276,16 @@ button:disabled { opacity: .45; cursor: default; }
 }
 .control-pad button { display: grid; place-items: center; border-radius: 50%; }
 .control-pad button span { font-size: 1.25rem; }
+.control-pad button .ammo-count {
+  position: absolute;
+  bottom: calc(100% + .2rem);
+  left: 50%;
+  translate: -50% 0;
+  color: var(--paper);
+  font-size: .72rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .control-pad svg { width: 56%; pointer-events: none; }
 .controls .icon-detail { fill: none; stroke: #29382d; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
 .control-pad [data-weapon="sidearm"] { --key-ring: #f4c27d; }

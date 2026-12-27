@@ -1,6 +1,6 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=cd8c10c76b1d';
+import * as THREE from '../../game-center/common/three.module.min.js?v=f8b2876dda35';
 import { burstDuration, defeatedLifetime, dockSectionSpacing, elevation, exitDistance, fallDuration, hitDuration, isDock, monsters,
-  playerDepth, routeDistance, stageOffset, targetAt, underBreach, upgrades, weapons } from './rules.js?v=cd8c10c76b1d';
+  playerDepth, punchDuration, punchStagger, routeDistance, stageOffset, targetAt, underBreach, upgrades, weapons } from './rules.js?v=f8b2876dda35';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -17,13 +17,18 @@ function worldPosition(view, x, y, z, travel) {
   };
 }
 
-function surface(color) {
-  if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: .88, flatShading: true }));
-  return materials.get(color);
+function surface(color, glow = 0) {
+  const key = glow ? `${color}:${glow}` : color;
+  if (!materials.has(key)) {
+    materials.set(key, new THREE.MeshStandardMaterial({
+      color, roughness: .88, flatShading: true, emissive: color, emissiveIntensity: glow,
+    }));
+  }
+  return materials.get(key);
 }
 
 function block(parent, color, x, y, z, width, height, depth) {
-  const mesh = new THREE.Mesh(cube, surface(color));
+  const mesh = new THREE.Mesh(cube, typeof color === 'number' ? surface(color) : color);
   mesh.position.set(x, y, z);
   mesh.scale.set(width, height, depth);
   parent.add(mesh);
@@ -328,8 +333,8 @@ function buildNightDock(dock) {
 
 function person(player, type) {
   const body = new THREE.Group();
-  const clothing = player ? 0x4d866f : type.shirt;
-  const skin = player ? 0xdbba91 : type.skin;
+  const clothing = player ? 0x4d866f : surface(type.shirt, .14);
+  const skin = player ? 0xdbba91 : surface(type.skin, .24);
   const knees = [];
   const elbows = [];
   const gear = {};
@@ -394,8 +399,8 @@ function person(player, type) {
     block(body, 0xc7dbad, 0, 1.125, .383, .29, .065, .019);
     block(body, 0xc7dbad, 0, 1.125, .386, .06, .23, .02);
   } else {
-    for (const x of [-.11, .11]) block(body, 0xf2d984, x, 1.588, .212, .053, .041, .023);
-    block(body, 0x394038, 0, 1.465, .211, .15, .041, .023);
+    for (const x of [-.11, .11]) block(body, 0x462a32, x, 1.588, .212, .061, .044, .023);
+    block(body, 0x462a32, 0, 1.465, .211, .15, .041, .023);
     body.scale.setScalar(type.scale);
   }
   return { body, feet, arms, knees, elbows, gear };
@@ -423,7 +428,7 @@ function posePlayer(player, run, motion, reduced, moveDirection, aiming, target)
   const recoil = reduced ? 0 : run.recoil / .18 * weight;
   const loadingRatio = run.reload / weapons[run.weapon].reloadTime;
   const loading = reduced ? Number(loadingRatio > 0) * .5 : Math.sin(loadingRatio * Math.PI);
-  const swing = run.melee ? reduced ? .4 : Math.sin(run.melee * Math.PI / .36) : 0;
+  const swing = run.melee ? reduced ? .4 : Math.sin(run.melee * Math.PI / punchDuration) : 0;
   const high = target?.row === 'upper' ? .24 : 0;
   player.body.position.y += Math.abs(sway) * gait * .075;
   player.body.rotation.y = angleOf(motion?.view ?? run.view) - runDirection * Math.PI / 2;
@@ -688,7 +693,7 @@ export function createScene(canvas, overlay, reducedMotion) {
           arm.rotation.z = (index ? 1 : -1) * (.36 + (1 - land) * .68);
         });
       } else if (enemy === grappler) {
-        const flinch = Math.min(1, (enemy.stagger ?? 0) / .56);
+        const flinch = Math.min(1, (enemy.stagger ?? 0) / punchStagger);
         body.rotation.y = bout.yaw;
         body.rotation.x = .16 - flinch * .46;
         feet.forEach((leg, index) => { leg.rotation.x = index ? -.29 : .19; });
@@ -724,7 +729,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       player.feet[0].rotation.x = -.32;
       player.feet[1].rotation.x = .25;
       player.knees.forEach(knee => { knee.rotation.x = .5; });
-      const punch = run.melee ? Math.sin(Math.PI * run.melee / .36) : 0;
+      const punch = run.melee ? Math.sin(Math.PI * run.melee / punchDuration) : 0;
       player.arms[0].rotation.x = 1.08;
       player.arms[0].rotation.z = .28;
       player.arms[1].rotation.x = .74 + punch * .99;
@@ -744,7 +749,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.stroke();
   }
 
-  function drawHud(run, active, lootProgress, target) {
+  function drawHud(run, active, target) {
     context.clearRect(0, 0, width, height);
     if (!active) return;
     const ink = weapons[run.weapon].color;
@@ -781,29 +786,8 @@ export function createScene(canvas, overlay, reducedMotion) {
         context.fillRect(head.x - 13, head.y + 2, 26 * enemy.health / enemy.maxHealth, 3);
       }
     }
-    for (const pickup of run.pickups) {
+    for (const pickup of run.phase === 'collect' ? [] : run.pickups) {
       const ground = project(run, pickup.x, .04, pickup.z, pickup.view);
-      const color = pickup.weapon ? '#fff2a6' : weapons[pickup.supply].color;
-      if (lootProgress > 0) {
-        const side = (pickup.view - run.view + 4) % 4;
-        const fromX = ground.visible ? THREE.MathUtils.clamp(ground.x, 9, width - 9)
-          : side === 1 ? width - 9 : side === 3 ? 9 : width / 2;
-        const fromY = ground.visible ? THREE.MathUtils.clamp(ground.y, 9, height - 9) : height * .76;
-        const blend = lootProgress ** 2;
-        const x = THREE.MathUtils.lerp(fromX, Math.min(73, width * .24), blend);
-        const y = THREE.MathUtils.lerp(fromY, height + 8, blend) - Math.sin(lootProgress * Math.PI) * 40;
-        const size = THREE.MathUtils.lerp(10, 4, lootProgress);
-        line({ x: THREE.MathUtils.lerp(x, fromX, .2), y: y - 11 }, { x, y }, color, 2);
-        context.fillStyle = color;
-        context.beginPath();
-        context.moveTo(x, y - size);
-        context.lineTo(x + size, y);
-        context.lineTo(x, y + size);
-        context.lineTo(x - size, y);
-        context.closePath();
-        context.fill();
-        continue;
-      }
       if (!ground.visible || ground.x < 0 || ground.x > width || ground.y < 0 || ground.y > height) continue;
       context.beginPath();
       context.ellipse(ground.x, ground.y, 5, 2.5, 0, 0, Math.PI * 2);
@@ -898,7 +882,16 @@ export function createScene(canvas, overlay, reducedMotion) {
 
   return {
     resize,
-    render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, lootProgress, reloadCloseup) {
+    lootOrigin(run, pickup) {
+      const ground = project(run, pickup.x, .04, pickup.z, pickup.view);
+      if (ground.visible) return {
+        x: THREE.MathUtils.clamp(ground.x, 9, width - 9),
+        y: THREE.MathUtils.clamp(ground.y, 9, height - 9),
+      };
+      const side = (pickup.view - run.view + 4) % 4;
+      return { x: side === 1 ? width - 9 : side === 3 ? 9 : width / 2, y: height * .76 };
+    },
+    render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, reloadCloseup) {
       zoneOffset = stageOffset(run.stage);
       const night = isDock(run.stage);
       market.visible = !night;
@@ -923,7 +916,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target);
       clearPlayerSightline();
       renderer.render(scene, camera);
-      drawHud(run, active && closeup === 0, lootProgress, target);
+      drawHud(run, active && closeup === 0, target);
     },
   };
 }

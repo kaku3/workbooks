@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101b18">
   <title>ZOMBIE CITY | MONACa</title>
-  <link rel="stylesheet" href="style.css?v=cd8c10c76b1d">
+  <link rel="stylesheet" href="style.css?v=f8b2876dda35">
 </head>
 <body>
   <main class="shell">
@@ -28,16 +28,15 @@
           <button type="button" id="view-right" aria-label="右に90度旋回" aria-keyshortcuts="X">▶</button>
         </div>
         <dl class="hud" id="hud" lang="en" hidden>
-          <div><dt>HP</dt><dd id="life">100</dd><div class="health-track" aria-hidden="true"><i id="health-fill"></i></div></div>
-          <div><dt>LEFT</dt><dd id="enemies-left">3</dd></div>
-          <div><dt>SCORE</dt><dd id="score">0000</dd></div>
-          <div><dt>CR</dt><dd id="credits">0</dd></div>
-          <div><dt id="ammo-kind">AMMO</dt><dd id="ammo">6/∞</dd></div>
+          <div class="hud-enemy"><dt>ENEMY</dt><dd id="enemies-left">5</dd></div>
+          <div class="hud-score"><dt>SCORE</dt><dd id="score">0000</dd></div>
+          <div class="hud-credits"><dt>CR</dt><dd id="credits">0</dd></div>
+          <div class="hud-hp"><dt>HP</dt><dd id="life">100</dd><div class="health-track" aria-hidden="true"><i id="health-fill"></i></div></div>
         </dl>
         <div class="reload-prompt" id="reload-prompt" role="status" lang="en" hidden>RELOAD</div>
         <div class="combat-footer" id="combat-footer" hidden>
           <span id="defense" lang="en"></span>
-          <span id="weapon-state" lang="en"></span>
+          <span id="combat-status" lang="en"></span>
         </div>
         <div class="screen-overlay" id="overlay">
           <div class="briefing">
@@ -77,12 +76,14 @@
           <div class="control-pad">
             <div class="control-row">
               <button type="button" data-control="attack" data-weapon="sidearm" aria-label="ハンドガンで発砲" aria-pressed="true">
+                <span class="ammo-count" aria-hidden="true">6/∞</span>
                 <svg class="weapon-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="currentColor" fill-rule="evenodd" d="M3 6h17a2 2 0 0 1 2 2v3h-8l-1 3H9l-1.3 5H3l2-9H3zm7 5-.5 1.8h2.6l.6-1.8z"/>
                 </svg>
                 <svg class="punch-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#punch-art"/></svg>
               </button>
               <button type="button" data-control="attack" data-weapon="shotgun" aria-label="ショットガンで発砲" aria-pressed="false" disabled hidden>
+                <span class="ammo-count" aria-hidden="true"></span>
                 <svg class="weapon-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="currentColor" d="M2 8h8l2-2h10v6h-5v2h-6l-4 4H2zm11 .2v1h7v-1z" fill-rule="evenodd"/>
                   <path class="icon-detail" d="M12 12h4"/>
@@ -90,6 +91,7 @@
                 <svg class="punch-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#punch-art"/></svg>
               </button>
               <button type="button" data-control="attack" data-weapon="beam" aria-label="レーザーで発砲" aria-pressed="false" disabled hidden>
+                <span class="ammo-count" aria-hidden="true"></span>
                 <svg class="weapon-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="currentColor" d="M2 8h4l2-2h9v2h3v5h-7l-2 4H8l1.1-4H2zm18-3 2-2 1 1-2 2zm1 6h3v1.5h-3zm-2 4 1-1 2 2-1 1z"/>
                   <path class="icon-detail" d="M8 9h8"/>
@@ -105,6 +107,7 @@
                 </svg>
               </button>
               <button type="button" data-control="attack" data-weapon="grenade" aria-label="グレネードを投げる" aria-pressed="false" disabled hidden>
+                <span class="ammo-count" aria-hidden="true"></span>
                 <svg class="weapon-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="currentColor" d="M7 8h10l2 4v6l-3 3H8l-3-3v-6zm2-3h7v2H9z"/>
                   <path fill="none" stroke="currentColor" stroke-width="1.5" d="M16 6a2 2 0 1 1 2-2m-9 1V3h4"/>
@@ -121,11 +124,13 @@
         </div>
         <div class="pickup-note" id="pickup-note" aria-live="polite" lang="en" hidden></div>
       </div>
+      <div class="loot-flights" id="loot-flights" aria-hidden="true"></div>
+      <div class="loot-gains" id="loot-gains" aria-hidden="true"></div>
     </section>
     <p class="instructions"><span>← → 移動</span><span>Z / X 左右に90°</span><span>C リロード</span><span>V 発砲・格闘</span><span>B 武器切り替え</span></p>
     <p class="touch-instructions">シーンを左右にスワイプして旋回</p>
     <noscript><p>プレイするには JavaScript を有効にしてください。</p></noscript>
   </main>
-  <script type="module" src="game.js?v=cd8c10c76b1d"></script>
+  <script type="module" src="game.js?v=f8b2876dda35"></script>
 </body>
 </html>
