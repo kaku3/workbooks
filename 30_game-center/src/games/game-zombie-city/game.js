@@ -512,6 +512,13 @@ function mount() {
     });
   }
 
+  const cabinet = field.closest('.cabinet');
+  for (const type of ['selectstart', 'contextmenu']) {
+    cabinet.addEventListener(type, event => {
+      if (playing) event.preventDefault();
+    });
+  }
+
   window.addEventListener('blur', clearInputs);
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearInputs(); });
   reducedMotion.addEventListener('change', () => { dirty = true; });

@@ -78,6 +78,11 @@ button:disabled { opacity: .45; cursor: default; }
 .field[data-threat-right="true"] .edge-warning i:nth-child(1),
 .field[data-threat-rear="true"] .edge-warning i:nth-child(2),
 .field[data-threat-left="true"] .edge-warning i:nth-child(3) { opacity: 1; }
+.cabinet:has(.field.playing) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 .field.playing { touch-action: none; }
 .field.playing::after {
   content: "";
