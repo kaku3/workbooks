@@ -1,6 +1,6 @@
 @font-face {
   font-family: Lilita;
-  src: url(../../game-center/common/LilitaOne-Regular.ttf) format("truetype");
+  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=b70536da7ef0) format("truetype");
   font-display: swap;
 }
 
