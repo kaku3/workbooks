@@ -67,6 +67,26 @@ button:disabled { opacity: .45; cursor: default; }
 .field canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .field[data-turning="true"] #scene { filter: blur(1.5px); }
 #reticle { pointer-events: none; }
+.scene-turns { position: absolute; inset: 0; pointer-events: none; }
+.scene-turns button {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  translate: 0 -50%;
+  width: 2.85rem;
+  height: 3.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: .4rem;
+  background: #0d181980;
+  color: #e5f1e6;
+  font-size: 1.24rem;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.scene-turns button:enabled:is(:hover, :active) { background: #0d1819db; }
+#view-left { left: .35rem; }
+#view-right { right: .35rem; }
 .edge-warning, .edge-warning i { position: absolute; inset: 0; pointer-events: none; }
 .edge-warning i { opacity: 0; }
 .edge-warning i:nth-child(1) { background: radial-gradient(ellipse at 100% 0%, #ff302592, transparent 41%); }
@@ -185,17 +205,15 @@ button:disabled { opacity: .45; cursor: default; }
 #view-heading { color: var(--mint); font: 700 .7rem monospace; letter-spacing: .12em; }
 .console:not([data-active="true"]) .console-display { opacity: .55; }
 .controls { display: grid; gap: .6rem; }
-.move-pad { display: contents; }
+.icon-definitions { position: absolute; pointer-events: none; }
+.move-pad { display: flex; justify-content: flex-end; gap: .38rem; }
 .control-pad {
   --key-size: clamp(2.45rem, 13vw, 3.6rem);
   display: grid;
-  grid-template-areas:
-    "fire turn-left turn-right upper"
-    "reload move-left move-right lower";
-  grid-template-columns: repeat(4, var(--key-size));
-  grid-template-rows: repeat(2, var(--key-size));
   gap: clamp(.25rem, 1.15vw, .5rem);
 }
+.control-row { display: flex; flex-direction: row-reverse; gap: inherit; }
+.control-row button, .move-pad button { width: var(--key-size); height: var(--key-size); }
 .controls button {
   --key-ring: #a0db79;
   border: 2px solid var(--key-ring);
@@ -211,29 +229,16 @@ button:disabled { opacity: .45; cursor: default; }
 .control-pad button { display: grid; place-items: center; border-radius: 50%; }
 .control-pad button span { font-size: 1.25rem; }
 .control-pad svg { width: 56%; pointer-events: none; }
-.control-pad .turn-icon, .control-pad .icon-detail { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.control-pad .turn-icon { stroke: currentColor; stroke-width: 2.2; }
-.control-pad .icon-detail { stroke: #29382d; stroke-width: 1.45; }
-#attack { grid-area: fire; --key-ring: #f4c27d; }
-#attack[data-mode="punch"] { --key-ring: #ff9b7c; color: #ffccae; background: #583b30; }
-#attack[data-mode="beam"] { --key-ring: #87e6c8; }
-#attack[data-mode="shotgun"] { --key-ring: #ffac73; }
-#attack[data-mode="grenade"] { --key-ring: #b9c6ff; }
-#attack svg { display: none; }
-#attack:not([data-mode]) .gun-icon,
-#attack[data-mode="sidearm"] .gun-icon,
-#attack[data-mode="beam"] .beam-icon,
-#attack[data-mode="shotgun"] .shotgun-icon,
-#attack[data-mode="grenade"] .grenade-icon,
-#attack[data-mode="punch"] .punch-icon { display: block; }
-.controls .switch-weapon { justify-self: end; min-height: 2.3rem; padding-inline: .72rem; border-radius: 999px; font-size: .72rem; }
-.control-pad #view-left { grid-area: turn-left; }
-.control-pad #view-right { grid-area: turn-right; }
-.control-pad [data-control="upper"] { grid-area: upper; }
-.control-pad #reload { grid-area: reload; --key-ring: #87e6c8; }
-.control-pad [data-control="left"] { grid-area: move-left; }
-.control-pad [data-control="right"] { grid-area: move-right; }
-.control-pad [data-control="lower"] { grid-area: lower; }
+.controls .icon-detail { fill: none; stroke: #29382d; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.control-pad [data-weapon="sidearm"] { --key-ring: #f4c27d; }
+.control-pad [data-weapon="shotgun"] { --key-ring: #ffac73; }
+.control-pad [data-weapon="beam"] { --key-ring: #87e6c8; }
+.control-pad [data-weapon="grenade"] { --key-ring: #b9c6ff; }
+.control-pad [data-punch="true"] { --key-ring: #ff9b7c; color: #ffccae; background: #583b30; }
+.control-pad [data-punch="true"] .weapon-icon,
+.control-pad [data-punch="false"] .punch-icon,
+.control-pad button:not([data-punch]) .punch-icon { display: none; }
+.control-pad #reload { --key-ring: #87e6c8; }
 .controls button:enabled:is(:hover, [aria-pressed="true"]) {
   border-color: color-mix(in srgb, var(--key-ring) 70%, white);
   background: radial-gradient(ellipse at 42% 21%, #50634b, #2a3a2d 67%, #131b16 90%);
@@ -256,7 +261,6 @@ button:disabled { opacity: .45; cursor: default; }
   .instructions { display: none; }
   .touch-instructions { display: block; margin: .52rem 0 0; color: var(--muted); font-size: .73rem; }
   .shell:has(.field.playing) { padding-bottom: calc(5.65rem + env(safe-area-inset-bottom, 0px)); }
-  .control-pad { grid-template-areas: "fire turn-left turn-right upper" "reload . . lower"; }
   .console:not([data-active="true"]) .move-pad { display: none; }
   .move-pad {
     position: fixed;

@@ -62,8 +62,8 @@ const maxLevel = 5;
 
 export const weapons = {
   sidearm: { name: 'SIDEARM', color: '#ffd068', capacity: 6, reloadTime: 1 },
-  beam: { name: 'BEAM LANCE', color: '#76ffcf', capacity: 6, reloadTime: 1.25, supply: 'ENERGY', drop: 2 },
   shotgun: { name: 'SHOTGUN', color: '#ffac73', capacity: 2, reloadTime: 1.15, supply: 'SHELL', drop: 1 },
+  beam: { name: 'BEAM LANCE', color: '#76ffcf', capacity: 6, reloadTime: 1.25, supply: 'ENERGY', drop: 2 },
   grenade: { name: 'GRENADE', color: '#b9c6ff', capacity: 0, supply: 'GRENADE', drop: 1 },
 };
 const weaponOrder = Object.keys(weapons);
@@ -74,7 +74,7 @@ export const monsters = {
   walker: { health: 4, speed: .72, reach: 1.75, warning: 1.2, shirt: 0x536b51, skin: 0x94ba73, scale: 1 },
   runner: { health: 3, speed: 1.4, reach: 2.15, warning: .9, shirt: 0xa64248, skin: 0xb2a86f, scale: .9 },
   spitter: { health: 4, speed: .58, reach: -4.4, warning: 1.4, ranged: true, shirt: 0x60447e, skin: 0x9fbe85, scale: 1 },
-  sniper: { health: 4, speed: 0, warning: 1.7, ranged: true, shirt: 0x403956, skin: 0xb2c188, scale: 1 },
+  sniper: { health: 4, speed: 0, warning: .68, ranged: true, shirt: 0x403956, skin: 0xb2c188, scale: 1 },
   brute: { health: 7, speed: .59, reach: 1.4, warning: 1.5, shirt: 0x926330, skin: 0xa4aa6e, scale: 1.28 },
 };
 
@@ -103,8 +103,8 @@ export function createRun(baseExperience = 0) {
     baseExperience, kills: 0, levels: { move: 0, speed: 0, power: 0 }, pickups: [], collected: null,
     x: 0, depth: 0, view: 0, cameraX: 0, travel: 0, moved: false, incoming: [],
     moving: false, melee: 0, stride: 0, gait: 0, recoil: 0,
-    row: 'lower', life: 100, hurt: 0, score: 0, combo: 0, comboTime: 0,
-    reload: 0, heat: 0, overheated: false, shots: [], beam: null,
+    life: 100, hurt: 0, score: 0, combo: 0, comboTime: 0,
+    reload: 0, heat: 0, overheated: false, shots: [], sniperShots: [], beam: null,
   };
 }
 
@@ -138,11 +138,19 @@ export function advanceVisuals(run, dt) {
   run.bursts = run.bursts.filter(burst => burst.age < burstDuration);
 }
 
+export function beginDockTraverse(run) {
+  if (run.phase !== 'shop' || !isDock(run.stage) || run.stage + 1 >= stages.length) return false;
+  run.phase = 'traverse';
+  run.incoming = spawnStage(run.stage + 1);
+  return true;
+}
+
 export function startNextStage(run) {
   if (!['shop', 'traverse', 'checkpoint'].includes(run.phase) || run.stage + 1 >= stages.length) return false;
   const stage = run.stage + 1;
   Object.assign(run, createRun(run.baseExperience), {
-    stage, enemies: spawnStage(stage), levels: run.levels, credits: run.credits, score: run.score, kills: run.kills,
+    stage, enemies: run.phase === 'traverse' ? run.incoming : spawnStage(stage),
+    levels: run.levels, credits: run.credits, score: run.score, kills: run.kills,
     weapon: run.weapon, arsenal: run.arsenal, reserves: run.reserves, collected: run.collected,
   });
   return true;
@@ -151,6 +159,7 @@ export function startNextStage(run) {
 function beginRoute(run) {
   run.phase = 'route';
   run.shots = [];
+  run.sniperShots = [];
   run.beam = null;
   run.bursts = [];
   run.incoming = spawnStage(run.stage, true);
@@ -213,14 +222,20 @@ export function approachingSides(run) {
     const side = (enemy.view - run.view + headings.length) % headings.length;
     if (side && (enemy.breached || enemy.attack || depthPosition(run, enemy.view) - enemy.z <= 5.7)) sides.add(side);
   }
+  for (const shot of run.sniperShots) {
+    const side = (shot.view - run.view + headings.length) % headings.length;
+    if (side && depthPosition(run, shot.view) - shot.z < 4.5) sides.add(side);
+  }
   return sides;
 }
 
 export function targetAt(run) {
   if (underBreach(run)) return null;
   let target = null;
+  const depth = playerDepth + run.depth;
+  const reach = run.weapon === 'shotgun' ? depth - 4.4 : -Infinity;
   for (const enemy of run.enemies) {
-    if (enemy.view === run.view && enemy.row === run.row && enemy.z < playerDepth + run.depth - .45
+    if (enemy.view === run.view && enemy.z >= reach && enemy.z < depth - .45
       && enemy.health > 0 && Math.abs(enemy.x - run.x) <= .74
       && (!target || enemy.z > target.z)) target = enemy;
   }
@@ -245,18 +260,21 @@ export function grapplerAt(run, includeStaggered = false) {
   return nearest;
 }
 
+export function hasWeapon(run, weapon) {
+  return Boolean(run.arsenal[weapon]) && (weapon !== 'grenade' || run.reserves.grenade > 0);
+}
+
 export function nextWeapon(run) {
   const current = weaponOrder.indexOf(run.weapon);
   for (let offset = 1; offset < weaponOrder.length; offset++) {
     const next = weaponOrder[(current + offset) % weaponOrder.length];
-    if (run.arsenal[next]) return next;
+    if (hasWeapon(run, next)) return next;
   }
 }
 
-export function switchWeapon(run) {
-  const next = nextWeapon(run);
-  if (!next || run.phase !== 'play' || run.reload > 0 || underBreach(run)) return false;
-  run.weapon = next;
+export function switchWeapon(run, weapon = nextWeapon(run)) {
+  if (!hasWeapon(run, weapon) || run.phase !== 'play' || run.reload > 0 || underBreach(run)) return false;
+  run.weapon = weapon;
   run.beam = null;
   return true;
 }
@@ -348,7 +366,7 @@ export function collectWaveLoot(run) {
 }
 
 function fireProjectile(run, enemy) {
-  const aim = enemy ?? { x: run.x, z: playerDepth + run.depth - 10, y: elevation[run.row] + 1.1, row: run.row };
+  const aim = enemy ?? { x: run.x, z: playerDepth + run.depth - 10, y: 1.1, row: 'lower' };
   const shot = {
     x: run.x, y: 1.2, z: playerDepth + run.depth - .4, row: aim.row, view: enemy?.view ?? run.view,
     speed: 14 + run.levels.speed * 5, power: shotPower(run), time: 1.6,
@@ -413,7 +431,7 @@ function beamFire(run, firing, enemy, dt) {
     if (run.heat === 0) run.overheated = false;
     return;
   }
-  run.beam = enemy ?? { x: run.x, z: playerDepth + run.depth - 10, row: run.row, view: run.view };
+  run.beam = enemy ?? { x: run.x, z: playerDepth + run.depth - 10, row: 'lower', view: run.view };
   const beam = run.arsenal.beam;
   beam.ammo = Math.max(0, beam.ammo - dt * 2.5);
   const close = enemy && depthPosition(run, run.view) - enemy.z < 4;
@@ -423,7 +441,8 @@ function beamFire(run, firing, enemy, dt) {
 }
 
 function fireEmergencyWeapon(run, target) {
-  const { weapon, view, row, x } = run;
+  const { weapon, view, x } = run;
+  const row = target?.row ?? 'lower';
   const depth = depthPosition(run, view);
   const grenade = weapon === 'grenade';
   const burstZ = grenade ? target?.z ?? depth - 5.5 : depth - 4.4;
@@ -442,6 +461,39 @@ function fireEmergencyWeapon(run, target) {
     enemy.stagger = grenade ? 1.05 : .62;
     damage(run, enemy, (grenade ? 2.7 : 3.55 - gap * .33) * shotPower(run), grenade ? .8 : 1.15);
   }
+  if (grenade && run.reserves.grenade === 0) run.weapon = 'sidearm';
+}
+
+function launchSniperShot(run, enemy) {
+  const x = enemy.x;
+  const y = elevation[enemy.row] + 1.38;
+  const z = enemy.z;
+  const dx = enemy.attack.x - x;
+  const dy = .97 - y;
+  const dz = enemy.attack.z - z;
+  const duration = Math.max(.7, Math.hypot(dx, dz) / 6.2);
+  run.sniperShots.push({ view: enemy.view, x, y, z, vx: dx / duration, vy: dy / duration, vz: dz / duration, remaining: duration });
+}
+
+function advanceSniperShots(run, dt) {
+  run.sniperShots = run.sniperShots.filter(shot => {
+    const step = Math.min(dt, shot.remaining);
+    shot.x += shot.vx * step;
+    shot.y += shot.vy * step;
+    shot.z += shot.vz * step;
+    shot.remaining -= step;
+    const x = lateralPosition(run, shot.view);
+    const z = depthPosition(run, shot.view);
+    if (shot.y < 1.7 && Math.hypot(shot.x - x, shot.z - z) < .64) {
+      if (!run.hurt) {
+        run.life -= 18;
+        run.hurt = .85;
+        run.combo = 0;
+      }
+      return false;
+    }
+    return shot.remaining > 0;
+  });
 }
 
 function updateEnemies(run, dt) {
@@ -471,14 +523,15 @@ function updateEnemies(run, dt) {
     if (enemy.attack) {
       enemy.attack.remaining -= dt;
       if (enemy.attack.remaining > 0) continue;
-      const radius = enemy.type === 'brute' ? 1.35 : .8;
-      if (Math.abs(lateralPosition(run, enemy.view) - enemy.attack.x) < radius && !run.hurt) {
+      const sniper = enemy.type === 'sniper';
+      if (sniper) launchSniperShot(run, enemy);
+      else if (Math.abs(lateralPosition(run, enemy.view) - enemy.attack.x) < .8 && !run.hurt) {
         run.life -= 25;
         run.hurt = .85;
         run.combo = 0;
       }
       enemy.attack = null;
-      enemy.recovery = 1.25;
+      enemy.recovery = sniper ? .95 : 1.25;
       continue;
     }
     if (type.speed) {
@@ -534,6 +587,7 @@ export function advanceRun(run, dt, input) {
 
   if (input.fight && !run.melee && underBreach(run)) closeFight(run);
   run.enemies = run.enemies.filter(enemy => enemy.health > 0);
+  advanceSniperShots(run, dt);
   updateEnemies(run, dt);
   advanceProjectiles(run, dt);
   const available = run.weapon === 'grenade' ? run.reserves.grenade : stock.ammo;
@@ -554,6 +608,7 @@ export function advanceRun(run, dt, input) {
     && !(run.enemies[0].weaponDrop && !run.arsenal[run.enemies[0].weaponDrop])
     && run.enemies[0].type !== 'sniper' && !run.reload)) {
     run.shots = [];
+    run.sniperShots = [];
     run.phase = 'collect';
     if (!run.pickups.length) completeStage(run);
   }

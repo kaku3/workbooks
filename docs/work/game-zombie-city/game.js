@@ -1,17 +1,15 @@
 import { load, save } from '../../game-center/common/storage.js';
-import { advanceVisuals, advanceRun, approachingSides, baseLevel, buyUpgrade, canReload, collectWaveLoot, completeStage, createRun, earnedBaseExperience,
-  dockSectionSpacing, exitDistance, finishRoute, grapplerAt, headings, isDock, maxBaseExperience, nextWeapon, priceOf, radarPosition, requestReload, routeDistance,
+import { advanceVisuals, advanceRun, approachingSides, baseLevel, beginDockTraverse, buyUpgrade, canReload, collectWaveLoot, completeStage, createRun, earnedBaseExperience,
+  dockSectionSpacing, exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, maxBaseExperience, priceOf, radarPosition, requestReload, routeDistance,
   stages, startNextStage, switchWeapon, turnView, underBreach, upgrades, weapons } from './rules.js';
 import { createScene } from './scene.js';
 
 const find = id => document.getElementById(id);
 const field = find('field');
 const controls = [...document.querySelectorAll('[data-control]')];
-const upperAim = document.querySelector('[data-control="upper"]');
-const attackButton = find('attack');
+const weaponButtons = controls.filter(button => button.hasAttribute('data-weapon'));
 const reloadButton = find('reload');
 const reloadPrompt = find('reload-prompt');
-const switchButton = find('switch-weapon');
 const leaveShopButton = find('leave-shop');
 const lootTransferDuration = .48;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -98,9 +96,9 @@ function mount() {
     find('hud').hidden = !active;
     find('console').dataset.active = String(active);
     find('combat-footer').hidden = !active;
+    find('scene-turns').hidden = !active;
     find('time-state').hidden = !active;
     for (const button of controls) button.disabled = !active;
-    upperAim.hidden = run.stage === 0;
     reloadButton.disabled = !active;
     find('view-left').disabled = find('view-right').disabled = !active;
     dirty = true;
@@ -196,9 +194,8 @@ function mount() {
   }
 
   function leaveShop() {
-    if (run.phase === 'shop' && isDock(run.stage)) {
+    if (beginDockTraverse(run)) {
       clearInputs();
-      run.phase = 'traverse';
       motion = { kind: 'traverse', elapsed: 0, view: run.view > 2 ? run.view - 4 : run.view };
       find('shop').hidden = true;
       showRun(true);
@@ -251,10 +248,16 @@ function mount() {
     const breach = playing && underBreach(run);
     const grabbed = breach && grapplerAt(run, true);
     field.dataset.breach = String(breach);
-    const attackMode = breach ? 'punch' : run.weapon;
-    if (attackButton.dataset.mode !== attackMode) {
-      attackButton.dataset.mode = attackMode;
-      attackButton.setAttribute('aria-label', breach ? 'パンチ' : `${weapons[run.weapon].name}で発砲`);
+    for (const button of weaponButtons) {
+      const weapon = button.dataset.weapon;
+      const selected = weapon === run.weapon;
+      const punch = breach && selected;
+      button.hidden = !hasWeapon(run, weapon);
+      button.disabled = !playing || run.phase !== 'play' || entry !== 1 || Boolean(motion) || button.hidden
+        || (breach ? !selected : run.reload > 0);
+      button.dataset.punch = String(punch);
+      button.setAttribute('aria-pressed', String(selected));
+      button.setAttribute('aria-label', punch ? 'パンチ' : weapon === 'grenade' ? 'グレネードを投げる' : `${weapons[weapon].name}で発砲`);
     }
     const threats = playing ? approachingSides(run) : new Set();
     if (playing) updateRadar(threats);
@@ -271,14 +274,8 @@ function mount() {
     const reloadAvailable = playing && !motion && canReload(run);
     reloadButton.disabled = !reloadAvailable;
     reloadPrompt.hidden = !reloadAvailable || ammo > 0;
-    const next = nextWeapon(run);
-    switchButton.hidden = !playing || !next || breach || run.reload > 0 || entry !== 1 || Boolean(motion)
-      || run.phase !== 'play';
-    if (!switchButton.hidden) {
-      find('next-weapon').textContent = weapons[next].name;
-      switchButton.setAttribute('aria-label', `${weapons[next].name}に切り替え`);
-    }
-    find('view-left').disabled = find('view-right').disabled = !playing || Boolean(grabbed) || run.reload > 0;
+    find('view-left').disabled = find('view-right').disabled = !playing || run.phase !== 'play'
+      || entry !== 1 || Boolean(motion) || Boolean(grabbed) || run.reload > 0;
     find('score').textContent = String(run.score).padStart(4, '0');
     let defense = '';
     if (grabbed) defense = 'GRABBED · PUNCH';
@@ -295,9 +292,6 @@ function mount() {
     note.hidden = !run.collected;
     const pickupText = run.collected?.items.join(' · ') ?? '';
     if (note.textContent !== pickupText) note.textContent = pickupText;
-    for (const row of ['upper', 'lower']) {
-      document.querySelector(`[data-control="${row}"]`).setAttribute('aria-pressed', String(run.row === row));
-    }
   }
 
   function requestTurn(direction) {
@@ -315,6 +309,15 @@ function mount() {
     if (playing && !motion && entry === 1 && switchWeapon(run)) dirty = true;
   }
 
+  function queueWeaponAttack(button) {
+    if (button.disabled) return false;
+    const weapon = button.dataset.weapon;
+    if (run.weapon !== weapon && !switchWeapon(run, weapon)) return false;
+    attackQueued = true;
+    dirty = true;
+    return true;
+  }
+
   function advanceMotion(dt) {
     if (run.phase === 'exit' && !motion) {
       clearInputs();
@@ -330,7 +333,7 @@ function mount() {
     }
     if (!motion) return;
     const duration = motion.kind === 'exit' ? 3.25 : motion.kind === 'traverse' ? 1.9
-      : motion.kind === 'route' ? isDock(run.stage) ? 1.22 : .8 : .28;
+      : motion.kind === 'route' ? run.stage === 0 ? .8 : 1.4 : .28;
     motion.elapsed += dt;
     const progress = reducedMotion.matches ? 1 : Math.min(1, motion.elapsed / duration);
     const smooth = progress * progress * (3 - 2 * progress);
@@ -353,7 +356,8 @@ function mount() {
       motion = null;
       dirty = true;
     } else if (motion.kind === 'route') {
-      motion.frame = { view: motion.view * (1 - Math.min(1, smooth * 2.5)), travel: routeDistance(run.stage) * smooth };
+      motion.frame = { view: motion.view * (1 - Math.min(1, smooth * 2.5)), travel: routeDistance(run.stage) * smooth,
+        arrival: progress };
     } else {
       motion.frame = { view: motion.view + motion.direction * smooth };
     }
@@ -398,23 +402,25 @@ function mount() {
     const left = heldKeys.has('ArrowLeft') || pressed.includes('left');
     const right = heldKeys.has('ArrowRight') || pressed.includes('right');
     const entering = playing && entry < 1;
-    if (entering) entry = reducedMotion.matches ? 1 : Math.min(1, entry + dt / .32);
+    if (entering) entry = reducedMotion.matches ? 1 : Math.min(1, entry + dt / (run.stage === 0 ? .32 : 1.35));
     const transitioning = playing && (motion !== null || run.phase === 'route' || run.phase === 'exit');
     if (transitioning) advanceMotion(dt);
-    const aimHeld = heldKeys.has('ArrowUp') || heldKeys.has('ArrowDown') || pressed.includes('upper') || pressed.includes('lower');
-    const attacking = attackQueued || heldKeys.has('KeyV') || pressed.includes('attack');
+    const holdingWeapon = [...heldButtons.values()].some(button => button.dataset.weapon === run.weapon);
+    const attacking = attackQueued || heldKeys.has('KeyV') || holdingWeapon;
     const fight = attacking && underBreach(run);
     const fire = attacking && !fight;
     const direction = transitioning ? 0 : Number(right) - Number(left);
-    const actionClock = left || right || aimHeld || fight || run.melee > 0;
+    const actionClock = left || right || fight || run.melee > 0;
     const grabbed = playing && run.phase === 'play' && Boolean(grapplerAt(run));
     const running = playing && !entering
       && (run.reload > 0 || run.phase === 'play' && (fire || !transitioning && (actionClock || grabbed)));
     if (running && dt > 0) {
+      const weapon = run.weapon;
       advanceRun(run, dt, {
         active: true, direction,
         fight: !transitioning && fight, fire: !transitioning && fire, attackPressed: attackQueued,
       });
+      if (weapon === 'grenade' && run.weapon === 'sidearm') heldKeys.delete('KeyV');
       attackQueued = false;
       if (run.phase === 'shop' || run.phase === 'over') finish();
     }
@@ -439,7 +445,7 @@ function mount() {
     requestAnimationFrame(update);
   }
 
-  const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyV'];
+  const keys = ['ArrowLeft', 'ArrowRight', 'KeyV'];
   document.addEventListener('keydown', event => {
     if (!playing || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.code === 'KeyZ' || event.code === 'KeyX') {
@@ -459,11 +465,9 @@ function mount() {
     }
     if (!keys.includes(event.code)) return;
     event.preventDefault();
-    if (event.code === 'ArrowUp' && run.stage === 0) return;
+    if (event.code === 'KeyV' && event.repeat) return;
     heldKeys.add(event.code);
-    if (event.code === 'KeyV' && !event.repeat) attackQueued = true;
-    if (event.code === 'ArrowUp' && !event.repeat) run.row = 'upper';
-    if (event.code === 'ArrowDown' && !event.repeat) run.row = 'lower';
+    if (event.code === 'KeyV') attackQueued = true;
     dirty = true;
   });
   document.addEventListener('keyup', event => {
@@ -475,12 +479,11 @@ function mount() {
   for (const button of controls) {
     button.addEventListener('pointerdown', event => {
       if (!playing || event.button !== 0) return;
+      if (button.dataset.weapon && !queueWeaponAttack(button)) return;
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
       heldButtons.set(event.pointerId, button);
       button.dataset.held = 'true';
-      if (button === attackButton) attackQueued = true;
-      if (button.dataset.control === 'upper' || button.dataset.control === 'lower') run.row = button.dataset.control;
       dirty = true;
     });
     const release = event => {
@@ -544,11 +547,12 @@ function mount() {
   find('view-left').onclick = () => requestTurn(-1);
   find('view-right').onclick = () => requestTurn(1);
   reloadButton.onclick = reload;
-  switchButton.onclick = changeWeapon;
+  for (const button of weaponButtons) {
+    button.onclick = event => {
+      if (event.detail === 0) queueWeaponAttack(button);
+    };
+  }
   leaveShopButton.onclick = leaveShop;
-  attackButton.onclick = event => {
-    if (playing && event.detail === 0) attackQueued = true;
-  };
   showRun(false);
   requestAnimationFrame(update);
 }

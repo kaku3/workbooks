@@ -45,12 +45,39 @@ function batchStaticBlocks(group) {
       item.updateMatrix();
       mesh.setMatrixAt(index, item.matrix);
     });
+    mesh.userData.backgroundBatch = true;
+    mesh.computeBoundingSphere();
     group.remove(...blocks);
     group.add(mesh);
   }
   for (const child of group.children) {
     if (child.isGroup) batchStaticBlocks(child);
   }
+}
+
+function backgroundOccluders(root, sections, shutter) {
+  const entries = [];
+  const transform = new THREE.Matrix4();
+  root.updateMatrixWorld(true);
+  root.traverse(mesh => {
+    if (!mesh.isMesh || (mesh.isInstancedMesh && !mesh.userData.backgroundBatch)) return;
+    if (mesh.geometry !== cube && mesh.geometry.type !== 'PlaneGeometry') return;
+    let group = mesh.parent;
+    while (group !== root && !sections.includes(group)) group = group.parent;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const count = mesh.isInstancedMesh ? mesh.count : 1;
+    for (let index = 0; index < count; index++) {
+      const matrix = mesh.isInstancedMesh ? new THREE.Matrix4() : null;
+      if (matrix) mesh.getMatrixAt(index, matrix);
+      transform.copy(mesh.matrixWorld);
+      if (matrix) transform.multiply(matrix);
+      const bounds = mesh.geometry.boundingBox.clone().applyMatrix4(transform);
+      if (bounds.max.y > .38) {
+        entries.push({ root, group, mesh, index, matrix, bounds, moving: mesh.parent === shutter, hidden: false });
+      }
+    }
+  });
+  return entries;
 }
 
 function label(parent, text, x, y, z, width, height, color = '#edfae4', background = '#273d37') {
@@ -381,7 +408,7 @@ const weaponPoses = {
   grenade: { right: .64, left: .72, elbow: .79, recoil: .37, lean: .04 },
 };
 
-function posePlayer(player, run, motion, reduced, moveDirection, aiming) {
+function posePlayer(player, run, motion, reduced, moveDirection, aiming, target) {
   const runDirection = aiming ? 0 : moveDirection;
   const route = motion?.travel !== undefined;
   const leaving = motion?.exit !== undefined;
@@ -397,7 +424,7 @@ function posePlayer(player, run, motion, reduced, moveDirection, aiming) {
   const loadingRatio = run.reload / weapons[run.weapon].reloadTime;
   const loading = reduced ? Number(loadingRatio > 0) * .5 : Math.sin(loadingRatio * Math.PI);
   const swing = run.melee ? reduced ? .4 : Math.sin(run.melee * Math.PI / .36) : 0;
-  const high = run.row === 'upper' ? .24 : 0;
+  const high = target?.row === 'upper' ? .24 : 0;
   player.body.position.y += Math.abs(sway) * gait * .075;
   player.body.rotation.y = angleOf(motion?.view ?? run.view) - runDirection * Math.PI / 2;
   player.body.rotation.x = (runDirection ? -.17 : lean) * gait - recoil * .32;
@@ -475,6 +502,10 @@ export function createScene(canvas, overlay, reducedMotion) {
   buildNightDock(dock);
   batchStaticBlocks(market);
   batchStaticBlocks(dock);
+  const occluders = [
+    ...backgroundOccluders(market, sections, shutter),
+    ...backgroundOccluders(dock, [], null),
+  ];
   let zoneOffset = 0;
   const world = (view, x, y, z, travel = 0) => worldPosition(view, x, y, z, travel + zoneOffset);
 
@@ -484,10 +515,16 @@ export function createScene(canvas, overlay, reducedMotion) {
   const closeEye = new THREE.Vector3();
   const closeFocus = new THREE.Vector3();
   const reloadFocus = new THREE.Vector3();
-  const reloadRay = new THREE.Raycaster();
-  const reloadOffset = new THREE.Vector3();
   const eye = new THREE.Vector3();
   const focus = new THREE.Vector3();
+  const samples = [
+    { x: 0, y: .55 }, { x: -.27, y: 1.08 }, { x: .27, y: 1.08 }, { x: 0, y: 1.62 },
+  ].map(sample => ({ ...sample, ray: new THREE.Ray(), distance: 0 }));
+  const cameraRight = new THREE.Vector3();
+  const intersection = new THREE.Vector3();
+  const movedBounds = new THREE.Box3();
+  const shutterOffset = new THREE.Vector3();
+  const hiddenMatrix = new THREE.Matrix4().makeTranslation(0, -1000, 0);
   const context = overlay.getContext('2d');
   let width = 0;
   let height = 0;
@@ -525,14 +562,6 @@ export function createScene(canvas, overlay, reducedMotion) {
       const nearFocus = world(view, run.x + .22, 1.11, z - .23, travel);
       eye.set(orbit.x, orbit.y, orbit.z);
       focus.lerp(reloadFocus.set(nearFocus.x, nearFocus.y, nearFocus.z), ease);
-      if (dock.visible) {
-        reloadOffset.copy(eye).sub(focus);
-        const clearance = reloadOffset.length();
-        reloadRay.set(focus, reloadOffset.normalize());
-        reloadRay.far = clearance;
-        const hit = reloadRay.intersectObject(dock, true)[0];
-        if (hit) eye.copy(focus).addScaledVector(reloadOffset, Math.max(.55, hit.distance - .32));
-      }
     }
     if (bout) {
       const { protagonist, opponent, yaw } = bout;
@@ -548,18 +577,46 @@ export function createScene(canvas, overlay, reducedMotion) {
     camera.updateMatrixWorld();
   }
 
+  function clearPlayerSightline() {
+    cameraRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    for (const sample of samples) {
+      const { ray } = sample;
+      ray.origin.copy(camera.position);
+      ray.direction.copy(player.body.position).addScaledVector(cameraRight, sample.x);
+      ray.direction.y += sample.y;
+      ray.direction.sub(ray.origin);
+      sample.distance = ray.direction.lengthSq();
+      ray.direction.normalize();
+    }
+    shutterOffset.y = shutter.position.y;
+    for (const entry of occluders) {
+      const { root, group, mesh, index, matrix, bounds, moving } = entry;
+      const box = moving ? movedBounds.copy(bounds).translate(shutterOffset) : bounds;
+      const hidden = root.visible && group.visible && samples.some(({ ray, distance }) =>
+        box.containsPoint(ray.origin)
+        || (ray.intersectBox(box, intersection) !== null && ray.origin.distanceToSquared(intersection) < distance));
+      if (entry.hidden === hidden) continue;
+      entry.hidden = hidden;
+      if (matrix) {
+        mesh.setMatrixAt(index, hidden ? hiddenMatrix : matrix);
+        mesh.instanceMatrix.needsUpdate = true;
+      } else mesh.visible = !hidden;
+    }
+  }
+
   function project(run, x, y, z, view = run.view) {
     const position = world(view, x, y, z, run.travel);
     point.set(position.x, position.y, position.z).project(camera);
     return { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2, visible: point.z >= -1 && point.z <= 1 };
   }
 
-  function drawActors(run, motion, moveDirection, aiming, grappler, bout) {
+  function drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target) {
     const traveling = motion?.travel !== undefined;
     const leaving = motion?.exit !== undefined;
     const traversing = motion?.traverse !== undefined;
     const distance = routeDistance(run.stage);
-    const arriving = traveling && !leaving && !traversing ? run.incoming : [];
+    const arriving = traversing || motion?.arrival !== undefined ? run.incoming : [];
+    const waveEntrance = traversing ? THREE.MathUtils.clamp((motion.traverse - .16) / .84, 0, 1) : motion?.arrival;
     const visible = [...run.enemies, ...arriving, ...run.fallen];
     const current = new Set(visible.map(enemy => enemy.id));
     for (const [id, model] of enemies) {
@@ -570,7 +627,8 @@ export function createScene(canvas, overlay, reducedMotion) {
       enemies.delete(id);
     }
     for (const enemy of visible) {
-      const entering = arriving.includes(enemy);
+      const incoming = arriving.includes(enemy);
+      const entrance = incoming ? waveEntrance : run.stage > 0 ? entry : 1;
       if (!enemies.has(enemy.id)) {
         const model = person(false, monsters[enemy.type]);
         if (enemy.type === 'sniper') {
@@ -586,26 +644,37 @@ export function createScene(canvas, overlay, reducedMotion) {
       }
       const model = enemies.get(enemy.id);
       const { body, feet, arms } = model;
-      const stride = reducedMotion.matches ? 0 : Math.sin(enemy.age * 7 + enemy.id) * .42;
       const fallen = enemy.fall !== undefined;
+      const delay = (enemy.id % 4) * .045;
+      const walk = !fallen && entrance < 1 ? THREE.MathUtils.clamp((entrance - delay) / (1 - delay), 0, 1) : 1;
+      const remaining = 1 - THREE.MathUtils.smoothstep(walk, 0, 1);
+      const side = (enemy.x === 0 ? enemy.id % 2 ? 1 : -1 : Math.sign(enemy.x));
+      const elevated = enemy.row === 'upper';
+      const back = elevated ? -.7 : enemy.view === 0 ? Math.min(-.45, Math.max(-3.7, -10.4 - enemy.z))
+        : Math.min(0, Math.max(-.85, -8.6 - enemy.z));
+      const across = side * (elevated ? .32 : enemy.view === 0 ? .72 : 1.2);
+      const stride = reducedMotion.matches ? 0 : entrance < 1
+        ? Math.sin(walk * Math.PI * (elevated ? 4 : 9) + enemy.id) * Math.sin(walk * Math.PI) * .62
+        : Math.sin(enemy.age * 7 + enemy.id) * .42;
       const flight = fallen ? Math.min(1, enemy.fall / fallDuration) : 0;
       const land = reducedMotion.matches && fallen ? 1 : flight;
       const jump = Math.sin(land * Math.PI) * .56;
       const push = fallen ? .24 + 1.05 * (1 - (1 - land) ** 2) : 0;
-      const travel = fallen ? enemy.travel : entering ? distance : run.travel;
-      const position = world(enemy.view, enemy.x, elevation[enemy.row] + jump + land * .18, enemy.z - push, travel);
+      const travel = fallen ? enemy.travel : incoming ? traversing ? dockSectionSpacing : distance : run.travel;
+      const position = world(enemy.view, enemy.x + across * remaining,
+        elevation[enemy.row] + jump + land * .18 - (elevated ? .8 * remaining : 0),
+        enemy.z - push + back * remaining, travel);
       if (model.perch) {
         const base = world(enemy.view, enemy.lane, elevation[enemy.row], enemy.z, travel);
         model.perch.position.set(base.x, base.y, base.z);
         model.perch.rotation.y = angleOf(enemy.view);
       }
       body.position.set(position.x, position.y, position.z);
-      body.rotation.y = angleOf(enemy.view) + .16 * Math.sin(enemy.age * 2 + enemy.id);
+      body.rotation.y = angleOf(enemy.view) + .16 * Math.sin(enemy.age * 2 + enemy.id)
+        + Math.atan2(-across, -back) * remaining;
       if (fallen) {
         fadeModel(model, 1 - THREE.MathUtils.smoothstep(enemy.fall, fallDuration + .22, defeatedLifetime));
-      } else if (entering || model.fadeMaterials) {
-        fadeModel(model, entering ? THREE.MathUtils.clamp((motion.travel / distance - .32) / .68, 0, 1) : 1);
-      }
+      } else if (model.fadeMaterials) fadeModel(model, 1);
       feet.forEach((leg, i) => { leg.rotation.x = stride * (i ? 1 : -1); });
       arms.forEach((arm, i) => { arm.rotation.x = enemy.attack ? -1.65 : enemy.type === 'sniper' ? -1.35 : -.7 + stride * (i ? 1 : -1); });
       body.rotation.x = 0;
@@ -647,7 +716,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       position.z += (playerDepth - distance - zoneOffset - position.z) * progress;
     }
     player.body.position.set(position.x, position.y, position.z);
-    posePlayer(player, run, motion, reducedMotion.matches, moveDirection, aiming);
+    posePlayer(player, run, motion, reducedMotion.matches, moveDirection, aiming, target);
     if (bout) {
       player.body.rotation.y = bout.yaw;
       player.body.rotation.x = .12;
@@ -675,11 +744,10 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.stroke();
   }
 
-  function drawHud(run, active, lootProgress) {
+  function drawHud(run, active, lootProgress, target) {
     context.clearRect(0, 0, width, height);
     if (!active) return;
     const ink = weapons[run.weapon].color;
-    const target = targetAt(run);
     const weaponTip = project(run, run.x + .36, 1.24, playerDepth + run.depth - .52);
     for (const enemy of run.enemies) {
       if (enemy.view !== run.view) continue;
@@ -752,6 +820,27 @@ export function createScene(canvas, overlay, reducedMotion) {
       const from = project(run, shot.x - shot.vx * .035, shot.y - shot.vy * .035, shot.z - shot.vz * .035);
       line(from, project(run, shot.x, shot.y, shot.z), weapons.sidearm.color, 2);
     }
+    for (const shot of run.sniperShots) {
+      const tip = project(run, shot.x, shot.y, shot.z, shot.view);
+      if (!tip.visible) continue;
+      const tail = project(run, shot.x - shot.vx * .16, shot.y - shot.vy * .16, shot.z - shot.vz * .16, shot.view);
+      const radius = Math.min(8, Math.max(4.5, width * .012));
+      if (tail.visible) {
+        line(tail, tip, '#ff53398c', radius * 1.45);
+        line(tail, tip, '#ffaf72', 2.5);
+      }
+      context.beginPath();
+      context.arc(tip.x, tip.y, radius, 0, Math.PI * 2);
+      context.fillStyle = '#ff6745';
+      context.fill();
+      context.lineWidth = 1.15;
+      context.strokeStyle = '#521c18';
+      context.stroke();
+      context.beginPath();
+      context.arc(tip.x, tip.y, radius * .52, 0, Math.PI * 2);
+      context.fillStyle = '#fff2b5';
+      context.fill();
+    }
     for (const burst of run.bursts) {
       if (burst.view !== run.view) continue;
       const progress = burst.age / burstDuration;
@@ -787,8 +876,9 @@ export function createScene(canvas, overlay, reducedMotion) {
       context.strokeRect(0, 0, width, height);
     }
     if (underBreach(run) || run.melee || run.reload) return;
-    const depth = target?.z ?? (run.row === 'upper' ? -5.2 : -1.4);
-    const aim = project(run, run.x, elevation[run.row] + (target ? monsters[target.type].scale : 1) * 1.03, depth);
+    const depth = target?.z ?? -1.4;
+    const aimHeight = elevation[target?.row ?? 'lower'] + (target ? monsters[target.type].scale : 1) * 1.03;
+    const aim = project(run, run.x, aimHeight, depth);
     const { x, y } = aim;
     const radius = (width < 480 ? 5 : 6.5) + (target ? .75 : 0);
     const color = target ? ink : '#daeee3';
@@ -829,9 +919,11 @@ export function createScene(canvas, overlay, reducedMotion) {
         bout = { protagonist, opponent, yaw };
       }
       updateCamera(run, entry, motion, bout, closeup, reloadCloseup);
-      drawActors(run, motion, moveDirection, aiming, grappler, bout);
+      const target = active && !run.reload ? targetAt(run) : null;
+      drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target);
+      clearPlayerSightline();
       renderer.render(scene, camera);
-      drawHud(run, active && closeup === 0, lootProgress);
+      drawHud(run, active && closeup === 0, lootProgress, target);
     },
   };
 }
