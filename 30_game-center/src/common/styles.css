@@ -1306,11 +1306,11 @@ html:has(.jump-page[data-jump-transition="return"])::view-transition-new(root) {
 .math-coin-status { color: var(--crt-amber); }
 .math-coin-status:empty { margin-block: 0; }
 .math-coin-claimed { color: var(--crt-light); }
-html:has(.math-page > .town-coin-notice) {
-  --math-toast-space: calc(10.5rem + env(safe-area-inset-bottom, 0px));
-  scroll-padding-block-end: var(--math-toast-space);
+html:has(:is(.math-page, .jump-page) > .town-coin-notice) {
+  --arcade-toast-space: calc(10.5rem + env(safe-area-inset-bottom, 0px));
+  scroll-padding-block-end: var(--arcade-toast-space);
 }
-.math-page:has(> .town-coin-notice) > .wrap { padding-block-end: var(--math-toast-space); }
+.crt-page:is(.math-page, .jump-page):has(> .town-coin-notice) > .wrap { padding-block-end: var(--arcade-toast-space); }
 .math-modes { margin: 0; padding: 0; border: 0; }
 .math-console .math-modes { margin-top: .45rem; }
 .math-instructions-heading {

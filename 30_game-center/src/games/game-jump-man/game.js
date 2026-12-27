@@ -180,12 +180,14 @@ const quit = find('#quit');
 const coinStatus = find('#clear-coins');
 const coinRetry = find('#coin-retry');
 const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_game-center/src/');
-const coinWallet = new URL(sourceLayout ? '../../../../27_town/src/scripts/gacha-state.js' : '../../../town/scripts/gacha-state.js', import.meta.url);
+const townURL = new URL(sourceLayout ? '../../../../27_town/src/' : '../../../town/', import.meta.url);
+const coinWallet = new URL('scripts/gacha-state.js', townURL);
 const sound = document.querySelector('#sound');
 const titleTools = sound.parentElement;
 const music = jumpMusic();
 const audio = gameAudio(sound, { iconOnly: true, music });
 let game;
+let coinNotice;
 let render;
 let frame = 0;
 let previewFrame = 0;
@@ -699,6 +701,7 @@ async function start() {
       Object.assign(game, previewPose, { landingWalkDistance: previewPose.walkDistance });
     }
     const showPlay = () => {
+      coinNotice?.closeCoinNotice();
       setup.hidden = result.hidden = retry.hidden = true;
       plays.hidden = pauseButton.hidden = jump.hidden = cardLog.hidden = praise.hidden = false;
       find('#pause-sound').append(sound);
@@ -791,11 +794,10 @@ async function awardClearCoins(clear) {
   coinRetry.hidden = true;
   coinStatus.textContent = 'ガチャコインを確認中…';
   try {
-    const { rewardJumpClear } = await import(coinWallet.href);
-    const { reward } = await rewardJumpClear(clear, clear.date);
-    coinStatus.textContent = reward
-      ? `ガチャコイン +${reward.amount}枚　所持 ${reward.balanceAfter}枚`
-      : 'この面の報酬は獲得済みです。';
+    const wallet = await import(coinWallet.href);
+    const { reward } = await wallet.rewardJumpClear(clear, clear.date);
+    if (reward) await showClearCoinNotice(wallet, reward);
+    else coinStatus.textContent = 'この面の報酬は獲得済みです。';
   } catch {
     coinStatus.textContent = 'ガチャコインを保存できませんでした。';
     coinRetry.onclick = () => void awardClearCoins(clear);
@@ -805,7 +807,23 @@ async function awardClearCoins(clear) {
   }
 }
 
+async function showClearCoinNotice(wallet, reward) {
+  try {
+    wallet.configureCoinNotice({ workbookId: reward.workbookId, townURL });
+    coinNotice ??= await import(new URL('scripts/rewards/coin-notice.js', townURL).href);
+    if (!document.hidden) {
+      coinNotice.showCoinNotice(reward);
+      coinStatus.textContent = '';
+      return;
+    }
+  } catch {
+    // The clear reward is already saved even if the toast cannot load.
+  }
+  coinStatus.textContent = `ガチャコイン +${reward.amount}枚　所持 ${reward.balanceAfter}枚`;
+}
+
 function showSetup() {
+  coinNotice?.closeCoinNotice();
   titleTools.append(sound);
   plays.hidden = true;
   setup.hidden = false;
