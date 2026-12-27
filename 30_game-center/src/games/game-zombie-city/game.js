@@ -1,7 +1,7 @@
 import { load, save } from '../../common/storage.js';
-import { advanceVisuals, advanceRun, approachingSides, baseLevel, beginDockTraverse, buyUpgrade, canReload, collectWaveLoot, completeStage, createRun, earnedBaseExperience,
-  dockSectionSpacing, exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, maxBaseExperience, priceOf, radarPosition, requestReload, routeDistance,
-  stages, startNextStage, switchWeapon, turnView, underBreach, upgrades, weapons } from './rules.js';
+import { advanceVisuals, advanceRun, approachingSides, baseLevel, buyUpgrade, canReload, collectWaveLoot, completeStage, createRun, earnedBaseExperience,
+  exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, maxBaseExperience, priceOf, radarPosition, requestReload, routeDistance,
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, underBreach, upgrades, weapons } from './rules.js';
 import { createScene } from './scene.js';
 
 const find = id => document.getElementById(id);
@@ -133,7 +133,7 @@ function mount() {
     shopTime = 0;
     find('stage-number').textContent = String(run.stage + 1).padStart(2, '0');
     find('stage-label').textContent = stages[run.stage];
-    find('scene').setAttribute('aria-label', isDock(run.stage) ? '夜の港' : 'スーパーマーケットの売り場');
+    find('scene').setAttribute('aria-label', isShip(run.stage) ? '浸水する避難船' : isDock(run.stage) ? '夜の港' : 'スーパーマーケットの売り場');
     find('shop').hidden = true;
     showRun(true);
     previousTime = 0;
@@ -188,28 +188,33 @@ function mount() {
     const recovered = bankExperience();
     const results = `SCORE ${run.score}${recovered ? ` · BASE XP +${recovered}` : ''}`;
     if (run.phase === 'checkpoint') {
-      find('brief-title').textContent = 'SUPERMARKET CLEAR';
-      find('brief-text').textContent = `${results}　搬入口から脱出。港の最終便に向かう。`;
-      find('start').firstChild.textContent = 'NIGHT DOCK ';
+      const dockCleared = isDock(run.stage);
+      find('brief-title').textContent = dockCleared ? 'NIGHT DOCK CLEAR' : 'SUPERMARKET CLEAR';
+      find('brief-text').textContent = dockCleared
+        ? `${results}　最終便が暗礁に乗り上げた。救命艇へ急げ。`
+        : `${results}　搬入口から脱出。港の最終便に向かう。`;
+      find('start').firstChild.textContent = dockCleared ? 'SINKING SHIP ' : 'NIGHT DOCK ';
       find('start').focus({ preventScroll: true });
       return;
     }
     const cleared = run.phase === 'clear';
-    find('brief-title').textContent = cleared ? 'NIGHT DOCK CLEAR' : 'GAME OVER';
-    find('brief-text').textContent = cleared ? `${results}　夜の港を抜け、最後の避難船に乗った。` : results;
+    find('brief-title').textContent = cleared ? 'SINKING SHIP CLEAR' : 'GAME OVER';
+    find('brief-text').textContent = cleared ? `${results}　救命艇で脱出。対岸の貨物ヤードへ向かう。` : results;
     find('start').firstChild.textContent = 'RETRY ';
     find('start').focus({ preventScroll: true });
   }
 
   function leaveShop() {
-    if (beginDockTraverse(run)) {
-      clearInputs();
-      motion = { kind: 'traverse', elapsed: 0, view: run.view > 2 ? run.view - 4 : run.view };
-      find('shop').hidden = true;
-      showRun(true);
-      return;
-    }
-    if (startNextStage(run)) enterStage();
+    if (run.phase !== 'shop') return;
+    run.phase = 'exit';
+    shopTime = 0;
+    find('shop').hidden = true;
+    showRun(true);
+  }
+
+  function advanceAfterCombat() {
+    if (run.phase === 'shop' || run.phase === 'over') finish();
+    else if (run.phase === 'next-section' && startNextStage(run)) enterStage();
   }
 
   function updateRadar(threats) {
@@ -422,6 +427,10 @@ function mount() {
       clearInputs();
       motion = { kind: 'exit', elapsed: 0, view: run.view > 2 ? run.view - 4 : run.view };
     }
+    if (run.phase === 'traverse' && !motion) {
+      clearInputs();
+      motion = { kind: 'traverse', elapsed: 0, view: run.view > 2 ? run.view - 4 : run.view };
+    }
     if (run.phase === 'route' && !motion) {
       clearInputs();
       if (reducedMotion.matches) {
@@ -431,23 +440,25 @@ function mount() {
       motion = { kind: 'route', elapsed: 0, view: run.view > 2 ? run.view - 4 : run.view, travel: 0 };
     }
     if (!motion) return;
-    const duration = motion.kind === 'exit' ? 3.25 : motion.kind === 'traverse' ? 1.9
-      : motion.kind === 'route' ? run.stage === 0 ? .8 : 1.4 : .28;
+    const duration = motion.kind === 'exit' ? isShip(run.stage) ? 5.3 : 3.25 : motion.kind === 'traverse' ? 1.9
+      : motion.kind === 'route' ? run.stage === 0 && !run.enemies.length ? .8 : 1.4 : .28;
     motion.elapsed += dt;
     const progress = reducedMotion.matches ? 1 : Math.min(1, motion.elapsed / duration);
     const smooth = progress * progress * (3 - 2 * progress);
     if (motion.kind === 'exit') {
-      const walk = Math.max(0, (progress - .22) / .78);
+      const walk = isShip(run.stage)
+        ? Math.min(1, Math.max(0, (progress - .12) / .56)) * .78 + Math.max(0, (progress - .68) / .32) * .22
+        : Math.max(0, (progress - .22) / .78);
       motion.frame = { view: motion.view * (1 - Math.min(1, progress * 5)),
         travel: run.travel + exitDistance(run.stage) * walk, exit: progress };
       if (progress === 1) {
-        run.phase = isDock(run.stage) ? 'clear' : 'checkpoint';
+        run.phase = run.stage + 1 < stages.length ? 'checkpoint' : 'clear';
         finish();
         motion = null;
       }
     } else if (motion.kind === 'traverse') {
       motion.frame = { view: motion.view * (1 - Math.min(1, progress * 4)),
-        travel: run.travel + (dockSectionSpacing - run.travel) * smooth, traverse: progress };
+        travel: run.travel + (sectionSpacing - run.travel) * smooth, traverse: progress };
       if (progress === 1 && startNextStage(run)) enterStage(true);
     } else if (progress === 1) {
       if (motion.kind === 'route') finishRoute(run);
@@ -483,7 +494,7 @@ function mount() {
       }
       if (completeStage(run)) {
         dirty = true;
-        if (run.phase === 'shop') finish();
+        advanceAfterCombat();
       }
     } else lootProgress = 0;
 
@@ -499,7 +510,7 @@ function mount() {
   function update(now) {
     const dt = previousTime ? Math.min((now - previousTime) / 1000, .04) : 0;
     previousTime = now;
-    const visualEffects = run.fallen.length > 0 || run.bursts.length > 0;
+    const visualEffects = run.fallen.length > 0 || run.bursts.length > 0 || run.impacts.length > 0;
     if (visualEffects) advanceVisuals(run, dt);
     advanceWaiting(dt);
     const pressed = [...heldButtons.values()].map(button => button.dataset.control);
@@ -507,7 +518,7 @@ function mount() {
     const right = heldKeys.has('ArrowRight') || pressed.includes('right');
     const entering = playing && entry < 1;
     if (entering) entry = reducedMotion.matches ? 1 : Math.min(1, entry + dt / (run.stage === 0 ? .32 : 1.35));
-    const transitioning = playing && (motion !== null || run.phase === 'route' || run.phase === 'exit');
+    const transitioning = playing && (motion !== null || run.phase === 'route' || run.phase === 'traverse' || run.phase === 'exit');
     if (transitioning) advanceMotion(dt);
     const holdingWeapon = [...heldButtons.values()].some(button => button.dataset.weapon === run.weapon);
     const attacking = attackQueued || heldKeys.has('KeyV') || holdingWeapon;
@@ -526,7 +537,7 @@ function mount() {
       });
       if (weapon === 'grenade' && run.weapon === 'sidearm') heldKeys.delete('KeyV');
       attackQueued = false;
-      if (run.phase === 'shop' || run.phase === 'over') finish();
+      advanceAfterCombat();
     }
     const grappler = playing && !transitioning ? grapplerAt(run, true) : null;
     const previousCloseup = closeup;

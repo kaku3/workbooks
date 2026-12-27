@@ -1,6 +1,6 @@
 import * as THREE from '../../common/three.module.min.js';
-import { burstDuration, defeatedLifetime, dockSectionSpacing, elevation, exitDistance, fallDuration, hitDuration, isDock, monsters,
-  playerDepth, punchDuration, punchStagger, routeDistance, stageOffset, targetAt, underBreach, upgrades, weapons } from './rules.js';
+import { burstDuration, defeatedLifetime, elevation, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
+  playerDepth, punchDuration, punchStagger, routeDistance, sectionSpacing, stages, stageOffset, targetAt, underBreach, upgrades, weapons } from './rules.js';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -274,8 +274,8 @@ function buildNightDock(dock) {
   }
   const runway = [
     ['QUAYSIDE', -5.7],
-    ['CONTAINER YARD', -dockSectionSpacing - 5.6],
-    ['BOARDING RAMP', -2 * dockSectionSpacing - 4.9],
+    ['CONTAINER YARD', -sectionSpacing - 5.6],
+    ['BOARDING RAMP', -2 * sectionSpacing - 4.9],
   ];
   for (const [name, z] of runway) {
     const y = 5.65;
@@ -329,6 +329,100 @@ function buildNightDock(dock) {
     cabin.scale.set(1.7, .56, .06);
     dock.add(cabin);
   }
+}
+
+function buildSinkingShip(ship) {
+  const hull = new THREE.Group();
+  const boat = new THREE.Group();
+  ship.add(hull, boat);
+  ship.add(new THREE.HemisphereLight(0xaecbd4, 0x5b4a51, 2.15));
+  const deckLight = new THREE.DirectionalLight(0xffd1aa, 1.2);
+  deckLight.position.set(-6, 8, -4);
+  ship.add(deckLight);
+
+  const ocean = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color: 0x143446 }));
+  ocean.position.set(0, -1.55, -25);
+  ocean.scale.set(150, .1, 142);
+  ship.add(ocean);
+  const reflections = new THREE.MeshBasicMaterial({ color: 0x366775 });
+  for (let index = 0; index < 36; index++) {
+    const x = (index % 2 ? -1 : 1) * (15 + (index % 5) * 3.8);
+    block(ship, reflections, x, -1.48, 7 - index * 1.95, 1.4 + index % 3, .014, .06);
+  }
+  block(hull, 0x263c49, 0, -.72, -16.65, 27.4, 1.45, 55.7);
+  block(hull, 0x52636a, 0, -.09, -16.65, 26.9, .18, 55.2);
+  for (const x of [-12.95, 12.95]) {
+    for (let z = 9; z > -44; z -= 2.65) {
+      block(hull, 0x9eadab, x, .58, z, .11, 1.15, .11);
+    }
+    for (const y of [.35, 1.12]) block(hull, 0x9eadab, x, y, -16.65, .11, .11, 55.2);
+  }
+
+  for (const x of [-6.35, 6.35]) {
+    for (const [index, z] of [3.7, -1.45, -6.2].entries()) {
+      const color = [0x627a83, 0x8c5552, 0x9a8056][index];
+      block(hull, color, x, .57, z, 2.1, .78, 3.5);
+      block(hull, color, x, 1.12, z + .35, 1.76, .43, 1.78);
+      block(hull, 0x273e51, x, 1.12, z + 1.25, 1.48, .28, .08);
+      for (const wheel of [-.86, .86]) {
+        for (const axle of [-1.17, 1.17]) block(hull, 0x202b35, x + wheel, .23, z + axle, .47, .46, .58);
+      }
+      block(hull, 0xc3b080, x, .012, z + 2.14, 2.9, .024, .085);
+    }
+    for (const z of [-13.4, -17.35, -21.3, -25.25]) {
+      block(hull, 0x768287, x * .91, 1.85, z, .25, 3.7, 3.79);
+      block(hull, 0x4d6972, x * .887, 1.12, z, .066, 2.15, 1.1);
+      block(hull, 0xb5c3c4, x * .88, 1.55, z, .045, .36, .62);
+      block(hull, 0x324759, x * .88, .34, z, .085, .53, 3.81);
+    }
+    for (const z of [-32.2, -36.3, -40.4]) {
+      block(hull, 0x6f5846, x, .38, z, 1.4, .76, 1.05);
+      block(hull, 0xc4a364, x, .79, z, 1.48, .09, 1.11);
+    }
+  }
+
+  block(hull, 0x4b616b, 0, 5.72, -19.2, 13.75, .24, 14.85);
+  block(hull, 0x7f9097, 0, 7.06, -23.6, 9.6, 2.28, 5.6);
+  block(hull, 0x334958, 0, 8.28, -23.6, 10.1, .19, 5.95);
+  const bridgeWindow = new THREE.MeshBasicMaterial({ color: 0x8bc1c0 });
+  for (const x of [-3.55, -1.8, 0, 1.8, 3.55]) {
+    block(hull, bridgeWindow, x, 7.36, -26.43, 1.35, .51, .065);
+  }
+  block(hull, 0x946050, -3.25, 9.35, -21.9, 1.35, 2.15, 1.25);
+  block(hull, 0x3b4650, -3.25, 10.39, -21.9, 1.49, .28, 1.38);
+  block(hull, 0x9caaa8, 1.05, 9.48, -24.2, .13, 2.35, .13);
+  block(hull, 0x9caaa8, 1.05, 10.19, -24.2, 2.05, .11, .13);
+
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xffad82 });
+  for (const [name, z] of [['VEHICLE DECK', -5.4], ['PASSENGER CORRIDOR', -22.5], ['LIFEBOAT DECK', -39.2]]) {
+    const y = 5.7;
+    for (const x of [-5.45, 5.45]) {
+      block(hull, 0x427080, x, y / 2, z, .19, y, .2);
+      block(hull, lamp, x, y - .21, z + .16, .36, .22, .19);
+    }
+    block(hull, 0x435c67, 0, y, z, 11, .15, .25);
+    label(hull, name, 0, y + .23, z + .15, 5.15, .65, '#f1e6cf', '#243d4c');
+  }
+  for (let z = 8; z > -44; z -= 1.55) {
+    block(hull, 0xd1b374, 0, .016, z, .12, .032, .75);
+  }
+  block(hull, 0x90a3a4, 0, -.06, -44.8, 3.25, .13, 4.45);
+  for (const x of [-1.64, 1.64]) block(hull, 0xb7c7c5, x, .79, -44.8, .08, .09, 4.45);
+
+  boat.position.z = -48.6;
+  block(boat, 0xc57a47, 0, -.37, 0, 4.35, .8, 6.6);
+  block(boat, 0xe3a763, 0, .04, 0, 3.65, .12, 5.86);
+  for (const x of [-1.94, 1.94]) block(boat, 0xecb772, x, .4, 0, .32, .7, 6.5);
+  block(boat, 0x916248, 0, .32, -3.06, 3.45, .62, .35);
+  block(boat, 0xf1c58a, 0, .37, -2.2, 3.5, .24, .62);
+
+  const flood = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({
+    color: 0x6babc0, transparent: true, opacity: .26, depthWrite: false,
+  }));
+  flood.position.set(0, .015, -37.2);
+  flood.scale.set(25.7, .02, 13.3);
+  hull.add(flood);
+  return { hull, boat, flood };
 }
 
 function person(player, type) {
@@ -418,8 +512,9 @@ function posePlayer(player, run, motion, reduced, moveDirection, aiming, target)
   const route = motion?.travel !== undefined;
   const leaving = motion?.exit !== undefined;
   const traversing = motion?.traverse !== undefined;
+  const afloat = leaving && isShip(run.stage) && motion.exit >= .68;
   const phase = route ? motion.travel * 6 : run.stride;
-  const routeGait = leaving ? motion.exit > .22 && motion.exit < 1 ? .9 : 0
+  const routeGait = leaving ? motion.exit > (isShip(run.stage) ? .12 : .22) && motion.exit < 1 && !afloat ? .9 : 0
     : traversing ? Math.sin(motion.traverse * Math.PI) * .9
     : route ? Math.sin(Math.PI * motion.travel / routeDistance(run.stage)) * .86 : 0;
   const gait = reduced ? 0 : route ? routeGait : moveDirection ? run.gait : 0;
@@ -495,21 +590,27 @@ export function createScene(canvas, overlay, reducedMotion) {
   const scene = new THREE.Scene();
   const marketSky = new THREE.Color(0x263731);
   const dockSky = new THREE.Color(0x101d33);
+  const shipSky = new THREE.Color(0x142938);
   const marketFog = new THREE.Fog(0x263b34, 12, 30);
   const dockFog = new THREE.Fog(0x192b42, 27, 64);
+  const shipFog = new THREE.Fog(0x213847, 22, 65);
   const camera = new THREE.PerspectiveCamera(45, 1, .1, 100);
   const market = new THREE.Group();
   const dock = new THREE.Group();
-  scene.add(market, dock);
+  const ship = new THREE.Group();
+  scene.add(market, dock, ship);
   buildShop(market);
   createDisplayTables(market);
   const { sections, shutter } = buildSections(market);
   buildNightDock(dock);
+  const { hull, boat, flood } = buildSinkingShip(ship);
   batchStaticBlocks(market);
   batchStaticBlocks(dock);
+  batchStaticBlocks(ship);
   const occluders = [
     ...backgroundOccluders(market, sections, shutter),
     ...backgroundOccluders(dock, [], null),
+    ...backgroundOccluders(ship, [], null),
   ];
   let zoneOffset = 0;
   const world = (view, x, y, z, travel = 0) => worldPosition(view, x, y, z, travel + zoneOffset);
@@ -519,7 +620,6 @@ export function createScene(canvas, overlay, reducedMotion) {
   const enemies = new Map();
   const closeEye = new THREE.Vector3();
   const closeFocus = new THREE.Vector3();
-  const reloadFocus = new THREE.Vector3();
   const eye = new THREE.Vector3();
   const focus = new THREE.Vector3();
   const samples = [
@@ -556,6 +656,15 @@ export function createScene(canvas, overlay, reducedMotion) {
     const wideFocus = world(view, x, 1.05, -3, travel);
     eye.set(wideEye.x, wideEye.y, wideEye.z);
     focus.set(wideFocus.x, wideFocus.y, wideFocus.z);
+    if (ship.visible && motion?.exit > .68) {
+      const swing = THREE.MathUtils.smoothstep(motion.exit, .68, .87);
+      const angle = swing * Math.PI * .77;
+      const orbit = world(0, Math.sin(angle) * 7.35, THREE.MathUtils.lerp(4.7, 2.85, swing),
+        playerDepth + Math.cos(angle) * 7.6, travel);
+      const lookBack = world(0, 0, 1.28, playerDepth + 8.8, travel);
+      eye.set(orbit.x, orbit.y, orbit.z);
+      focus.lerp(lookBack, swing);
+    }
     if (reloadCloseup > 0) {
       const z = playerDepth + run.depth;
       const ease = reloadCloseup ** 2 * (3 - 2 * reloadCloseup);
@@ -566,7 +675,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         THREE.MathUtils.lerp(4.7, 2.65, ease), z + Math.cos(angle) * distance, travel);
       const nearFocus = world(view, run.x + .22, 1.11, z - .23, travel);
       eye.set(orbit.x, orbit.y, orbit.z);
-      focus.lerp(reloadFocus.set(nearFocus.x, nearFocus.y, nearFocus.z), ease);
+      focus.lerp(nearFocus, ease);
     }
     if (bout) {
       const { protagonist, opponent, yaw } = bout;
@@ -582,7 +691,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     camera.updateMatrixWorld();
   }
 
-  function clearPlayerSightline() {
+  function clearPlayerSightline(sinking) {
     cameraRight.setFromMatrixColumn(camera.matrixWorld, 0);
     for (const sample of samples) {
       const { ray } = sample;
@@ -597,7 +706,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     for (const entry of occluders) {
       const { root, group, mesh, index, matrix, bounds, moving } = entry;
       const box = moving ? movedBounds.copy(bounds).translate(shutterOffset) : bounds;
-      const hidden = root.visible && group.visible && samples.some(({ ray, distance }) =>
+      const hidden = root.visible && group.visible && !(root === ship && sinking) && samples.some(({ ray, distance }) =>
         box.containsPoint(ray.origin)
         || (ray.intersectBox(box, intersection) !== null && ray.origin.distanceToSquared(intersection) < distance));
       if (entry.hidden === hidden) continue;
@@ -650,6 +759,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       const model = enemies.get(enemy.id);
       const { body, feet, arms } = model;
       const fallen = enemy.fall !== undefined;
+      const bypassed = motion?.arrival !== undefined && !incoming && !fallen;
       const delay = (enemy.id % 4) * .045;
       const walk = !fallen && entrance < 1 ? THREE.MathUtils.clamp((entrance - delay) / (1 - delay), 0, 1) : 1;
       const remaining = 1 - THREE.MathUtils.smoothstep(walk, 0, 1);
@@ -658,25 +768,36 @@ export function createScene(canvas, overlay, reducedMotion) {
       const back = elevated ? -.7 : enemy.view === 0 ? Math.min(-.45, Math.max(-3.7, -10.4 - enemy.z))
         : Math.min(0, Math.max(-.85, -8.6 - enemy.z));
       const across = side * (elevated ? .32 : enemy.view === 0 ? .72 : 1.2);
-      const stride = reducedMotion.matches ? 0 : entrance < 1
+      const stride = reducedMotion.matches ? 0 : bypassed
+        ? Math.sin((enemy.age + motion.arrival * 1.4) * 9 + enemy.id) * .48 : entrance < 1
         ? Math.sin(walk * Math.PI * (elevated ? 4 : 9) + enemy.id) * Math.sin(walk * Math.PI) * .62
         : Math.sin(enemy.age * 7 + enemy.id) * .42;
       const flight = fallen ? Math.min(1, enemy.fall / fallDuration) : 0;
       const land = reducedMotion.matches && fallen ? 1 : flight;
       const jump = Math.sin(land * Math.PI) * .56;
       const push = fallen ? .24 + 1.05 * (1 - (1 - land) ** 2) : 0;
-      const travel = fallen ? enemy.travel : incoming ? traversing ? dockSectionSpacing : distance : run.travel;
+      const travel = fallen ? enemy.travel : incoming ? traversing ? sectionSpacing : distance : run.travel;
       const position = world(enemy.view, enemy.x + across * remaining,
         elevation[enemy.row] + jump + land * .18 - (elevated ? .8 * remaining : 0),
         enemy.z - push + back * remaining, travel);
+      let yaw = angleOf(enemy.view) + .16 * Math.sin(enemy.age * 2 + enemy.id) + Math.atan2(-across, -back) * remaining;
+      if (bypassed) {
+        const side = Math.sign(position.x) || (enemy.id % 2 ? 1 : -1);
+        const behind = world(0, side * 7.8, position.y, playerDepth + 3.05, distance);
+        const pass = THREE.MathUtils.smootherstep(motion.arrival, .06, .88);
+        const facing = Math.atan2(behind.x - position.x, behind.z - position.z);
+        const turn = facing - yaw;
+        yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, pass * 3);
+        position.x = THREE.MathUtils.lerp(position.x, behind.x, pass);
+        position.z = THREE.MathUtils.lerp(position.z, behind.z, pass);
+      }
       if (model.perch) {
         const base = world(enemy.view, enemy.lane, elevation[enemy.row], enemy.z, travel);
         model.perch.position.set(base.x, base.y, base.z);
         model.perch.rotation.y = angleOf(enemy.view);
       }
       body.position.set(position.x, position.y, position.z);
-      body.rotation.y = angleOf(enemy.view) + .16 * Math.sin(enemy.age * 2 + enemy.id)
-        + Math.atan2(-across, -back) * remaining;
+      body.rotation.y = yaw;
       if (fallen) {
         fadeModel(model, 1 - THREE.MathUtils.smoothstep(enemy.fall, fallDuration + .22, defeatedLifetime));
       } else if (model.fadeMaterials) fadeModel(model, 1);
@@ -712,9 +833,10 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
     const position = world(run.view, run.x, 0, playerDepth + run.depth, run.travel);
     if (leaving || traversing) {
-      const center = Math.min(1, leaving ? motion.exit / .22 : motion.traverse * 4);
+      const center = Math.min(1, leaving ? motion.exit / (isShip(run.stage) ? .12 : .22) : motion.traverse * 4);
       position.x *= 1 - center;
       position.z += (playerDepth - run.travel - zoneOffset - position.z) * center - (motion.travel - run.travel);
+      if (leaving && isShip(run.stage) && motion.exit >= .68) position.y += .115;
     } else if (traveling) {
       const progress = motion.travel / distance;
       position.x *= 1 - progress;
@@ -880,6 +1002,36 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.restore();
   }
 
+  function drawImpacts(run) {
+    if (!run.impacts.length) return;
+    const reduced = reducedMotion.matches;
+    const colors = ['#fff2bd', '#e5af68', '#f2cf91'];
+    context.save();
+    for (const impact of run.impacts) {
+      const point = project(run, impact.x, impact.y, impact.z, impact.view);
+      if (!point.visible) continue;
+      const progress = impact.age / impactDuration;
+      const travel = reduced ? .3 : progress;
+      context.globalAlpha = 1 - progress;
+      const pieces = reduced ? 3 : 6;
+      for (let index = 0; index < pieces; index++) {
+        const angle = impact.angle + index * 2.4;
+        const spread = 3 + travel * (9 + index * 2.1);
+        const x = point.x + Math.cos(angle) * spread;
+        const y = point.y + Math.sin(angle) * spread + travel * travel * 10;
+        const size = 2.65 - 1.5 * progress;
+        context.fillStyle = colors[index % colors.length];
+        context.beginPath();
+        context.moveTo(x, y - size);
+        context.lineTo(x + size * .9, y + size * .45);
+        context.lineTo(x - size * .75, y + size * .85);
+        context.closePath();
+        context.fill();
+      }
+    }
+    context.restore();
+  }
+
   return {
     resize,
     lootOrigin(run, pickup) {
@@ -894,16 +1046,27 @@ export function createScene(canvas, overlay, reducedMotion) {
     render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, reloadCloseup) {
       zoneOffset = stageOffset(run.stage);
       const night = isDock(run.stage);
-      market.visible = !night;
+      const sailing = isShip(run.stage);
+      market.visible = !night && !sailing;
       dock.visible = night;
-      scene.background = night ? dockSky : marketSky;
-      scene.fog = night ? dockFog : marketFog;
+      ship.visible = sailing;
+      scene.background = sailing ? shipSky : night ? dockSky : marketSky;
+      scene.fog = sailing ? shipFog : night ? dockFog : marketFog;
       if (run.phase === 'clear' || run.phase === 'checkpoint') {
         motion = { view: 0, travel: run.travel + exitDistance(run.stage), exit: 1 };
       }
       sections.forEach((section, index) => { section.visible = index === run.stage; });
       const opening = THREE.MathUtils.smoothstep(motion?.exit ?? 0, 0, .32);
       shutter.position.y = opening * 3.45;
+      const departure = sailing ? THREE.MathUtils.clamp(((motion?.exit ?? 0) - .68) / .32, 0, 1) : 0;
+      if (sailing) {
+        const sinking = THREE.MathUtils.smoothstep(departure, .25, 1);
+        boat.position.z = -48.6 - exitDistance(run.stage) * .22 * departure;
+        hull.position.y = -5.4 * sinking;
+        hull.rotation.x = -.13 * sinking;
+        flood.visible = run.stage === stages.length - 1;
+        flood.material.opacity = .2 + Math.min(.23, run.time * .016 + (motion?.exit ?? 0) * .2);
+      }
       let bout = null;
       if (grappler) {
         const protagonist = world(run.view, run.x, 0, playerDepth + run.depth, run.travel);
@@ -914,9 +1077,10 @@ export function createScene(canvas, overlay, reducedMotion) {
       updateCamera(run, entry, motion, bout, closeup, reloadCloseup);
       const target = active && !run.reload ? targetAt(run) : null;
       drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target);
-      clearPlayerSightline();
+      clearPlayerSightline(departure > 0);
       renderer.render(scene, camera);
       drawHud(run, active && closeup === 0, target);
+      if (active) drawImpacts(run);
     },
   };
 }

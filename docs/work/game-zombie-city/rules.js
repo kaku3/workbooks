@@ -20,6 +20,18 @@ const formations = [
     ['walker', -2.8, -6.9, 'lower', 0], ['walker', 2.8, -7.4, 'lower', 0],
     ['walker', 0, -8.15, 'lower', 0], ['walker', -1.7, -8.7, 'lower', 1],
     ['walker', .2, -9.2, 'lower', 2], ['walker', 1.7, -7.85, 'lower', 3]],
+  [['walker', -2.55, -5.2, 'lower', 0], ['runner', 1.45, -6.3, 'lower', 0, 'move'],
+    ['walker', .2, -7.8, 'lower', 0], ['spitter', -1.6, -6.5, 'lower', 1],
+    ['walker', 2.85, -8.3, 'lower', 0], ['runner', 1, -6.7, 'lower', 3, null, 'shotgun'],
+    ['walker', -1.4, -7.4, 'lower', 2], ['walker', 2.2, -8.3, 'lower', 1]],
+  [['spitter', .72, -6.9, 'lower', 0], ['runner', -2.1, -5.85, 'lower', 0],
+    ['walker', 2.1, -7.1, 'lower', 0], ['sniper', 1.5, -7.6, 'upper', 0, 'speed'],
+    ['walker', .6, -7.35, 'lower', 1], ['runner', -1.85, -7.45, 'lower', 2],
+    ['walker', -.9, -8.1, 'lower', 3], ['walker', -2.85, -9.15, 'lower', 0], ['walker', 3.15, -8.85, 'lower', 0]],
+  [['brute', -.65, -6.45, 'lower', 0, null, 'grenade'], ['runner', 2.35, -6.1, 'lower', 0],
+    ['walker', -2.5, -7.6, 'lower', 0], ['sniper', 2.8, -7.2, 'upper', 1], ['walker', .9, -8.95, 'lower', 0],
+    ['spitter', -1.65, -7.35, 'lower', 3], ['walker', 1.75, -7.6, 'lower', 2],
+    ['walker', -2.15, -8.4, 'lower', 1], ['walker', .35, -8.55, 'lower', 3], ['walker', -1.9, -9.7, 'lower', 0]],
 ];
 const approach = [
   [['runner', -1.65, -4.6, 'lower', 0, null, 'shotgun'], ['walker', 1.15, -3.6, 'lower', 2],
@@ -38,19 +50,37 @@ const approach = [
     ['runner', 2.15, -5.8, 'lower', 0], ['sniper', 1.45, -6.3, 'upper', 2],
     ['walker', -1.2, -8.1, 'lower', 0], ['walker', 1.3, -8, 'lower', 0], ['walker', 0, -9.4, 'lower', 0],
     ['walker', -2.3, -7.8, 'lower', 1], ['walker', .55, -7.4, 'lower', 3]],
+  [['runner', -.9, -5.6, 'lower', 0], ['walker', -2.6, -7.3, 'lower', 0],
+    ['walker', 2.5, -7.7, 'lower', 0], ['brute', .45, -7.8, 'lower', 0, null, 'grenade'],
+    ['walker', .75, -7.9, 'lower', 1], ['runner', -1.45, -7.4, 'lower', 2],
+    ['walker', 1.2, -8.1, 'lower', 3]],
+  [['spitter', -1.2, -6.8, 'lower', 0], ['runner', .6, -5.8, 'lower', 0], ['walker', 2.4, -8.1, 'lower', 0],
+    ['sniper', -2.1, -7.6, 'upper', 0, 'power'], ['walker', 1.35, -7.55, 'lower', 1],
+    ['walker', -.5, -8.65, 'lower', 2], ['runner', 1.55, -7.1, 'lower', 3],
+    ['walker', .3, -9.6, 'lower', 0]],
+  [['brute', .8, -6.2, 'lower', 0, 'power'], ['runner', -2.3, -5.8, 'lower', 0], ['runner', 2.65, -6.7, 'lower', 0],
+    ['spitter', .15, -8.5, 'lower', 0], ['sniper', -1.8, -7.6, 'upper', 2], ['walker', 0, -9.5, 'lower', 0],
+    ['walker', 1.6, -8.1, 'lower', 1], ['walker', -1.5, -8.65, 'lower', 2], ['walker', -.6, -8.2, 'lower', 3]],
 ];
 
-export const stages = ['CHECKOUT', 'FRESH AISLE', 'LOADING BAY', 'QUAYSIDE', 'CONTAINER YARD', 'BOARDING RAMP'];
+export const stages = [
+  'CHECKOUT', 'FRESH AISLE', 'LOADING BAY', 'QUAYSIDE', 'CONTAINER YARD', 'BOARDING RAMP',
+  'VEHICLE DECK', 'PASSENGER CORRIDOR', 'LIFEBOAT DECK',
+];
 export const dockStart = 3;
-export const dockSectionSpacing = 17;
-export const isDock = stage => stage >= dockStart;
-export const stageOffset = stage => isDock(stage) ? (stage - dockStart) * dockSectionSpacing : 0;
+export const shipStart = 6;
+export const sectionSpacing = 17;
+export const isDock = stage => stage >= dockStart && stage < shipStart;
+export const isShip = stage => stage >= shipStart;
+export const stageOffset = stage => isShip(stage) ? (stage - shipStart) * sectionSpacing
+  : isDock(stage) ? (stage - dockStart) * sectionSpacing : 0;
 export const headings = ['FRONT', 'RIGHT', 'REAR', 'LEFT'];
-export const routeDistance = stage => isDock(stage) ? 6.8 : 3.6;
-export const exitDistance = stage => isDock(stage) ? 14.6 : 10.8;
+export const routeDistance = stage => isShip(stage) ? 6.2 : isDock(stage) ? 6.8 : 3.6;
+export const exitDistance = stage => isShip(stage) ? 16.6 : isDock(stage) ? 14.6 : 10.8;
 export const fallDuration = .64;
 export const defeatedLifetime = 1.48;
 export const hitDuration = .22;
+export const impactDuration = .29;
 export const punchDuration = .44;
 export const punchStagger = .15;
 export const maxBaseExperience = 15;
@@ -87,7 +117,8 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 function spawnStage(index, moved = false) {
   return (moved ? approach : formations)[index].map(([type, x, z, row, view, drop, weapon], id) => {
     const enemyId = index * 20 + (moved ? 10 : 0) + id;
-    const difficulty = isDock(index) ? .94 + (index - dockStart) * .18 : index * .32;
+    const difficulty = isShip(index) ? 1.34 + (index - shipStart) * .18
+      : isDock(index) ? .94 + (index - dockStart) * .18 : index * .32;
     const maxHealth = Math.ceil(monsters[type].health * (1 + difficulty));
     return {
       id: enemyId, type, lane: x, x: x + Math.sin(enemyId) * .56, z, row, view, drop, age: 0, attack: null,
@@ -100,7 +131,7 @@ function spawnStage(index, moved = false) {
 export function createRun(baseExperience = 0) {
   return {
     weapon: 'sidearm', arsenal: { sidearm: stockWeapon('sidearm') },
-    reserves: { sidearm: Infinity, beam: 0, shotgun: 0, grenade: 0 }, fallen: [], bursts: [],
+    reserves: { sidearm: Infinity, beam: 0, shotgun: 0, grenade: 0 }, fallen: [], bursts: [], impacts: [],
     phase: 'play', stage: 0, enemies: spawnStage(0), time: 0, credits: 0,
     baseExperience, kills: 0, levels: { move: 0, speed: 0, power: 0 }, pickups: [], collected: null,
     x: 0, depth: 0, view: 0, cameraX: 0, travel: 0, moved: false, incoming: [],
@@ -128,8 +159,14 @@ export function completeStage(run) {
     beginRoute(run);
     return true;
   }
-  const areaEnd = run.stage === dockStart - 1 || run.stage === stages.length - 1;
-  run.phase = areaEnd ? 'exit' : 'shop';
+  const next = run.stage + 1;
+  if (next === stages.length) run.phase = 'exit';
+  else if (next === dockStart || next === shipStart) run.phase = 'shop';
+  else if (run.stage < dockStart) run.phase = 'next-section';
+  else {
+    run.phase = 'traverse';
+    run.incoming = spawnStage(next);
+  }
   return true;
 }
 
@@ -138,17 +175,12 @@ export function advanceVisuals(run, dt) {
   run.fallen = run.fallen.filter(enemy => enemy.fall < defeatedLifetime);
   for (const burst of run.bursts) burst.age += dt;
   run.bursts = run.bursts.filter(burst => burst.age < burstDuration);
-}
-
-export function beginDockTraverse(run) {
-  if (run.phase !== 'shop' || !isDock(run.stage) || run.stage + 1 >= stages.length) return false;
-  run.phase = 'traverse';
-  run.incoming = spawnStage(run.stage + 1);
-  return true;
+  for (const impact of run.impacts) impact.age += dt;
+  run.impacts = run.impacts.filter(impact => impact.age < impactDuration);
 }
 
 export function startNextStage(run) {
-  if (!['shop', 'traverse', 'checkpoint'].includes(run.phase) || run.stage + 1 >= stages.length) return false;
+  if (!['next-section', 'traverse', 'checkpoint'].includes(run.phase) || run.stage + 1 >= stages.length) return false;
   const stage = run.stage + 1;
   Object.assign(run, createRun(run.baseExperience), {
     stage, enemies: run.phase === 'traverse' ? run.incoming : spawnStage(stage),
@@ -164,26 +196,16 @@ function beginRoute(run) {
   run.sniperShots = [];
   run.beam = null;
   run.bursts = [];
+  run.impacts = [];
   run.incoming = spawnStage(run.stage, true);
 }
 
 export function finishRoute(run) {
   if (run.phase !== 'route') return false;
   run.phase = 'play';
-  const distance = routeDistance(run.stage);
-  run.travel = distance;
+  run.travel = routeDistance(run.stage);
   run.moved = true;
-  for (const enemy of run.enemies) {
-    const x = enemy.x;
-    const z = enemy.z - playerDepth;
-    const worldX = [x, -z, -x, z][enemy.view];
-    const worldZ = [z, x, -z, -x][enemy.view] + distance;
-    enemy.view = Math.abs(worldX) > Math.abs(worldZ) ? (worldX > 0 ? 1 : 3) : (worldZ > 0 ? 2 : 0);
-    enemy.x = [worldX, worldZ, -worldX, -worldZ][enemy.view];
-    enemy.lane = clamp(enemy.x, -3.9, 3.9);
-    enemy.z = playerDepth + [worldZ, -worldX, -worldZ, worldX][enemy.view];
-  }
-  run.enemies.push(...run.incoming);
+  run.enemies = run.incoming;
   run.incoming = [];
   run.x = run.depth = run.cameraX = 0;
   run.view = 0;
@@ -294,7 +316,7 @@ export function requestReload(run) {
 }
 
 export function earnedBaseExperience(run) {
-  const cleared = run.phase === 'clear' ? stages.length : run.phase === 'checkpoint' ? dockStart : run.stage;
+  const cleared = run.phase === 'clear' ? stages.length : run.phase === 'checkpoint' ? run.stage + 1 : run.stage;
   return cleared + Math.floor(run.kills / 3);
 }
 
@@ -314,9 +336,14 @@ function movePlayer(run, dt, input) {
 
 const shotPower = run => 1 + run.levels.power * .65 + baseLevel(run.baseExperience) * .15;
 
-function damage(run, enemy, amount, push = 0) {
+function damage(run, enemy, amount, push = 0, point = null) {
   if (!enemy || enemy.health <= 0) return;
   enemy.health -= amount;
+  if (enemy.hit === 0 || push || enemy.health <= 0) {
+    const position = point ?? { x: enemy.x, y: elevation[enemy.row] + monsters[enemy.type].scale * 1.07, z: enemy.z + .18 };
+    run.impacts.push({ ...position, view: enemy.view, age: 0, angle: enemy.id * 2.4 + run.time * 9 });
+    if (run.impacts.length > 24) run.impacts.shift();
+  }
   if (enemy.hit === 0 || push) {
     enemy.hit = hitDuration;
     enemy.z -= (.22 + push) / monsters[enemy.type].scale;
@@ -375,9 +402,10 @@ export function collectWaveLoot(run) {
 
 function fireProjectile(run, enemy) {
   const aim = enemy ?? { x: run.x, z: playerDepth + run.depth - 10, y: 1.1, row: 'lower' };
+  const speed = 9 + run.levels.speed * 5;
   const shot = {
     x: run.x, y: 1.2, z: playerDepth + run.depth - .4, row: aim.row, view: enemy?.view ?? run.view,
-    speed: 14 + run.levels.speed * 5, power: shotPower(run), time: 1.6,
+    speed, power: shotPower(run), time: Math.max(1.6, 22.4 / speed),
   };
   aimProjectile(shot, aim);
   run.shots.push(shot);
@@ -401,6 +429,7 @@ function advanceProjectiles(run, dt) {
     if (shot.time <= 0) return false;
     const nextZ = shot.z + shot.vz * dt;
     let hit;
+    let hitTime = 0;
     for (const enemy of run.enemies) {
       if (enemy.health <= 0 || enemy.breached || enemy.view !== shot.view || enemy.row !== shot.row) continue;
       const before = shot.z - enemy.previousZ;
@@ -409,10 +438,15 @@ function advanceProjectiles(run, dt) {
       const fraction = before === after ? 0 : before / (before - after);
       const xAtEnemy = shot.x + shot.vx * dt * fraction;
       const enemyX = enemy.previousX + (enemy.x - enemy.previousX) * fraction;
-      if (Math.abs(xAtEnemy - enemyX) <= .5 * monsters[enemy.type].scale && (!hit || enemy.z > hit.z)) hit = enemy;
+      if (Math.abs(xAtEnemy - enemyX) <= .5 * monsters[enemy.type].scale && (!hit || enemy.z > hit.z)) {
+        hit = enemy;
+        hitTime = dt * fraction;
+      }
     }
     if (hit) {
-      damage(run, hit, shot.power);
+      damage(run, hit, shot.power, 0, {
+        x: shot.x + shot.vx * hitTime, y: shot.y + shot.vy * hitTime, z: shot.z + shot.vz * hitTime,
+      });
       return false;
     }
     shot.x += shot.vx * dt;
