@@ -1,6 +1,6 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=b70536da7ef0';
+import * as THREE from '../../game-center/common/three.module.min.js?v=cd8c10c76b1d';
 import { burstDuration, defeatedLifetime, dockSectionSpacing, elevation, exitDistance, fallDuration, hitDuration, isDock, monsters,
-  playerDepth, routeDistance, stageOffset, targetAt, underBreach, upgrades, weapons } from './rules.js?v=b70536da7ef0';
+  playerDepth, routeDistance, stageOffset, targetAt, underBreach, upgrades, weapons } from './rules.js?v=cd8c10c76b1d';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
