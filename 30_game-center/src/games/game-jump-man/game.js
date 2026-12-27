@@ -294,7 +294,7 @@ function showUnlock(entry, event) {
   if (entry.mode === 'maze20') {
     const label = target === 21 ? `到達 ${current}階 / クリア` : `${current} / ${target}${unit}`;
     find('#unlock-condition').textContent = entry.condition;
-    find('#unlock-count').textContent = `${label}（工事中）`;
+    find('#unlock-count').textContent = label;
     unlockGo.href = '../game-tower-20/';
   } else {
     const { id, title, count } = mathModeDetails(entry.mode);
