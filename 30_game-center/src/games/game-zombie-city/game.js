@@ -41,6 +41,7 @@ function mount() {
   let entry = 1;
   let motion = null;
   let closeup = 0;
+  let reloadCloseup = 0;
   let lootProgress = 0;
   let shopTime = 0;
   const saveKey = 'zombie:base-experience';
@@ -121,6 +122,7 @@ function mount() {
     entry = seamless || reducedMotion.matches ? 1 : 0;
     motion = null;
     closeup = 0;
+    reloadCloseup = 0;
     lootProgress = 0;
     shopTime = 0;
     find('stage-number').textContent = String(run.stage + 1).padStart(2, '0');
@@ -240,6 +242,7 @@ function mount() {
       : entry < 1 ? 'ENTERING' : running ? 'TIME RUN' : 'TIME STOP';
     indicator.dataset.running = String(running);
     field.dataset.turning = String(motion?.kind === 'turn' && !reducedMotion.matches);
+    find('console').dataset.reloading = String(run.reload > 0);
     field.dataset.stopped = String(playing && entry === 1 && !running && !motion && run.phase !== 'exit');
     find('view-heading').textContent = headings[run.view];
     const health = Math.max(0, Math.ceil(run.life));
@@ -265,7 +268,7 @@ function mount() {
     find('ammo-kind').textContent = run.weapon === 'sidearm' ? 'AMMO' : weapons[run.weapon].supply;
     find('ammo').textContent = run.weapon === 'grenade' ? String(reserve)
       : `${Math.ceil(ammo)}/${reserve === Infinity ? '∞' : Math.ceil(reserve)}`;
-    const reloadAvailable = playing && canReload(run);
+    const reloadAvailable = playing && !motion && canReload(run);
     reloadButton.disabled = !reloadAvailable;
     reloadPrompt.hidden = !reloadAvailable || ammo > 0;
     const next = nextWeapon(run);
@@ -275,7 +278,7 @@ function mount() {
       find('next-weapon').textContent = weapons[next].name;
       switchButton.setAttribute('aria-label', `${weapons[next].name}に切り替え`);
     }
-    find('view-left').disabled = find('view-right').disabled = !playing || Boolean(grabbed);
+    find('view-left').disabled = find('view-right').disabled = !playing || Boolean(grabbed) || run.reload > 0;
     find('score').textContent = String(run.score).padStart(4, '0');
     let defense = '';
     if (grabbed) defense = 'GRABBED · PUNCH';
@@ -285,7 +288,7 @@ function mount() {
     let weaponState = weapons[run.weapon].name;
     if (run.weapon === 'beam') weaponState = run.overheated ? 'COOLING' : `BEAM · HEAT ${Math.round(run.heat * 100)}%`;
     else if (run.weapon === 'shotgun') weaponState = 'SHOTGUN · CLOSE RANGE';
-    if (run.reload > 0) weaponState = `RELOAD ${Math.ceil(run.reload * 10) / 10}s`;
+    if (run.reload > 0) weaponState = `RELOADING ${Math.ceil(run.reload * 10) / 10}s`;
     else if (reserve === 0 && (run.weapon === 'grenade' || ammo <= 0)) weaponState = 'EMPTY';
     find('weapon-state').textContent = run.combo > 1 ? `${weaponState} · ×${run.combo}` : weaponState;
     const note = find('pickup-note');
@@ -298,14 +301,14 @@ function mount() {
   }
 
   function requestTurn(direction) {
-    if (!playing || motion || entry < 1 || run.phase !== 'play' || grapplerAt(run, true)) return;
+    if (!playing || motion || entry < 1 || run.phase !== 'play' || run.reload > 0 || grapplerAt(run, true)) return;
     if (reducedMotion.matches) turnView(run, direction);
     else motion = { kind: 'turn', direction, elapsed: 0, view: run.view };
     dirty = true;
   }
 
   function reload() {
-    if (playing && entry === 1 && requestReload(run)) dirty = true;
+    if (playing && !motion && entry === 1 && requestReload(run)) dirty = true;
   }
 
   function changeWeapon() {
@@ -420,10 +423,15 @@ function mount() {
     const closeupTarget = grappler ? 1 : 0;
     closeup = reducedMotion.matches ? closeupTarget
       : closeup + Math.sign(closeupTarget - closeup) * Math.min(Math.abs(closeupTarget - closeup), dt / .24);
-    if (dirty || entering || transitioning || running || visualEffects || running !== wasRunning || closeup !== previousCloseup) {
+    const previousReloadCloseup = reloadCloseup;
+    const reloadTarget = playing && !transitioning && run.reload > 0 ? 1 : 0;
+    reloadCloseup = reducedMotion.matches ? reloadTarget
+      : reloadCloseup + Math.sign(reloadTarget - reloadCloseup) * Math.min(Math.abs(reloadTarget - reloadCloseup), dt / .2);
+    if (dirty || entering || transitioning || running || visualEffects || running !== wasRunning
+      || closeup !== previousCloseup || reloadCloseup !== previousReloadCloseup) {
       const moveDirection = playing && run.moving && !entering ? direction : 0;
       scene.render(run, playing && entry === 1 && !transitioning, entry, motion?.frame,
-        moveDirection, fire || run.melee > 0, grappler, closeup, lootProgress);
+        moveDirection, fire || run.melee > 0, grappler, closeup, lootProgress, reloadCloseup);
       updateHud(running && playing);
       dirty = false;
     }

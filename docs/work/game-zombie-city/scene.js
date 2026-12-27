@@ -457,6 +457,8 @@ export function createScene(canvas, overlay, reducedMotion) {
   const enemies = new Map();
   const closeEye = new THREE.Vector3();
   const closeFocus = new THREE.Vector3();
+  const reloadEye = new THREE.Vector3();
+  const reloadFocus = new THREE.Vector3();
   const eye = new THREE.Vector3();
   const focus = new THREE.Vector3();
   const context = overlay.getContext('2d');
@@ -476,7 +478,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     camera.updateProjectionMatrix();
   }
 
-  function updateCamera(run, entry, motion, bout, closeup) {
+  function updateCamera(run, entry, motion, bout, closeup, reloadCloseup) {
     const x = reducedMotion.matches ? 0 : run.cameraX;
     const approach = (1 - entry) ** 2;
     const travel = motion?.travel ?? run.travel;
@@ -485,6 +487,14 @@ export function createScene(canvas, overlay, reducedMotion) {
     const wideFocus = world(view, x, 1.05, -3, travel);
     eye.set(wideEye.x, wideEye.y, wideEye.z);
     focus.set(wideFocus.x, wideFocus.y, wideFocus.z);
+    if (reloadCloseup > 0) {
+      const z = playerDepth + run.depth;
+      const nearEye = world(run.view, run.x - .9, 2.8, z + 4.05, run.travel);
+      const nearFocus = world(run.view, run.x + .25, 1.1, z - .6, run.travel);
+      const ease = reloadCloseup ** 2 * (3 - 2 * reloadCloseup);
+      eye.lerp(reloadEye.set(nearEye.x, nearEye.y, nearEye.z), ease);
+      focus.lerp(reloadFocus.set(nearFocus.x, nearFocus.y, nearFocus.z), ease);
+    }
     if (bout) {
       const { protagonist, opponent, yaw } = bout;
       const x = (protagonist.x + opponent.x) / 2;
@@ -737,7 +747,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       context.lineWidth = 5;
       context.strokeRect(0, 0, width, height);
     }
-    if (underBreach(run) || run.melee) return;
+    if (underBreach(run) || run.melee || run.reload) return;
     const depth = target?.z ?? (run.row === 'upper' ? -5.2 : -1.4);
     const aim = project(run, run.x, elevation[run.row] + (target ? monsters[target.type].scale : 1) * 1.03, depth);
     const { x, y } = aim;
@@ -759,7 +769,7 @@ export function createScene(canvas, overlay, reducedMotion) {
 
   return {
     resize,
-    render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, lootProgress) {
+    render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, lootProgress, reloadCloseup) {
       zoneOffset = stageOffset(run.stage);
       const night = isDock(run.stage);
       market.visible = !night;
@@ -779,7 +789,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         const yaw = Math.atan2(protagonist.x - opponent.x, protagonist.z - opponent.z);
         bout = { protagonist, opponent, yaw };
       }
-      updateCamera(run, entry, motion, bout, closeup);
+      updateCamera(run, entry, motion, bout, closeup, reloadCloseup);
       drawActors(run, motion, moveDirection, aiming, grappler, bout);
       renderer.render(scene, camera);
       drawHud(run, active && closeup === 0, lootProgress);

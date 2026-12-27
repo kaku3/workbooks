@@ -506,7 +506,10 @@ export function advanceRun(run, dt, input) {
     if (!run.pickups.length) completeStage(run);
     return;
   }
-  movePlayer(run, dt, input);
+  if (reloading) {
+    run.moving = false;
+    run.gait = 0;
+  } else movePlayer(run, dt, input);
 
   if (input.fight && !run.melee && underBreach(run)) closeFight(run);
   run.enemies = run.enemies.filter(enemy => enemy.health > 0);

@@ -121,12 +121,10 @@ button:disabled { opacity: .45; cursor: default; }
   position: absolute;
   inset: 50% auto auto 50%;
   translate: -50% -50%;
-  padding: .28em .65em;
-  border: 1px solid var(--amber);
-  background: #172921ed;
   color: var(--amber);
   font: clamp(1.15rem, 5vw, 2rem)/1.1 Lilita, sans-serif;
   letter-spacing: .12em;
+  text-shadow: 0 2px 2px #080c0a, 0 3px 8px #080c0a, 0 0 3px #080c0a;
   pointer-events: none;
 }
 .combat-footer { inset: auto .7rem .65rem; align-items: end; font: 700 .7rem monospace; }
@@ -245,6 +243,7 @@ button:disabled { opacity: .45; cursor: default; }
   box-shadow: 0 1px #080e0a, 0 0 10px color-mix(in srgb, var(--key-ring) 60%, transparent),
     inset 0 3px 6px #080e0acc;
 }
+.console[data-reloading="true"] .move-pad button { opacity: .45; }
 .instructions { margin: .52rem 0 0; color: var(--muted); font-size: .73rem; }
 .instructions { display: flex; flex-wrap: wrap; gap: .12rem .9rem; }
 .touch-instructions { display: none; }
