@@ -513,10 +513,12 @@ function mount() {
   }
 
   const cabinet = field.closest('.cabinet');
+  const touchInstructions = document.querySelector('.touch-instructions');
   for (const type of ['selectstart', 'contextmenu']) {
     cabinet.addEventListener(type, event => {
       if (playing) event.preventDefault();
     });
+    touchInstructions.addEventListener(type, event => event.preventDefault());
   }
 
   window.addEventListener('blur', clearInputs);
