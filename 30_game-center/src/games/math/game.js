@@ -1,6 +1,8 @@
 import { gameAudio } from '../../common/audio.js';
 import { bindPush } from '../../common/input.js';
+import { mathGames } from '../../common/math-games.js';
 import { load, mathRecord, recordMath, save } from '../../common/storage.js';
+import { characters, unlockProgress } from '../game-jump-man/characters.js';
 import { createMathWireframe, drawModelThumbnail } from './wireframe.js';
 import { buildSteps, modelForMode } from './models.js';
 import { mathMusic } from './music.js';
@@ -19,14 +21,14 @@ function product(min, max) {
 
 const games = {
   'game-plus-10': {
-    title: 'たしテン', symbol: '+', mode: 'mode', minTime: 1200,
+    ...mathGames['game-plus-10'], symbol: '+', minTime: 1200,
     question({ previous = 0, random }) {
       const first = (previous * 3 + integer(0, 99, random)) % 9 + 1;
       return { text: `${first} + □ = 10`, answer: 10 - first, first };
     },
   },
   'game-plus-single': {
-    title: 'ヒトケタス', symbol: '+', mode: 'modeSingle', input: 'sum', minTime: 2000, timeStep: 200,
+    ...mathGames['game-plus-single'], symbol: '+', input: 'sum', minTime: 2000, timeStep: 200,
     question({ correct, random }) {
       const max = Math.min(45, Math.floor(correct / 3) * 3 + Math.floor(correct / 10) * 12 + 6);
       const min = Math.min(20, Math.floor(correct / 5) + 3);
@@ -35,7 +37,7 @@ const games = {
     },
   },
   'game-minus-20': {
-    title: 'ヒク２０', symbol: '−', mode: 'minus', minTime: 2000,
+    ...mathGames['game-minus-20'], symbol: '−', minTime: 2000,
     question({ correct, count, random }) {
       const level = Math.floor(correct / (count === 10 ? 2 : 4));
       const left = Math.max(3, Math.floor(integer(3, 6, random) + random() * level * 7) % 17);
@@ -44,7 +46,7 @@ const games = {
     },
   },
   'game-mul-99': {
-    title: 'カケ９９', symbol: '×', mode: 'mul99', minTime: 1200,
+    ...mathGames['game-mul-99'], symbol: '×', minTime: 1200,
     question({ random }) {
       const left = integer(1, 9, random);
       const answer = integer(1, 9, random);
@@ -52,16 +54,16 @@ const games = {
     },
   },
   'game-mul-1x': {
-    title: 'カケ１ｘ', symbol: '×', mode: 'mul1x',
+    ...mathGames['game-mul-1x'], symbol: '×',
     input: 'number', initialTime: 20000, minTime: 3200, question: product(10, 19),
   },
   'game-mul-9x': {
-    title: 'カケ９ｘ', symbol: '×', mode: 'mul9x',
+    ...mathGames['game-mul-9x'], symbol: '×',
     input: 'number', initialTime: 30000, minTime: 6200, question: product(91, 99),
   },
 };
 
-const mixGame = { title: 'ミックス', symbol: '✦', mode: 'mix' };
+const mixGame = { ...mathGames.mix, symbol: '✦' };
 
 function createQuestionQueue(selectedGame, count, random = Math.random) {
   const choices = Object.values(games);
@@ -98,9 +100,51 @@ function modeKey(game, count) {
 const formatTime = millis => (millis / 1000).toFixed(2) + 's';
 const formatScore = (value, timed) => value === null ? '—' : timed ? formatTime(value) : `${value} PTS`;
 const formatCoinGoal = target => target
-  ? `${formatScore(target.value, target.count)} ${target.count ? '以内' : '以上'}` : '—';
+  ? `${target.count ? '≤' : '≥'} ${formatScore(target.value, target.count)}` : '—';
+
+function formatStarProgress(label, current, target) {
+  const unit = label === 'TIME' ? 's' : '';
+  const value = number => number == null ? '—' : `${number.toLocaleString('ja-JP')}${unit}`;
+  return `${label} ${value(current)} / ${value(target)}`;
+}
+
+function setStars(element, goals) {
+  const unlocked = goals.filter(goal => goal.reached).length;
+  element.setAttribute('role', 'img');
+  element.setAttribute('aria-label', `${goals.length}条件中${unlocked}件達成`);
+  element.classList.toggle('math-star-pending', goals.length === 1 && unlocked === 0);
+  element.textContent = goals.map(goal => goal.reached || goals.length === 1 ? '★' : '☆').join('');
+}
+
+function showStarGoals(list, goals) {
+  list.replaceChildren(...goals.map(({ label, status, ratio, reached }, index) => {
+    const item = document.createElement('li');
+    const star = document.createElement('span');
+    const details = document.createElement('div');
+    const description = document.createElement('span');
+    const progress = document.createElement('progress');
+    const number = index + 1;
+    star.className = 'math-stars';
+    if (!reached) star.classList.add('math-star-pending');
+    star.textContent = `★${number}`;
+    star.setAttribute('role', 'img');
+    star.setAttribute('aria-label', `星${number} ${reached ? '達成' : '未達成'}`);
+    description.className = 'math-star-status';
+    description.lang = 'en';
+    description.textContent = status;
+    progress.max = 1;
+    progress.value = ratio;
+    progress.setAttribute('aria-label', `${label}の進捗`);
+    progress.setAttribute('aria-valuetext', status);
+    details.append(label, description, progress);
+    item.append(star, details);
+    return item;
+  }));
+}
+
 const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_game-center/src/');
 const townScripts = new URL(sourceLayout ? '../../../../27_town/src/scripts/' : '../../../town/scripts/', import.meta.url);
+const townURL = new URL('../', townScripts);
 let walletModule;
 
 function loadCoinWallet() {
@@ -111,9 +155,19 @@ function loadCoinWallet() {
   return walletModule;
 }
 
+function coinClaimedToday(wallet, mode) {
+  if (!wallet) return false;
+  try {
+    return wallet.readGacha(localStorage)?.grants[wallet.localDay()]?.mathModes?.includes(mode) === true;
+  } catch {
+    return false;
+  }
+}
+
 const readyDuration = 1800;
 const wrongAnswerPenalty = 1000;
 const wrongAnswerDuration = 420;
+const maxStreakPitchStep = 8;
 const inputHints = {
   choice: '数字パッドで、□に入る数字を選択。',
   sum: 'たして答えになる数字を選択。',
@@ -124,8 +178,9 @@ function mountMathGame() {
   const selection = document.querySelector('#math-selection');
   const modes = selection.querySelector('#modes');
   const modeInputs = [...modes.querySelectorAll('input')];
-  const modeLabel = count => modeInputs.find(input => Number(input.value) === count).nextElementSibling.textContent.trim();
-  selection.querySelector('#fixed-mode-label').textContent = modeLabel(0);
+  const endlessMode = modeInputs.find(input => input.value === '0');
+  let preferredMode = modes.querySelector('input:checked');
+  const modeLabel = count => modeInputs.find(input => Number(input.value) === count).labels[0].querySelector('[lang="en"]').textContent;
   const startButton = selection.querySelector('#start');
   const root = document.querySelector('#game');
   root.innerHTML = `
@@ -162,7 +217,6 @@ function mountMathGame() {
         </p>
         <div class="keypad math-keypad" id="pad" role="group" aria-label="数字の入力ボタン"></div>
         <div class="math-round-actions">
-          <button type="button" id="cancel" lang="en" hidden>BACK</button>
           <button type="button" id="stop" lang="en" hidden>QUIT</button>
         </div>
       </div>
@@ -173,8 +227,16 @@ function mountMathGame() {
               <span class="math-feedback-icon" aria-hidden="true"></span><span id="result-outcome"></span>
             </h2>
             <p id="result-metric"></p>
-            <p id="result-correct"></p>
             <p id="result-build-count" lang="ja" hidden></p>
+            <p id="result-stars" class="math-stars" lang="ja"></p>
+            <figure id="history-chart" class="math-history" lang="ja" hidden>
+              <figcaption id="history-delta" lang="en"></figcaption>
+              <div class="math-history-scale" aria-hidden="true">
+                <span id="history-max"></span>
+                <span id="history-min"></span>
+              </div>
+              <canvas id="history-line" width="360" height="104" role="img"></canvas>
+            </figure>
           </div>
           <figure class="math-result-model">
             <div class="math-result-model-preview">
@@ -183,9 +245,11 @@ function mountMathGame() {
             <figcaption id="result-model-name" hidden></figcaption>
           </figure>
         </div>
-        <dl class="math-record math-result-record">
-          <div lang="en"><dt>BEST</dt><dd id="best"></dd></div>
-          <div><dt lang="en">COIN GOAL</dt><dd id="result-coin-goal"></dd></div>
+        <ol id="result-star-goals" class="math-star-goals" aria-label="結果の★条件"></ol>
+        <dl class="math-record" lang="en">
+          <div><dt>PLAY</dt><dd id="result-plays"></dd></div>
+          <div><dt>HI</dt><dd id="best"></dd></div>
+          <div><dt>GACHA <span id="result-coin-claimed" class="math-coin-claimed" role="img" aria-label="本日獲得済み" lang="ja" hidden>✓</span></dt><dd id="result-coin-goal"></dd></div>
         </dl>
         <p id="coin-status" class="math-coin-status" role="status"></p>
         <div class="actions math-menu-actions math-result-actions" id="result-actions">
@@ -198,6 +262,7 @@ function mountMathGame() {
   const find = selector => root.querySelector(selector);
   const round = find('#round');
   const ready = find('#ready');
+  const questionScreen = find('.question-display');
   const problem = find('#problem');
   const questionText = find('#question');
   const [questionBefore, answerBox, questionAfter] = questionText.children;
@@ -211,7 +276,11 @@ function mountMathGame() {
   const catalog = document.querySelector('#catalog-dialog');
   const catalogList = catalog.querySelector('#catalog-list');
   const catalogDetail = catalog.querySelector('#catalog-detail');
-  const catalogDetailTitle = catalog.querySelector('#catalog-detail-title');
+  const catalogTitle = catalog.querySelector('#catalog-title');
+  const catalogHeading = catalog.querySelector('#catalog-heading');
+  const catalogMode = catalog.querySelector('#catalog-mode');
+  const catalogClose = catalog.querySelector('#catalog-close');
+  const catalogGo = catalog.querySelector('#catalog-go');
   const catalogWireframe = createMathWireframe(catalog.querySelector('#catalog-wireframe'), reducedMotion, {
     centered: true, interactive: true,
   });
@@ -234,6 +303,7 @@ function mountMathGame() {
   const sound = document.querySelector('#sound');
   const soundHome = sound.parentElement;
   const roundActions = find('.math-round-actions');
+  const stopButton = find('#stop');
   const audio = gameAudio(sound, { iconOnly: true, music: mathMusic() });
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'clear', 0, 'submit'];
   const labels = { clear: 'CLEAR', submit: 'OK' };
@@ -248,13 +318,15 @@ function mountMathGame() {
   let answerHitTimer;
   let answerHit;
   let reactionAnimation;
+  let screenShake;
   let coinResult;
+  let coinNotice;
   let wireRound;
   let catalogKey;
   let catalogScroll = 0;
   let thumbnailsDrawn = false;
 
-  for (const type of [...Object.values(games), mixGame]) {
+  for (const [id, type] of Object.entries(choices)) {
     const group = document.createElement('section');
     const heading = document.createElement('h3');
     const row = document.createElement('div');
@@ -273,13 +345,14 @@ function mountMathGame() {
       card.type = 'button';
       card.className = 'math-catalog-card';
       card.dataset.mode = key;
-      card.setAttribute('aria-label', `${type.title} ${label} 未登録`);
+      card.setAttribute('aria-label', `${type.title} ${label} LOCKED`);
       thumbnail.width = 144;
       thumbnail.height = 94;
       thumbnail.setAttribute('aria-hidden', 'true');
       mode.lang = 'en';
       mode.textContent = label;
-      name.textContent = '未登録';
+      name.lang = 'en';
+      name.textContent = 'LOCKED';
       card.append(thumbnail, mode, name);
       card.onclick = () => {
         catalogKey = key;
@@ -288,10 +361,10 @@ function mountMathGame() {
         catalogDetail.hidden = false;
         showCatalogEntry(key);
         catalog.scrollTop = 0;
-        catalogDetailTitle.focus();
+        catalogTitle.focus();
       };
       row.append(card);
-      catalogEntries.set(key, { limit, model, card, thumbnail, name, label, title: type.title });
+      catalogEntries.set(key, { id, limit, model, card, thumbnail, name, label, title: type.title });
       if (load(`math:catalog:${key}`, false) === true) unlockModel(key, false);
       else if (limit && mathRecord(key).count > 0) unlockModel(key);
     }
@@ -305,6 +378,7 @@ function mountMathGame() {
     const { card, thumbnail, name, label, model, title } = catalogEntries.get(key);
     card.dataset.owned = '';
     card.setAttribute('aria-label', `${title} ${label} ${model.name} 取得済み`);
+    name.lang = 'ja';
     name.textContent = model.name;
     if (thumbnailsDrawn) drawModelThumbnail(thumbnail, model, true);
     if (persist) save(`math:catalog:${key}`, true);
@@ -313,12 +387,19 @@ function mountMathGame() {
   function showCatalogEntry(key) {
     const { model, title, label } = catalogEntries.get(key);
     const unlocked = unlockedModels.has(key);
-    catalogDetailTitle.textContent = `${title} · ${label}`;
-    catalog.querySelector('#catalog-name').textContent = unlocked ? model.name : '未登録';
+    catalogHeading.lang = 'ja';
+    catalogHeading.textContent = title;
+    catalogMode.textContent = label;
+    catalogMode.hidden = false;
+    catalogClose.setAttribute('aria-label', '詳細を閉じる');
+    const name = catalog.querySelector('#catalog-name');
+    name.lang = unlocked ? 'ja' : 'en';
+    name.textContent = unlocked ? model.name : 'LOCKED';
     const description = catalog.querySelector('#catalog-description');
     description.textContent = unlocked ? model.description : '';
     description.hidden = !unlocked;
     catalog.querySelector('#catalog-hint').hidden = unlocked;
+    catalogGo.hidden = unlocked;
     catalog.querySelector('.math-catalog-preview').hidden = !unlocked;
     catalog.querySelector('#catalog-controls').hidden = !unlocked;
     if (unlocked) {
@@ -327,17 +408,46 @@ function mountMathGame() {
     }
   }
 
-  catalog.querySelector('#catalog-back').onclick = () => {
+  function showCatalogList() {
+    catalogHeading.lang = 'en';
+    catalogHeading.textContent = 'COLLECTION';
+    catalogMode.hidden = true;
+    catalogClose.setAttribute('aria-label', '図鑑を閉じる');
     catalogDetail.hidden = true;
     catalogList.hidden = false;
-    catalogEntries.get(catalogKey).card.focus({ preventScroll: true });
-    catalog.scrollTop = catalogScroll;
+  }
+
+  function closeCatalogView() {
+    if (catalogDetail.hidden) {
+      catalog.close();
+      return;
+    }
+    const { card } = catalogEntries.get(catalogKey);
     catalogKey = undefined;
+    showCatalogList();
+    card.focus({ preventScroll: true });
+    catalog.scrollTop = catalogScroll;
+  }
+
+  catalogClose.onclick = closeCatalogView;
+  catalog.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeCatalogView();
+  });
+  catalogGo.onclick = () => {
+    const entry = catalogEntries.get(catalogKey);
+    if (!entry || unlockedModels.has(catalogKey)) return;
+    const { id, limit } = entry;
+    catalog.close();
+    const params = new URLSearchParams({ game: id, count: limit });
+    const href = `${location.pathname}?${params}`;
+    if (href !== location.pathname + location.search + location.hash) history.pushState(null, '', href);
+    syncSelection();
+    prepareRound(limit);
   };
   catalogButton.onclick = () => {
     catalogKey = undefined;
-    catalogDetail.hidden = true;
-    catalogList.hidden = false;
+    showCatalogList();
     if (!thumbnailsDrawn) {
       for (const [key, { thumbnail, model }] of catalogEntries) {
         drawModelThumbnail(thumbnail, model, unlockedModels.has(key));
@@ -346,11 +456,11 @@ function mountMathGame() {
     }
     catalog.showModal();
     catalog.scrollTop = 0;
-    catalog.querySelector('#catalog-title').focus();
+    catalogTitle.focus();
   };
   catalog.addEventListener('close', () => {
     catalogKey = undefined;
-    catalogButton.focus();
+    if (!selection.hidden) catalogButton.focus();
   });
 
   function restoreEndlessModels(wallet) {
@@ -382,9 +492,11 @@ function mountMathGame() {
     const playing = waiting || view === 'play';
     audio.setMusic(choosing ? 'title' : playing ? game.mode : null);
     document.body.classList.toggle('math-playing', playing);
-    if (view === 'play') roundActions.append(sound);
-    else if (waiting) roundActions.prepend(sound);
-    else if (sound.parentElement !== soundHome) soundHome.prepend(sound);
+    const soundContainer = playing ? roundActions : soundHome;
+    if (sound.parentElement !== soundContainer) {
+      if (playing) roundActions.append(sound);
+      else soundHome.prepend(sound);
+    }
     selection.hidden = !choosing;
     round.hidden = choosing;
     round.classList.toggle('round-ready', waiting);
@@ -393,34 +505,69 @@ function mountMathGame() {
     problem.parentElement.hidden = problem.hidden;
     find('#play').hidden = !playing;
     find('#result').hidden = view !== 'result';
-    find('#cancel').hidden = !waiting;
-    find('#stop').hidden = view !== 'play';
+    stopButton.hidden = !playing;
   }
 
   function selectedCount() {
-    return game.input === 'sum' ? 0 : Number(modes.querySelector('input:checked').value);
+    return Number(modes.querySelector('input:checked').value);
+  }
+
+  function starGoals(mode, limit, record, target) {
+    const reached = unlockedModels.has(mode) || Boolean(limit && record.count > 0);
+    const best = record.best ?? 0;
+    const goalPoints = target?.value;
+    const clear = {
+      label: 'CLEAR',
+      status: limit
+        ? formatStarProgress('PLAY', Math.max(record.count, Number(reached)), 1)
+        : formatStarProgress('POINT', best, goalPoints),
+      ratio: reached ? 1 : !limit && goalPoints ? Math.min(1, best / goalPoints) : 0,
+      reached,
+    };
+    const charactersForMode = characters.filter(character => character.mode === mode).slice(0, 2);
+    return [clear, ...charactersForMode.map(character => {
+      const { current, target, ratio, reached, lower } = unlockProgress(character, record);
+      const metric = character.field === 'count' ? 'PLAY' : lower ? 'TIME' : 'POINT';
+      return {
+        label: `JUMP MAN No.${character.id + 1}`,
+        status: formatStarProgress(metric, current, target),
+        ratio,
+        reached,
+      };
+    })];
   }
 
   function showRecords() {
     const limit = selectedCount();
     const mode = modeKey(game, limit);
-    selection.querySelector('#setup-best').textContent = formatScore(mathRecord(mode).best, limit);
+    const record = mathRecord(mode);
+    selection.querySelector('#setup-best').textContent = formatScore(record.best, limit);
+    selection.querySelector('#setup-plays').textContent = record.plays.toLocaleString('ja-JP');
     const goal = selection.querySelector('#setup-coin-goal');
+    const claimed = selection.querySelector('#setup-coin-claimed');
     goal.textContent = '—';
-    showModeUnlocks();
+    claimed.hidden = true;
+    showModeStars();
     void loadCoinWallet().then(wallet => {
       restoreEndlessModels(wallet);
-      showModeUnlocks();
-      if (mode === modeKey(game, selectedCount())) goal.textContent = formatCoinGoal(wallet?.mathCoinTarget(mode));
+      showModeStars(wallet);
+      if (mode === modeKey(game, selectedCount())) {
+        goal.textContent = formatCoinGoal(wallet?.mathCoinTarget(mode));
+        claimed.hidden = !coinClaimedToday(wallet, mode);
+      }
     });
   }
 
-  function showModeUnlocks() {
+  function showModeStars(wallet) {
+    const chosen = selectedCount();
     for (const input of modeInputs) {
-      const key = modeKey(game, Number(input.value));
-      input.labels[0].querySelector('.math-mode-earned').hidden = !unlockedModels.has(key);
+      if (input.disabled) continue;
+      const limit = Number(input.value);
+      const mode = modeKey(game, limit);
+      const goals = starGoals(mode, limit, mathRecord(mode), wallet?.mathCoinTarget(mode));
+      setStars(input.labels[0].querySelector('.math-stars'), goals);
+      if (limit === chosen) showStarGoals(selection.querySelector('#setup-star-goals'), goals);
     }
-    selection.querySelector('#fixed-mode .math-mode-earned').hidden = !unlockedModels.has(modeKey(game, 0));
   }
 
   function selectGame(selectedGame) {
@@ -428,14 +575,15 @@ function mountMathGame() {
     const returning = Boolean(game) && selection.hidden;
     game = selectedGame;
     const sumOnly = game.input === 'sum';
-    const directions = game === mixGame ? '6種類の問題が出題されます。' : inputHints[game.input ?? 'choice'];
-    selection.querySelector('#directions').textContent = directions;
-    modes.hidden = sumOnly;
-    selection.querySelector('#fixed-mode').hidden = !sumOnly;
+    for (const input of modeInputs) {
+      input.disabled = sumOnly && input !== endlessMode;
+      input.labels[0].hidden = input.disabled;
+    }
     returnToSelection(returning);
   }
 
   function prepareRound(limit) {
+    coinNotice?.closeCoinNotice();
     coinResult = null;
     count = limit;
     const key = modeKey(game, limit);
@@ -655,8 +803,13 @@ function mountMathGame() {
     feedbackPenalty.textContent = correct ? ''
       : count ? `タイムに ${penaltySeconds} 秒加算` : `残り時間が ${penaltySeconds} 秒減少`;
     state.streak = correct ? state.streak + 1 : 0;
-    const pitch = correct ? 2 ** (Math.min(state.streak - 1, 8) / 16) : 1;
-    audio(correct ? 'correct' : 'wrong', pitch);
+    if (correct) {
+      const step = Math.min(state.streak - 1, maxStreakPitchStep);
+      const sound = step === maxStreakPitchStep ? 'mathStreakMax' : 'correct';
+      audio(sound, 2 ** (step / 16));
+    } else {
+      audio('wrong');
+    }
     showReaction(feedback, correct ? 'correct' : 'wrong');
 
     if (!correct) {
@@ -695,6 +848,7 @@ function mountMathGame() {
 
   function showReaction(target, reaction) {
     reactionAnimation?.cancel();
+    screenShake?.cancel();
     if (!reaction) {
       delete target.dataset.reaction;
       return;
@@ -708,6 +862,12 @@ function mountMathGame() {
       movement.map(transform => ({ transform })),
       { duration: 240, easing: 'steps(4, end)' },
     );
+    if (reaction === 'wrong') {
+      screenShake = questionScreen.animate(
+        [0, -5, 4, -3, 2, 0].map(offset => ({ transform: `translateX(${offset}px)` })),
+        { duration: 210 },
+      );
+    }
   }
 
   function tick(now = performance.now()) {
@@ -733,7 +893,7 @@ function mountMathGame() {
     const points = count ? elapsed : state.points;
     const key = modeKey(game, count);
     const recordable = count ? state.correct === count : state.points > 0;
-    const record = recordable ? recordMath(key, points, Boolean(count)) : mathRecord(key);
+    const record = recordMath(key, points, { timed: Boolean(count), recordable, finished: outcome !== 'stopped' });
     cancelAnimationFrame(frame);
     const result = { mode: key, correct: state.correct, value: points, date: new Date(), recordable };
     if (outcome === 'stopped') {
@@ -745,16 +905,78 @@ function mountMathGame() {
     resultModelName.hidden = outcome !== 'clear';
     resultModelName.textContent = outcome === 'clear' ? modelForMode(game, count).name : '';
     find('#result-metric').textContent = formatScore(points, count);
-    find('#result-correct').textContent = `CORRECT ${state.correct}${count ? ` / ${count}` : ''}`;
     find('#best').textContent = formatScore(record.best, count);
+    find('#result-plays').textContent = record.plays.toLocaleString('ja-JP');
     find('#result-coin-goal').textContent = '—';
+    find('#result-coin-claimed').hidden = true;
     state = null;
     coinResult = result;
     show('result');
     showBuild('result', outcome === 'clear' ? 'complete' : undefined);
+    showResultStars(result.mode);
+    showHistory(record.history);
     showReaction(resultTitle, outcome === 'clear' ? 'correct' : null);
     resultTitle.focus();
     void showCoinResult(coinResult);
+  }
+
+  function showResultStars(mode, target) {
+    const goals = starGoals(mode, count, mathRecord(mode), target);
+    setStars(find('#result-stars'), goals);
+    showStarGoals(find('#result-star-goals'), goals);
+  }
+
+  function showHistory(history) {
+    const chart = find('#history-chart');
+    chart.hidden = history.length < 2;
+    if (chart.hidden) return;
+
+    const canvas = find('#history-line');
+    const title = count ? 'クリアタイムの履歴' : '得点の履歴';
+    const change = history.at(-1).points - history.at(-2).points;
+    const magnitude = count ? Math.round(Math.abs(change) / 10) * 10 : Math.abs(change);
+    const sign = magnitude === 0 ? '' : change > 0 ? '+' : '-';
+    const delta = find('#history-delta');
+    const improved = count ? change < 0 : change > 0;
+    delta.textContent = `${sign}${formatScore(magnitude, count)}`;
+    delta.dataset.trend = magnitude === 0 ? 'same' : improved ? 'better' : 'worse';
+    const results = history.map(({ play, points }) => `第${play}回 ${formatScore(points, count)}`);
+    canvas.setAttribute('aria-label', `${title}。${results.join('、')}`);
+
+    const values = history.map(entry => entry.points);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const formatLimit = value => count ? formatTime(value) : value.toLocaleString('ja-JP');
+    find('#history-max').textContent = formatLimit(max);
+    find('#history-min').textContent = formatLimit(min);
+
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    const { width, height } = canvas;
+    const inset = 12;
+    const coordinates = values.map((value, index) => {
+      const x = inset + index / (values.length - 1) * (width - 2 * inset);
+      const fraction = min === max ? .5 : (value - min) / (max - min);
+      const y = inset + (1 - fraction) * (height - 2 * inset);
+      return { x, y };
+    });
+
+    context.clearRect(0, 0, width, height);
+    const colors = getComputedStyle(canvas);
+    context.strokeStyle = colors.getPropertyValue('--crt-light').trim();
+    context.lineWidth = 5;
+    context.lineJoin = 'round';
+    context.lineCap = 'round';
+    context.beginPath();
+    context.moveTo(coordinates[0].x, coordinates[0].y);
+    for (const { x, y } of coordinates.slice(1)) context.lineTo(x, y);
+    context.stroke();
+
+    const latest = coordinates.at(-1);
+    context.fillStyle = colors.getPropertyValue('--crt-amber').trim();
+    context.beginPath();
+    context.arc(latest.x, latest.y, 8, 0, Math.PI * 2);
+    context.fill();
   }
 
   async function showCoinResult(result, retry = true) {
@@ -764,18 +986,26 @@ function mountMathGame() {
     }
     try {
       const wallet = await loadCoinWallet();
-      if (coinResult === result) find('#result-coin-goal').textContent = formatCoinGoal(wallet?.mathCoinTarget(result.mode));
+      if (coinResult === result) {
+        const target = wallet?.mathCoinTarget(result.mode);
+        find('#result-coin-goal').textContent = formatCoinGoal(target);
+        find('#result-coin-claimed').hidden = !coinClaimedToday(wallet, result.mode);
+        showResultStars(result.mode, target);
+      }
       if (result.recordable && !wallet) throw new Error('ガチャコインを保存できませんでした。');
       if (!result.recordable || !wallet.qualifiesForMathCoin(result)) {
         if (coinResult === result) coinStatus.textContent = '';
         return;
       }
       const { reward } = await wallet.rewardMathMode(result, result.date);
+      const claimedToday = coinClaimedToday(wallet, result.mode);
       if (coinResult === result) {
-        coinStatus.textContent = reward
-          ? `ガチャコイン +${reward.amount}枚　所持 ${reward.balanceAfter}枚`
-          : 'このモードのガチャコインは本日獲得済みです。';
+        find('#result-coin-claimed').hidden = !claimedToday;
+        coinStatus.textContent = '';
+      } else if (!selection.hidden && result.mode === modeKey(game, selectedCount())) {
+        selection.querySelector('#setup-coin-claimed').hidden = !claimedToday;
       }
+      if (reward) await showGachaReward(wallet, result, reward);
     } catch {
       if (retry) return await showCoinResult(result, false);
       if (coinResult === result) {
@@ -786,11 +1016,30 @@ function mountMathGame() {
     }
   }
 
+  async function showGachaReward(wallet, result, reward) {
+    try {
+      wallet.configureCoinNotice({ workbookId: reward.workbookId, townURL });
+      coinNotice ??= await import(new URL('rewards/coin-notice.js', townScripts).href);
+      if (!document.hidden) {
+        coinNotice.showCoinNotice(reward);
+        if (coinResult === result) coinStatus.textContent = '';
+        return;
+      }
+    } catch {
+      // The coin has already been saved even if the toast cannot load.
+    }
+    if (coinResult === result) {
+      coinStatus.textContent = `ガチャコイン +${reward.amount}枚　所持 ${reward.balanceAfter}枚`;
+    }
+  }
+
   function returnToSelection(moveFocus = true) {
+    coinNotice?.closeCoinNotice();
     clearTimeout(readyTimer);
     clearAnswerHit();
     cancelAnimationFrame(frame);
     reactionAnimation?.cancel();
+    screenShake?.cancel();
     pending = null;
     state = null;
     coinResult = null;
@@ -801,10 +1050,13 @@ function mountMathGame() {
   }
 
   startButton.onclick = () => prepareRound(selectedCount());
-  modes.addEventListener('change', showRecords);
-  find('#cancel').onclick = () => returnToSelection();
-  find('#stop').onclick = () => {
-    if (state && (!count || state.correct < count)) finish('stopped', performance.now());
+  modes.addEventListener('change', event => {
+    if (game.input !== 'sum') preferredMode = event.target;
+    showRecords();
+  });
+  stopButton.onclick = () => {
+    if (pending) returnToSelection();
+    else if (state && (!count || state.correct < count)) finish('stopped', performance.now());
   };
   find('#again').onclick = () => prepareRound(count);
   find('#back').onclick = () => returnToSelection();
@@ -823,9 +1075,11 @@ function mountMathGame() {
   });
 
   return (selected, requestedCount, fromHistory) => {
-    const option = Array.from(modes.querySelectorAll('input')).find(input => input.value === requestedCount);
-    const changedCount = Boolean(option && !option.checked);
-    if (option) option.checked = true;
+    const requestedMode = modeInputs.find(input => input.value === requestedCount);
+    if (requestedMode && selected.input !== 'sum') preferredMode = requestedMode;
+    const option = selected.input === 'sum' ? endlessMode : preferredMode;
+    const changedCount = !option.checked;
+    option.checked = true;
     if (selected !== game) selectGame(selected);
     else if (fromHistory && selection.hidden) returnToSelection();
     else if (changedCount) showRecords();
@@ -836,6 +1090,10 @@ const choices = { ...games, mix: mixGame };
 const first = Object.keys(games)[0];
 const menu = document.querySelector('#math-games');
 const selectGame = mountMathGame();
+const guideDialog = document.querySelector('#guide-dialog');
+const guides = new Map([...guideDialog.querySelectorAll('.guide')].map(guide => [guide.id, guide]));
+const guideButtons = new Map();
+let guideOpener;
 
 for (const [id, game] of Object.entries(choices)) {
   const link = document.createElement('a');
@@ -850,14 +1108,30 @@ for (const [id, game] of Object.entries(choices)) {
   title.className = 'math-game-name';
   title.textContent = game.title;
   link.append(symbol, title);
-  menu.append(link);
+
+  const guide = guides.get(`guide-${id}`);
+  if (!guide) {
+    menu.append(link);
+    continue;
+  }
+  const card = document.createElement('div');
+  card.className = 'math-option-with-guide';
+  const help = document.createElement('button');
+  help.type = 'button';
+  help.className = 'math-option-guide';
+  help.textContent = '?';
+  help.setAttribute('aria-label', `${game.title}の解き方`);
+  help.setAttribute('aria-haspopup', 'dialog');
+  help.setAttribute('aria-controls', guideDialog.id);
+  help.addEventListener('click', () => openGuide(guide, help));
+  guideButtons.set(guide.id, help);
+  card.append(link, help);
+  menu.append(card);
 }
 
-const guideDialog = document.querySelector('#guide-dialog');
-const guides = guideDialog.querySelectorAll('.guide');
-const guideButton = document.querySelector('#guide-open');
-
-function openGuide() {
+function openGuide(guide, opener) {
+  for (const section of guides.values()) section.hidden = section !== guide;
+  guideOpener = opener;
   if (!guideDialog.open) guideDialog.showModal();
   guideDialog.querySelector('#guide-title').focus();
   guideDialog.scrollTop = 0;
@@ -865,31 +1139,29 @@ function openGuide() {
 
 function closeGuide() {
   guideDialog.close();
-  if ([...guides].some(guide => !guide.hidden && location.hash === '#' + guide.id)) {
+  if (guides.has(location.hash.slice(1))) {
     history.replaceState(history.state, '', location.pathname + location.search);
   }
-  guideButton.focus();
+  guideOpener?.focus();
 }
 
 function syncSelection(fromHistory = false) {
   const params = new URLSearchParams(location.search);
   const requested = params.get('game');
   const selected = Object.hasOwn(choices, requested) ? requested : first;
-  for (const link of menu.children) {
+  for (const link of menu.querySelectorAll('a[data-game]')) {
     const active = link.dataset.game === selected;
     if (active) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   }
-  const activeGuide = [...guides].find(guide => guide.id === 'guide-' + selected);
-  for (const guide of guides) guide.hidden = guide !== activeGuide;
-  guideButton.hidden = !activeGuide;
   selectGame(choices[selected], params.get('count'), fromHistory);
-  if (activeGuide && location.hash === '#' + activeGuide.id) openGuide();
+  const activeGuide = guides.get(`guide-${selected}`);
+  if (activeGuide && location.hash === `#${activeGuide.id}`) openGuide(activeGuide, guideButtons.get(activeGuide.id));
   else if (guideDialog.open) guideDialog.close();
 }
 
 function followSelectionLink(event) {
-  const link = event.target.closest('a[data-game], .guide a');
+  const link = event.target.closest('a[data-game]');
   if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   if (link.href === location.href) return;
@@ -898,8 +1170,14 @@ function followSelectionLink(event) {
 }
 
 menu.addEventListener('click', followSelectionLink);
-guideDialog.addEventListener('click', followSelectionLink);
-guideButton.addEventListener('click', openGuide);
+guideDialog.addEventListener('click', event => {
+  const link = event.target.closest('.guide a');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const guide = guides.get(link.hash.slice(1));
+  if (!guide) return;
+  event.preventDefault();
+  openGuide(guide, guideOpener);
+});
 guideDialog.querySelector('#guide-close').addEventListener('click', closeGuide);
 guideDialog.addEventListener('cancel', event => {
   event.preventDefault();

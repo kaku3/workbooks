@@ -1,10 +1,11 @@
 import { gameAudio } from '../../common/audio.js';
+import { mathModeDetails } from '../../common/math-games.js';
 import { drawOutlinedPixels } from '../../common/stage.js';
 import { load, save } from '../../common/storage.js';
 import { cardIcon } from './card-art.js';
 import { barrierWarning, cardEffect, cards, CARD_WIDTH, CARD_HEIGHT, itemBookCards } from './cards.js';
 import { characterFrame } from './character-art.js';
-import { characterPalette, characters, describeAbility } from './characters.js';
+import { characterPalette, characters, describeAbility, mathUnlockLabels } from './characters.js';
 import { createComboFeedback } from './combo-art.js';
 import { drawFigurine, loadFigurine } from './figurine.js';
 import { hazardHints } from './hazards.js';
@@ -286,25 +287,24 @@ function showCharacterFeatures(entry, event) {
   showCharacterToast(entry.name, event, entry.ability);
 }
 
-function unlockDestination(mode) {
-  if (mode === 'maze20') return '../game-tower-20/';
-  const [game, count] = mode.split('Sprint-');
-  const games = { mode: 'game-plus-10', modeSingle: 'game-plus-single', minus: 'game-minus-20', mul99: 'game-mul-99' };
-  const params = new URLSearchParams({ game: games[game] });
-  if (count) params.set('count', count);
-  return `../math/?${params}`;
-}
-
 function showUnlock(entry, event) {
-  const { current, target, unit, lower, ratio } = unlockProgress(entry);
-  find('#unlock-condition').textContent = entry.condition;
+  const progress = unlockProgress(entry);
+  const { current, target, unit, ratio } = progress;
   find('#unlock-progress').value = ratio;
-  let label = `${current} / ${target}${unit}`;
-  if (lower) label = `BEST ${current === null ? '—' : `${current}秒`} / 目標 ${target}秒以下`;
-  if (entry.mode === 'maze20' && target === 21) label = `到達 ${current}階 / クリア`;
-  if (entry.mode === 'maze20') label += '（工事中）';
-  find('#unlock-count').textContent = label;
-  unlockGo.href = unlockDestination(entry.mode);
+  if (entry.mode === 'maze20') {
+    const label = target === 21 ? `到達 ${current}階 / クリア` : `${current} / ${target}${unit}`;
+    find('#unlock-condition').textContent = entry.condition;
+    find('#unlock-count').textContent = `${label}（工事中）`;
+    unlockGo.href = '../game-tower-20/';
+  } else {
+    const { id, title, count } = mathModeDetails(entry.mode);
+    const labels = mathUnlockLabels(progress);
+    const params = new URLSearchParams({ game: id });
+    if (count) params.set('count', count);
+    find('#unlock-condition').textContent = `${title}${count ? ` ${count}問モード` : ''} · ${labels.requirement}`;
+    find('#unlock-count').textContent = labels.progress;
+    unlockGo.href = `../math/?${params}`;
+  }
   showCharacterToast('LOCKED', event, entry.ability, true);
 }
 

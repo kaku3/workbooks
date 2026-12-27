@@ -38,37 +38,27 @@
       </div>
     </header>
     <section class="panel stack math-console" id="math-selection" aria-labelledby="selection-title" hidden>
-      <h2 id="selection-title" lang="en">GAME SELECT</h2>
+      <h2 id="selection-title" lang="en">TRAINING</h2>
       <nav class="math-games" id="math-games" aria-labelledby="selection-title"></nav>
       <fieldset id="modes" class="math-modes">
         <legend lang="en">PLAY MODE</legend>
         <div class="actions">
-          <label><input type="radio" name="count" value="10" checked><span lang="en">SHORT 10</span><small class="math-mode-earned" hidden>✓ 取得済み</small></label>
-          <label><input type="radio" name="count" value="30"><span lang="en">LONG 30</span><small class="math-mode-earned" hidden>✓ 取得済み</small></label>
-          <label><input type="radio" name="count" value="0"><span lang="en">ENDLRESS</span><small class="math-mode-earned" hidden>✓ 取得済み</small></label>
+          <label><input type="radio" name="count" value="10" checked><span><span lang="en">SHORT 10</span><small class="math-stars"></small></span></label>
+          <label><input type="radio" name="count" value="30"><span><span lang="en">LONG 30</span><small class="math-stars"></small></span></label>
+          <label><input type="radio" name="count" value="0"><span><span lang="en">ENDLRESS</span><small class="math-stars"></small></span></label>
         </div>
       </fieldset>
-      <div id="fixed-mode" class="stack" hidden>
-        <h2 lang="en">PLAY MODE</h2>
-        <div class="math-fixed-mode-value">
-          <p id="fixed-mode-label" lang="en"></p>
-          <small class="math-mode-earned" hidden>✓ 取得済み</small>
-        </div>
-      </div>
-      <div class="stack math-instructions">
-        <div class="math-instructions-heading">
-          <h2 lang="en">HOW TO PLAY</h2>
-          <button type="button" id="guide-open" aria-label="解き方" aria-haspopup="dialog" aria-controls="guide-dialog" hidden>?</button>
-        </div>
-        <p id="directions"></p>
-      </div>
-      <p id="records" class="math-record math-selection-record" aria-live="polite" aria-atomic="true">
-        <span lang="en">BEST <span id="setup-best"></span></span>
-        <span><span lang="en">COIN GOAL</span> <span id="setup-coin-goal"></span></span>
-      </p>
+      <dl id="records" class="math-record" lang="en" aria-live="polite" aria-atomic="true">
+        <div><dt>PLAY</dt><dd id="setup-plays"></dd></div>
+        <div><dt>HI</dt><dd id="setup-best"></dd></div>
+        <div><dt>GACHA <span id="setup-coin-claimed" class="math-coin-claimed" role="img" aria-label="本日獲得済み" lang="ja" hidden>✓</span></dt><dd id="setup-coin-goal"></dd></div>
+      </dl>
+      <ol id="setup-star-goals" class="math-star-goals" aria-label="選択中のモードの★条件"></ol>
       <div class="actions math-menu-actions math-start-actions">
         <a class="button" href="../../" lang="en">EXIT</a>
-        <button type="button" id="catalog-open" aria-haspopup="dialog" aria-controls="catalog-dialog">図鑑</button>
+        <button type="button" id="catalog-open" aria-label="図鑑を開く" aria-haspopup="dialog" aria-controls="catalog-dialog" title="COLLECTION">
+          <span class="math-catalog-icon" aria-hidden="true"></span>
+        </button>
         <button type="button" class="primary" id="start" lang="en">START</button>
       </div>
     </section>
@@ -108,15 +98,14 @@
     </dialog>
     <dialog class="panel stack math-catalog-dialog" id="catalog-dialog" aria-labelledby="catalog-title">
       <header class="math-instructions-heading">
-        <h2 id="catalog-title" tabindex="-1">図鑑</h2>
-        <form method="dialog"><button type="submit" lang="en">CLOSE</button></form>
+        <h2 id="catalog-title" tabindex="-1">
+          <span id="catalog-heading" lang="en">COLLECTION</span>
+          <small id="catalog-mode" lang="en" hidden></small>
+        </h2>
+        <button type="button" id="catalog-close" aria-label="図鑑を閉じる">×</button>
       </header>
       <div id="catalog-list" class="math-catalog-list"></div>
       <div id="catalog-detail" class="stack" hidden>
-        <div class="math-catalog-detail-header">
-          <button type="button" id="catalog-back">一覧へ</button>
-          <h3 id="catalog-detail-title" tabindex="-1"></h3>
-        </div>
         <figure class="math-catalog-entry">
           <div class="math-screen math-catalog-preview">
             <canvas class="math-wireframe" id="catalog-wireframe" tabindex="0" aria-label="立体モデル" aria-describedby="catalog-controls"></canvas>
@@ -126,8 +115,11 @@
             <p id="catalog-description" class="math-catalog-description" hidden></p>
           </figcaption>
         </figure>
-        <p id="catalog-controls" class="math-catalog-controls">スワイプ・ドラッグ・矢印キーで回転</p>
-        <p id="catalog-hint">プレイ中に立体を完成させると、図鑑に登録されます。</p>
+        <p id="catalog-controls" class="math-catalog-controls" lang="en">Swipe, drag, or use arrow keys to rotate.</p>
+        <p id="catalog-hint" lang="en">Complete the model to unlock it.</p>
+        <div class="math-catalog-actions">
+          <button type="button" id="catalog-go" class="primary" lang="en" hidden>Go</button>
+        </div>
       </div>
     </dialog>
     <div id="game"></div>

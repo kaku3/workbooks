@@ -1,3 +1,5 @@
+import { load, mathRecord } from '../../common/storage.js';
+
 const costumes = [
   '#67d6a3', '#f18abe', '#ffae65', '#67a4f5', '#f17177', '#a1c957',
   '#d895fa', '#7e83d6', '#32ac73', '#6a64cb', '#e6d4ff', '#d4504c',
@@ -33,27 +35,70 @@ export function describeAbility(ability) {
 
 export const characters = [
   {"id":0,"name":"FORK","spx":1,"spy":1,"jp":1,"life":1,"mode":"","field":"","condition":"なし","cond":"GE","value":0},
-  {"id":1,"name":"HERALD","spx":0.95,"spy":1,"jp":1,"life":1,"mode":"modeSprint-30","field":"count","condition":"たしテン：３０問モードを8回","cond":"GE","value":8},
-  {"id":2,"name":"MERCHANT","spx":1,"spy":0.95,"jp":0.95,"life":1,"mode":"modeSingle","field":"count","condition":"ヒトケタス：8回","cond":"GE","value":8},
-  {"id":3,"name":"BUCTCHER","spx":0.95,"spy":0.95,"jp":0.95,"life":1,"mode":"minusSprint-30","field":"count","condition":"ヒク２０：３０問モードを8回","cond":"GE","value":8},
-  {"id":4,"name":"BLACKSMITH","spx":0.8,"spy":0.95,"jp":0.95,"life":1,"mode":"mul99Sprint-30","field":"count","condition":"カケ９９：３０問モードを8回","cond":"GE","value":8},
-  {"id":5,"name":"ALCHEMIST","spx":0.8,"spy":0.8,"jp":0.8,"life":1,"mode":"modeSprint-10","field":"score","condition":"たしテン：１０問モード24秒","cond":"LE","value":24},
-  {"id":6,"name":"MAGIC SHOPKEEPER","spx":0.6,"spy":0.6,"jp":0.6,"life":1,"mode":"modeSprint-10","field":"score","condition":"たしテン：１０問モード10秒","cond":"LE","value":10},
-  {"id":7,"name":"THIEF","spx":1.5,"spy":1.3,"jp":1.3,"life":1,"mode":"modeSprint-10","field":"score","condition":"たしテン：１０問モード7秒","cond":"LE","value":7},
-  {"id":8,"name":"ARCHER","spx":1.2,"spy":1.2,"jp":1.2,"life":1,"mode":"modeSingle","field":"score","condition":"ヒトケタス：100万点","cond":"GE","value":1000000},
-  {"id":9,"name":"MAGE","spx":1,"spy":0.9,"jp":0.9,"life":2,"mode":"modeSingle","field":"score","condition":"ヒトケタス：300万点","cond":"GE","value":3000000},
-  {"id":10,"name":"BISHOP","spx":1,"spy":0.9,"jp":0.9,"life":2,"mode":"modeSingle","field":"score","condition":"ヒトケタス：400万点","cond":"GE","value":4000000},
-  {"id":11,"name":"EXECUTIONER","spx":1,"spy":1,"jp":1,"life":2,"mode":"minusSprint-10","field":"score","condition":"ヒク２０：１０問モード30秒","cond":"LE","value":30},
-  {"id":12,"name":"KNIGHT","spx":1,"spy":1,"jp":1,"life":2,"mode":"minusSprint-10","field":"score","condition":"ヒク２０：１０問モード9秒","cond":"LE","value":9},
-  {"id":13,"name":"HEAVY KNIGHT","spx":0.9,"spy":1,"jp":1,"life":3,"mode":"minusSprint-10","field":"score","condition":"ヒク２０：１０問モード7秒","cond":"LE","value":7},
-  {"id":14,"name":"LARGE KNIGHT","spx":0.8,"spy":0.8,"jp":0.8,"life":3,"mode":"mul99Sprint-10","field":"score","condition":"カケ９９：１０問モード30秒","cond":"LE","value":30},
-  {"id":15,"name":"ELITE KNIGHT","spx":1.1,"spy":1.1,"jp":1.1,"life":2,"mode":"mul99Sprint-10","field":"score","condition":"カケ９９：１０問モード10秒","cond":"LE","value":10},
-  {"id":16,"name":"LARGE ELITE KNIGHT","spx":1.1,"spy":1,"jp":1.1,"life":3,"mode":"mul99Sprint-10","field":"score","condition":"カケ９９：１０問モード8秒","cond":"LE","value":8},
+  {"id":1,"name":"HERALD","spx":0.95,"spy":1,"jp":1,"life":1,"mode":"modeSprint-30","field":"count","cond":"GE","value":8},
+  {"id":2,"name":"MERCHANT","spx":1,"spy":0.95,"jp":0.95,"life":1,"mode":"modeSingle","field":"count","cond":"GE","value":8},
+  {"id":3,"name":"BUCTCHER","spx":0.95,"spy":0.95,"jp":0.95,"life":1,"mode":"minusSprint-30","field":"count","cond":"GE","value":8},
+  {"id":4,"name":"BLACKSMITH","spx":0.8,"spy":0.95,"jp":0.95,"life":1,"mode":"mul99Sprint-30","field":"count","cond":"GE","value":8},
+  {"id":5,"name":"ALCHEMIST","spx":0.8,"spy":0.8,"jp":0.8,"life":1,"mode":"modeSprint-10","field":"score","cond":"LE","value":24},
+  {"id":6,"name":"MAGIC SHOPKEEPER","spx":0.6,"spy":0.6,"jp":0.6,"life":1,"mode":"modeSprint-10","field":"score","cond":"LE","value":10},
+  {"id":7,"name":"THIEF","spx":1.5,"spy":1.3,"jp":1.3,"life":1,"mode":"modeSprint-10","field":"score","cond":"LE","value":7},
+  {"id":8,"name":"ARCHER","spx":1.2,"spy":1.2,"jp":1.2,"life":1,"mode":"modeSingle","field":"score","cond":"GE","value":1000000},
+  {"id":9,"name":"MAGE","spx":1,"spy":0.9,"jp":0.9,"life":2,"mode":"modeSingle","field":"score","cond":"GE","value":3000000},
+  {"id":10,"name":"BISHOP","spx":1,"spy":0.9,"jp":0.9,"life":2,"mode":"modeSingle","field":"score","cond":"GE","value":4000000},
+  {"id":11,"name":"EXECUTIONER","spx":1,"spy":1,"jp":1,"life":2,"mode":"minusSprint-10","field":"score","cond":"LE","value":30},
+  {"id":12,"name":"KNIGHT","spx":1,"spy":1,"jp":1,"life":2,"mode":"minusSprint-10","field":"score","cond":"LE","value":9},
+  {"id":13,"name":"HEAVY KNIGHT","spx":0.9,"spy":1,"jp":1,"life":3,"mode":"minusSprint-10","field":"score","cond":"LE","value":7},
+  {"id":14,"name":"LARGE KNIGHT","spx":0.8,"spy":0.8,"jp":0.8,"life":3,"mode":"mul99Sprint-10","field":"score","cond":"LE","value":30},
+  {"id":15,"name":"ELITE KNIGHT","spx":1.1,"spy":1.1,"jp":1.1,"life":2,"mode":"mul99Sprint-10","field":"score","cond":"LE","value":10},
+  {"id":16,"name":"LARGE ELITE KNIGHT","spx":1.1,"spy":1,"jp":1.1,"life":3,"mode":"mul99Sprint-10","field":"score","cond":"LE","value":8},
   {"id":17,"name":"SKINNY NUN","spx":0.8,"spy":0.8,"jp":0.8,"life":2,"mode":"maze20","field":"score","condition":"TOWER 20：5階","cond":"GE","value":5},
   {"id":18,"name":"NORMAL NUN","spx":0.9,"spy":0.9,"jp":0.9,"life":2,"mode":"maze20","field":"score","condition":"TOWER 20：15階","cond":"GE","value":15},
   {"id":19,"name":"FAT NUN","spx":0.7,"spy":0.7,"jp":0.7,"life":2,"mode":"maze20","field":"score","condition":"TOWER 20：クリア","cond":"GE","value":21},
-  {"id":20,"name":"PRINCESS","spx":1,"spy":1,"jp":1,"life":2,"mode":"modeSprint-10","field":"count","condition":"たしテン：10問モード1000回","cond":"GE","value":1000},
-  {"id":21,"name":"QUEEN","spx":1,"spy":1,"jp":1,"life":3,"mode":"modeSingle","field":"count","condition":"ヒトケタス：100回","cond":"GE","value":100},
-  {"id":22,"name":"KING","spx":1.1,"spy":1.1,"jp":1.1,"life":3,"mode":"minusSprint-10","field":"count","condition":"ヒク２０：10問モード500回","cond":"GE","value":500},
-  {"id":23,"name":"MOUNTAIN KING","spx":1.1,"spy":1.1,"jp":1.1,"life":4,"mode":"mul99Sprint-10","field":"count","condition":"カケ９９：10問モード300回","cond":"GE","value":300},
+  {"id":20,"name":"PRINCESS","spx":1,"spy":1,"jp":1,"life":2,"mode":"modeSprint-10","field":"count","cond":"GE","value":1000},
+  {"id":21,"name":"QUEEN","spx":1,"spy":1,"jp":1,"life":3,"mode":"modeSingle","field":"count","cond":"GE","value":100},
+  {"id":22,"name":"KING","spx":1.1,"spy":1.1,"jp":1.1,"life":3,"mode":"minusSprint-10","field":"count","cond":"GE","value":500},
+  {"id":23,"name":"MOUNTAIN KING","spx":1.1,"spy":1.1,"jp":1.1,"life":4,"mode":"mul99Sprint-10","field":"count","cond":"GE","value":300},
 ].map(character => ({ ...character, ability: abilities[traits[character.id]] }));
+
+export function unlockProgress(character, record) {
+  const { mode, field, cond, value: target } = character;
+  let current;
+  let unit;
+  let lower = false;
+  if (mode === 'maze20') {
+    current = load('maze:best', 0);
+    if (!Number.isFinite(current)) current = 0;
+    unit = '階';
+  } else {
+    record ??= mathRecord(mode);
+    if (field === 'count') {
+      current = record.count;
+      unit = '回';
+    } else if (cond === 'LE') {
+      current = record.best === null ? null : Math.floor(record.best / 1000);
+      lower = true;
+      unit = '秒';
+    } else {
+      current = record.best ?? 0;
+      unit = '点';
+    }
+  }
+  const reached = current !== null && (lower ? current <= target : current >= target);
+  const ratio = reached ? 1 : current === null ? 0 : lower ? target / current : Math.max(0, current / target);
+  return { current, target, unit, lower, reached, ratio };
+}
+
+export function mathUnlockLabels({ current, target, unit, lower }) {
+  const goal = target.toLocaleString('ja-JP');
+  if (lower) {
+    return {
+      requirement: `${goal}秒台まで`,
+      progress: `ベスト ${current === null ? '—' : `${current}秒台`} / ${goal}秒台まで`,
+    };
+  }
+  const label = unit === '点' ? 'ベスト ' : '';
+  return {
+    requirement: `${goal}${unit}以上`,
+    progress: `${label}${current.toLocaleString('ja-JP')} / ${goal}${unit}`,
+  };
+}

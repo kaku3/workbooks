@@ -1,5 +1,6 @@
 const prefix = 'workbooks-game-center:v1:';
 const memory = new Map();
+const mathHistoryLimit = 10;
 
 export function load(key, fallback) {
   if (memory.has(key)) return memory.get(key);
@@ -21,17 +22,22 @@ export function save(key, value) {
 
 export function mathRecord(key) {
   const value = load('math:' + key, {});
+  const count = Number.isFinite(value?.count) ? value.count : 0;
   return {
-    count: Number.isFinite(value?.count) ? value.count : 0,
+    count,
     best: Number.isFinite(value?.best) ? value.best : null,
+    plays: Number.isFinite(value?.plays) ? value.plays : count,
+    history: Array.isArray(value?.history) ? value.history : [],
   };
 }
 
-export function recordMath(key, points, timed) {
-  const { count, best } = mathRecord(key);
+export function recordMath(key, points, { timed, recordable, finished }) {
+  const { count, best, plays, history } = mathRecord(key);
   const value = {
-    count: count + 1,
-    best: best === null ? points : timed ? Math.min(best, points) : Math.max(best, points),
+    count: count + Number(recordable),
+    best: recordable && (best === null || (timed ? points < best : points > best)) ? points : best,
+    plays: plays + 1,
+    history: finished ? [...history, { play: plays + 1, points }].slice(-mathHistoryLimit) : history,
   };
   save('math:' + key, value);
   return value;

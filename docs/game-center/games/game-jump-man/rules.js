@@ -1,6 +1,6 @@
 import Random from '../../common/random.js';
-import { load, mathRecord } from '../../common/storage.js';
-import { characters } from './characters.js';
+import { load } from '../../common/storage.js';
+import { characters, unlockProgress } from './characters.js';
 import { cardEffect, cardMultiplier, newCardRun, stepCards, useCardEffect } from './cards.js';
 import { addHazardRow, stepHazards } from './hazards.js';
 
@@ -58,33 +58,7 @@ export function jumpStageProgress(rewardedClears = new Set()) {
   return { stages, lastUnlocked, lastVisible: Math.min(lastUnlocked + 1, stageCount - 1) };
 }
 
-export function unlockProgress(character) {
-  const { mode, field, cond, value: target } = character;
-  let current;
-  let unit;
-  let lower = false;
-  if (mode === 'maze20') {
-    current = load('maze:best', 0);
-    if (!Number.isFinite(current)) current = 0;
-    unit = '階';
-  } else {
-    const record = mathRecord(mode);
-    if (field === 'count') {
-      current = record.count;
-      unit = '回';
-    } else if (cond === 'LE') {
-      current = record.best === null ? null : Math.floor(record.best / 1000);
-      lower = true;
-      unit = '秒';
-    } else {
-      current = record.best ?? 0;
-      unit = '点';
-    }
-  }
-  const reached = current !== null && (lower ? current <= target : current >= target);
-  const ratio = reached ? 1 : current === null ? 0 : lower ? target / current : Math.max(0, current / target);
-  return { current, target, unit, lower, reached, ratio };
-}
+export { unlockProgress };
 
 export function unlocked(character) {
   return !character.mode || unlockProgress(character).reached;
