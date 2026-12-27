@@ -1,6 +1,6 @@
 import { gameAudio } from '../../common/audio.js';
 import { bindPush } from '../../common/input.js';
-import { load, save } from '../../common/storage.js';
+import { load, recordTowerFloor, save } from '../../common/storage.js';
 import { explorationTrack, towerMusic } from './music.js';
 import {
   buy, canBuy, coinBundles, directions, enterFloor, GACHA_FIRST_FLOOR, GACHA_LIST_PRICE, heal, items, LANTERN, LAMP_STEPS, move, movementTool, newSave,
@@ -314,6 +314,7 @@ function betterRun(candidate, best) {
 }
 
 function recordBest() {
+  recordTowerFloor(run.floor);
   if (betterRun(run, bestRecord())) save(bestKey, { floor: run.floor, earnedCoins: run.earnedCoins });
 }
 
@@ -1825,6 +1826,7 @@ document.addEventListener('keydown', event => {
   }
 });
 drawMazeShop(find('shop-art'));
+recordTowerFloor();
 const pendingReward = load(pendingRewardKey, null);
 if (pendingReward) {
   const saved = checkpoint();

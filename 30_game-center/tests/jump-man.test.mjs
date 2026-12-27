@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { save } from '../src/common/storage.js';
+import { recordTowerFloor, save } from '../src/common/storage.js';
 import { jumpBackdrop } from '../src/games/game-jump-man/background.js';
 import { chargeTarget, drawCharge, drawTakeoff } from '../src/games/game-jump-man/charge-art.js';
 import { characters } from '../src/games/game-jump-man/characters.js';
@@ -140,9 +140,29 @@ test('unlock progress shares the record and threshold used to unlock each charac
   assert.equal(unlockProgress(characters[1]).ratio, 1 / 8);
   save('math:modeSingle', { best: 500000 });
   assert.equal(unlockProgress(characters[8]).ratio, 1 / 2);
+});
+
+test('Tower characters unlock from the highest floor across old saves and lower-scoring runs', () => {
   save('maze:best', 4);
   assert.equal(unlockProgress(characters[17]).ratio, 4 / 5);
   assert.equal(unlocked(characters[17]), false);
+
+  save('maze:best', { floor: 5, earnedCoins: 500 });
+  assert.equal(unlocked(characters[17]), true);
+  assert.equal(unlocked(characters[18]), false);
+
+  save('maze:checkpoint', { floor: 15, earnedCoins: 100 });
+  recordTowerFloor();
+  save('maze:checkpoint', null);
+  recordTowerFloor(4);
+  assert.equal(unlockProgress(characters[18]).current, 15);
+  assert.equal(unlocked(characters[18]), true);
+
+  recordTowerFloor(20);
+  assert.equal(unlocked(characters[19]), false);
+  recordTowerFloor(21);
+  save('maze:best', { floor: 12, earnedCoins: 600 });
+  assert.equal(unlocked(characters[19]), true);
 });
 
 test('CITY has faster normal scrolling and the camera speeds up near the top in every phase', () => {

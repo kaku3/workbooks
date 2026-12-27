@@ -1,4 +1,4 @@
-import { load, mathRecord } from '../../common/storage.js';
+import { mathRecord, towerHighestFloor } from '../../common/storage.js';
 
 const costumes = [
   '#67d6a3', '#f18abe', '#ffae65', '#67a4f5', '#f17177', '#a1c957',
@@ -66,8 +66,7 @@ export function unlockProgress(character, record) {
   let unit;
   let lower = false;
   if (mode === 'maze20') {
-    current = load('maze:best', 0);
-    if (!Number.isFinite(current)) current = 0;
+    current = towerHighestFloor();
     unit = '階';
   } else {
     record ??= mathRecord(mode);

@@ -1,9 +1,14 @@
 const prefix = 'workbooks-game-center:v1:';
 const memory = new Map();
 const mathHistoryLimit = 10;
+const towerFloorKey = 'maze:highest-floor';
 
 export function load(key, fallback) {
   if (memory.has(key)) return memory.get(key);
+  return readStored(key, fallback);
+}
+
+function readStored(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback;
   } catch {
@@ -18,6 +23,27 @@ export function save(key, value) {
   } catch {
     // Keep the game playable for this page visit.
   }
+}
+
+function validTowerFloor(floor) {
+  return Number.isInteger(floor) && floor >= 0 && floor <= 21 ? floor : 0;
+}
+
+export function towerHighestFloor() {
+  const best = load('maze:best', 0);
+  return Math.max(
+    validTowerFloor(readStored(towerFloorKey, 0)),
+    validTowerFloor(memory.get(towerFloorKey)),
+    validTowerFloor(best?.floor ?? best),
+    validTowerFloor(load('maze:checkpoint', null)?.floor),
+    validTowerFloor(load('maze:pending-gacha-reward', null)?.floor),
+  );
+}
+
+export function recordTowerFloor(floor) {
+  const highest = Math.max(towerHighestFloor(), validTowerFloor(floor));
+  const stored = readStored(towerFloorKey, memory.get(towerFloorKey));
+  if (highest > validTowerFloor(stored)) save(towerFloorKey, highest);
 }
 
 export function mathRecord(key) {
