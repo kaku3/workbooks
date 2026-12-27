@@ -104,8 +104,10 @@
                 <path class="icon-detail" d="M10.8 8h2.3m-2.6 3h2.9m-3.2 3h3.5m-4.1 4h5.9"/>
               </svg>
             </button>
-            <button type="button" data-control="left" aria-label="左へ移動" aria-keyshortcuts="ArrowLeft"><span aria-hidden="true">←</span></button>
-            <button type="button" data-control="right" aria-label="右へ移動" aria-keyshortcuts="ArrowRight"><span aria-hidden="true">→</span></button>
+            <div class="move-pad" role="group" aria-label="左右移動">
+              <button type="button" data-control="left" aria-label="左へ移動" aria-keyshortcuts="ArrowLeft"><span aria-hidden="true">←</span></button>
+              <button type="button" data-control="right" aria-label="右へ移動" aria-keyshortcuts="ArrowRight"><span aria-hidden="true">→</span></button>
+            </div>
             <button type="button" data-control="lower" aria-label="下段を狙う" aria-keyshortcuts="ArrowDown" aria-pressed="true"><span aria-hidden="true">↓</span></button>
           </div>
           <button type="button" id="switch-weapon" class="switch-weapon" aria-keyshortcuts="B" hidden>
@@ -116,6 +118,7 @@
       </div>
     </section>
     <p class="instructions"><span>← → 移動</span><span>↑ ↓ 照準の段</span><span>Z / X 左右に90°</span><span>C リロード</span><span>V 発砲・格闘</span><span>B 武器切り替え</span></p>
+    <p class="touch-instructions">シーンを左右にスワイプして旋回</p>
     <noscript><p>プレイするには JavaScript を有効にしてください。</p></noscript>
   </main>
   <script type="module" src="game.js"></script>

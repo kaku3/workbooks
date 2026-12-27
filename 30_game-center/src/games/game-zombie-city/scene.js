@@ -688,28 +688,10 @@ export function createScene(canvas, overlay, reducedMotion) {
         continue;
       }
       if (!ground.visible || ground.x < 0 || ground.x > width || ground.y < 0 || ground.y > height) continue;
-      const spot = project(run, pickup.x, 1, pickup.z, pickup.view);
-      const text = pickup.weapon ? weapons[pickup.weapon].name : `${weapons[pickup.supply].supply} + CR`;
-      context.font = `bold ${Math.min(15, Math.max(12, width * .034))}px monospace`;
-      const half = context.measureText(text).width / 2 + 9;
-      const x = Math.max(half + 4, Math.min(width - half - 4, spot.x));
-      const y = Math.max(26, Math.min(height - 24, spot.y - 10));
       context.beginPath();
-      context.ellipse(ground.x, ground.y, 17, 7, 0, 0, Math.PI * 2);
-      context.fillStyle = '#151d18bf';
+      context.ellipse(ground.x, ground.y, 5, 2.5, 0, 0, Math.PI * 2);
+      context.fillStyle = '#d2c4946b';
       context.fill();
-      context.strokeStyle = color;
-      context.lineWidth = 2;
-      context.stroke();
-      line({ x, y: y + 13 }, ground, color, 2);
-      context.fillStyle = color;
-      context.fillRect(x - half, y - 13, half * 2, 26);
-      context.strokeStyle = '#17221d';
-      context.lineWidth = 2;
-      context.strokeRect(x - half, y - 13, half * 2, 26);
-      context.fillStyle = '#141b17';
-      context.textAlign = 'center';
-      context.fillText(text, x, y + 4);
     }
     if (run.beam) {
       const to = project(run, run.beam.x, elevation[run.beam.row] + 1.05, run.beam.z, run.beam.view);
@@ -759,14 +741,20 @@ export function createScene(canvas, overlay, reducedMotion) {
     const depth = target?.z ?? (run.row === 'upper' ? -5.2 : -1.4);
     const aim = project(run, run.x, elevation[run.row] + (target ? monsters[target.type].scale : 1) * 1.03, depth);
     const { x, y } = aim;
-    context.strokeStyle = target ? ink : '#daeee3';
-    context.lineWidth = target ? 2 : 1.25;
+    const radius = (width < 480 ? 5 : 6.5) + (target ? .75 : 0);
+    const color = target ? ink : '#daeee3';
+    context.save();
+    context.globalAlpha = target ? .6 : .45;
+    context.strokeStyle = color;
+    context.lineWidth = 1.2;
     context.beginPath();
-    context.arc(x, y, target ? 10 : 8, 0, Math.PI * 2);
+    context.arc(x, y, radius, 0, Math.PI * 2);
     context.stroke();
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-      line({ x: x + dx * 11, y: y + dy * 11 }, { x: x + dx * 15, y: y + dy * 15 }, target ? ink : '#daeee3', 1.3);
+      line({ x: x + dx * (radius + 2), y: y + dy * (radius + 2) },
+        { x: x + dx * (radius + 4.5), y: y + dy * (radius + 4.5) }, color, 1.1);
     }
+    context.restore();
   }
 
   return {

@@ -32,6 +32,7 @@ if (scene) mount();
 function mount() {
   const heldKeys = new Set();
   const heldButtons = new Map();
+  let swipe = null;
   let attackQueued = false;
   let playing = false;
   let dirty = true;
@@ -52,7 +53,6 @@ function mount() {
   const radarCounts = [...radar.querySelectorAll('[data-side]')];
   const radarBlips = find('radar-blips');
   const dots = [];
-  const lootBlips = [];
   const upgradeRows = new Map();
   for (const [key, upgrade] of Object.entries(upgrades)) {
     const row = document.createElement('div');
@@ -83,6 +83,9 @@ function mount() {
     }
     heldKeys.clear();
     heldButtons.clear();
+    const swipeId = swipe?.id;
+    swipe = null;
+    if (swipeId !== undefined && field.hasPointerCapture(swipeId)) field.releasePointerCapture(swipeId);
     attackQueued = false;
     dirty = true;
   }
@@ -94,7 +97,6 @@ function mount() {
     find('hud').hidden = !active;
     find('console').dataset.active = String(active);
     find('combat-footer').hidden = !active;
-    if (!active) for (const marker of lootBlips) marker.hidden = true;
     find('time-state').hidden = !active;
     for (const button of controls) button.disabled = !active;
     upperAim.hidden = run.stage === 0;
@@ -203,44 +205,32 @@ function mount() {
     if (startNextStage(run)) enterStage();
   }
 
-  function placeBlip(markers, index, className, { side, x, depth }, minRange) {
-    const angle = side * Math.PI / 2;
-    const relativeX = x * Math.cos(angle) + depth * Math.sin(angle);
-    const relativeY = x * Math.sin(angle) - depth * Math.cos(angle);
-    const range = Math.max(minRange, Math.hypot(relativeX, relativeY));
-    if (!markers[index]) {
-      const marker = document.createElement('i');
-      marker.className = className;
-      markers[index] = marker;
-      radarBlips.append(marker);
-    }
-    const marker = markers[index];
-    marker.hidden = false;
-    marker.style.left = `${50 + 32 * relativeX / range}%`;
-    marker.style.top = `${50 + 32 * relativeY / range}%`;
-    return marker;
-  }
-
   function updateRadar(threats) {
     const counts = [0, 0, 0, 0];
     run.enemies.forEach((enemy, index) => {
-      const relative = radarPosition(run, enemy);
-      const { side } = relative;
+      const { side, x, depth } = radarPosition(run, enemy);
       counts[side]++;
-      const dot = placeBlip(dots, index, 'radar-dot', relative, 12);
+      const angle = side * Math.PI / 2;
+      const relativeX = x * Math.cos(angle) + depth * Math.sin(angle);
+      const relativeY = x * Math.sin(angle) - depth * Math.cos(angle);
+      const range = Math.max(12, Math.hypot(relativeX, relativeY));
+      if (!dots[index]) {
+        dots[index] = document.createElement('i');
+        dots[index].className = 'radar-dot';
+        radarBlips.append(dots[index]);
+      }
+      const dot = dots[index];
+      dot.hidden = false;
+      dot.style.left = `${50 + 32 * relativeX / range}%`;
+      dot.style.top = `${50 + 32 * relativeY / range}%`;
       dot.dataset.warning = String(Boolean(enemy.breached || enemy.attack || threats.has(side)));
     });
     for (const dot of dots.slice(run.enemies.length)) dot.hidden = true;
-    run.pickups.forEach((pickup, index) => {
-      placeBlip(lootBlips, index, 'radar-loot', radarPosition(run, pickup), 5);
-    });
-    for (const marker of lootBlips.slice(run.pickups.length)) marker.hidden = true;
     radarCounts.forEach((number, side) => {
       if (number.textContent !== String(counts[side])) number.textContent = String(counts[side]);
       number.dataset.warning = String(threats.has(side));
     });
-    const enemiesLabel = ['前', '右', '後ろ', '左'].map((direction, i) => `${direction}${counts[i]}体`).join('、');
-    const label = run.pickups.length ? `${enemiesLabel}、ドロップ${run.pickups.length}個` : enemiesLabel;
+    const label = ['前', '右', '後ろ', '左'].map((direction, i) => `${direction}${counts[i]}体`).join('、');
     if (radar.getAttribute('aria-label') !== label) radar.setAttribute('aria-label', label);
   }
 
@@ -249,6 +239,7 @@ function mount() {
     indicator.textContent = run.phase === 'exit' ? 'EVACUATING' : run.phase === 'route' || run.phase === 'traverse' ? 'MOVING' : motion ? 'TURNING'
       : entry < 1 ? 'ENTERING' : running ? 'TIME RUN' : 'TIME STOP';
     indicator.dataset.running = String(running);
+    field.dataset.turning = String(motion?.kind === 'turn' && !reducedMotion.matches);
     field.dataset.stopped = String(playing && entry === 1 && !running && !motion && run.phase !== 'exit');
     find('view-heading').textContent = headings[run.view];
     const health = Math.max(0, Math.ceil(run.life));
@@ -492,6 +483,33 @@ function mount() {
     button.addEventListener('pointerup', release);
     button.addEventListener('pointercancel', release);
     button.addEventListener('lostpointercapture', release);
+  }
+
+  field.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch' || swipe || !playing || motion || entry !== 1 || run.phase !== 'play'
+      || event.target.closest('button')) return;
+    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, turned: false };
+    field.setPointerCapture(event.pointerId);
+  });
+
+  function turnFromSwipe(event) {
+    if (swipe?.id !== event.pointerId || swipe.turned) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    if (Math.abs(dx) < 32 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+    swipe.turned = true;
+    requestTurn(Math.sign(dx));
+  }
+
+  field.addEventListener('pointermove', turnFromSwipe);
+  field.addEventListener('pointerup', event => {
+    turnFromSwipe(event);
+    if (swipe?.id === event.pointerId) swipe = null;
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    field.addEventListener(type, event => {
+      if (swipe?.id === event.pointerId) swipe = null;
+    });
   }
 
   window.addEventListener('blur', clearInputs);
