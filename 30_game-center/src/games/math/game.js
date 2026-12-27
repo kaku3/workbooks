@@ -257,7 +257,15 @@ function mountMathGame() {
           <button type="button" class="primary" id="again" lang="en">RETRY</button>
         </div>
       </div>
-    </section>`;
+    </section>
+    <dialog id="star-award" class="panel math-star-award" lang="en" aria-labelledby="star-award-title" aria-describedby="star-award-goal">
+      <div class="math-star-award-message" role="status" aria-live="polite" aria-atomic="true">
+        <p id="star-award-icon" aria-hidden="true">★</p>
+        <h2 id="star-award-title">YOU GOT A STAR</h2>
+        <p id="star-award-goal"></p>
+      </div>
+      <button id="star-award-next" type="button"><span>Touch to Next</span></button>
+    </dialog>`;
 
   const find = selector => root.querySelector(selector);
   const round = find('#round');
@@ -296,6 +304,9 @@ function mountMathGame() {
   const feedbackText = find('#feedback-text');
   const feedbackPenalty = find('#feedback-penalty');
   const resultTitle = find('#result-title');
+  const starAward = find('#star-award');
+  const starAwardNext = find('#star-award-next');
+  starAward.addEventListener('cancel', event => event.preventDefault());
   const resultModelName = find('#result-model-name');
   const resultActions = find('#result-actions');
   const coinStatus = find('#coin-status');
@@ -512,10 +523,9 @@ function mountMathGame() {
     return Number(modes.querySelector('input:checked').value);
   }
 
-  function starGoals(mode, limit, record, target) {
-    const reached = unlockedModels.has(mode) || Boolean(limit && record.count > 0);
+  function starGoals(mode, limit, record, goalPoints, modelUnlocked = unlockedModels.has(mode)) {
     const best = record.best ?? 0;
-    const goalPoints = target?.value;
+    const reached = modelUnlocked || (limit ? record.count > 0 : Boolean(goalPoints && best >= goalPoints));
     const clear = {
       label: 'CLEAR',
       status: limit
@@ -564,7 +574,7 @@ function mountMathGame() {
       if (input.disabled) continue;
       const limit = Number(input.value);
       const mode = modeKey(game, limit);
-      const goals = starGoals(mode, limit, mathRecord(mode), wallet?.mathCoinTarget(mode));
+      const goals = starGoals(mode, limit, mathRecord(mode), wallet?.mathCoinTarget(mode)?.value);
       setStars(input.labels[0].querySelector('.math-stars'), goals);
       if (limit === chosen) showStarGoals(selection.querySelector('#setup-star-goals'), goals);
     }
@@ -588,7 +598,13 @@ function mountMathGame() {
     count = limit;
     const key = modeKey(game, limit);
     const model = modelForMode(game, limit);
-    const newWireRound = { value: 0, goal: limit, key };
+    const newWireRound = {
+      value: 0,
+      goal: limit,
+      key,
+      startingRecord: mathRecord(key),
+      startingModelUnlocked: unlockedModels.has(key),
+    };
     wireRound = newWireRound;
     playWireframe.setModel(model);
     resultWireframe.setModel(model);
@@ -808,7 +824,7 @@ function mountMathGame() {
       const sound = step === maxStreakPitchStep ? 'mathStreakMax' : 'correct';
       audio(sound, 2 ** (step / 16));
     } else {
-      audio('wrong');
+      audio('mathWrong');
     }
     showReaction(feedback, correct ? 'correct' : 'wrong');
 
@@ -913,17 +929,58 @@ function mountMathGame() {
     coinResult = result;
     show('result');
     showBuild('result', outcome === 'clear' ? 'complete' : undefined);
-    showResultStars(result.mode);
+    showResultStars(result.mode, wireRound.goal);
     showHistory(record.history);
     showReaction(resultTitle, outcome === 'clear' ? 'correct' : null);
     resultTitle.focus();
     void showCoinResult(coinResult);
   }
 
-  function showResultStars(mode, target) {
-    const goals = starGoals(mode, count, mathRecord(mode), target);
+  function showResultStars(mode, goalPoints) {
+    const goals = starGoals(mode, count, mathRecord(mode), goalPoints);
     setStars(find('#result-stars'), goals);
     showStarGoals(find('#result-star-goals'), goals);
+    return goals;
+  }
+
+  function showNewStars(result, goals, goalPoints) {
+    const { startingRecord, startingModelUnlocked } = wireRound;
+    const previous = starGoals(result.mode, count, startingRecord, goalPoints, startingModelUnlocked);
+    const earned = goals.filter((goal, index) => goal.reached && !previous[index].reached);
+    if (!earned.length) return;
+
+    let index = 0;
+    const icon = find('#star-award-icon');
+    let animation;
+    const showStar = () => {
+      const { label } = earned[index];
+      find('#star-award-goal').textContent = label;
+      animation?.cancel();
+      if (!reducedMotion.matches) {
+        animation = icon.animate([
+          { transform: 'scale(.55)', opacity: .25 },
+          { transform: 'scale(1.16)', opacity: 1, offset: .65 },
+          { transform: 'scale(1)', opacity: 1 },
+        ], { duration: 340, easing: 'ease-out' });
+      }
+    };
+
+    return new Promise(resolve => {
+      starAward.addEventListener('close', () => {
+        animation?.cancel();
+        starAwardNext.onclick = null;
+        if (coinResult === result) resultTitle.focus();
+        resolve();
+      }, { once: true });
+      starAwardNext.onclick = () => {
+        index++;
+        if (index === earned.length) starAward.close();
+        else showStar();
+      };
+      showStar();
+      starAward.showModal();
+      starAwardNext.focus();
+    });
   }
 
   function showHistory(history) {
@@ -979,7 +1036,7 @@ function mountMathGame() {
     context.fill();
   }
 
-  async function showCoinResult(result, retry = true) {
+  async function showCoinResult(result, retry = true, starsFinished) {
     if (coinResult === result) {
       resultActions.inert = result.recordable;
       coinStatus.textContent = result.recordable ? 'ガチャコインを確認中…' : '';
@@ -990,7 +1047,8 @@ function mountMathGame() {
         const target = wallet?.mathCoinTarget(result.mode);
         find('#result-coin-goal').textContent = formatCoinGoal(target);
         find('#result-coin-claimed').hidden = !coinClaimedToday(wallet, result.mode);
-        showResultStars(result.mode, target);
+        const goals = showResultStars(result.mode, target?.value);
+        if (retry) starsFinished = showNewStars(result, goals, target?.value);
       }
       if (result.recordable && !wallet) throw new Error('ガチャコインを保存できませんでした。');
       if (!result.recordable || !wallet.qualifiesForMathCoin(result)) {
@@ -1005,9 +1063,12 @@ function mountMathGame() {
       } else if (!selection.hidden && result.mode === modeKey(game, selectedCount())) {
         selection.querySelector('#setup-coin-claimed').hidden = !claimedToday;
       }
-      if (reward) await showGachaReward(wallet, result, reward);
+      if (reward) {
+        await starsFinished;
+        if (!starsFinished || coinResult === result) await showGachaReward(wallet, result, reward);
+      }
     } catch {
-      if (retry) return await showCoinResult(result, false);
+      if (retry) return await showCoinResult(result, false, starsFinished);
       if (coinResult === result) {
         coinStatus.textContent = 'ガチャコインを保存できませんでした。';
       }
@@ -1035,6 +1096,7 @@ function mountMathGame() {
 
   function returnToSelection(moveFocus = true) {
     coinNotice?.closeCoinNotice();
+    if (starAward.open) starAward.close();
     clearTimeout(readyTimer);
     clearAnswerHit();
     cancelAnimationFrame(frame);

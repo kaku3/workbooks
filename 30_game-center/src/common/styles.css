@@ -1715,6 +1715,66 @@ html:has(.math-page.math-playing) { overflow: hidden; }
   border: 1px solid var(--crt-border);
   background: repeating-linear-gradient(to bottom, transparent 0 calc(33.33% - 1px), var(--crt-border) calc(33.33% - 1px) 33.33%), var(--crt-dark);
 }
+.math-page .math-star-award.panel {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, #9c742a55, transparent 64%), var(--crt-scanlines), var(--crt-dark);
+  box-shadow: inset 0 0 10vmin #0009;
+  text-align: center;
+}
+.math-star-award[open] { display: grid; place-items: center; }
+.math-star-award-message { position: relative; }
+#star-award-icon {
+  position: relative;
+  isolation: isolate;
+  margin-block-end: .3rem;
+  color: var(--crt-amber);
+  font: 700 clamp(3rem, 22vmin, 9rem)/1 system-ui, sans-serif;
+  text-shadow: 0 0 .4em #ffe080a0;
+}
+#star-award-icon::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 50% auto auto 50%;
+  inline-size: 2.8em;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: repeating-conic-gradient(from 12deg, transparent 0deg 25deg, #ffe09d42 25deg 29deg, transparent 29deg 45deg);
+  mask-image: radial-gradient(closest-side, transparent 35%, black 50%, transparent);
+}
+.math-page #star-award-title {
+  padding: 0;
+  border: 0;
+  color: var(--crt-amber);
+  font-size: clamp(1.6rem, 7vmin, 4rem);
+}
+#star-award-goal { margin-block-start: .45rem; color: var(--crt-light); font: 700 clamp(.9rem, 4vmin, 1.4rem) var(--crt-digits); }
+.math-page #star-award-next {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  padding: 0 1rem max(1.35rem, calc(env(safe-area-inset-bottom, 0px) + .8rem));
+  border: 0;
+  background: transparent;
+  color: var(--crt-light);
+  box-shadow: none;
+  transform: none;
+  font-size: clamp(.9rem, 4vmin, 1.3rem);
+}
+.math-page #star-award-next:focus-visible { outline: none; }
+#star-award-next:focus-visible span { color: var(--crt-amber); text-shadow: 0 0 .5em #ffe08080; }
+#star-award-next span { animation: math-star-prompt 1.3s ease-in-out infinite alternate; }
+@keyframes math-star-prompt { to { opacity: .58; } }
 .math-page dialog.panel { width: min(30rem, calc(100% - 24px)); margin: auto; }
 .math-page .math-catalog-dialog { width: min(38rem, calc(100% - 24px)); }
 .math-catalog-list { display: grid; gap: .85rem; }
@@ -1792,6 +1852,7 @@ html:has(.math-page.math-playing) { overflow: hidden; }
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  #star-award-next span { animation: none; }
   .arcade-marquee { animation: none; }
   .round-ready .math-screen { animation: none; }
   .math-answer-hit:not([data-penalty]) .math-answer,
