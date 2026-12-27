@@ -1,6 +1,6 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=5cfbd300e4c9';
+import * as THREE from '../../game-center/common/three.module.min.js?v=15c559ae4911';
 import { burstDuration, defeatedLifetime, elevation, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
-  playerDepth, punchDuration, punchStagger, routeDistance, sectionSpacing, stages, stageOffset, targetAt, underBreach, upgrades, weapons } from './rules.js?v=5cfbd300e4c9';
+  playerDepth, punchDuration, punchStagger, routeDistance, sectionSpacing, stages, stageOffset, targetAt, underBreach, upgrades, weapons } from './rules.js?v=15c559ae4911';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -871,6 +871,59 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.stroke();
   }
 
+  function drawGrenadeBlast(run, burst, progress) {
+    const reduced = reducedMotion.matches;
+    const growth = reduced ? .8 : 1 - (1 - progress) ** 2;
+    const y = elevation[burst.row];
+    const center = project(run, burst.x, y + .55, burst.z);
+    if (!center.visible) return;
+    const edge = project(run, burst.x + 1.2, y + .55, burst.z);
+    const size = THREE.MathUtils.clamp(Math.abs(center.x - edge.x), 19, width * .15);
+    const glowRadius = size * (.65 + growth * 1.6);
+    const light = context.createRadialGradient(center.x, center.y, 0, center.x, center.y, glowRadius);
+    light.addColorStop(0, '#fff9da');
+    light.addColorStop(.24, '#ffd993');
+    light.addColorStop(.57, '#ff914d9c');
+    light.addColorStop(1, '#f06b2600');
+
+    context.save();
+    context.globalAlpha = (1 - progress) ** 1.5 * (reduced ? .55 : 1);
+    context.fillStyle = light;
+    context.beginPath();
+    context.arc(center.x, center.y, glowRadius, 0, Math.PI * 2);
+    context.fill();
+
+    const wave = .35 + growth * 2.5;
+    for (const [radius, color, thickness] of [[wave, '#ffb376', 4.2], [wave * .72, '#fff2cf', 1.8]]) {
+      context.beginPath();
+      for (let i = 0; i <= 32; i++) {
+        const angle = i / 32 * Math.PI * 2;
+        const point = project(run, burst.x + Math.cos(angle) * radius, y + .15, burst.z + Math.sin(angle) * radius);
+        if (i === 0) context.moveTo(point.x, point.y);
+        else context.lineTo(point.x, point.y);
+      }
+      context.closePath();
+      context.strokeStyle = color;
+      context.lineWidth = thickness;
+      context.stroke();
+    }
+
+    if (!reduced) {
+      context.globalAlpha = (1 - progress) * .94;
+      for (let i = 0; i < 13; i++) {
+        const angle = i * 2.4 + burst.x;
+        const distance = size * (.45 + growth * (1.25 + (i % 4) * .24));
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle) * .7;
+        const drop = progress ** 2 * 18;
+        line({ x: center.x + dx * distance * .68, y: center.y + dy * distance * .68 + drop },
+          { x: center.x + dx * distance, y: center.y + dy * distance + drop },
+          i % 3 === 0 ? '#fff7d7' : '#ffc368', i % 3 === 0 ? 2.5 : 1.5);
+      }
+    }
+    context.restore();
+  }
+
   function drawHud(run, active, target) {
     context.clearRect(0, 0, width, height);
     if (!active) return;
@@ -949,30 +1002,17 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
     for (const burst of run.bursts) {
       if (burst.view !== run.view) continue;
-      const progress = burst.age / burstDuration;
+      const progress = burst.age / burstDuration(burst.weapon);
+      if (burst.weapon === 'grenade') {
+        drawGrenadeBlast(run, burst, progress);
+        continue;
+      }
       const y = elevation[burst.row];
       const color = weapons[burst.weapon].color;
       context.globalAlpha = (1 - progress) * .86;
-      if (burst.weapon === 'shotgun') {
-        const start = project(run, burst.originX + .36, 1.24, burst.originZ - .35);
-        for (const offset of [-1.65, -.85, 0, .85, 1.65]) {
-          line(start, project(run, burst.x + offset, y + .95, burst.z), color, offset === 0 ? 2.6 : 1.55);
-        }
-      } else {
-        context.beginPath();
-        for (let i = 0; i <= 32; i++) {
-          const angle = i / 32 * Math.PI * 2;
-          const radius = .3 + 2.55 * progress;
-          const point = project(run, burst.x + Math.cos(angle) * radius, y + .14, burst.z + Math.sin(angle) * radius);
-          if (i === 0) context.moveTo(point.x, point.y);
-          else context.lineTo(point.x, point.y);
-        }
-        context.closePath();
-        context.fillStyle = '#aebfff36';
-        context.fill();
-        context.strokeStyle = color;
-        context.lineWidth = 3;
-        context.stroke();
+      const start = project(run, burst.originX + .36, 1.24, burst.originZ - .35);
+      for (const offset of [-1.65, -.85, 0, .85, 1.65]) {
+        line(start, project(run, burst.x + offset, y + .95, burst.z), color, offset === 0 ? 2.6 : 1.55);
       }
     }
     context.globalAlpha = 1;

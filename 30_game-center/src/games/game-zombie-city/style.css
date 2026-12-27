@@ -134,6 +134,8 @@ button:disabled { opacity: .45; cursor: default; }
 .hud > .hud-hp { grid-area: 3 / 1; min-width: 3.7rem; }
 .hud dt { color: var(--muted); font: 700 .65rem monospace; letter-spacing: .08em; }
 .hud dd { margin: 0; color: var(--paper); font: 700 clamp(.92rem, 3.7vw, 1.32rem) monospace; }
+#enemies-left { transform-origin: left center; }
+#life { transform-origin: left bottom; }
 .health-track { block-size: 3px; margin-top: 2px; background: #263e35; }
 .health-track i { display: block; block-size: 100%; inline-size: 100%; background: var(--mint); }
 .field[data-breach="true"] .health-track i { background: #ff8d76; }

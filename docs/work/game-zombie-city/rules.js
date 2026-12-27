@@ -100,7 +100,7 @@ export const weapons = {
 };
 const weaponOrder = Object.keys(weapons);
 const stockWeapon = weapon => ({ ammo: weapons[weapon].capacity, cooldown: 0 });
-export const burstDuration = .34;
+export const burstDuration = weapon => weapon === 'grenade' ? .54 : .34;
 
 export const monsters = {
   walker: { health: 4, speed: .72, reach: 1.75, warning: 1.2, shirt: 0xc47b52, skin: 0xc4d88a, scale: 1 },
@@ -174,7 +174,7 @@ export function advanceVisuals(run, dt) {
   for (const enemy of run.fallen) enemy.fall += dt;
   run.fallen = run.fallen.filter(enemy => enemy.fall < defeatedLifetime);
   for (const burst of run.bursts) burst.age += dt;
-  run.bursts = run.bursts.filter(burst => burst.age < burstDuration);
+  run.bursts = run.bursts.filter(burst => burst.age < burstDuration(burst.weapon));
   for (const impact of run.impacts) impact.age += dt;
   run.impacts = run.impacts.filter(impact => impact.age < impactDuration);
 }

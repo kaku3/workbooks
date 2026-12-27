@@ -10,11 +10,21 @@ const controls = [...document.querySelectorAll('[data-control]')];
 const weaponButtons = controls.filter(button => button.hasAttribute('data-weapon'));
 const reloadButton = find('reload');
 const reloadPrompt = find('reload-prompt');
+const enemyCount = find('enemies-left');
+const lifeCounter = find('life');
 const leaveShopButton = find('leave-shop');
 const lootLayer = find('loot-flights');
 const lootGainLayer = find('loot-gains');
 const lootTransferDuration = .48;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function pulseCounter(counter, color, scale, duration) {
+  return counter.animate([
+    { transform: `scale(${reducedMotion.matches ? 1 : scale})`, color, offset: 0 },
+    { transform: `scale(${reducedMotion.matches ? 1 : scale})`, color, offset: .2 },
+    { transform: 'scale(1)', color: 'var(--paper)' },
+  ], { duration, easing: 'ease-out' });
+}
 
 let scene;
 try {
@@ -45,6 +55,10 @@ function mount() {
   let lootProgress = 0;
   let lootFlights = [];
   let displayedLoot = null;
+  let displayedKills = 0;
+  let enemyCountAnimation;
+  let displayedHealth = 100;
+  let healthAnimation;
   let shopTime = 0;
   const saveKey = 'zombie:base-experience';
   const saved = load(saveKey, 0);
@@ -115,6 +129,10 @@ function mount() {
       return;
     }
     run = createRun(experience);
+    displayedKills = 0;
+    enemyCountAnimation?.cancel();
+    displayedHealth = run.life;
+    healthAnimation?.cancel();
     displayedLoot = null;
     lootGainLayer.replaceChildren();
     settledExperience = 0;
@@ -256,7 +274,11 @@ function mount() {
     field.dataset.stopped = String(playing && entry === 1 && !running && !motion && run.phase !== 'exit');
     find('view-heading').textContent = headings[run.view];
     const health = Math.max(0, Math.ceil(run.life));
-    find('life').textContent = String(health);
+    lifeCounter.textContent = String(health);
+    if (health < displayedHealth && healthAnimation?.playState !== 'running') {
+      healthAnimation = pulseCounter(lifeCounter, '#ff625e', 1.75, 430);
+    }
+    displayedHealth = health;
     find('health-fill').style.inlineSize = `${health}%`;
     const breach = playing && underBreach(run);
     const grabbed = breach && grapplerAt(run, true);
@@ -284,7 +306,12 @@ function mount() {
     field.dataset.threatRight = String(threats.has(1));
     field.dataset.threatRear = String(threats.has(2));
     field.dataset.threatLeft = String(threats.has(3));
-    find('enemies-left').textContent = String(run.enemies.length);
+    enemyCount.textContent = String(run.enemies.length);
+    if (run.kills > displayedKills) {
+      enemyCountAnimation?.cancel();
+      enemyCountAnimation = pulseCounter(enemyCount, 'var(--amber)', 1.7, 380);
+    }
+    displayedKills = run.kills;
     find('credits').textContent = String(run.credits);
     const { ammo } = run.arsenal[run.weapon];
     const reserve = run.reserves[run.weapon];
