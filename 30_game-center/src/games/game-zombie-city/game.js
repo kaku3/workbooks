@@ -316,8 +316,10 @@ function mount() {
     const { ammo } = run.arsenal[run.weapon];
     const reserve = run.reserves[run.weapon];
     const reloadAvailable = playing && !motion && canReload(run);
+    const reloadNeeded = reloadAvailable && ammo <= 0;
     reloadButton.disabled = !reloadAvailable;
-    reloadPrompt.hidden = !reloadAvailable || ammo > 0;
+    reloadButton.toggleAttribute('data-reload-needed', reloadNeeded);
+    reloadPrompt.hidden = !reloadNeeded;
     find('view-left').disabled = find('view-right').disabled = !playing || run.phase !== 'play'
       || entry !== 1 || Boolean(motion) || Boolean(grabbed) || run.reload > 0;
     find('score').textContent = String(run.score).padStart(4, '0');

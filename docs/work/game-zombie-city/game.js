@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=15c559ae4911';
+import { load, save } from '../../game-center/common/storage.js?v=17636e792feb';
 import { advanceVisuals, advanceRun, approachingSides, baseLevel, buyUpgrade, canReload, collectWaveLoot, completeStage, createRun, earnedBaseExperience,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, maxBaseExperience, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, underBreach, upgrades, weapons } from './rules.js?v=15c559ae4911';
-import { createScene } from './scene.js?v=15c559ae4911';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, underBreach, upgrades, weapons } from './rules.js?v=17636e792feb';
+import { createScene } from './scene.js?v=17636e792feb';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -316,8 +316,10 @@ function mount() {
     const { ammo } = run.arsenal[run.weapon];
     const reserve = run.reserves[run.weapon];
     const reloadAvailable = playing && !motion && canReload(run);
+    const reloadNeeded = reloadAvailable && ammo <= 0;
     reloadButton.disabled = !reloadAvailable;
-    reloadPrompt.hidden = !reloadAvailable || ammo > 0;
+    reloadButton.toggleAttribute('data-reload-needed', reloadNeeded);
+    reloadPrompt.hidden = !reloadNeeded;
     find('view-left').disabled = find('view-right').disabled = !playing || run.phase !== 'play'
       || entry !== 1 || Boolean(motion) || Boolean(grabbed) || run.reload > 0;
     find('score').textContent = String(run.score).padStart(4, '0');
