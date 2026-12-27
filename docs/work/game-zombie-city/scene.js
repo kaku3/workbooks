@@ -30,6 +30,29 @@ function block(parent, color, x, y, z, width, height, depth) {
   return mesh;
 }
 
+function batchStaticBlocks(group) {
+  const batches = new Map();
+  for (const child of group.children) {
+    if (child.geometry !== cube || !child.isMesh || child.isInstancedMesh) continue;
+    const blocks = batches.get(child.material) ?? [];
+    blocks.push(child);
+    batches.set(child.material, blocks);
+  }
+  for (const [material, blocks] of batches) {
+    if (blocks.length < 2) continue;
+    const mesh = new THREE.InstancedMesh(cube, material, blocks.length);
+    blocks.forEach((item, index) => {
+      item.updateMatrix();
+      mesh.setMatrixAt(index, item.matrix);
+    });
+    group.remove(...blocks);
+    group.add(mesh);
+  }
+  for (const child of group.children) {
+    if (child.isGroup) batchStaticBlocks(child);
+  }
+}
+
 function label(parent, text, x, y, z, width, height, color = '#edfae4', background = '#273d37') {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -435,7 +458,8 @@ function fadeModel(model, opacity) {
 export function createScene(canvas, overlay, reducedMotion) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+  const scenePixelLimit = matchMedia('(pointer: coarse)').matches ? 1.35 : 1.65;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, scenePixelLimit));
   const scene = new THREE.Scene();
   const marketSky = new THREE.Color(0x263731);
   const dockSky = new THREE.Color(0x101d33);
@@ -449,6 +473,8 @@ export function createScene(canvas, overlay, reducedMotion) {
   createDisplayTables(market);
   const { sections, shutter } = buildSections(market);
   buildNightDock(dock);
+  batchStaticBlocks(market);
+  batchStaticBlocks(dock);
   let zoneOffset = 0;
   const world = (view, x, y, z, travel = 0) => worldPosition(view, x, y, z, travel + zoneOffset);
 
@@ -457,8 +483,9 @@ export function createScene(canvas, overlay, reducedMotion) {
   const enemies = new Map();
   const closeEye = new THREE.Vector3();
   const closeFocus = new THREE.Vector3();
-  const reloadEye = new THREE.Vector3();
   const reloadFocus = new THREE.Vector3();
+  const reloadRay = new THREE.Raycaster();
+  const reloadOffset = new THREE.Vector3();
   const eye = new THREE.Vector3();
   const focus = new THREE.Vector3();
   const context = overlay.getContext('2d');
@@ -489,11 +516,23 @@ export function createScene(canvas, overlay, reducedMotion) {
     focus.set(wideFocus.x, wideFocus.y, wideFocus.z);
     if (reloadCloseup > 0) {
       const z = playerDepth + run.depth;
-      const nearEye = world(run.view, run.x - .9, 2.8, z + 4.05, run.travel);
-      const nearFocus = world(run.view, run.x + .25, 1.1, z - .6, run.travel);
       const ease = reloadCloseup ** 2 * (3 - 2 * reloadCloseup);
-      eye.lerp(reloadEye.set(nearEye.x, nearEye.y, nearEye.z), ease);
+      const angle = ease * Math.PI * .43;
+      const distance = THREE.MathUtils.lerp(12 - z, 4.15, ease);
+      const centerX = THREE.MathUtils.lerp(x, run.x, ease);
+      const orbit = world(view, centerX + Math.sin(angle) * distance,
+        THREE.MathUtils.lerp(4.7, 2.65, ease), z + Math.cos(angle) * distance, travel);
+      const nearFocus = world(view, run.x + .22, 1.11, z - .23, travel);
+      eye.set(orbit.x, orbit.y, orbit.z);
       focus.lerp(reloadFocus.set(nearFocus.x, nearFocus.y, nearFocus.z), ease);
+      if (dock.visible) {
+        reloadOffset.copy(eye).sub(focus);
+        const clearance = reloadOffset.length();
+        reloadRay.set(focus, reloadOffset.normalize());
+        reloadRay.far = clearance;
+        const hit = reloadRay.intersectObject(dock, true)[0];
+        if (hit) eye.copy(focus).addScaledVector(reloadOffset, Math.max(.55, hit.distance - .32));
+      }
     }
     if (bout) {
       const { protagonist, opponent, yaw } = bout;

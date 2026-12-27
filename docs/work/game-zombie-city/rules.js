@@ -1,26 +1,43 @@
 const formations = [
-  [['walker', -2.5, -3.6, 'lower', 0], ['walker', 0, -4.3, 'lower', 0, 'move', 'beam'], ['spitter', 2.1, -6.6, 'lower', 1]],
+  [['walker', -2.5, -3.6, 'lower', 0], ['walker', 0, -4.3, 'lower', 0, 'move', 'beam'], ['spitter', 2.1, -6.6, 'lower', 1],
+    ['walker', 2.55, -7.3, 'lower', 0], ['walker', -.8, -8.75, 'lower', 3]],
   [['runner', -3.1, -5.4, 'lower', 0, 'speed', 'shotgun'], ['walker', -1.3, -3.6, 'lower', 3], ['walker', 1.4, -4.5, 'lower', 0],
-    ['sniper', 2.6, -6.8, 'upper', 1, 'power', 'grenade']],
+    ['sniper', 2.6, -6.8, 'upper', 1, 'power', 'grenade'],
+    ['walker', .4, -7.9, 'lower', 0], ['walker', -2.65, -8.15, 'lower', 0], ['walker', 1.9, -8.25, 'lower', 2]],
   [['walker', -3.5, -4.9, 'lower', 0], ['runner', -2.1, -6, 'lower', 1], ['brute', 0, -4.9, 'lower', 0, null, 'grenade'],
-    ['sniper', 2.1, -7.1, 'upper', 3], ['sniper', -2.1, -6.8, 'upper', 2]],
+    ['sniper', 2.1, -7.1, 'upper', 3], ['sniper', -2.1, -6.8, 'upper', 2],
+    ['walker', 2.7, -7.2, 'lower', 0], ['walker', -2, -7.6, 'lower', 1], ['walker', 1.75, -8.1, 'lower', 3]],
   [['walker', -2.1, -5.4, 'lower', 0], ['runner', 1.15, -5.8, 'lower', 0, 'move'],
-    ['runner', -.8, -5.4, 'lower', 3, null, 'shotgun'], ['spitter', 2.2, -6.5, 'lower', 1]],
+    ['runner', -.8, -5.4, 'lower', 3, null, 'shotgun'], ['spitter', 2.2, -6.5, 'lower', 1],
+    ['walker', 3.1, -7.3, 'lower', 0], ['walker', -.1, -8.45, 'lower', 0],
+    ['walker', -2.3, -7.3, 'lower', 1], ['walker', 1.6, -8.4, 'lower', 2]],
   [['runner', -2.6, -5.9, 'lower', 0], ['walker', 2.4, -5.4, 'lower', 0],
     ['sniper', 1.8, -6.8, 'upper', 0, 'speed', 'beam'], ['walker', -.8, -5.1, 'lower', 2],
-    ['sniper', -1.45, -6.1, 'upper', 1]],
+    ['sniper', -1.45, -6.1, 'upper', 1], ['walker', -.7, -8.1, 'lower', 0],
+    ['walker', -3.15, -8.1, 'lower', 0], ['walker', .9, -8.4, 'lower', 1], ['walker', 1.9, -7.9, 'lower', 3]],
   [['brute', -.35, -5.9, 'lower', 0, null, 'grenade'], ['runner', 2.1, -5.9, 'lower', 0],
-    ['spitter', -2.3, -6.6, 'lower', 3], ['walker', .95, -4.9, 'lower', 1]],
+    ['spitter', -2.3, -6.6, 'lower', 3], ['walker', .95, -4.9, 'lower', 1],
+    ['walker', -2.8, -6.9, 'lower', 0], ['walker', 2.8, -7.4, 'lower', 0],
+    ['walker', 0, -8.15, 'lower', 0], ['walker', -1.7, -8.7, 'lower', 1],
+    ['walker', .2, -9.2, 'lower', 2], ['walker', 1.7, -7.85, 'lower', 3]],
 ];
 const approach = [
-  [['runner', -1.65, -4.6, 'lower', 0, null, 'shotgun'], ['walker', 1.15, -3.6, 'lower', 2]],
-  [['walker', -1.85, -4.4, 'lower', 0], ['sniper', .95, -6.2, 'upper', 2]],
-  [['brute', .4, -4.8, 'lower', 0, 'power'], ['runner', -2.3, -4.3, 'lower', 2], ['walker', 2.1, -5.2, 'lower', 1]],
+  [['runner', -1.65, -4.6, 'lower', 0, null, 'shotgun'], ['walker', 1.15, -3.6, 'lower', 2],
+    ['walker', 2.35, -6.7, 'lower', 0], ['walker', -.65, -8.1, 'lower', 0]],
+  [['walker', -1.85, -4.4, 'lower', 0], ['sniper', .95, -6.2, 'upper', 2],
+    ['walker', 2.55, -6.8, 'lower', 0], ['walker', -1.7, -7.1, 'lower', 1], ['runner', .55, -8.7, 'lower', 0]],
+  [['brute', .4, -4.8, 'lower', 0, 'power'], ['runner', -2.3, -4.3, 'lower', 2], ['walker', 2.1, -5.2, 'lower', 1],
+    ['walker', -2.65, -6.7, 'lower', 0], ['walker', 2.65, -7.2, 'lower', 0], ['walker', .65, -7.9, 'lower', 3]],
   [['walker', -2.3, -5.7, 'lower', 0], ['sniper', 1.8, -6.4, 'upper', 0, 'power'],
-    ['runner', -1.8, -5.1, 'lower', 2]],
-  [['brute', -.3, -5.8, 'lower', 0, null, 'grenade'], ['runner', 2.4, -5.65, 'lower', 0], ['runner', -.6, -5.7, 'lower', 1]],
+    ['runner', -1.8, -5.1, 'lower', 2], ['walker', 3, -7.55, 'lower', 0],
+    ['walker', -.3, -8.1, 'lower', 0], ['walker', .85, -7.5, 'lower', 3], ['walker', -2.4, -8, 'lower', 1]],
+  [['brute', -.3, -5.8, 'lower', 0, null, 'grenade'], ['runner', 2.4, -5.65, 'lower', 0], ['runner', -.6, -5.7, 'lower', 1],
+    ['walker', -2.75, -7.3, 'lower', 0], ['walker', 1.1, -8, 'lower', 0], ['walker', -.4, -8.6, 'lower', 0],
+    ['walker', -1.8, -7.9, 'lower', 2], ['walker', 1.9, -7.6, 'lower', 3]],
   [['brute', 0, -6.25, 'lower', 0, 'power'], ['runner', -2.5, -6, 'lower', 0],
-    ['runner', 2.15, -5.8, 'lower', 0], ['sniper', 1.45, -6.3, 'upper', 2]],
+    ['runner', 2.15, -5.8, 'lower', 0], ['sniper', 1.45, -6.3, 'upper', 2],
+    ['walker', -1.2, -8.1, 'lower', 0], ['walker', 1.3, -8, 'lower', 0], ['walker', 0, -9.4, 'lower', 0],
+    ['walker', -2.3, -7.8, 'lower', 1], ['walker', .55, -7.4, 'lower', 3]],
 ];
 
 export const stages = ['CHECKOUT', 'FRESH AISLE', 'LOADING BAY', 'QUAYSIDE', 'CONTAINER YARD', 'BOARDING RAMP'];
@@ -429,6 +446,7 @@ function fireEmergencyWeapon(run, target) {
 
 function updateEnemies(run, dt) {
   let warnings = run.enemies.filter(enemy => enemy.attack).length;
+  let grabPressure = 0;
   for (const enemy of run.enemies) {
     const type = monsters[enemy.type];
     enemy.previousX = enemy.x;
@@ -445,9 +463,7 @@ function updateEnemies(run, dt) {
       } else enemy.z -= dt * 1.05;
       if (!enemy.stagger && Math.abs(playerX - enemy.x) < 1.22 && Math.abs(gap) < 1.32) {
         const pressure = enemy.type === 'brute' ? 19 : 13;
-        run.life -= dt * pressure;
-        run.hurt = Math.max(run.hurt, .68);
-        run.combo = 0;
+        grabPressure = Math.max(grabPressure, pressure);
       }
       continue;
     }
@@ -478,6 +494,11 @@ function updateEnemies(run, dt) {
       enemy.attack = { x: run.x, z: playerDepth + run.depth, remaining: type.warning };
       warnings++;
     }
+  }
+  if (grabPressure) {
+    run.life -= dt * grabPressure;
+    run.hurt = Math.max(run.hurt, .68);
+    run.combo = 0;
   }
 }
 
