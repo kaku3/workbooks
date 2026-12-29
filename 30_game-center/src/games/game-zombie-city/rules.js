@@ -105,22 +105,25 @@ export const upgradeBranches = {
   grenade: { ...weapons.grenade, icon: 'grenade', keys: ['grenade', 'grenadeRadius'] },
 };
 const upgradeOwners = new Map(weaponOrder.flatMap(weapon => upgradeBranches[weapon].keys.map(key => [key, weapon])));
-const power = weapon => ({ name: 'POWER', description: '威力', icon: 'power', color: weapons[weapon].color,
-  base: 1, step: .65, laterStep: .15, max: 10, prefix: '×', precision: 2, priceMultiplier: weapon === 'sidearm' ? 1 : 3 });
+const powerPrices = [18, 36, 66, 400, 460, 520, 580, 640, 700, 760];
+const power = (weapon, base, step, laterStep, precision = 0) => ({
+  name: 'POWER', description: '威力', icon: 'power', color: weapons[weapon].color,
+  base, step, laterStep, precision, max: powerPrices.length, priceMultiplier: weapon === 'sidearm' ? 1 : 3,
+});
 export const upgrades = {
   move: { name: 'MOVE', description: '移動速度', icon: 'move', color: '#a7e7bd',
     base: 3.1, step: .56, laterStep: .07, max: 20, precision: 2 },
   health: { name: 'MAX HP', description: '最大体力', icon: 'health', color: '#ff8c8c', base: 100, step: 2, max: 50 },
-  sidearm: power('sidearm'),
+  sidearm: power('sidearm', 20, 1, 2),
   handgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 16, step: 1, max: 10 },
   speed: { name: 'BULLET SPEED', description: '弾速', icon: 'speed', base: 7.5, step: 4.3, laterStep: 1, max: 10, precision: 1 },
-  shotgun: power('shotgun'),
+  shotgun: power('shotgun', 48, 2, 3),
   shotgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 3.2, step: .2, max: 10, precision: 1 },
   shotgunSpeed: { name: 'FIRE INTERVAL', description: '発射間隔', icon: 'speed', base: .65, step: -.025, max: 10, precision: 2, suffix: 's' },
-  beam: power('beam'),
+  beam: power('beam', 7, .5, .5, 1),
   beamRange: { name: 'RANGE', description: '射程', icon: 'range', base: 4, step: .25, max: 10, precision: 2 },
   beamSpeed: { name: 'PULSE RATE', description: '照射パルス速度', icon: 'speed', base: 8, step: .5, max: 10, precision: 1, suffix: '/s' },
-  grenade: power('grenade'),
+  grenade: power('grenade', 66, 2, 3),
   grenadeRadius: { name: 'BLAST RADIUS', description: '爆発半径', icon: 'radius', base: 2, step: .15, max: 10, precision: 2 },
 };
 export function upgradeValue(key, level) {
@@ -136,11 +139,11 @@ const stockWeapon = weapon => ({ ammo: weapons[weapon].capacity, cooldown: 0 });
 export const burstDuration = weapon => weapon === 'grenade' ? .54 : .34;
 
 export const monsters = {
-  walker: { health: 4, speed: .72, reach: 1.75, warning: 1.2, credits: [6, 12], shirt: 0xc47b52, skin: 0xc4d88a, scale: 1 },
-  runner: { health: 3, speed: 1.4, reach: 2.15, warning: .9, credits: [10, 16], shirt: 0xc94d58, skin: 0xe8bd78, scale: .9, aim: .56, top: 1.1 },
-  spitter: { health: 4, speed: .58, reach: -4.4, warning: 1.4, ranged: true, credits: [14, 22], shirt: 0x9765bf, skin: 0xbadf8d, scale: 1 },
-  sniper: { health: 4, speed: 0, warning: .68, ranged: true, credits: [20, 28], shirt: 0x7775c3, skin: 0xe2d18d, scale: 1 },
-  brute: { health: 7, speed: .59, reach: 1.4, warning: 1.5, credits: [24, 36], shirt: 0xc69540, skin: 0xe7c67c, scale: 1.28, aim: 1.67, top: 2.95, hitWidth: .82 },
+  walker: { health: 100, speed: .72, reach: 1.75, warning: 1.2, credits: [6, 12], shirt: 0xc47b52, skin: 0xc4d88a, scale: 1 },
+  runner: { health: 66, speed: 1.4, reach: 2.15, warning: .9, credits: [10, 16], shirt: 0xc94d58, skin: 0xe8bd78, scale: .9, aim: .56, top: 1.1 },
+  spitter: { health: 110, speed: .58, reach: -4.4, warning: 1.4, ranged: true, credits: [14, 22], shirt: 0x9765bf, skin: 0xbadf8d, scale: 1 },
+  sniper: { health: 115, speed: 0, warning: .68, ranged: true, credits: [20, 28], shirt: 0x7775c3, skin: 0xe2d18d, scale: 1 },
+  brute: { health: 165, speed: .59, reach: 1.4, warning: 1.5, credits: [24, 36], shirt: 0xc69540, skin: 0xe7c67c, scale: 1.28, aim: 1.67, top: 2.95, hitWidth: .82 },
 };
 
 export const playerDepth = 4.4;
@@ -150,15 +153,16 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
 function spawnStage(index, moved = false) {
   const areaStart = isShip(index) ? shipStart : isDock(index) ? dockStart : 0;
-  const areaHealth = isShip(index) ? 2.8 : isDock(index) ? 1.9 : 1;
-  const healthMultiplier = areaHealth + (index - areaStart) * .14;
+  const areaHealth = isShip(index) ? 175 : isDock(index) ? 135 : 100;
+  const healthPercent = areaHealth + (index - areaStart) * 4;
+  const creditPercent = isShip(index) ? 240 : isDock(index) ? 160 : 100;
   return (moved ? approach : formations)[index].map(([type, x, z, row, view, drop, supplyDrop], id) => {
     const enemyId = index * 40 + (moved ? 20 : 0) + id;
-    const maxHealth = Math.ceil(monsters[type].health * healthMultiplier);
+    const maxHealth = Math.ceil(monsters[type].health * healthPercent / 100);
     return {
       id: enemyId, type, lane: x, x: x + Math.sin(enemyId) * .56, z, row, view, drop, age: 0, attack: null,
       supplyDrop,
-      health: maxHealth, maxHealth, recovery: id * .2, hit: 0,
+      health: maxHealth, maxHealth, creditPercent, recovery: id * .2, hit: 0,
     };
   });
 }
@@ -187,9 +191,10 @@ export function priceOf(run, key) {
   const level = run.purchasedLevels[key];
   const upgrade = upgrades[key];
   if (!upgrade || level >= upgrade.max) return null;
+  if (upgrade.priceMultiplier) return powerPrices[level] * upgrade.priceMultiplier;
   if (key === 'health') return 12 + 6 * Math.floor(level / 5);
   if (key === 'move' && level >= 5) return 36 + 6 * Math.ceil((level - 4) / 3);
-  return (12 + level * 6) * (upgrade.priceMultiplier ?? 1);
+  return 12 + level * 6;
 }
 
 const inShop = run => run.phase === 'shop' || run.phase === 'prep';
@@ -404,7 +409,8 @@ function movePlayer(run, dt, input) {
 
 export function enemyCredits(enemy, random = Math.random) {
   const [min, max] = monsters[enemy.type].credits;
-  return min + Math.floor(random() * (max - min + 1));
+  const base = min + Math.floor(random() * (max - min + 1));
+  return Math.round(base * (enemy.creditPercent ?? 100) / 100);
 }
 
 export const enemySupply = enemy => enemy.supplyDrop
@@ -444,7 +450,9 @@ export function collectWaveLoot(run) {
     add(pickup.supply, supply.supply, supply.drop);
     let credits = pickup.credits;
     if (pickup.upgrade) {
-      if (run.levels[pickup.upgrade] >= upgrades[pickup.upgrade].max) credits += 2;
+      const upgrade = upgrades[pickup.upgrade];
+      const fieldLimit = upgrade.priceMultiplier ? 3 : upgrade.max;
+      if (run.levels[pickup.upgrade] >= fieldLimit) credits += 2;
       else {
         run.levels[pickup.upgrade]++;
         const label = weapons[pickup.upgrade] ? `${weapons[pickup.upgrade].name} POWER` : upgrades[pickup.upgrade].name;
@@ -526,7 +534,7 @@ function advanceProjectiles(run, dt) {
 function closeFight(run) {
   run.melee = punchDuration;
   const grappler = grapplerAt(run);
-  const damagePerPunch = 1.2;
+  const damagePerPunch = 24;
   for (const enemy of run.enemies) {
     if (enemy !== grappler && !isInPunchRange(run, enemy)) continue;
     enemy.stagger = punchStagger;
@@ -545,7 +553,7 @@ function beamFire(run, firing, enemy, dt) {
   beam.ammo = Math.max(0, beam.ammo - dt * 2.5);
   const close = enemy && depthPosition(run, run.view) - enemy.z < 4;
   if (!beam.cooldown) {
-    damage(run, enemy, 3.4 / upgrades.beamSpeed.base * stat(run, 'beam'), close && !enemy.hit ? .42 : 0);
+    damage(run, enemy, stat(run, 'beam'), close && !enemy.hit ? .42 : 0);
     beam.cooldown = 1 / stat(run, 'beamSpeed');
   }
   run.heat = Math.min(1, run.heat + dt * .67);
@@ -574,7 +582,8 @@ function fireEmergencyWeapon(run, target) {
     if (!reached) continue;
     enemy.attack = null;
     enemy.stagger = grenade ? 1.05 : .62;
-    damage(run, enemy, (grenade ? 2.7 : 3.55 - gap * .33) * stat(run, weapon), grenade ? .8 : 1.15);
+    const damageFactor = grenade ? 1 : 1 - gap * .07;
+    damage(run, enemy, stat(run, weapon) * damageFactor, grenade ? .8 : 1.15);
   }
   if (grenade && run.reserves.grenade === 0) run.weapon = 'sidearm';
 }

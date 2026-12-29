@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=61daa5013199';
+import { load, save } from '../../game-center/common/storage.js?v=648f8697cd3a';
 import { advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canBuyUpgrade, canPunch, canReload, collectWaveLoot, completeStage, createRun, initialCredits,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=61daa5013199';
-import { createScene } from './scene.js?v=61daa5013199';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=648f8697cd3a';
+import { createScene } from './scene.js?v=648f8697cd3a';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -216,6 +216,7 @@ function mount() {
       detail.style.setProperty('--upgrade-color', upgradeBranches[key].color);
       const ammo = ammoProducts.get(key);
       const cards = upgradeBranches[key].keys.map(stat => upgradeRows.get(stat).row);
+      detail.style.setProperty('--upgrade-columns', cards.length);
       if (ammo) cards.push(ammo.row);
       detail.replaceChildren(...cards);
     }

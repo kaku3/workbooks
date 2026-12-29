@@ -1,6 +1,6 @@
 import {
   buyUpgrade, buyWeapon, canBuyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, enemySupply, finishRoute, initialCredits,
-  priceOf, stages, startNextStage, upgradeBranches, upgrades, weapons,
+  monsters, priceOf, stages, startNextStage, upgradeBranches, upgradeValue, upgrades, weapons,
 } from '../src/games/game-zombie-city/rules.js';
 
 function playWaves(run, waveLimit, random, leaveOneBehind = true) {
@@ -52,6 +52,18 @@ console.table(routes.map(([route, waves]) => ({
   route, waves, 'CR P10-P90 with escapes': incomeRange(waves, true),
   'CR P10-P90 without escapes': incomeRange(waves, false),
 })));
+
+const pricingRun = createRun();
+console.table(Array.from({ length: upgrades.sidearm.max + 1 }, (_, level) => {
+  const damage = upgradeValue('sidearm', level);
+  if (level) pricingRun.purchasedLevels.sidearm = level - 1;
+  return {
+    level, damage,
+    'Walker shots': Math.ceil(monsters.walker.health / damage),
+    'Runner shots': Math.ceil(monsters.runner.health / damage),
+    'Price CR': level ? priceOf(pricingRun, 'sidearm') : 0,
+  };
+}));
 
 function totalPrice(key) {
   const run = createRun();

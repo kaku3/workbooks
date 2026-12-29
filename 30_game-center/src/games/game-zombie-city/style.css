@@ -133,13 +133,13 @@ button:disabled { opacity: .45; cursor: default; }
 .hud > .hud-hp { grid-area: 3 / 1; min-width: 3.7rem; }
 .hud dt { color: var(--muted); font: 700 .65rem monospace; letter-spacing: .08em; }
 .hud dd { margin: 0; color: var(--paper); font: 700 clamp(.92rem, 3.7vw, 1.32rem) monospace; }
-#enemies-left {
-  font-size: clamp(1.18rem, 4.65vw, 1.7rem);
+.hud-enemy dd, .hud-credits dd {
+  font-size: clamp(1.4rem, 5.5vw, 2rem);
   font-weight: 900;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
-  transform-origin: left center;
 }
+#enemies-left { transform-origin: left center; }
 #life { transform-origin: left bottom; }
 .health-track { block-size: 3px; margin-top: 2px; background: #263e35; }
 .health-track i { display: block; block-size: 100%; inline-size: 100%; background: var(--mint); }
@@ -276,7 +276,7 @@ button:disabled { opacity: .45; cursor: default; }
   scrollbar-width: thin;
 }
 .upgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .36rem; }
-#upgrade-detail { grid-template-columns: repeat(auto-fit, minmax(5.1rem, 1fr)); }
+#upgrade-detail { grid-template-columns: repeat(var(--upgrade-columns, 3), minmax(0, 1fr)); }
 .upgrade-card {
   position: relative;
   display: grid;
@@ -311,6 +311,21 @@ button:disabled { opacity: .45; cursor: default; }
 .upgrade-card progress { width: 82%; height: .23rem; accent-color: var(--upgrade-color, var(--mint)); }
 .upgrade-card > button { width: 100%; min-height: 1.55rem; padding: .13rem .2rem; border: 1px solid var(--line); background: #304c3d; font: 700 .69rem monospace; }
 .upgrade-card > button:enabled:hover, .upgrade-weapon:enabled:hover { border-color: var(--amber); }
+.upgrade-card[data-ammo-pack] {
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon title buy"
+    "icon stock buy";
+  justify-items: start;
+  gap: .14rem .48rem;
+  padding: .36rem .48rem;
+  text-align: left;
+}
+.upgrade-card[data-ammo-pack] svg { grid-area: icon; }
+.upgrade-card[data-ammo-pack] strong { grid-area: title; overflow-wrap: anywhere; }
+.upgrade-card[data-ammo-pack] small { grid-area: stock; overflow-wrap: anywhere; }
+.upgrade-card[data-ammo-pack] > button { grid-area: buy; min-width: 3.9rem; min-height: 2rem; white-space: nowrap; }
 .upgrade-weapon { min-height: 3.7rem; }
 .upgrade-weapon[aria-expanded]::after {
   content: "";

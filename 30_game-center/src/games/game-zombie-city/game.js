@@ -216,6 +216,7 @@ function mount() {
       detail.style.setProperty('--upgrade-color', upgradeBranches[key].color);
       const ammo = ammoProducts.get(key);
       const cards = upgradeBranches[key].keys.map(stat => upgradeRows.get(stat).row);
+      detail.style.setProperty('--upgrade-columns', cards.length);
       if (ammo) cards.push(ammo.row);
       detail.replaceChildren(...cards);
     }
