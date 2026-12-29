@@ -105,12 +105,13 @@ const reloadUpgrades = { sidearm: 'handgunReload', shotgun: 'shotgunReload', bea
 const grenadeMinThrow = 2.5;
 const grenadeMaxThrow = 9;
 const grenadeChargeTime = .9;
+const shotgunFireInterval = .5;
 export const upgradeBranches = {
   move: { name: 'MOVE', icon: 'move', keys: ['move'] },
   health: { name: 'HP', icon: 'health', keys: ['health'] },
   grenade: { ...weapons.grenade, icon: 'grenade', keys: ['grenade', 'grenadeRadius'] },
   sidearm: { ...weapons.sidearm, icon: 'sidearm', keys: ['sidearm', 'handgunRange', 'speed', reloadUpgrades.sidearm] },
-  shotgun: { ...weapons.shotgun, icon: 'shotgun', keys: ['shotgun', 'shotgunRange', 'shotgunSpeed', reloadUpgrades.shotgun] },
+  shotgun: { ...weapons.shotgun, icon: 'shotgun', keys: ['shotgun', 'shotgunRange', reloadUpgrades.shotgun] },
   flame: { ...weapons.flame, icon: 'flame', keys: ['flame', 'flameSweep', 'flameRange'] },
   launcher: { ...weapons.launcher, icon: 'launcher', keys: ['launcher', 'launcherRange', 'launcherLocks'] },
   beam: { ...weapons.beam, icon: 'beam', keys: ['beam', 'beamRange', 'beamSpeed', reloadUpgrades.beam] },
@@ -134,7 +135,6 @@ export const upgrades = {
   handgunReload: reloadUpgrade(.9, -.04),
   shotgun: power('shotgun', 48, 2, 3),
   shotgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 3.2, step: .2, max: 10, precision: 1 },
-  shotgunSpeed: { name: 'FIRE INTERVAL', description: '発射間隔', icon: 'speed', base: .65, step: -.025, max: 10, precision: 2, suffix: 's' },
   shotgunReload: reloadUpgrade(1.45, -.06),
   beam: power('beam', 7, .5, .5, 1),
   beamRange: { name: 'RANGE', description: '射程', icon: 'range', base: 4, step: .25, max: 10, precision: 2 },
@@ -222,6 +222,11 @@ function spawnStage(index, moved = false) {
 }
 
 export function createRun(credits = 0, savedLevels = {}, savedWeapons = [], stage = 0) {
+  // Refund retired FIRE INTERVAL purchases at their original prices.
+  const retiredShotgunLevel = savedLevels?.shotgunSpeed;
+  if (Number.isInteger(retiredShotgunLevel)) {
+    for (let level = 0; level < Math.min(retiredShotgunLevel, 10); level++) credits += 12 + level * 6;
+  }
   const purchasedLevels = Object.fromEntries(Object.keys(upgrades).map(key => {
     const level = savedLevels?.[key];
     return [key, Number.isInteger(level) ? clamp(level, 0, upgrades[key].max) : 0];
@@ -744,7 +749,7 @@ function fireEmergencyWeapon(run, target, landing) {
   run.bursts.push({ weapon, view, row, x: burstX, z: burstZ, radius, age: 0, spread });
   if (grenade) run.reserves.grenade--;
   else run.arsenal.shotgun.ammo--;
-  run.arsenal[weapon].cooldown = grenade ? .95 : stat(run, 'shotgunSpeed');
+  run.arsenal[weapon].cooldown = grenade ? .95 : shotgunFireInterval;
   run.recoil = .18;
   for (const enemy of run.enemies) {
     if (enemy.health <= 0 || enemy.row !== row) continue;
