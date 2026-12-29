@@ -1,6 +1,6 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=5b0a8cd00874';
+import * as THREE from '../../game-center/common/three.module.min.js?v=bc3a02f9d0cc';
 import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isDock, isShip, launcherTargets, monsters,
-  playerDepth, punchDuration, punchStagger, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=5b0a8cd00874';
+  playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=bc3a02f9d0cc';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -805,6 +805,17 @@ export function createScene(canvas, overlay, reducedMotion) {
     const leaving = motion?.exit !== undefined;
     const traversing = motion?.traverse !== undefined;
     const distance = routeDistance(run.stage);
+    const playerPosition = world(run.view, run.x, 0, playerDepth + run.depth, run.travel);
+    if (leaving || traversing) {
+      const center = Math.min(1, leaving ? motion.exit / (isShip(run.stage) ? .12 : .22) : motion.traverse * 4);
+      playerPosition.x *= 1 - center;
+      playerPosition.z += (playerDepth - run.travel - zoneOffset - playerPosition.z) * center - (motion.travel - run.travel);
+      if (leaving && isShip(run.stage) && motion.exit >= .68) playerPosition.y += .115;
+    } else if (traveling) {
+      const progress = motion.travel / distance;
+      playerPosition.x *= 1 - progress;
+      playerPosition.z += (playerDepth - distance - zoneOffset - playerPosition.z) * progress;
+    }
     const arriving = traversing || motion?.arrival !== undefined ? run.incoming : [];
     const waveEntrance = traversing ? THREE.MathUtils.clamp((motion.traverse - .16) / .84, 0, 1) : motion?.arrival;
     const visible = [...run.enemies, ...arriving, ...run.fallen];
@@ -860,7 +871,12 @@ export function createScene(canvas, overlay, reducedMotion) {
       const position = world(enemy.view, enemy.x + blastX + across * remaining,
         elevation[enemy.row] + (enemy.tableLift ?? 0) * (1 - land) + jump + land * .18 - (elevated ? .8 * remaining : 0),
         enemy.z - push + back * remaining, travel);
-      let yaw = angleOf(enemy.view) + .16 * Math.sin(enemy.age * 2 + enemy.id) + Math.atan2(-across, -back) * remaining;
+      let yaw = model.facing ?? angleOf(enemy.view);
+      if (!fallen) {
+        const dx = playerPosition.x - position.x;
+        const dz = playerPosition.z - position.z;
+        if (Math.hypot(dx, dz) > .01) yaw = Math.atan2(dx, dz);
+      }
       if (bypassed) {
         const side = Math.sign(position.x) || (enemy.id % 2 ? 1 : -1);
         const behind = world(0, side * 7.8, position.y, playerDepth + 3.05, distance);
@@ -876,6 +892,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         model.perch.position.set(base.x, base.y, base.z);
         model.perch.rotation.y = angleOf(enemy.view);
       }
+      model.facing = yaw;
       body.position.set(position.x, position.y, position.z);
       body.rotation.y = yaw;
       const spin = blast && !reducedMotion.matches ? (fallen ? land : blast.age / blast.duration) : 0;
@@ -932,18 +949,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         });
       }
     }
-    const position = world(run.view, run.x, 0, playerDepth + run.depth, run.travel);
-    if (leaving || traversing) {
-      const center = Math.min(1, leaving ? motion.exit / (isShip(run.stage) ? .12 : .22) : motion.traverse * 4);
-      position.x *= 1 - center;
-      position.z += (playerDepth - run.travel - zoneOffset - position.z) * center - (motion.travel - run.travel);
-      if (leaving && isShip(run.stage) && motion.exit >= .68) position.y += .115;
-    } else if (traveling) {
-      const progress = motion.travel / distance;
-      position.x *= 1 - progress;
-      position.z += (playerDepth - distance - zoneOffset - position.z) * progress;
-    }
-    player.body.position.set(position.x, position.y, position.z);
+    player.body.position.set(playerPosition.x, playerPosition.y, playerPosition.z);
     posePlayer(player, run, motion, reducedMotion.matches, moveDirection, aiming, target);
     if (bout) {
       player.body.rotation.y = bout.yaw;
@@ -1044,6 +1050,60 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.restore();
   }
 
+  function drawSniperWarnings(run) {
+    const sides = new Set();
+    const inFrame = point => point.visible && point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height;
+    context.save();
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    for (const enemy of run.enemies) {
+      if (enemy.type !== 'sniper' || !enemy.attack || enemy.health <= 0) continue;
+      const ground = project(run, enemy.attack.x, .01, enemy.attack.z, enemy.view);
+      const source = project(run, enemy.x, elevation[enemy.row] + 1.38, enemy.z, enemy.view);
+      if (inFrame(ground)) {
+        context.beginPath();
+        context.ellipse(ground.x, ground.y, Math.max(12, width * .044), 8, 0, 0, Math.PI * 2);
+        context.fillStyle = '#ff674b49';
+        context.fill();
+        context.strokeStyle = '#ff8a72';
+        context.lineWidth = 1.4;
+        context.stroke();
+      }
+      if (inFrame(source)) {
+        if (inFrame(ground)) line(source, ground, '#ff796781', 1);
+        context.font = 'bold 15px monospace';
+        context.fillStyle = '#ffab82';
+        context.fillText('!', source.x, source.y - 16);
+        continue;
+      }
+      const { side, x, depth } = radarPosition(run, enemy);
+      const angle = side * Math.PI / 2;
+      const across = x * Math.cos(angle) + depth * Math.sin(angle);
+      const ahead = depth * Math.cos(angle) - x * Math.sin(angle);
+      if (ahead < -Math.abs(across)) sides.add('rear');
+      else if (Math.abs(across) > Math.max(0, ahead) * .55) sides.add(across > 0 ? 'right' : 'left');
+      else sides.add('front');
+    }
+    const markers = {
+      front: [width / 2, 15, '▲ !'],
+      left: [24, height * .26, '◀ !'],
+      right: [width - 24, height * .26, '! ▶'],
+      rear: [width / 2, height - 15, '▼ !'],
+    };
+    context.font = 'bold 13px monospace';
+    for (const side of sides) {
+      const [x, y, label] = markers[side];
+      context.fillStyle = '#492217';
+      context.fillRect(x - 17, y - 10, 34, 20);
+      context.strokeStyle = '#ff9b7c';
+      context.lineWidth = 1.5;
+      context.strokeRect(x - 17, y - 10, 34, 20);
+      context.fillStyle = '#ffe4cd';
+      context.fillText(label, x, y);
+    }
+    context.restore();
+  }
+
   function drawHud(run, active, target, grenadeAim) {
     context.clearRect(0, 0, width, height);
     if (!active) return;
@@ -1060,9 +1120,8 @@ export function createScene(canvas, overlay, reducedMotion) {
         context.fillStyle = '#ffab82';
         context.fillText('!', head.x, head.y - 4);
       }
-      if (enemy.attack) {
+      if (enemy.attack && enemy.type !== 'sniper') {
         const ground = project(run, enemy.attack.x, .01, enemy.attack.z, enemy.view);
-        if (enemy.type === 'sniper') line(head, ground, '#ff796781', 1);
         context.fillStyle = '#ff674b49';
         context.beginPath();
         context.ellipse(ground.x, ground.y, Math.max(12, width * .044), 8, 0, 0, Math.PI * 2);
@@ -1304,7 +1363,10 @@ export function createScene(canvas, overlay, reducedMotion) {
       clearPlayerSightline(departure > 0);
       renderer.render(scene, camera);
       drawHud(run, active && (closeup === 0 || target || grenadeAim), target, grenadeAim);
-      if (active) drawImpacts(run);
+      if (active) {
+        drawImpacts(run);
+        drawSniperWarnings(run);
+      }
     },
   };
 }
