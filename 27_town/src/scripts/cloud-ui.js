@@ -205,10 +205,14 @@ function formattedScore(board, row) {
   return board.game === 'tower-20' ? `${value}（${row.secondary}階）` : value;
 }
 
-function sampleScores(board) {
-  const values = board.unit === 'ms' ? [5, 6, 7].map(seconds => seconds * board.count * 1000)
-    : board.game === 'jump-man' ? [1200, 800, 500] : [500, 320, 180];
-  return values.map((value, index) => ({ nickname: `サンプル ${'ABC'[index]}`, value, secondary: 3 - index }));
+function defaultRankingRecords(board) {
+  const initials = ['ACE', 'JET', 'MAX', 'RIO', 'SKY', 'RAY', 'FOX', 'NEO', 'ASH', 'ZED'];
+  return initials.map((nickname, index) => ({
+    nickname,
+    value: board.unit === 'ms' ? (5000 + index * 450) * board.count
+      : board.game === 'jump-man' ? 1200 - index * 100 : 500 - index * 40,
+    secondary: 5 - Math.floor(index / 2),
+  }));
 }
 
 function renderRankingTabs(list, items, panel, activate) {
@@ -257,8 +261,9 @@ export function setupParkRanking() {
   const modes = get('ranking-modes');
   const results = get('ranking-results');
   const modeTitle = get('ranking-mode-title');
-  const examples = get('ranking-example');
   const entries = get('ranking-entries');
+  const table = entries.closest('table');
+  const scoreHeading = get('ranking-score-heading');
   const status = get('ranking-status');
   const personal = get('ranking-personal');
   const retry = get('ranking-retry');
@@ -296,22 +301,21 @@ export function setupParkRanking() {
     const currentBoard = board;
     const id = encodeURIComponent(currentBoard.id);
     entries.replaceChildren();
-    examples.hidden = true;
+    table.hidden = true;
     personal.hidden = true;
     setStatus('ランキングを読み込んでいます…');
     try {
       const { entries: records } = await cloudRequest(`/leaderboards/${id}`, { public: true });
       if (current !== generation) return;
-      const isExample = !records.length;
-      examples.hidden = !isExample;
-      entries.classList.toggle('ranking-examples', isExample);
-      entries.replaceChildren(...(isExample ? sampleScores(currentBoard) : records.slice(0, 20)).map(row => {
-        const entry = element('li');
-        const line = element('div');
-        line.append(element('span', row.nickname), element('strong', formattedScore(currentBoard, row)));
-        entry.append(line);
+      scoreHeading.textContent = currentBoard.unit === 'ms' ? 'TIME' : 'SCORE';
+      const rows = records.length ? records.slice(0, 20) : defaultRankingRecords(currentBoard);
+      entries.replaceChildren(...rows.map((row, index) => {
+        const entry = element('tr');
+        const rank = String(row.rank ?? index + 1).padStart(2, '0');
+        entry.append(element('td', rank), element('td', row.nickname), element('td', formattedScore(currentBoard, row)));
         return entry;
       }));
+      table.hidden = false;
       setStatus('');
       if (!await getCloudSession().catch(() => null) || current !== generation) return;
       const mine = await cloudRequest(`/me/leaderboards/${id}`).catch(() => null);

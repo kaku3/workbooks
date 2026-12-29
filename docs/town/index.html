@@ -109,12 +109,14 @@
     <div id="ranking-games" class="ranking-tabs" role="tablist" aria-label="ゲーム"></div>
     <div id="ranking-game-panel" role="tabpanel" hidden>
       <div id="ranking-modes" class="ranking-tabs ranking-modes" role="tablist" aria-label="モード・ステージ" hidden></div>
-      <section id="ranking-results" class="ranking-results" tabindex="0">
+      <div id="ranking-results" class="ranking-results" tabindex="0">
         <div class="ranking-heading"><h3 id="ranking-mode-title"></h3><span>通算・参考記録</span></div>
-        <p id="ranking-example" hidden>掲載された記録はまだありません。下の3件は表示例です。</p>
-        <ol id="ranking-entries" aria-label="上位の記録"></ol>
+        <table class="ranking-table" aria-labelledby="ranking-mode-title" hidden>
+          <thead><tr><th scope="col">RANK</th><th scope="col">NAME</th><th scope="col" id="ranking-score-heading">SCORE</th></tr></thead>
+          <tbody id="ranking-entries"></tbody>
+        </table>
         <p id="ranking-personal" hidden></p>
-      </section>
+      </div>
     </div>
     <p id="ranking-status" role="status" hidden></p>
     <button id="ranking-retry" type="button" hidden>再読み込み</button>
