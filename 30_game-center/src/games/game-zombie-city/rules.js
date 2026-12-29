@@ -96,8 +96,11 @@ export const weapons = {
     price: 1000, starterReserve: 0, ammoPack: { name: 'ENERGY PACK', amount: 6, price: 90 } },
   grenade: { name: 'GRENADE', color: '#b9c6ff', capacity: 0, supply: 'GRENADE', drop: 1,
     price: 200, starterReserve: 2, ammoPack: { name: 'GRENADE PACK', amount: 2, price: 60 } },
+  launcher: { name: 'LOCK-ON LAUNCHER', color: '#e2c9ff', capacity: 2, starterReserve: 2, ammoPack: { name: 'ROCKET PACK', amount: 3, price: 150 }, requires: 'shotgun' },
+  flame: { name: 'FLAMETHROWER', color: '#ff895b', capacity: 8, starterReserve: 8, ammoPack: { name: 'FUEL PACK', amount: 8, price: 140 }, requires: 'beam' },
 };
 const weaponOrder = Object.keys(weapons);
+const advancedLevel = 5;
 const reloadUpgrades = { sidearm: 'handgunReload', shotgun: 'shotgunReload', beam: 'beamReload' };
 const grenadeMinThrow = 2.5;
 const grenadeMaxThrow = 9;
@@ -109,6 +112,8 @@ export const upgradeBranches = {
   shotgun: { ...weapons.shotgun, icon: 'shotgun', keys: ['shotgun', 'shotgunRange', 'shotgunSpeed', reloadUpgrades.shotgun] },
   beam: { ...weapons.beam, icon: 'beam', keys: ['beam', 'beamRange', 'beamSpeed', reloadUpgrades.beam] },
   grenade: { ...weapons.grenade, icon: 'grenade', keys: ['grenade', 'grenadeRadius'] },
+  launcher: { ...weapons.launcher, icon: 'launcher', keys: ['launcher', 'launcherRange', 'launcherLocks'] },
+  flame: { ...weapons.flame, icon: 'flame', keys: ['flame', 'flameSweep', 'flameRange'] },
 };
 const upgradeOwners = new Map(weaponOrder.flatMap(weapon => upgradeBranches[weapon].keys.map(key => [key, weapon])));
 const powerPrices = [18, 36, 66, 400, 460, 520, 580, 640, 700, 760];
@@ -137,15 +142,21 @@ export const upgrades = {
   beamReload: reloadUpgrade(1.8, -.08),
   grenade: power('grenade', 66, 2, 3),
   grenadeRadius: { name: 'BLAST RADIUS', description: '爆発半径', icon: 'radius', base: 2, step: .15, max: 10, precision: 2 },
+  launcher: power('launcher', 85, 2, 3),
+  launcherRange: { name: 'LOCK RANGE', description: 'ロックオン範囲', icon: 'range', base: 8, step: .45, max: 10, precision: 1 },
+  launcherLocks: { name: 'LOCK LIMIT', description: '同時ロックオン数', icon: 'radius', base: 2, step: 1, max: 3 },
+  flame: power('flame', 90, 3, 4),
+  flameSweep: { name: 'SWEEP', description: '左右の攻撃範囲', icon: 'radius', base: 34, step: 4, max: 10, suffix: '°' },
+  flameRange: { name: 'RANGE', description: '攻撃距離', icon: 'range', base: 2.6, step: .14, max: 10, precision: 2 },
 };
 export function upgradeValue(key, level) {
   const { base, step, laterStep = step } = upgrades[key];
   return base + Math.min(5, level) * step + Math.max(0, level - 5) * laterStep;
 }
 
-const weaponRanges = { sidearm: 'handgunRange', shotgun: 'shotgunRange', beam: 'beamRange' };
+const weaponRanges = { sidearm: 'handgunRange', shotgun: 'shotgunRange', beam: 'beamRange', launcher: 'launcherRange', flame: 'flameRange' };
 const stat = (run, key) => upgradeValue(key, run.levels[key]);
-const weaponRange = run => run.weapon === 'grenade' ? grenadeMaxThrow : stat(run, weaponRanges[run.weapon]);
+const weaponRange = (run, weapon = run.weapon) => weapon === 'grenade' ? grenadeMaxThrow : stat(run, weaponRanges[weapon]);
 
 const stockWeapon = weapon => ({ ammo: weapons[weapon].capacity, cooldown: 0 });
 export const burstDuration = weapon => weapon === 'grenade' ? .88 : .34;
@@ -210,23 +221,30 @@ function spawnStage(index, moved = false) {
   });
 }
 
-export function createRun(credits = 0, savedLevels = {}, savedWeapons = []) {
+export function createRun(credits = 0, savedLevels = {}, savedWeapons = [], stage = 0) {
   const purchasedLevels = Object.fromEntries(Object.keys(upgrades).map(key => {
     const level = savedLevels?.[key];
     return [key, Number.isInteger(level) ? clamp(level, 0, upgrades[key].max) : 0];
   }));
   const ownedWeapons = new Set(['sidearm', ...weaponOrder.filter(key => Array.isArray(savedWeapons) && savedWeapons.includes(key))]);
+  for (const key of weaponOrder) {
+    const parent = weapons[key].requires;
+    if (parent && ownedWeapons.has(parent) && purchasedLevels[parent] >= advancedLevel) ownedWeapons.add(key);
+  }
   const arsenal = Object.fromEntries([...ownedWeapons].map(key => [key, stockWeapon(key)]));
+  const reserves = Object.fromEntries(weaponOrder.map(key => [
+    key, key === 'sidearm' ? Infinity : ownedWeapons.has(key) ? weapons[key].starterReserve ?? 0 : 0,
+  ]));
   return {
     weapon: 'sidearm', ownedWeapons, arsenal,
-    reserves: { sidearm: Infinity, beam: 0, shotgun: 0, grenade: ownedWeapons.has('grenade') ? weapons.grenade.starterReserve : 0 },
+    reserves,
     fallen: [], bursts: [], impacts: [],
-    phase: 'play', stage: 0, enemies: spawnStage(0), time: 0, credits, earnedCredits: 0,
+    phase: 'play', stage, enemies: spawnStage(stage), time: 0, credits, earnedCredits: 0,
     purchasedLevels, levels: { ...purchasedLevels }, pickups: [], collected: null,
     x: 0, depth: 0, view: 0, cameraX: 0, travel: 0, moved: false, incoming: [],
     moving: false, melee: 0, stride: 0, gait: 0, recoil: 0,
     life: upgradeValue('health', purchasedLevels.health), hurt: 0, combo: 0, comboTime: 0,
-    reload: 0, heat: 0, overheated: false, shots: [], sniperShots: [], beam: null,
+    reload: 0, heat: 0, overheated: false, shots: [], sniperShots: [], beam: null, missiles: [], flame: null,
   };
 }
 
@@ -240,7 +258,7 @@ export function priceOf(run, key) {
   return 12 + level * 6;
 }
 
-const inShop = run => run.phase === 'shop' || run.phase === 'prep';
+const inShop = run => run.phase === 'prep';
 export const canBuyUpgrade = (run, key) => !upgradeOwners.has(key) || run.ownedWeapons.has(upgradeOwners.get(key));
 
 export function buyUpgrade(run, key) {
@@ -250,6 +268,14 @@ export function buyUpgrade(run, key) {
   run.purchasedLevels[key]++;
   run.levels[key] = Math.min(upgrades[key].max, run.levels[key] + 1);
   if (key === 'health') run.life += upgrades.health.step;
+  for (const advanced of weaponOrder) {
+    const weapon = weapons[advanced];
+    if (weapon.requires === key && run.purchasedLevels[key] >= advancedLevel && !run.ownedWeapons.has(advanced)) {
+      run.ownedWeapons.add(advanced);
+      run.arsenal[advanced] = stockWeapon(advanced);
+      run.reserves[advanced] = weapon.starterReserve;
+    }
+  }
   return true;
 }
 
@@ -278,8 +304,7 @@ export function completeStage(run) {
     return true;
   }
   const next = run.stage + 1;
-  if (next === stages.length) run.phase = 'exit';
-  else if (next === dockStart || next === shipStart) run.phase = 'shop';
+  if (next === stages.length || next === dockStart || next === shipStart) run.phase = 'exit';
   else if (run.stage < dockStart) run.phase = 'next-section';
   else {
     run.phase = 'traverse';
@@ -393,12 +418,12 @@ export function approachingSides(run) {
   return sides;
 }
 
-export function targetAt(run) {
+export function targetAt(run, weapon = run.weapon) {
   if (canPunch(run)) return null;
   let target = null;
   let targetZ = -Infinity;
   const depth = playerDepth + run.depth;
-  const reach = depth - weaponRange(run);
+  const reach = depth - weaponRange(run, weapon);
   for (const enemy of run.enemies) {
     if (enemy.health <= 0) continue;
     const monster = monsters[enemy.type];
@@ -416,7 +441,7 @@ export function grenadeLanding(run, heldSeconds) {
   const progress = clamp(heldSeconds / grenadeChargeTime, 0, 1);
   const z = depthPosition(run, run.view) - (grenadeMinThrow + (grenadeMaxThrow - grenadeMinThrow) * progress);
   const radius = stat(run, 'grenadeRadius');
-  const closest = targetAt(run);
+  const closest = targetAt(run, 'grenade');
   const point = closest && positionInView(closest, run.view);
   const row = point && Math.hypot(point.x - run.x, point.z - z) <= radius ? closest.row : 'lower';
   return { x: run.x, z, row, view: run.view, radius };
@@ -478,7 +503,7 @@ export function requestReload(run) {
 
 export function reloadTime(run) {
   const key = reloadUpgrades[run.weapon];
-  return key ? stat(run, key) : 0;
+  return key ? stat(run, key) : ({ launcher: 1.9, flame: 1.6 })[run.weapon] ?? 0;
 }
 
 function movePlayer(run, dt, input) {
@@ -690,11 +715,12 @@ function beamFire(run, firing, enemy, dt) {
 }
 
 function fireEmergencyWeapon(run, target, landing) {
-  const { weapon, view, x } = run;
+  const { view, x } = run;
+  const weapon = landing ? 'grenade' : 'shotgun';
   const row = landing?.row ?? target?.row ?? 'lower';
   const depth = depthPosition(run, view);
   const grenade = weapon === 'grenade';
-  const range = weaponRange(run);
+  const range = weaponRange(run, weapon);
   const radius = landing?.radius ?? 0;
   const burstX = landing?.x ?? x;
   const burstZ = landing?.z ?? depth - range;
@@ -718,6 +744,59 @@ function fireEmergencyWeapon(run, target, landing) {
     damage(run, enemy, stat(run, weapon) * damageFactor, grenade ? 0 : 1.15, null, grenade ? landing : null);
   }
   if (grenade && run.reserves.grenade === 0) run.weapon = 'sidearm';
+}
+
+export function launcherTargets(run, visibleIds) {
+  const depth = playerDepth + run.depth;
+  const range = stat(run, 'launcherRange');
+  return run.enemies.filter(enemy => enemy.health > 0 && visibleIds?.has(enemy.id))
+    .map(enemy => {
+      const position = positionInView(enemy, run.view);
+      return { enemy, gap: depth - position.z, distance: Math.hypot(position.x - run.x, depth - position.z) };
+    })
+    .filter(({ gap, distance }) => gap > 0 && distance <= range)
+    .sort((a, b) => a.distance - b.distance || a.enemy.id - b.enemy.id)
+    .slice(0, stat(run, 'launcherLocks')).map(({ enemy }) => enemy);
+}
+
+function fireLauncher(run, visibleIds) {
+  const targets = launcherTargets(run, visibleIds);
+  if (!targets.length) return;
+  run.arsenal.launcher.ammo--;
+  run.arsenal.launcher.cooldown = .7;
+  run.recoil = .18;
+  for (const enemy of targets) {
+    run.missiles.push({ id: enemy.id, enemy, x: run.x, z: playerDepth + run.depth - .45, view: run.view,
+      age: 0, duration: .36, power: stat(run, 'launcher') });
+  }
+}
+
+function advanceMissiles(run, dt) {
+  run.missiles = run.missiles.filter(missile => {
+    missile.age += dt;
+    if (missile.age < missile.duration) return true;
+    damage(run, missile.enemy, missile.power, .75);
+    return false;
+  });
+}
+
+function flameFire(run, firing, dt) {
+  if (!firing) return;
+  const angle = Math.sin(run.time * 9) * stat(run, 'flameSweep') * Math.PI / 360;
+  const range = stat(run, 'flameRange');
+  const depth = playerDepth + run.depth;
+  const stock = run.arsenal.flame;
+  const burnTime = Math.min(dt, stock.ammo / 3.5);
+  stock.ammo = Math.max(0, stock.ammo - burnTime * 3.5);
+  run.flame = { angle, range };
+  for (const enemy of run.enemies) {
+    if (enemy.health <= 0 || enemy.row !== 'lower') continue;
+    const point = positionInView(enemy, run.view);
+    const dx = point.x - run.x, dz = depth - point.z;
+    if (dz > 0 && Math.hypot(dx, dz) <= range && Math.abs(Math.atan2(dx, dz) - angle) <= .42) {
+      damage(run, enemy, stat(run, 'flame') * burnTime);
+    }
+  }
 }
 
 function launchSniperShot(run, enemy) {
@@ -846,8 +925,8 @@ function updateEnemies(run, dt) {
     }
     enemy.recovery = Math.max(0, enemy.recovery - dt);
     if (!type.ranged && !enemy.tableAction && enemy.z >= reach) enemy.breached = true;
-    if (type.ranged && enemy.view === run.view && enemy.z >= reach && !enemy.recovery && warnings < 2) {
-      enemy.attack = { x: run.x, z: playerDepth + run.depth, remaining: type.warning };
+    if (type.ranged && (enemy.view === run.view || enemy.type === 'sniper') && enemy.z >= reach && !enemy.recovery && warnings < 2) {
+      enemy.attack = { x: lateralPosition(run, enemy.view), z: depthPosition(run, enemy.view), remaining: type.warning };
       warnings++;
     }
   }
@@ -878,6 +957,7 @@ export function advanceRun(run, dt, input) {
   run.comboTime = Math.max(0, run.comboTime - dt);
   if (!run.comboTime) run.combo = 0;
   run.beam = null;
+  run.flame = null;
 
   if (run.phase === 'collect') {
     if (!run.pickups.length) completeStage(run);
@@ -893,6 +973,7 @@ export function advanceRun(run, dt, input) {
   advanceSniperShots(run, dt);
   updateEnemies(run, dt);
   advanceProjectiles(run, dt);
+  advanceMissiles(run, dt);
   const available = run.weapon === 'grenade' ? run.reserves.grenade : stock.ammo;
   const firing = input.fire && available > 0 && !reloading && !run.melee && !canPunch(run);
   const enemy = firing ? targetAt(run) : null;
@@ -900,8 +981,14 @@ export function advanceRun(run, dt, input) {
   if (run.weapon === 'sidearm' && firing && !stock.cooldown) {
     fireProjectile(run, enemy);
     stock.cooldown = .31;
-  } else if (firing && !stock.cooldown && (run.weapon === 'shotgun' || (run.weapon === 'grenade' && input.grenadeLanding))) {
-    fireEmergencyWeapon(run, enemy, input.grenadeLanding);
+  } else if (firing && !stock.cooldown && run.weapon === 'shotgun') {
+    fireEmergencyWeapon(run, enemy);
+  } else if (firing && !stock.cooldown && run.weapon === 'launcher' && input.attackPressed) {
+    fireLauncher(run, input.visibleIds);
+  }
+  flameFire(run, firing && run.weapon === 'flame', dt);
+  if (input.grenadeLanding && run.reserves.grenade > 0 && !run.arsenal.grenade.cooldown && !reloading && !run.melee && !canPunch(run)) {
+    fireEmergencyWeapon(run, null, input.grenadeLanding);
   }
 
   run.enemies = run.enemies.filter(enemy => enemy.health > 0);
@@ -911,6 +998,7 @@ export function advanceRun(run, dt, input) {
     && !run.enemies[0].supplyDrop
     && run.enemies[0].type !== 'sniper' && !run.reload)) {
     run.shots = [];
+    run.missiles = [];
     run.sniperShots = [];
     run.phase = 'collect';
     if (!run.pickups.length) completeStage(run);

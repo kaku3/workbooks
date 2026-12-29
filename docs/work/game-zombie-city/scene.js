@@ -1,6 +1,6 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=3100642cd21f';
-import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isDock, isShip, monsters,
-  playerDepth, punchDuration, punchStagger, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=3100642cd21f';
+import * as THREE from '../../game-center/common/three.module.min.js?v=23ac4c77a0dd';
+import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isDock, isShip, launcherTargets, monsters,
+  playerDepth, punchDuration, punchStagger, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=23ac4c77a0dd';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -473,6 +473,10 @@ function person(player, type) {
         block(gear.shotgun, 0xb2a9a0, -.03, -.49, 0, .13, .22, .14);
         block(gear.grenade, 0x778596, 0, -.045, 0, .19, .24, .2);
         block(gear.grenade, 0xd0dbff, 0, -.16, 0, .12, .055, .12);
+        block(gear.launcher, 0x665189, 0, -.32, 0, .27, .8, .27);
+        block(gear.launcher, 0xd1ade0, 0, -.64, 0, .31, .18, .31);
+        block(gear.flame, 0x7b543f, 0, -.29, 0, .22, .69, .24);
+        block(gear.flame, 0xdd7b52, .1, -.13, 0, .25, .25, .28);
       }
     } else {
       block(arm, clothing, 0, -.19, 0, .2, .43, .24);
@@ -566,6 +570,8 @@ const weaponPoses = {
   beam: { right: .9, left: 1.04, elbow: .76, recoil: .09, lean: .14 },
   shotgun: { right: 1.29, left: 1, elbow: .44, recoil: .84, lean: .09 },
   grenade: { right: .64, left: .72, elbow: .79, recoil: .37, lean: .04 },
+  launcher: { right: 1.14, left: .92, elbow: .55, recoil: .94, lean: .11 },
+  flame: { right: 1.05, left: 1.04, elbow: .64, recoil: .05, lean: .13 },
 };
 
 function posePlayer(player, run, motion, reduced, moveDirection, aiming, target) {
@@ -583,7 +589,7 @@ function posePlayer(player, run, motion, reduced, moveDirection, aiming, target)
   const { right, left, elbow, recoil: weight, lean } = weaponPoses[run.weapon];
   const recoil = reduced ? 0 : run.recoil / .18 * weight;
   const loadingRatio = run.reload > 0 ? run.reload / reloadTime(run) : 0;
-  const loading = reduced ? Number(loadingRatio > 0) * .5 : Math.sin(loadingRatio * Math.PI);
+  const loading = (reduced ? Number(loadingRatio > 0) * .5 : Math.sin(loadingRatio * Math.PI)) + (motion?.swap ?? 0);
   const swing = run.melee ? reduced ? .4 : Math.sin(run.melee * Math.PI / punchDuration) : 0;
   const elevationPitch = target?.row === 'upper' ? .24 : target?.type === 'runner' ? -.28 : 0;
   player.body.position.y += Math.abs(sway) * gait * .075;
@@ -785,6 +791,13 @@ export function createScene(canvas, overlay, reducedMotion) {
     const position = world(view, x, y, z, run.travel);
     point.set(position.x, position.y, position.z).project(camera);
     return { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2, visible: point.z >= -1 && point.z <= 1 };
+  }
+
+  function visibleTargets(run) {
+    return new Set(run.enemies.filter(enemy => {
+      const point = project(run, enemy.x, enemyAimHeight(enemy), enemy.z, enemy.view);
+      return point.visible && point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height;
+    }).map(enemy => enemy.id));
   }
 
   function drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target) {
@@ -1082,6 +1095,37 @@ export function createScene(canvas, overlay, reducedMotion) {
       line(weaponTip, to, '#83ffd763', 7);
       line(weaponTip, to, '#caffee', 2);
     }
+    if (run.flame) {
+      const { angle, range } = run.flame;
+      const depth = playerDepth + run.depth;
+      context.save();
+      const colors = ['#ff762737', '#ffac4f99', '#ffe4aa'];
+      for (const [index, color] of colors.entries()) {
+        const length = range * (1 - index * .22);
+        context.fillStyle = color;
+        context.beginPath();
+        context.moveTo(weaponTip.x, weaponTip.y);
+        for (let i = 0; i <= 10; i++) {
+          const direction = angle + (i / 10 - .5) * (.86 - index * .22);
+          const wobble = 1 - .16 * Math.sin(i * 1.8 + run.time * 34) ** 2;
+          const point = project(run, run.x + Math.sin(direction) * length * wobble, 1.05,
+            depth - Math.cos(direction) * length * wobble);
+          context.lineTo(point.x, point.y);
+        }
+        context.closePath();
+        context.fill();
+      }
+      context.restore();
+    }
+    for (const missile of run.missiles) {
+      const from = project(run, missile.x, 1.25, missile.z, missile.view);
+      const enemy = missile.enemy;
+      const to = project(run, enemy.x, enemyAimHeight(enemy), enemy.z, enemy.view);
+      const tip = p => ({ x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p - Math.sin(p * Math.PI) * 28 });
+      const progress = Math.min(1, missile.age / missile.duration);
+      line(tip(Math.max(0, progress - .22)), tip(progress), '#ffb681', 5);
+      line(tip(Math.max(0, progress - .13)), tip(progress), '#fff7d5', 2);
+    }
     for (const shot of run.shots) {
       if (shot.view !== run.view) continue;
       const from = project(run, shot.x - shot.vx * .035, shot.y - shot.vy * .035, shot.z - shot.vz * .035);
@@ -1151,6 +1195,15 @@ export function createScene(canvas, overlay, reducedMotion) {
       line({ x: center.x, y: center.y - 5 }, { x: center.x, y: center.y + 5 }, '#fff1d4', 2);
       return;
     }
+    if (run.weapon === 'launcher') {
+      context.strokeStyle = ink;
+      context.lineWidth = 1.5;
+      for (const enemy of launcherTargets(run, visibleTargets(run))) {
+        const aim = project(run, enemy.x, enemyAimHeight(enemy), enemy.z, enemy.view);
+        context.strokeRect(aim.x - 11, aim.y - 11, 22, 22);
+      }
+      return;
+    }
     const depth = target?.z ?? -1.4;
     const aimHeight = target ? enemyAimHeight(target) : 1.03;
     const aim = project(run, target?.x ?? run.x, aimHeight, depth, target?.view ?? run.view);
@@ -1203,6 +1256,7 @@ export function createScene(canvas, overlay, reducedMotion) {
 
   return {
     resize,
+    visibleTargets,
     effectOrigin(run, entity, soul = false) {
       const y = soul ? enemyAimHeight(entity) : .04;
       const point = project(run, entity.x, y, entity.z, entity.view);

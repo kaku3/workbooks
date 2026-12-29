@@ -1,6 +1,6 @@
 @font-face {
   font-family: Lilita;
-  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=3100642cd21f) format("truetype");
+  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=23ac4c77a0dd) format("truetype");
   font-display: swap;
 }
 
@@ -101,8 +101,34 @@ button:disabled { opacity: .45; cursor: default; }
 .radar > b[data-warning="true"] { color: #ffad92; }
 .radar-dot { inline-size: 4px; aspect-ratio: 1; border-radius: 50%; background: var(--amber); }
 .radar-dot[data-warning="true"] { background: #ff9177; box-shadow: 0 0 4px #ff9177; }
+.radar-dot.radar-shot { inline-size: 6px; border-radius: 0; rotate: 45deg; background: #fff3b2; box-shadow: 0 0 6px #ff7353; }
 .field { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 16 / 9; background: #263b34; }
 .field canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.weapon-picker {
+  position: absolute;
+  z-index: 2;
+  inset: auto .65rem .65rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: .35rem;
+  padding: .5rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: #10221df2;
+}
+.weapon-picker button {
+  display: grid;
+  justify-items: center;
+  gap: .16rem;
+  min-width: 0;
+  padding: .35rem .18rem;
+  border: 1px solid var(--line);
+  background: #203c30;
+  font: 700 .68rem/1.2 monospace;
+}
+.weapon-picker button[aria-pressed="true"] { border-color: var(--mint); color: var(--mint); }
+.weapon-picker svg { width: 1.5rem; height: 1.5rem; }
+.weapon-picker span { color: var(--amber); }
 .field[data-turning="true"] #scene { filter: blur(1.5px); }
 #reticle { pointer-events: none; }
 .scene-turns { position: absolute; inset: 0; pointer-events: none; }
@@ -322,7 +348,9 @@ button:disabled { opacity: .45; cursor: default; }
 .briefing:has(#shop:not([hidden])) h3 { margin-bottom: .15rem; }
 .briefing:has(#shop:not([hidden])) p { margin-bottom: .4rem; font-size: .76rem; }
 .upgrade-shop { display: grid; grid-row: 3; grid-template-rows: auto minmax(0, 1fr) auto; gap: .4rem; min-height: 0; }
-#shop-countdown { padding-inline-start: .8rem; }
+.prep-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; }
+.save-exit { display: grid; align-items: center; padding: .42rem .55rem; border: 1px solid var(--line); background: #213c31; color: var(--paper); font: 700 .7rem monospace; text-decoration: none; }
+.save-exit:hover { border-color: var(--mint); }
 .shop-toolbar { display: flex; align-items: center; gap: .5rem; min-height: 1.7rem; }
 #upgrade-heading { color: var(--paper); font: 800 .86rem monospace; }
 #upgrade-back { border: 1px solid var(--line); background: #20382e; padding: .13rem .55rem; color: var(--paper); }
@@ -436,9 +464,21 @@ button:disabled { opacity: .45; cursor: default; }
   display: grid;
   gap: clamp(.25rem, 1.15vw, .5rem);
 }
-.control-row { display: flex; flex-direction: row-reverse; gap: inherit; padding-block-start: .85rem; }
+.control-row {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  grid-template-areas: "grenade shot swap" "grenade shot reload";
+  align-items: center;
+  justify-items: center;
+  column-gap: clamp(.3rem, 1.6vw, .7rem);
+  row-gap: 1.15rem;
+}
 .control-row button { position: relative; }
 .control-row button, .move-pad button { width: var(--key-size); height: var(--key-size); }
+#weapon-switch { grid-area: swap; width: 1.95rem; height: 1.95rem; }
+#reload { grid-area: reload; width: 2.25rem; height: 2.25rem; }
+#grenade-control { grid-area: grenade; width: calc(var(--key-size) * 1.1); height: calc(var(--key-size) * 1.1); --key-ring: #b9c6ff; }
+#shoot { grid-area: shot; width: calc(var(--key-size) * 1.38); height: calc(var(--key-size) * 1.38); }
 .controls button {
   --key-ring: #a0db79;
   border: 2px solid var(--key-ring);

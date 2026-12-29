@@ -21,7 +21,7 @@ function playWaves(run, waveLimit, random, leaveOneBehind = true) {
     if (wave === waveLimit) break;
     if (!completeStage(run)) throw new Error(`Unable to finish wave ${wave}`);
     if (finishRoute(run)) continue;
-    if (run.phase === 'shop') run.phase = 'checkpoint';
+    if (run.phase === 'exit') run.phase = 'checkpoint';
     if (!startNextStage(run)) throw new Error(`Unable to start after wave ${wave}`);
   }
   return run.earnedCredits;

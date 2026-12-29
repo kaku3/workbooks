@@ -27,7 +27,7 @@ const differences = [];
 for (const [name, original] of files) {
   let contents = original.replaceAll('../../common/', '../../game-center/common/');
   if (name === 'index.html') {
-    contents = contents.replace('href="../../"', 'href="../../game-center/"')
+    contents = contents.replaceAll('href="../../"', 'href="../../game-center/"')
       .replaceAll(/((?:href|src)=")(style\.css|game\.js)"/g, `$1$2?v=${version}"`);
   } else if (name.endsWith('.js')) {
     contents = contents.replaceAll(/(\bfrom\s+['"])(\.{1,2}\/[^'"]+\.js)(['"])/g, `$1$2?v=${version}$3`);
