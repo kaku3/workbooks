@@ -446,6 +446,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 @media (max-width: 759px) {
   #upgrade-root[data-branch-open] { display: none; }
+  #upgrade-detail .upgrade-card > button { min-height: 44px; }
 }
 
 .console {

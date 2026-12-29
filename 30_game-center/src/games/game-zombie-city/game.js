@@ -151,7 +151,8 @@ function mount() {
     const purchase = weapon.price ? createProductCard(weapon.name, branch.icon, weapon.price, () => {
       if (!buyWeapon(run, key)) return;
       completePurchase();
-      button.focus({ preventScroll: true });
+      showBranch(key);
+      (wideShop.matches ? button : upgradeBack).focus({ preventScroll: true });
     }) : null;
     if (purchase) {
       purchase.row.style.setProperty('--upgrade-color', branch.color);
@@ -371,15 +372,17 @@ function mount() {
       const cost = priceOf(run, key);
       const purchased = run.purchasedLevels[key];
       const rank = run.levels[key];
+      const shortfall = cost === null ? 0 : Math.max(0, cost - run.credits);
       const format = rank => `${prefix}${upgradeValue(key, rank).toFixed(precision)}${suffix}`;
       const bonus = rank > purchased ? `+${rank - purchased}` : '';
       const next = cost !== null && rank < max ? ` → ${format(rank + 1)}` : '';
       level.textContent = `LV.${purchased}${bonus}`;
       value.textContent = `${format(rank)}${next}`;
       progress.value = purchased;
-      button.textContent = cost === null ? 'MAX' : `${cost} CR`;
-      button.setAttribute('aria-label', cost === null ? `${description}は最大` : `${description}を${cost} CRで購入`);
-      button.disabled = cost === null || cost > run.credits;
+      button.textContent = cost === null ? 'MAX' : shortfall ? `NEED ${shortfall} CR` : `${cost} CR`;
+      const purchaseLabel = shortfall ? `${description}は${cost} CR、あと${shortfall} CR必要` : `${description}を${cost} CRで購入`;
+      button.setAttribute('aria-label', cost === null ? `${description}は最大` : purchaseLabel);
+      button.disabled = cost === null || shortfall > 0;
     }
     for (const [key, { button, level, price, purchase }] of branchButtons) {
       const keys = upgradeBranches[key].keys;

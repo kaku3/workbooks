@@ -1,6 +1,6 @@
 @font-face {
   font-family: Lilita;
-  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=123a693daf58) format("truetype");
+  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=fe04905bb200) format("truetype");
   font-display: swap;
 }
 
@@ -446,6 +446,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 @media (max-width: 759px) {
   #upgrade-root[data-branch-open] { display: none; }
+  #upgrade-detail .upgrade-card > button { min-height: 44px; }
 }
 
 .console {
