@@ -119,8 +119,11 @@ test('math times are ascending, imported records are private, and the owner can 
   await play(first, 24_000);
   await play(second, 15_000);
   const boardPath = `/leaderboards/${encodeURIComponent(boardId)}`;
+  await play(second, 30_000);
   const result = await call(boardPath);
   assert.deepEqual(result.data.entries.map(row => row.value), [15_000, 24_000]);
+  assert.deepEqual((await call(`/me${boardPath}`, { token: second.token })).data.published,
+    { rank: 1, value: 15_000, secondary: 0 });
   const imported = await call('/me/imports', { token: first.token, body: {
     operationId: crypto.randomUUID(), records: [{ boardId, value: 8_000, correct: 10 }],
   } });
@@ -175,6 +178,26 @@ test('JUMP MAN keeps the character of the best run without guessing for older sc
   const path = `/leaderboards/${encodeURIComponent(boardId)}`;
   assert.deepEqual((await call(path)).data.entries.map(row => [row.value, row.character]), [[950, 'FORK'], [850, undefined]]);
   assert.equal((await call(`/me${path}`, { token: player.token })).data.personal.character, 'FORK');
+});
+
+test('TOWER 20 keeps the most coins and breaks ties by highest floor', async () => {
+  const { call, guest, sqlite } = setup();
+  const { id, token } = await guest();
+  const boardId = 'tower-20:main:1';
+  sqlite.prepare('INSERT INTO identities VALUES (?, ?)').run('tower-player', id);
+  assert.equal((await call('/me/profile', {
+    token, method: 'PATCH', body: { nickname: 'Tower player', listed: true },
+  })).status, 200);
+  for (const [value, floor] of [[12, 3], [12, 5], [12, 4], [11, 8]]) {
+    const start = await call('/games/tower-20/runs', { token, body: { boardId } });
+    assert.equal(start.status, 200);
+    const result = await call(`/games/tower-20/runs/${start.data.id}/result`, { token, body: { value, floor } });
+    assert.equal(result.status, 200);
+  }
+  const path = `/leaderboards/${encodeURIComponent(boardId)}`;
+  assert.deepEqual((await call(path)).data.entries, [
+    { rank: 1, nickname: 'Tower player', value: 12, secondary: 5 },
+  ]);
 });
 
 test('legacy cards, prizes, and coins are recovered on a new cloud save without duplicating them on retry', async () => {

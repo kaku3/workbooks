@@ -1364,6 +1364,11 @@ html:has(:is(.math-page, .jump-page) > .town-coin-notice) {
   font-size: .8rem;
 }
 .math-star-goals li { display: grid; grid-template-columns: 2em minmax(0, 1fr); gap: .4rem; }
+.math-console .math-star-goals {
+  max-block-size: 28dvh;
+  overflow-y: auto;
+  scrollbar-color: var(--crt-border) var(--crt-dark);
+}
 .math-star-status { display: block; color: var(--crt-text); font-family: var(--crt-digits); }
 .crt-page .math-star-goals progress { height: 2px; margin: .2rem 0 .3rem; border: 0; background: var(--crt-border); }
 .crt-page .math-star-goals progress::-webkit-progress-bar { background: var(--crt-border); }
