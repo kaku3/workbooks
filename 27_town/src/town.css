@@ -324,10 +324,25 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #town-settings #quality[aria-checked="true"]{background:#23334d;color:#fff}
 .cloud-settings{min-width:0;margin:12px 0;padding:12px;border:1px solid #bcc7bd;border-radius:4px;color:#23334d}
 .cloud-settings>div{display:grid;gap:8px}
+.cloud-management{margin-top:16px;padding-top:12px;border-top:1px solid #cfd6ce}
+.cloud-record-actions,.cloud-recovery{display:grid;gap:8px}
+.cloud-record-actions:empty{display:none}
+.cloud-recovery p{margin:0;font-size:13px;line-height:1.6}
 .cloud-settings label{display:block}
-.cloud-settings input:not([type="checkbox"]){width:100%;font:inherit;background:#fffdf8;color:#23334d}
+.cloud-ranking-name input{display:block;width:100%;min-height:44px;margin-top:5px;padding:8px 10px;border:1px solid #7a887f;border-radius:4px;background:#fffdf8;color:#23334d;font:inherit;font-size:16px}
+.cloud-ranking-name input:focus-visible{outline:2px solid #98602f;outline-offset:2px}
 .cloud-settings button{min-height:44px;padding:8px 12px;font:inherit;text-align:left;background:#e8ece5;color:#23334d;border:1px solid #bcc7bd;border-radius:4px}
 .cloud-settings button:hover{background:#d9e3d7}
+.cloud-settings .cloud-delete-records{background:#fff5f1;color:#783c32;border-color:#c89e93}
+.cloud-settings .cloud-delete-records:hover{background:#f6e3da}
+.cloud-settings .cloud-help-open{display:inline-grid;place-items:center;vertical-align:middle;width:32px;height:32px;min-height:32px;margin-left:6px;padding:0;border-radius:50%;font-size:14px;font-weight:700}
+#cloud-settings-help{width:min(390px,92vw);max-height:85dvh;padding:20px;border-radius:8px;background:#f8f6f0;color:#23334d}
+#cloud-settings-help::backdrop{background:#17253699}
+#cloud-settings-help h2{margin:0;font-size:18px}
+#cloud-settings-help p,#cloud-settings-help dl{margin:12px 0;font-size:14px;line-height:1.6}
+#cloud-settings-help dt{margin-top:12px;font-weight:700}
+#cloud-settings-help dd{margin:3px 0 0}
+#cloud-settings-help button{display:block;min-height:44px;margin:16px 0 0 auto;padding:8px 18px;background:#e8ece5;color:#23334d;border:1px solid #bcc7bd;border-radius:4px}
 #ranking-board{width:min(620px,94vw);max-width:94vw;max-height:88dvh;padding:0;overflow:hidden;border:7px solid #78654c;border-radius:3px;background:#f8f6ed;color:#30443a;box-shadow:0 4px 0 #5f513e,0 15px 38px #17253640}
 #ranking-board[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 #ranking-board::backdrop{background:#172536a8;backdrop-filter:blur(3px)}

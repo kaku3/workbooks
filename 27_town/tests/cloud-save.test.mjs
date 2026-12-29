@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import worker from '../cloud/worker.js';
 import { digest, googleToken } from '../cloud/google.js';
+import { initialGacha, PRIZES } from '../src/scripts/gacha-state.js';
 
 const site = 'https://kaku3.github.io';
 const migration = readFileSync(new URL('../cloud/migrations/0001_save.sql', import.meta.url), 'utf8');
@@ -124,6 +125,36 @@ test('math times are ascending, imported records are private, and the owner can 
   assert.deepEqual((await call(boardPath)).data.entries.map(row => row.nickname), ['初回']);
   const supported = (await call('/leaderboards')).data.boards;
   assert.deepEqual(new Set(supported.map(board => board.game)), new Set(['jump-man', 'math', 'tower-20']));
+});
+
+test('legacy cards, prizes, and coins are recovered on a new cloud save without duplicating them on retry', async () => {
+  const { call, guest } = setup();
+  const { token } = await guest();
+  const { data: claim } = await call('/collections/job-card/claims', {
+    token, body: { kind: 'pickup', operationId: crypto.randomUUID() },
+  });
+  const cardId = claim.acquired.jobId;
+  const prizeId = PRIZES[0].id;
+  const legacy = {
+    cards: { ...claim.state, countsById: { [cardId]: 4 } },
+    wallet: { ...initialGacha(), coins: 12, owned: { [prizeId]: 3 } },
+  };
+  const importSave = () => call('/me/imports', { token, body: { ...legacy, operationId: crypto.randomUUID() } });
+  const first = await importSave();
+  assert.equal(first.status, 200);
+  assert.equal(first.data.walletCredit, 'applied');
+  assert.equal(first.data.wallet.coins, 12);
+  assert.equal(first.data.wallet.owned[prizeId], 3);
+  assert.equal(first.data.cards.countsById[cardId], 4);
+
+  const draw = await call('/collections/gacha-prize/draws', { token, body: { operationId: crypto.randomUUID() } });
+  assert.equal(draw.data.state.coins, 9);
+  const second = await importSave();
+  assert.equal(second.status, 200);
+  assert.equal(second.data.walletCredit, 'already_applied');
+  assert.equal(second.data.wallet.coins, 9);
+  assert.equal(second.data.wallet.owned[prizeId], 4);
+  assert.equal(second.data.cards.countsById[cardId], 4);
 });
 
 test('link completion consumes a one-time verified code; a second-device guest can be merged', async () => {

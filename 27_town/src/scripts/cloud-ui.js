@@ -21,14 +21,47 @@ function countItems(items) {
   return Object.values(items ?? {}).reduce((sum, count) => sum + count, 0);
 }
 
+function cloudSettingsHelp() {
+  const dialog = element('dialog');
+  dialog.id = 'cloud-settings-help';
+  dialog.setAttribute('aria-labelledby', 'cloud-settings-help-title');
+  const title = element('h2', 'アカウントと同期の使い方');
+  title.id = 'cloud-settings-help-title';
+  const actions = element('dl');
+  for (const [label, description] of [
+    ['クラウドの記録を削除', '現在のプレイヤーのクラウド保存とランキング掲載を削除します。'],
+    ['この端末のゲスト記録を統合', 'このブラウザでゲストとしてクラウドに保存した記録を、ログイン中の Google アカウントにまとめます。'],
+    ['この端末の記録を引き継ぐ', 'クラウド保存を使う前に、このブラウザと URL に保存していた記録をコピーします。'],
+  ]) actions.append(element('dt', label), element('dd', description));
+  const close = button('閉じる', () => dialog.close());
+  close.autofocus = true;
+  dialog.append(title, element('p', '同じ Google アカウントでログインした端末は、同じクラウド保存を使います。'), actions, close);
+  document.body.append(dialog);
+  const open = button('?', () => dialog.showModal());
+  open.className = 'cloud-help-open';
+  open.setAttribute('aria-label', 'アカウントと同期のヘルプ');
+  open.setAttribute('aria-haspopup', 'dialog');
+  open.setAttribute('aria-controls', dialog.id);
+  return open;
+}
+
 export function setupCloudSettings() {
   if (!cloudEnabled) return;
   const panel = element('fieldset');
   panel.className = 'cloud-settings';
   const status = element('p');
   status.setAttribute('role', 'status');
+  const recordActions = element('div');
+  recordActions.className = 'cloud-record-actions';
+  const recovery = element('div');
+  recovery.className = 'cloud-recovery';
   const controls = element('div');
-  panel.append(element('legend', 'アカウントと同期'), status, controls);
+  const legend = element('legend', 'アカウントと同期');
+  legend.append(cloudSettingsHelp());
+  const management = element('div');
+  management.className = 'cloud-management';
+  management.append(recordActions, recovery);
+  panel.append(legend, status, controls, management);
   document.querySelector('#town-settings').insertBefore(panel, document.querySelector('#install'));
   let busy = false;
 
@@ -37,20 +70,51 @@ export function setupCloudSettings() {
       if (busy) return;
       busy = true;
       controls.inert = true;
+      management.inert = true;
       status.textContent = '確認中…';
       try { await render(await perform()); }
       catch (error) {
         const message = error.status === 401 ? 'セッションの有効期限が切れています。'
+          : error.message === 'invalid_legacy_save' ? '旧データの一部をクラウドに取り込めませんでした。元の保存データは端末に残っています。'
           : error.message === 'stale_preview' || error.message.includes('stale_revision')
             ? '記録が更新されました。もう一度内容を確認してください。'
             : 'クラウドに接続できませんでした。少し待ってからもう一度お試しください。';
         if (error.status === 401) await render(message).catch(() => { status.textContent = message; });
         else status.textContent = message;
-      } finally { busy = false; controls.inert = false; }
+      } finally { busy = false; controls.inert = false; management.inert = false; }
     });
   }
 
+  async function renderRecovery() {
+    recovery.replaceChildren();
+    let legacy;
+    try { legacy = await legacyCloudSave(); }
+    catch {
+      recovery.append(element('p', 'このブラウザの旧データを読み取れませんでした。'));
+      return;
+    }
+    const { cards, wallet, records } = legacy;
+    const hasLegacy = cards || wallet || records.length;
+    const summary = [
+      `職業カード ${countItems(cards?.countsById)}枚`,
+      `ガチャ景品 ${countItems(wallet?.owned)}個`,
+      `コイン ${wallet?.coins ?? 0}枚`,
+      `ゲーム記録 ${records.length}件`,
+    ].join('、');
+    if (hasLegacy) recovery.append(element('p', `このブラウザの旧データ：${summary}`));
+    recovery.append(action('この端末の記録を引き継ぐ', async () => {
+      if (!hasLegacy) return 'このブラウザに旧データが見つかりません。以前遊んだときと同じ URL・ブラウザで確認してください。';
+      if (!confirm(`${summary}を、現在のプレイヤーにコピーしますか？ 元のデータは端末に残ります。`)) return '';
+      const result = await importCloudSave(legacy);
+      return result.walletCredit === 'over_limit'
+        ? '収集物とゲーム記録を引き継ぎました。元のコイン残高は移行上限を超えたため端末に残っています。'
+        : 'この端末の記録を引き継ぎました。';
+    }));
+  }
+
   async function render(message = '') {
+    recordActions.replaceChildren();
+    await renderRecovery();
     const session = await getCloudSession();
     let me;
     if (session) {
@@ -79,7 +143,8 @@ export function setupCloudSettings() {
       const name = element('input');
       name.maxLength = 24;
       name.value = me.nickname ?? '';
-      const nameLabel = element('label', 'ランキング名 ');
+      const nameLabel = element('label', 'ランキング名');
+      nameLabel.className = 'cloud-ranking-name';
       nameLabel.append(name);
       const listed = element('input');
       listed.type = 'checkbox';
@@ -91,7 +156,17 @@ export function setupCloudSettings() {
         await cloudRequest('/me/profile', { method: 'PATCH', body: { nickname: name.value, listed: listed.checked } });
         return '掲載設定を保存しました。';
       }));
-      if (await hasCloudGuest()) controls.append(action('この端末のゲスト記録を統合', async () => {
+      controls.append(action('ログアウト', async () => { await endCloudSession(); return 'ログアウトしました。'; }));
+    }
+    if (me) {
+      const remove = action('クラウドの記録を削除', async () => {
+        if (!confirm('このプレイヤーの収集物、ゲーム記録、ランキング掲載を削除しますか？')) return '';
+        await endCloudSession(true);
+        return 'クラウドの記録を削除しました。';
+      });
+      remove.className = 'cloud-delete-records';
+      recordActions.append(remove);
+      if (me.linked && await hasCloudGuest()) recordActions.append(action('この端末のゲスト記録を統合', async () => {
         const preview = await mergeCloudGuest();
         if (!preview) return '統合できる記録はありません。';
         const summary = ({ cards, wallet }) =>
@@ -100,20 +175,7 @@ export function setupCloudSettings() {
         await mergeCloudGuest(preview);
         return 'ゲストの記録を統合しました。';
       }));
-      controls.append(action('ログアウト', async () => { await endCloudSession(); return 'ログアウトしました。'; }));
     }
-    controls.append(action('この端末の記録を引き継ぐ', async () => {
-      const legacy = await legacyCloudSave();
-      if (!legacy.cards && !legacy.wallet && !legacy.records.length) return 'この端末に引き継げる記録はありません。';
-      if (!confirm(`職業カード ${countItems(legacy.cards?.countsById)}枚、ガチャ景品 ${countItems(legacy.wallet?.owned)}個、ゲーム記録 ${legacy.records.length}件を確認しました。現在のプレイヤーに取り込みますか？`)) return '';
-      const result = await importCloudSave(legacy);
-      return result.walletCredit === 'over_limit' ? '収集物とゲーム記録を引き継ぎました。コイン残高は移行上限を超えています。' : 'この端末の記録を引き継ぎました。';
-    }));
-    if (me) controls.append(action('クラウドの記録を削除', async () => {
-      if (!confirm('このプレイヤーの収集物、ゲーム記録、ランキング掲載を削除しますか？')) return '';
-      await endCloudSession(true);
-      return 'クラウドの記録を削除しました。';
-    }));
   }
 
   document.querySelector('#settings-open').addEventListener('click', () => {
