@@ -35,7 +35,10 @@
         <div class="reload-prompt" id="reload-prompt" role="status" lang="en" hidden>RELOAD</div>
         <div class="combat-footer" id="combat-footer" hidden>
           <span id="defense" lang="en"></span>
-          <span id="combat-status" lang="en"></span>
+          <div class="combat-right">
+            <span id="combat-status" lang="en"></span>
+            <ul class="loot-log" id="loot-log" role="log" aria-label="入手ログ" lang="en"></ul>
+          </div>
         </div>
         <div class="screen-overlay" id="overlay">
           <div class="briefing">
@@ -138,7 +141,6 @@
             </div>
           </div>
         </div>
-        <div class="pickup-note" id="pickup-note" aria-live="polite" lang="en" hidden></div>
       </div>
       <div class="loot-flights" id="loot-flights" aria-hidden="true"></div>
       <div class="loot-gains" id="loot-gains" aria-hidden="true"></div>

@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=a584123b70d3';
+import { load, save } from '../../game-center/common/storage.js?v=61daa5013199';
 import { advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canBuyUpgrade, canPunch, canReload, collectWaveLoot, completeStage, createRun, initialCredits,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=a584123b70d3';
-import { createScene } from './scene.js?v=a584123b70d3';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=61daa5013199';
+import { createScene } from './scene.js?v=61daa5013199';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -12,10 +12,13 @@ const reloadButton = find('reload');
 const reloadPrompt = find('reload-prompt');
 const enemyCount = find('enemies-left');
 const lifeCounter = find('life');
+const healthFill = find('health-fill');
 const leaveShopButton = find('leave-shop');
 const soulLayer = find('enemy-souls');
 const lootLayer = find('loot-flights');
 const lootGainLayer = find('loot-gains');
+const lootLog = find('loot-log');
+const lootLogLimit = 6;
 const lootTransferDuration = .48;
 const soulFlightDuration = .46;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -83,7 +86,7 @@ function mount() {
   const dots = [];
   const upgradeRows = new Map();
   const branchButtons = new Map();
-  const weaponProducts = new Map();
+  const ammoProducts = new Map();
   let selectedBranch = null;
   const root = find('upgrade-root');
   const detail = find('upgrade-detail');
@@ -98,8 +101,6 @@ function mount() {
     button.type = 'button';
     button.className = 'upgrade-card upgrade-weapon';
     button.dataset.branch = key;
-    button.setAttribute('aria-controls', 'upgrade-detail');
-    button.setAttribute('aria-expanded', 'false');
     button.style.setProperty('--upgrade-color', branch.color);
     const title = document.createElement('strong');
     title.lang = 'en';
@@ -108,29 +109,26 @@ function mount() {
     level.className = 'upgrade-level';
     const price = document.createElement('small');
     button.append(upgradeIcon(branch.icon), title, level, price);
+    const weapon = weapons[key];
     button.onclick = () => {
+      if (!run.ownedWeapons.has(key)) {
+        if (buyWeapon(run, key)) completePurchase();
+        return;
+      }
       showBranch(key);
       if (run.phase === 'shop') shopTime = Math.max(shopTime, 12);
       if (!wideShop.matches) upgradeBack.focus();
     };
     root.append(button);
     branchButtons.set(key, { button, level, price });
-    if (weapons[key].price) {
-      const weapon = weapons[key];
-      const unlock = createProductCard(weapon.name, key, weapon.price, () => {
-        if (!buyWeapon(run, key)) return;
-        completePurchase();
-        showBranch(key);
-        upgradeBack.focus();
-      });
+    if (weapon.ammoPack) {
       const ammo = createProductCard(weapon.ammoPack.name, 'ammo', weapon.ammoPack.price, () => {
         if (!buyAmmo(run, key)) return;
         if (run.phase === 'prep') preparedAmmo[key] = (preparedAmmo[key] ?? 0) + weapon.ammoPack.amount;
         completePurchase();
       });
-      unlock.row.dataset.weaponUnlock = key;
       ammo.row.dataset.ammoPack = key;
-      weaponProducts.set(key, { unlock, ammo });
+      ammoProducts.set(key, ammo);
     }
   }
   for (const key of Object.keys(upgrades)) {
@@ -209,20 +207,17 @@ function mount() {
     selectedBranch = key;
     root.toggleAttribute('data-branch-open', Boolean(key));
     for (const [branch, { button }] of branchButtons) {
-      button.setAttribute('aria-expanded', String(branch === key));
+      if (run.ownedWeapons.has(branch)) button.setAttribute('aria-expanded', String(branch === key));
     }
     detail.hidden = !key;
     upgradeBack.hidden = !key;
     find('upgrade-heading').textContent = key ? upgradeBranches[key].name : '';
     if (key) {
       detail.style.setProperty('--upgrade-color', upgradeBranches[key].color);
-      const products = weaponProducts.get(key);
-      if (products && !run.ownedWeapons.has(key)) {
-        detail.replaceChildren(products.unlock.row);
-      } else {
-        const cards = upgradeBranches[key].keys.map(stat => upgradeRows.get(stat).row);
-        detail.replaceChildren(...cards, ...(products ? [products.ammo.row] : []));
-      }
+      const ammo = ammoProducts.get(key);
+      const cards = upgradeBranches[key].keys.map(stat => upgradeRows.get(stat).row);
+      if (ammo) cards.push(ammo.row);
+      detail.replaceChildren(...cards);
     }
     find('upgrade-list').scrollTop = 0;
   }
@@ -268,6 +263,7 @@ function mount() {
     healthAnimation?.cancel();
     displayedLoot = null;
     lootGainLayer.replaceChildren();
+    lootLog.replaceChildren();
     openPreparation();
     leaveShopButton.focus({ preventScroll: true });
   }
@@ -330,19 +326,27 @@ function mount() {
       button.setAttribute('aria-label', cost === null ? `${description}は最大` : `${description}を${cost} CRで購入`);
       button.disabled = cost === null || cost > run.credits;
     }
-    for (const [key, { level, price }] of branchButtons) {
+    for (const [key, { button, level, price }] of branchButtons) {
       const keys = upgradeBranches[key].keys;
       const total = keys.reduce((sum, stat) => sum + run.purchasedLevels[stat], 0);
       const owned = run.ownedWeapons.has(key);
+      button.disabled = !owned && run.credits < weapons[key].price;
+      if (owned) {
+        button.setAttribute('aria-controls', 'upgrade-detail');
+        button.setAttribute('aria-expanded', String(selectedBranch === key));
+        button.removeAttribute('aria-label');
+      } else {
+        button.removeAttribute('aria-controls');
+        button.removeAttribute('aria-expanded');
+        button.setAttribute('aria-label', `${weapons[key].name}を${weapons[key].price} CRで購入`);
+      }
       level.hidden = !owned;
       level.textContent = `LV.${total}`;
       price.hidden = owned;
-      price.textContent = owned ? '' : `${weapons[key].price} CR ›`;
+      price.textContent = owned ? '' : `BUY ${weapons[key].price} CR`;
     }
-    for (const [key, { unlock, ammo }] of weaponProducts) {
-      const { price, ammoPack } = weapons[key];
-      unlock.note.textContent = 'UNLOCK';
-      unlock.button.disabled = run.credits < price || run.ownedWeapons.has(key);
+    for (const [key, ammo] of ammoProducts) {
+      const { ammoPack } = weapons[key];
       ammo.note.textContent = `+${ammoPack.amount} · STOCK ${Math.ceil(run.reserves[key])}`;
       ammo.button.disabled = run.credits < ammoPack.price || !run.ownedWeapons.has(key);
     }
@@ -458,10 +462,11 @@ function mount() {
       healthAnimation = pulseCounter(lifeCounter, '#ff625e', 1.75, 430);
     }
     displayedHealth = health;
-    find('health-fill').style.inlineSize = `${100 * health / upgradeValue('health', run.levels.health)}%`;
+    const healthPercent = Math.max(0, Math.min(100, 100 * run.life / upgradeValue('health', run.levels.health)));
+    healthFill.style.inlineSize = `${healthPercent}%`;
+    healthFill.dataset.level = healthPercent <= 25 ? 'critical' : healthPercent <= 50 ? 'warning' : 'normal';
     const breach = playing && run.phase === 'play' && canPunch(run);
     const grabbed = playing && grapplerAt(run, true);
-    field.dataset.breach = String(breach);
     for (const button of weaponButtons) {
       const weapon = button.dataset.weapon;
       const selected = weapon === run.weapon;
@@ -514,13 +519,9 @@ function mount() {
     else if (run.weapon === 'beam' && run.heat > 0) status = `HEAT ${Math.round(run.heat * 100)}%`;
     const combo = run.combo > 1 ? `×${run.combo}` : '';
     find('combat-status').textContent = [status, combo].filter(Boolean).join(' · ');
-    const note = find('pickup-note');
-    note.hidden = !run.collected;
-    const pickupText = run.collected?.items.join(' · ') ?? '';
-    if (note.textContent !== pickupText) note.textContent = pickupText;
     if (run.collected && run.collected !== displayedLoot) {
       displayedLoot = run.collected;
-      showLootGains(note);
+      showLootGains(run.collected.gains);
     }
   }
 
@@ -551,10 +552,9 @@ function mount() {
   function beginLootFlights() {
     const layer = lootLayer.getBoundingClientRect();
     const sceneBounds = field.getBoundingClientRect();
-    const consoleBounds = find('console').getBoundingClientRect();
     const center = rect => ({ x: rect.left + rect.width / 2 - layer.left, y: rect.top + rect.height / 2 - layer.top });
     const credits = center(find('credits').getBoundingClientRect());
-    const summary = { x: consoleBounds.left - layer.left + 28, y: consoleBounds.bottom - layer.top - 10 };
+    const summary = { x: sceneBounds.right - layer.left - 24, y: sceneBounds.bottom - layer.top - 18 };
     const handgun = weaponButtons[0];
     const handgunBounds = handgun.getBoundingClientRect();
     const counter = center(handgun.querySelector('.ammo-count').getBoundingClientRect());
@@ -637,35 +637,39 @@ function mount() {
     });
   }
 
-  function showLootGains(note) {
-    const groups = new Map();
+  function showLootGains(gains) {
+    const entries = document.createDocumentFragment();
     const creditCounter = find('credits');
     const counters = new Map(weaponButtons.filter(button => !button.hidden).map(button => [
       button.dataset.weapon, button.querySelector('.ammo-count'),
     ]));
-    const add = (anchor, text, color) => {
-      if (!groups.has(anchor)) groups.set(anchor, { text: [], color });
-      groups.get(anchor).text.push(text);
-    };
-
-    for (const { id, label, amount } of run.collected.gains) {
-      if (!amount) continue;
-      const counter = id === 'credits' ? creditCounter : counters.get(id);
-      add(counter ?? note, counter ? `+${amount}` : `${label} +${amount}`, weapons[id]?.color);
-    }
-
     const layer = lootGainLayer.getBoundingClientRect();
-    for (const [anchor, gain] of groups) {
+    for (const { id, label, amount } of gains) {
+      if (!amount) continue;
+      const color = id === 'credits' ? 'var(--amber)' : weapons[id]?.color ?? upgrades[id.split(':')[1]]?.color;
+      const entry = document.createElement('li');
+      entry.textContent = `${label} +${amount}`;
+      if (color) entry.style.color = color;
+      entry.addEventListener('animationend', () => entry.remove(), { once: true });
+      entries.append(entry);
+
+      const anchor = id === 'credits' ? creditCounter : counters.get(id);
+      if (!anchor) continue;
       const rect = anchor.getBoundingClientRect();
       const badge = document.createElement('span');
       badge.className = 'loot-gain';
-      badge.textContent = gain.text.join(' · ');
+      badge.textContent = `+${amount}`;
       badge.style.left = `${rect.left + rect.width / 2 - layer.left}px`;
       badge.style.top = `${(anchor === creditCounter ? rect.bottom + 23 : rect.top - 2) - layer.top}px`;
-      if (gain.color) badge.style.color = gain.color;
+      if (color) badge.style.color = color;
       badge.addEventListener('animationend', () => badge.remove(), { once: true });
       lootGainLayer.append(badge);
     }
+    while (lootLog.childElementCount + entries.childElementCount > lootLogLimit && lootLog.firstElementChild) {
+      lootLog.firstElementChild.remove();
+    }
+    while (entries.childElementCount > lootLogLimit) entries.firstElementChild.remove();
+    lootLog.append(entries);
   }
 
   function advanceMotion(dt) {

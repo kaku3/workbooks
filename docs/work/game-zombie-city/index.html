@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101b18">
   <title>ZOMBIE CITY | MONACa</title>
-  <link rel="stylesheet" href="style.css?v=a584123b70d3">
+  <link rel="stylesheet" href="style.css?v=61daa5013199">
 </head>
 <body>
   <main class="shell">
@@ -35,7 +35,10 @@
         <div class="reload-prompt" id="reload-prompt" role="status" lang="en" hidden>RELOAD</div>
         <div class="combat-footer" id="combat-footer" hidden>
           <span id="defense" lang="en"></span>
-          <span id="combat-status" lang="en"></span>
+          <div class="combat-right">
+            <span id="combat-status" lang="en"></span>
+            <ul class="loot-log" id="loot-log" role="log" aria-label="入手ログ" lang="en"></ul>
+          </div>
         </div>
         <div class="screen-overlay" id="overlay">
           <div class="briefing">
@@ -138,7 +141,6 @@
             </div>
           </div>
         </div>
-        <div class="pickup-note" id="pickup-note" aria-live="polite" lang="en" hidden></div>
       </div>
       <div class="loot-flights" id="loot-flights" aria-hidden="true"></div>
       <div class="loot-gains" id="loot-gains" aria-hidden="true"></div>
@@ -147,6 +149,6 @@
     <p class="touch-instructions">シーンを左右にスワイプして旋回</p>
     <noscript><p>プレイするには JavaScript を有効にしてください。</p></noscript>
   </main>
-  <script type="module" src="game.js?v=a584123b70d3"></script>
+  <script type="module" src="game.js?v=61daa5013199"></script>
 </body>
 </html>

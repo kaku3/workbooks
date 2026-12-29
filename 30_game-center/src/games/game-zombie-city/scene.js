@@ -1,5 +1,5 @@
 import * as THREE from '../../common/three.module.min.js';
-import { burstDuration, canPunch, defeatedLifetime, elevation, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
+import { burstDuration, canPunch, defeatedLifetime, elevation, enemyAimHeight, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
   playerDepth, punchDuration, punchStagger, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js';
 
 const cube = new THREE.BoxGeometry();
@@ -500,6 +500,72 @@ function person(player, type) {
   return { body, feet, arms, knees, elbows, gear };
 }
 
+function runnerModel() {
+  const body = new THREE.Group();
+  const hide = surface(0x854550, .19);
+  const skin = surface(0xc68a78, .13);
+  const bone = surface(0xdec287, .26);
+  block(body, hide, 0, .61, -.16, .51, .43, 1.06);
+  block(body, skin, 0, .69, .31, .57, .41, .4);
+  block(body, skin, 0, .8, .59, .37, .33, .38).rotation.x = -.22;
+  block(body, hide, 0, .75, .85, .26, .19, .29);
+  block(body, 0x25232a, 0, .77, 1.01, .21, .15, .075);
+  const jaw = new THREE.Group();
+  jaw.position.set(0, .65, .58);
+  body.add(jaw);
+  block(jaw, hide, 0, -.015, .23, .25, .092, .35);
+  for (const x of [-.09, .09]) block(jaw, bone, x, .02, .34, .045, .075, .05);
+  for (const side of [-1, 1]) {
+    block(body, hide, side * .14, 1.005, .52, .11, .22, .1).rotation.z = -side * .3;
+    block(body, surface(0xffa052, .7), side * .16, .846, .74, .07, .065, .05);
+    for (const z of [-.36, -.2, -.04]) {
+      block(body, bone, side * .258, .59, z, .044, .235, .054).rotation.x = -.25;
+    }
+  }
+  block(body, hide, 0, .6, -.78, .105, .12, .48).rotation.x = -.46;
+  const legs = front => [-.19, .19].map(x => {
+    const leg = new THREE.Group();
+    leg.position.set(x, .55, front ? .3 : -.5);
+    block(leg, hide, 0, -.15, 0, .16, .32, .18).rotation.x = front ? .07 : -.38;
+    block(leg, skin, 0, -.36, front ? 0 : -.09, .12, .25, .12);
+    block(leg, 0x3d2d37, 0, -.49, front ? .05 : -.04, .15, .115, .21);
+    body.add(leg);
+    return leg;
+  });
+  return { body, feet: legs(false), arms: legs(true), jaw };
+}
+
+function enemyModel(key) {
+  if (key === 'runner') return runnerModel();
+  const model = person(false, monsters[key]);
+  const { body, arms } = model;
+  if (key === 'brute') {
+    body.scale.set(1.75, 1.58, 1.55);
+    block(body, surface(0xa1732f, .2), 0, 1.2, 0, .88, .51, .54);
+    block(body, 0x695038, 0, 1.02, .3, .51, .38, .08);
+    for (const [index, arm] of arms.entries()) {
+      const side = index ? 1 : -1;
+      arm.position.x = side * .52;
+      block(arm, 0x7c5b32, side * .045, -.075, 0, .34, .32, .42);
+      block(arm, 0xc09a58, side * .025, -.32, .015, .27, .26, .34);
+    }
+  } else if (key === 'spitter') {
+    const sac = surface(0xa1ef68, .55);
+    block(body, 0x634780, 0, 1.35, -.23, .57, .44, .33).rotation.x = -.26;
+    block(body, sac, 0, 1.34, .29, .31, .33, .25);
+    block(body, 0x455c38, 0, 1.485, .31, .29, .11, .2);
+    for (const x of [-.13, .13]) block(body, sac, x, 1.30, -.395, .09, .23, .054);
+  } else if (key === 'sniper') {
+    block(body, 0x433f69, 0, 1.77, -.015, .48, .13, .44);
+    block(body, surface(0xff775a, .45), 0, 1.59, .228, .38, .073, .08);
+    block(body, 0x37384c, 0, 1.12, -.255, .47, .57, .24);
+  } else {
+    block(body, 0xead18e, .02, 1.1, .224, .46, .085, .026).rotation.z = -.42;
+    block(arms[0], 0x71523f, -.02, -.1, 0, .24, .26, .27);
+  }
+  return model;
+}
+
 const weaponPoses = {
   sidearm: { right: 1.12, left: .66, elbow: .39, recoil: .35, lean: .02 },
   beam: { right: .9, left: 1.04, elbow: .76, recoil: .09, lean: .14 },
@@ -678,12 +744,14 @@ export function createScene(canvas, overlay, reducedMotion) {
       focus.lerp(nearFocus, ease);
     }
     if (bout) {
-      const { protagonist, opponent, yaw } = bout;
+      const { protagonist, opponent, yaw, aimHeight } = bout;
       const x = (protagonist.x + opponent.x) / 2;
       const z = (protagonist.z + opponent.z) / 2;
-      closeFocus.set(x, 1.02, z);
-      closeEye.set(x + Math.cos(yaw) * 3.25 + Math.sin(yaw) * 1.55, 2.05,
-        z - Math.sin(yaw) * 3.25 + Math.cos(yaw) * 1.55);
+      const heightOffset = aimHeight - 1.03;
+      const distance = 3.25 + Math.max(0, heightOffset) * .75;
+      closeFocus.set(x, 1.02 + heightOffset * .55, z);
+      closeEye.set(x + Math.cos(yaw) * distance + Math.sin(yaw) * 1.55, 2.05 + heightOffset * .35,
+        z - Math.sin(yaw) * distance + Math.cos(yaw) * 1.55);
     }
     const easing = closeup ** 2 * (3 - 2 * closeup);
     camera.position.copy(eye.lerp(closeEye, easing));
@@ -744,7 +812,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       const incoming = arriving.includes(enemy);
       const entrance = incoming ? waveEntrance : run.stage > 0 ? entry : 1;
       if (!enemies.has(enemy.id)) {
-        const model = person(false, monsters[enemy.type]);
+        const model = enemyModel(enemy.type);
         if (enemy.type === 'sniper') {
           model.perch = new THREE.Group();
           block(model.perch, 0x556760, 0, -.12, 0, 1.52, .2, 1.2);
@@ -801,6 +869,19 @@ export function createScene(canvas, overlay, reducedMotion) {
       if (fallen) {
         fadeModel(model, 1 - THREE.MathUtils.smoothstep(enemy.fall, fallDuration + .22, defeatedLifetime));
       } else if (model.fadeMaterials) fadeModel(model, 1);
+      if (model.jaw) {
+        const pounce = enemy.attack || enemy === grappler;
+        const gait = reducedMotion.matches || fallen ? 0 : Math.sin(enemy.age * 13 + enemy.id) * (entrance < 1 ? Math.abs(stride) : .78);
+        const flinch = enemy.hit / hitDuration;
+        if (enemy === grappler) body.rotation.y = bout.yaw;
+        body.position.y += Math.abs(gait) * .1;
+        body.rotation.x = fallen ? -.6 * land : pounce ? -.18 : .08 * gait - .2 * flinch;
+        body.rotation.z = fallen ? land * 1.42 : 0;
+        model.jaw.rotation.x = pounce ? .42 : .09 + Math.abs(gait) * .13;
+        feet.forEach((leg, i) => { leg.rotation.x = .12 - gait * (i ? .64 : 1); });
+        arms.forEach((leg, i) => { leg.rotation.x = (pounce ? -.56 : -.09) + gait * (i ? 1 : .61); });
+        continue;
+      }
       feet.forEach((leg, i) => { leg.rotation.x = stride * (i ? 1 : -1); });
       arms.forEach((arm, i) => { arm.rotation.x = enemy.attack ? -1.65 : enemy.type === 'sniper' ? -1.35 : -.7 + stride * (i ? 1 : -1); });
       body.rotation.x = 0;
@@ -931,8 +1012,8 @@ export function createScene(canvas, overlay, reducedMotion) {
     const weaponTip = project(run, run.x + .36, 1.24, playerDepth + run.depth - .52);
     for (const enemy of run.enemies) {
       if (enemy.view !== run.view) continue;
-      const size = monsters[enemy.type].scale;
-      const head = project(run, enemy.x, elevation[enemy.row] + 1.94 * size, enemy.z);
+      const monster = monsters[enemy.type];
+      const head = project(run, enemy.x, elevation[enemy.row] + (monster.top ?? 1.94 * monster.scale), enemy.z);
       if (enemy.breached) {
         context.font = 'bold 15px monospace';
         context.textAlign = 'center';
@@ -970,7 +1051,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       context.fill();
     }
     if (run.beam) {
-      const to = project(run, run.beam.x, elevation[run.beam.row] + 1.05, run.beam.z, run.beam.view);
+      const to = project(run, run.beam.x, enemyAimHeight(run.beam), run.beam.z, run.beam.view);
       line(weaponTip, to, '#83ffd763', 7);
       line(weaponTip, to, '#caffee', 2);
     }
@@ -1007,12 +1088,11 @@ export function createScene(canvas, overlay, reducedMotion) {
         drawGrenadeBlast(run, burst, progress);
         continue;
       }
-      const y = elevation[burst.row];
       const color = weapons[burst.weapon].color;
       context.globalAlpha = (1 - progress) * .86;
       const start = project(run, burst.originX + .36, 1.24, burst.originZ - .35);
       for (const offset of [-1.65, -.85, 0, .85, 1.65]) {
-        line(start, project(run, burst.x + offset, y + .95, burst.z), color, offset === 0 ? 2.6 : 1.55);
+        line(start, project(run, burst.x + offset, burst.aimHeight, burst.z), color, offset === 0 ? 2.6 : 1.55);
       }
     }
     context.globalAlpha = 1;
@@ -1023,7 +1103,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
     if (canPunch(run) || run.melee || run.reload) return;
     const depth = target?.z ?? -1.4;
-    const aimHeight = elevation[target?.row ?? 'lower'] + (target ? monsters[target.type].scale : 1) * 1.03;
+    const aimHeight = target ? enemyAimHeight(target) : 1.03;
     const aim = project(run, run.x, aimHeight, depth);
     const { x, y } = aim;
     const radius = (width < 480 ? 5 : 6.5) + (target ? .75 : 0);
@@ -1075,7 +1155,7 @@ export function createScene(canvas, overlay, reducedMotion) {
   return {
     resize,
     effectOrigin(run, entity, soul = false) {
-      const y = soul ? elevation[entity.row] + monsters[entity.type].scale * 1.1 : .04;
+      const y = soul ? enemyAimHeight(entity) : .04;
       const point = project(run, entity.x, y, entity.z, entity.view);
       if (point.visible) return {
         x: THREE.MathUtils.clamp(point.x, 9, width - 9),
@@ -1113,7 +1193,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         const protagonist = world(run.view, run.x, 0, playerDepth + run.depth, run.travel);
         const opponent = world(grappler.view, grappler.x, 0, grappler.z, run.travel);
         const yaw = Math.atan2(protagonist.x - opponent.x, protagonist.z - opponent.z);
-        bout = { protagonist, opponent, yaw };
+        bout = { protagonist, opponent, yaw, aimHeight: enemyAimHeight(grappler) };
       }
       updateCamera(run, entry, motion, bout, closeup, reloadCloseup);
       const target = active && !run.reload ? targetAt(run) : null;

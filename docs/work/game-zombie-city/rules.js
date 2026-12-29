@@ -137,23 +137,24 @@ export const burstDuration = weapon => weapon === 'grenade' ? .54 : .34;
 
 export const monsters = {
   walker: { health: 4, speed: .72, reach: 1.75, warning: 1.2, credits: [6, 12], shirt: 0xc47b52, skin: 0xc4d88a, scale: 1 },
-  runner: { health: 3, speed: 1.4, reach: 2.15, warning: .9, credits: [10, 16], shirt: 0xc94d58, skin: 0xe8bd78, scale: .9 },
+  runner: { health: 3, speed: 1.4, reach: 2.15, warning: .9, credits: [10, 16], shirt: 0xc94d58, skin: 0xe8bd78, scale: .9, aim: .56, top: 1.1 },
   spitter: { health: 4, speed: .58, reach: -4.4, warning: 1.4, ranged: true, credits: [14, 22], shirt: 0x9765bf, skin: 0xbadf8d, scale: 1 },
   sniper: { health: 4, speed: 0, warning: .68, ranged: true, credits: [20, 28], shirt: 0x7775c3, skin: 0xe2d18d, scale: 1 },
-  brute: { health: 7, speed: .59, reach: 1.4, warning: 1.5, credits: [24, 36], shirt: 0xc69540, skin: 0xe7c67c, scale: 1.28 },
+  brute: { health: 7, speed: .59, reach: 1.4, warning: 1.5, credits: [24, 36], shirt: 0xc69540, skin: 0xe7c67c, scale: 1.28, aim: 1.67, top: 2.95, hitWidth: .82 },
 };
 
 export const playerDepth = 4.4;
 export const elevation = { lower: 0, upper: 2.25 };
+export const enemyAimHeight = enemy => elevation[enemy.row] + (monsters[enemy.type]?.aim ?? 1.03);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
 function spawnStage(index, moved = false) {
   const areaStart = isShip(index) ? shipStart : isDock(index) ? dockStart : 0;
-  const areaDifficulty = isShip(index) ? 1.1 : isDock(index) ? .55 : 0;
-  const difficulty = areaDifficulty + (index - areaStart) * .14;
+  const areaHealth = isShip(index) ? 2.8 : isDock(index) ? 1.9 : 1;
+  const healthMultiplier = areaHealth + (index - areaStart) * .14;
   return (moved ? approach : formations)[index].map(([type, x, z, row, view, drop, supplyDrop], id) => {
     const enemyId = index * 40 + (moved ? 20 : 0) + id;
-    const maxHealth = Math.ceil(monsters[type].health * (1 + difficulty));
+    const maxHealth = Math.ceil(monsters[type].health * healthMultiplier);
     return {
       id: enemyId, type, lane: x, x: x + Math.sin(enemyId) * .56, z, row, view, drop, age: 0, attack: null,
       supplyDrop,
@@ -329,7 +330,7 @@ export function targetAt(run) {
   const reach = depth - weaponRange(run);
   for (const enemy of run.enemies) {
     if (!enemy.breached && enemy.view === run.view && enemy.z >= reach && enemy.z < depth - .45
-      && enemy.health > 0 && Math.abs(enemy.x - run.x) <= .74
+      && enemy.health > 0 && Math.abs(enemy.x - run.x) <= (monsters[enemy.type].hitWidth ?? .74)
       && (!target || enemy.z > target.z)) target = enemy;
   }
   return target;
@@ -413,7 +414,7 @@ function damage(run, enemy, amount, push = 0, point = null) {
   if (!enemy || enemy.health <= 0) return;
   enemy.health -= amount;
   if (enemy.hit === 0 || push || enemy.health <= 0) {
-    const position = point ?? { x: enemy.x, y: elevation[enemy.row] + monsters[enemy.type].scale * 1.07, z: enemy.z + .18 };
+    const position = point ?? { x: enemy.x, y: enemyAimHeight(enemy), z: enemy.z + .18 };
     run.impacts.push({ ...position, view: enemy.view, age: 0, angle: enemy.id * 2.4 + run.time * 9 });
     if (run.impacts.length > 24) run.impacts.shift();
   }
@@ -447,7 +448,7 @@ export function collectWaveLoot(run) {
       else {
         run.levels[pickup.upgrade]++;
         const label = weapons[pickup.upgrade] ? `${weapons[pickup.upgrade].name} POWER` : upgrades[pickup.upgrade].name;
-        add(pickup.upgrade, label, 1);
+        add(`upgrade:${pickup.upgrade}`, label, 1);
       }
     }
     totalCredits += credits;
@@ -458,7 +459,6 @@ export function collectWaveLoot(run) {
   run.pickups = [];
   const amounts = Array.from(gains.values());
   run.collected = {
-    items: amounts.map(({ label, amount }) => `${label} +${amount}`),
     gains: amounts,
     remaining: 2.6,
   };
@@ -480,7 +480,7 @@ function fireProjectile(run, enemy) {
 
 function aimProjectile(shot, enemy) {
   const x = enemy.x - shot.x;
-  const y = (enemy.y ?? elevation[enemy.row] + monsters[enemy.type].scale * 1.03) - shot.y;
+  const y = (enemy.y ?? enemyAimHeight(enemy)) - shot.y;
   const z = enemy.z - shot.z;
   const length = Math.hypot(x, y, z) || 1;
   shot.vx = x / length * shot.speed;
@@ -504,7 +504,8 @@ function advanceProjectiles(run, dt) {
       const hitFraction = fraction * step / dt;
       const xAtEnemy = shot.x + shot.vx * step * fraction;
       const enemyX = enemy.previousX + (enemy.x - enemy.previousX) * hitFraction;
-      if (Math.abs(xAtEnemy - enemyX) <= .5 * monsters[enemy.type].scale && (!hit || enemy.z > hit.z)) {
+      const monster = monsters[enemy.type];
+      if (Math.abs(xAtEnemy - enemyX) <= (monster.hitWidth ?? .5 * monster.scale) && (!hit || enemy.z > hit.z)) {
         hit = enemy;
         hitTime = step * fraction;
       }
@@ -559,7 +560,8 @@ function fireEmergencyWeapon(run, target) {
   const range = weaponRange(run);
   const radius = grenade ? stat(run, 'grenadeRadius') : 0;
   const burstZ = grenade ? target?.z ?? depth - range : depth - range;
-  run.bursts.push({ weapon, view, row, x: grenade ? target?.x ?? x : x, z: burstZ, radius, age: 0, originX: x, originZ: depth });
+  run.bursts.push({ weapon, view, row, x: grenade ? target?.x ?? x : x, z: burstZ, radius, age: 0,
+    originX: x, originZ: depth, aimHeight: target ? enemyAimHeight(target) : elevation[row] + .95 });
   if (grenade) run.reserves.grenade--;
   else run.arsenal.shotgun.ammo--;
   run.arsenal[weapon].cooldown = grenade ? .95 : stat(run, 'shotgunSpeed');
