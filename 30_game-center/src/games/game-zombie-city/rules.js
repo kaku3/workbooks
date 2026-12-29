@@ -87,9 +87,12 @@ export const punchDuration = .44;
 export const punchStagger = .15;
 export const weapons = {
   sidearm: { name: 'HANDGUN', color: '#ffd068', capacity: 6, reloadTime: 1 },
-  shotgun: { name: 'SHOTGUN', color: '#ffac73', capacity: 2, reloadTime: 1.15, supply: 'SHELL', drop: 1 },
-  beam: { name: 'BEAM LANCE', color: '#76ffcf', capacity: 6, reloadTime: 1.25, supply: 'ENERGY', drop: 2 },
-  grenade: { name: 'GRENADE', color: '#b9c6ff', capacity: 0, supply: 'GRENADE', drop: 1 },
+  shotgun: { name: 'SHOTGUN', color: '#ffac73', capacity: 2, reloadTime: 1.15, supply: 'SHELL', drop: 1,
+    price: 500, starterReserve: 0, ammoPack: { name: 'SHELL PACK', amount: 4, price: 70 } },
+  beam: { name: 'BEAM LANCE', color: '#76ffcf', capacity: 6, reloadTime: 1.25, supply: 'ENERGY', drop: 2,
+    price: 1000, starterReserve: 0, ammoPack: { name: 'ENERGY PACK', amount: 6, price: 90 } },
+  grenade: { name: 'GRENADE', color: '#b9c6ff', capacity: 0, supply: 'GRENADE', drop: 1,
+    price: 200, starterReserve: 2, ammoPack: { name: 'GRENADE PACK', amount: 2, price: 60 } },
 };
 const weaponOrder = Object.keys(weapons);
 export const grenadeThrow = 4.5;
@@ -101,6 +104,7 @@ export const upgradeBranches = {
   beam: { ...weapons.beam, icon: 'beam', keys: ['beam', 'beamRange', 'beamSpeed'] },
   grenade: { ...weapons.grenade, icon: 'grenade', keys: ['grenade', 'grenadeRadius'] },
 };
+const upgradeOwners = new Map(weaponOrder.flatMap(weapon => upgradeBranches[weapon].keys.map(key => [key, weapon])));
 const power = weapon => ({ name: 'POWER', description: '威力', icon: 'power', color: weapons[weapon].color,
   base: 1, step: .65, laterStep: .15, max: 10, prefix: '×', precision: 2, priceMultiplier: weapon === 'sidearm' ? 1 : 3 });
 export const upgrades = {
@@ -147,25 +151,28 @@ function spawnStage(index, moved = false) {
   const areaStart = isShip(index) ? shipStart : isDock(index) ? dockStart : 0;
   const areaDifficulty = isShip(index) ? 1.1 : isDock(index) ? .55 : 0;
   const difficulty = areaDifficulty + (index - areaStart) * .14;
-  return (moved ? approach : formations)[index].map(([type, x, z, row, view, drop, weapon], id) => {
+  return (moved ? approach : formations)[index].map(([type, x, z, row, view, drop, supplyDrop], id) => {
     const enemyId = index * 40 + (moved ? 20 : 0) + id;
     const maxHealth = Math.ceil(monsters[type].health * (1 + difficulty));
     return {
       id: enemyId, type, lane: x, x: x + Math.sin(enemyId) * .56, z, row, view, drop, age: 0, attack: null,
-      weaponDrop: weapon ?? (type === 'sniper' ? 'beam' : null),
+      supplyDrop,
       health: maxHealth, maxHealth, recovery: id * .2, hit: 0,
     };
   });
 }
 
-export function createRun(credits = 0, savedLevels = {}) {
+export function createRun(credits = 0, savedLevels = {}, savedWeapons = []) {
   const purchasedLevels = Object.fromEntries(Object.keys(upgrades).map(key => {
     const level = savedLevels?.[key];
     return [key, Number.isInteger(level) ? clamp(level, 0, upgrades[key].max) : 0];
   }));
+  const ownedWeapons = new Set(['sidearm', ...weaponOrder.filter(key => Array.isArray(savedWeapons) && savedWeapons.includes(key))]);
+  const arsenal = Object.fromEntries([...ownedWeapons].map(key => [key, stockWeapon(key)]));
   return {
-    weapon: 'sidearm', arsenal: { sidearm: stockWeapon('sidearm') },
-    reserves: { sidearm: Infinity, beam: 0, shotgun: 0, grenade: 0 }, fallen: [], bursts: [], impacts: [],
+    weapon: 'sidearm', ownedWeapons, arsenal,
+    reserves: { sidearm: Infinity, beam: 0, shotgun: 0, grenade: ownedWeapons.has('grenade') ? weapons.grenade.starterReserve : 0 },
+    fallen: [], bursts: [], impacts: [],
     phase: 'play', stage: 0, enemies: spawnStage(0), time: 0, credits, earnedCredits: 0,
     purchasedLevels, levels: { ...purchasedLevels }, pickups: [], collected: null,
     x: 0, depth: 0, view: 0, cameraX: 0, travel: 0, moved: false, incoming: [],
@@ -184,13 +191,34 @@ export function priceOf(run, key) {
   return (12 + level * 6) * (upgrade.priceMultiplier ?? 1);
 }
 
+const inShop = run => run.phase === 'shop' || run.phase === 'prep';
+export const canBuyUpgrade = (run, key) => !upgradeOwners.has(key) || run.ownedWeapons.has(upgradeOwners.get(key));
+
 export function buyUpgrade(run, key) {
   const price = priceOf(run, key);
-  if ((run.phase !== 'shop' && run.phase !== 'prep') || price === null || run.credits < price) return false;
+  if (!inShop(run) || !canBuyUpgrade(run, key) || price === null || run.credits < price) return false;
   run.credits -= price;
   run.purchasedLevels[key]++;
   run.levels[key] = Math.min(upgrades[key].max, run.levels[key] + 1);
   if (key === 'health') run.life += upgrades.health.step;
+  return true;
+}
+
+export function buyWeapon(run, key) {
+  const weapon = weapons[key];
+  if (!inShop(run) || !weapon?.price || run.ownedWeapons.has(key) || run.credits < weapon.price) return false;
+  run.credits -= weapon.price;
+  run.ownedWeapons.add(key);
+  run.arsenal[key] = stockWeapon(key);
+  run.reserves[key] += weapon.starterReserve;
+  return true;
+}
+
+export function buyAmmo(run, key) {
+  const pack = weapons[key]?.ammoPack;
+  if (!inShop(run) || !pack || !run.ownedWeapons.has(key) || run.credits < pack.price) return false;
+  run.credits -= pack.price;
+  run.reserves[key] += pack.amount;
   return true;
 }
 
@@ -223,7 +251,7 @@ export function advanceVisuals(run, dt) {
 export function startNextStage(run) {
   if (!['next-section', 'traverse', 'checkpoint'].includes(run.phase) || run.stage + 1 >= stages.length) return false;
   const stage = run.stage + 1;
-  Object.assign(run, createRun(run.credits, run.purchasedLevels), {
+  Object.assign(run, createRun(run.credits, run.purchasedLevels, [...run.ownedWeapons]), {
     stage, enemies: run.phase === 'traverse' ? run.incoming : spawnStage(stage),
     levels: run.levels, earnedCredits: run.earnedCredits,
     weapon: run.weapon, arsenal: run.arsenal, reserves: run.reserves, collected: run.collected,
@@ -378,6 +406,9 @@ export function enemyCredits(enemy, random = Math.random) {
   return min + Math.floor(random() * (max - min + 1));
 }
 
+export const enemySupply = enemy => enemy.supplyDrop
+  ?? ({ runner: 'shotgun', brute: 'grenade' }[enemy.type] ?? 'beam');
+
 function damage(run, enemy, amount, push = 0, point = null) {
   if (!enemy || enemy.health <= 0) return;
   enemy.health -= amount;
@@ -394,11 +425,9 @@ function damage(run, enemy, amount, push = 0, point = null) {
     run.fallen.push({ ...enemy, fall: 0, travel: run.travel });
     run.combo++;
     run.comboTime = 2.25;
-    const supply = enemy.weaponDrop ?? (enemy.type === 'runner' ? 'shotgun' : enemy.type === 'brute' ? 'grenade' : 'beam');
     run.pickups.push({
       x: clamp(enemy.x, -4, 4), z: depthPosition(run, enemy.view), view: enemy.view,
-      credits: enemyCredits(enemy), supply, upgrade: enemy.drop,
-      weapon: enemy.weaponDrop && !run.arsenal[enemy.weaponDrop] ? enemy.weaponDrop : null,
+      credits: enemyCredits(enemy), supply: enemySupply(enemy), upgrade: enemy.drop,
     });
   }
 }
@@ -406,14 +435,9 @@ function damage(run, enemy, amount, push = 0, point = null) {
 export function collectWaveLoot(run) {
   if (run.phase !== 'collect' || !run.pickups.length) return false;
   const gains = new Map();
-  const unlocked = [];
   let totalCredits = 0;
   const add = (id, label, amount) => gains.set(id, { id, label, amount: (gains.get(id)?.amount ?? 0) + amount });
   for (const pickup of run.pickups) {
-    if (pickup.weapon && !run.arsenal[pickup.weapon]) {
-      run.arsenal[pickup.weapon] = stockWeapon(pickup.weapon);
-      unlocked.push(pickup.weapon);
-    }
     const supply = weapons[pickup.supply];
     run.reserves[pickup.supply] += supply.drop;
     add(pickup.supply, supply.supply, supply.drop);
@@ -434,9 +458,8 @@ export function collectWaveLoot(run) {
   run.pickups = [];
   const amounts = Array.from(gains.values());
   run.collected = {
-    items: [...unlocked.map(weapon => weapons[weapon].name), ...amounts.map(({ label, amount }) => `${label} +${amount}`)],
+    items: amounts.map(({ label, amount }) => `${label} +${amount}`),
     gains: amounts,
-    unlocked,
     remaining: 2.6,
   };
   return true;
@@ -695,7 +718,7 @@ export function advanceRun(run, dt, input) {
   if (run.life <= 0) run.phase = 'over';
   else if (run.enemies.length === 0 || (!run.moved && run.enemies.length === 1
     && !run.enemies[0].attack && !run.enemies[0].breached && !run.enemies[0].drop
-    && !(run.enemies[0].weaponDrop && !run.arsenal[run.enemies[0].weaponDrop])
+    && !run.enemies[0].supplyDrop
     && run.enemies[0].type !== 'sniper' && !run.reload)) {
     run.shots = [];
     run.sniperShots = [];

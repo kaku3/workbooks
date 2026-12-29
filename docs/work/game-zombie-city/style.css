@@ -1,6 +1,6 @@
 @font-face {
   font-family: Lilita;
-  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=1f2535fb422b) format("truetype");
+  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=a584123b70d3) format("truetype");
   font-display: swap;
 }
 
@@ -242,7 +242,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 .briefing:has(#shop:not([hidden])) h3 { margin-bottom: .15rem; }
 .briefing:has(#shop:not([hidden])) p { margin-bottom: .4rem; font-size: .76rem; }
-.upgrade-shop { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .4rem; min-height: 0; }
+.upgrade-shop { display: grid; grid-row: 3; grid-template-rows: auto minmax(0, 1fr) auto; gap: .4rem; min-height: 0; }
 #shop-countdown { padding-inline-start: .8rem; }
 .shop-toolbar { display: flex; align-items: center; gap: .5rem; min-height: 1.7rem; }
 #upgrade-heading { color: var(--paper); font: 800 .86rem monospace; }
@@ -256,6 +256,7 @@ button:disabled { opacity: .45; cursor: default; }
 .upgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .36rem; }
 #upgrade-detail { grid-template-columns: repeat(auto-fit, minmax(5.1rem, 1fr)); }
 .upgrade-card {
+  position: relative;
   display: grid;
   place-items: center;
   align-content: center;
@@ -273,6 +274,17 @@ button:disabled { opacity: .45; cursor: default; }
 .upgrade-card .icon-detail { fill: none; stroke: #172921; stroke-width: 1; stroke-linecap: round; }
 .upgrade-card strong { font: 800 clamp(.56rem, 2.6vw, .75rem) monospace; }
 .upgrade-card small { color: var(--muted); font: 700 .62rem monospace; }
+.upgrade-card .upgrade-level {
+  position: absolute;
+  inset: .25rem auto auto .25rem;
+  padding: .12rem .23rem;
+  border-radius: .17rem;
+  background: #10251d;
+  color: var(--upgrade-color, var(--mint));
+  font: 900 .72rem/1 monospace;
+  font-variant-numeric: tabular-nums;
+}
+.upgrade-card:has(.upgrade-level:not([hidden])) > svg { justify-self: end; margin-inline-end: .26rem; }
 .upgrade-card .upgrade-value { color: var(--paper); }
 .upgrade-card progress { width: 82%; height: .23rem; accent-color: var(--upgrade-color, var(--mint)); }
 .upgrade-card > button { width: 100%; min-height: 1.55rem; padding: .13rem .2rem; border: 1px solid var(--line); background: #304c3d; font: 700 .69rem monospace; }

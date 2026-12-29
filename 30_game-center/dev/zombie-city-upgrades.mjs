@@ -1,19 +1,18 @@
 import {
-  buyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, finishRoute, initialCredits,
-  priceOf, stages, startNextStage, upgrades,
+  buyUpgrade, buyWeapon, canBuyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, enemySupply, finishRoute, initialCredits,
+  priceOf, stages, startNextStage, upgradeBranches, upgrades, weapons,
 } from '../src/games/game-zombie-city/rules.js';
 
 function playWaves(run, waveLimit, random, leaveOneBehind = true) {
   for (let wave = 1; wave <= waveLimit; wave++) {
     const defeated = [...run.enemies];
     if (!run.moved && leaveOneBehind) {
-      const survivor = defeated.findIndex(enemy => !enemy.drop && !enemy.weaponDrop && enemy.type === 'walker');
+      const survivor = defeated.findIndex(enemy => !enemy.drop && !enemy.supplyDrop && enemy.type === 'walker');
       if (survivor >= 0) defeated.splice(survivor, 1);
     }
     run.pickups = defeated.map(enemy => ({
       credits: enemyCredits(enemy, random),
-      supply: enemy.weaponDrop ?? (enemy.type === 'runner' ? 'shotgun' : enemy.type === 'brute' ? 'grenade' : 'beam'),
-      weapon: enemy.weaponDrop,
+      supply: enemySupply(enemy),
       upgrade: enemy.drop,
     }));
     run.enemies = [];
@@ -71,25 +70,31 @@ const goals = [
   ['BEAM POWER 10', { beam: 10 }],
   ['All upgrades', Object.fromEntries(Object.entries(upgrades).map(([key, upgrade]) => [key, upgrade.max]))],
 ];
+const unlocksFor = levels => Object.keys(weapons).filter(key => weapons[key].price
+  && upgradeBranches[key].keys.some(stat => Object.hasOwn(levels, stat)));
 console.table(goals.map(([goal, levels]) => ({
-  goal, 'Total CR': Object.keys(levels).reduce((total, key) => total + totalPrice(key), 0),
+  goal, 'Total CR incl. unlocks': Object.keys(levels).reduce((total, key) => total + totalPrice(key), 0)
+    + unlocksFor(levels).reduce((total, key) => total + weapons[key].price, 0),
 })));
 
 function simulate(waves, levels, random, roundLimit = 80) {
   let run = createRun(initialCredits);
   const keys = Object.keys(levels);
+  const requiredWeapons = unlocksFor(levels);
   for (let runNumber = 1; runNumber <= roundLimit; runNumber++) {
     run.phase = 'prep';
-    while (true) {
-      const candidates = keys.filter(key => run.purchasedLevels[key] < levels[key] && priceOf(run, key) <= run.credits);
+    for (const key of requiredWeapons) buyWeapon(run, key);
+    while (requiredWeapons.every(key => run.ownedWeapons.has(key))) {
+      const candidates = keys.filter(key => canBuyUpgrade(run, key) && run.purchasedLevels[key] < levels[key]
+        && priceOf(run, key) <= run.credits);
       if (!candidates.length) break;
       candidates.sort((a, b) => run.purchasedLevels[a] / levels[a] - run.purchasedLevels[b] / levels[b]
         || priceOf(run, a) - priceOf(run, b));
       if (!buyUpgrade(run, candidates[0])) throw new Error('Upgrade unexpectedly unavailable');
     }
     if (keys.every(key => run.purchasedLevels[key] === levels[key])) return runNumber;
-    const earned = playWaves(run, waves, random);
-    run = createRun(earned, run.purchasedLevels);
+    playWaves(run, waves, random);
+    run = createRun(run.credits, run.purchasedLevels, [...run.ownedWeapons]);
   }
   return Infinity;
 }
@@ -100,4 +105,22 @@ console.table(routes.map(([route, waves]) => ({
     const median = percentile(results, .5);
     return [goal, Number.isFinite(median) ? median : 'Not reached in 80'];
   })),
+})));
+
+function affordAfter(waves, price, random) {
+  let credits = initialCredits;
+  let clears = 0;
+  while (credits < price) {
+    credits = playWaves(createRun(credits), waves, random) + credits;
+    clears++;
+  }
+  return clears;
+}
+
+const purchasable = Object.entries(weapons).filter(([, weapon]) => weapon.price);
+console.table(routes.slice(0, 3).map(([route, waves]) => ({
+  route,
+  ...Object.fromEntries(purchasable.map(([, weapon]) => [
+    weapon.name, percentile(sample(random => affordAfter(waves, weapon.price, random)), .5),
+  ])),
 })));
