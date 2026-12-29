@@ -119,7 +119,7 @@ export const upgradeBranches = {
 const upgradeOwners = new Map(weaponOrder.flatMap(weapon => upgradeBranches[weapon].keys.map(key => [key, weapon])));
 const powerPrices = [18, 36, 66, 400, 460, 520, 580, 640, 700, 760];
 const power = (weapon, base, step, laterStep, precision = 0) => ({
-  name: 'POWER', description: '威力', icon: 'power', color: weapons[weapon].color,
+  name: 'DAMAGE', description: '威力', icon: 'damage', color: weapons[weapon].color,
   base, step, laterStep, precision, max: powerPrices.length, priceMultiplier: weapon === 'sidearm' ? 1 : 3,
 });
 const reloadUpgrade = (base, step) => ({
@@ -628,7 +628,8 @@ export function collectWaveLoot(run) {
       if (run.levels[pickup.upgrade] >= fieldLimit) credits += 2;
       else {
         run.levels[pickup.upgrade]++;
-        const label = weapons[pickup.upgrade] ? `${weapons[pickup.upgrade].name} POWER` : upgrades[pickup.upgrade].name;
+        const weapon = weapons[pickup.upgrade];
+        const label = weapon ? `${weapon.name} ${upgrade.name}` : upgrade.name;
         add(`upgrade:${pickup.upgrade}`, label, 1);
       }
     }

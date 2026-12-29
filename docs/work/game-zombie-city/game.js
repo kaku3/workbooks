@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=8c04c47350ac';
+import { load, save } from '../../game-center/common/storage.js?v=b231dd1d14b8';
 import { advancedLevel, advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=8c04c47350ac';
-import { createScene } from './scene.js?v=8c04c47350ac';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=b231dd1d14b8';
+import { createScene } from './scene.js?v=b231dd1d14b8';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -112,7 +112,7 @@ function mount() {
   const lootIcons = [
     ['upgrade:move', 'move'], ['upgrade:speed', 'speed'], ['upgrade:sidearm', 'sidearm'],
     ['upgrade:shotgun', 'shotgun'], ['upgrade:beam', 'beam'], ['upgrade:grenade', 'grenade'],
-    ['credits', 'credits'], ['shotgun', 'ammo'], ['beam', 'power'], ['grenade', 'grenade'],
+    ['credits', 'credits'], ['shotgun', 'ammo'], ['beam', 'energy'], ['grenade', 'grenade'],
   ];
   for (const [id, icon] of lootIcons) {
     const slot = document.createElement('li');
@@ -415,7 +415,7 @@ function mount() {
       level.hidden = !owned;
       level.textContent = `LV.${total}`;
       price.hidden = owned;
-      price.textContent = owned ? '' : required ? `${weapons[required].name} POWER LV.${advancedLevel}` : `BUY ${weapons[key].price} CR`;
+      price.textContent = owned ? '' : required ? `${weapons[required].name} ${upgrades[required].name} LV.${advancedLevel}` : `BUY ${weapons[key].price} CR`;
     }
     for (const [key, ammo] of ammoProducts) {
       const { ammoPack } = weapons[key];

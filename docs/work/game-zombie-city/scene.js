@@ -1,6 +1,6 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=8c04c47350ac';
+import * as THREE from '../../game-center/common/three.module.min.js?v=b231dd1d14b8';
 import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isDock, isShip, launcherTargets, monsters,
-  playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance, sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=8c04c47350ac';
+  playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance, sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=b231dd1d14b8';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();

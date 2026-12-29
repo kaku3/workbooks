@@ -78,7 +78,7 @@ const goals = [
   ['MOVE 20', { move: 20 }],
   ['HP 50', { health: 50 }],
   ['HANDGUN 40', Object.fromEntries(upgradeBranches.sidearm.keys.map(key => [key, upgrades[key].max]))],
-  ['LASER POWER 10', { flame: advancedLevel, beam: 10 }],
+  ['LASER DAMAGE 10', { flame: advancedLevel, beam: 10 }],
   ['All upgrades', Object.fromEntries(Object.entries(upgrades).map(([key, upgrade]) => [key, upgrade.max]))],
 ];
 const unlocksFor = levels => Object.keys(weapons).filter(key => weapons[key].price
