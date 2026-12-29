@@ -67,6 +67,10 @@
           <div class="hud-credits"><dt>CR</dt><dd id="credits">0</dd></div>
           <div class="hud-hp"><dt>HP</dt><dd id="life">100</dd><div class="health-track" aria-hidden="true"><i id="health-fill"></i></div></div>
         </dl>
+        <div class="weapon-gauge" id="weapon-gauge" role="meter" aria-labelledby="weapon-gauge-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" hidden>
+          <span id="weapon-gauge-label" lang="en">FUEL</span>
+          <span class="weapon-gauge-track" aria-hidden="true"><i></i></span>
+        </div>
         <div class="reload-prompt" id="reload-prompt" role="status" lang="en" hidden>RELOAD</div>
         <div id="weapon-picker" class="weapon-picker" role="group" aria-label="武器選択" hidden></div>
         <div class="combat-footer" id="combat-footer" hidden>

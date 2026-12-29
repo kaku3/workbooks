@@ -1,7 +1,7 @@
 import { load, save } from '../../common/storage.js';
 import { advancedLevel, advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js';
+  sectionSpacing, shotAmmo, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js';
 import { createScene } from './scene.js';
 
 const find = id => document.getElementById(id);
@@ -14,6 +14,8 @@ const grenadeButton = find('grenade-control');
 const weaponSwitch = find('weapon-switch');
 const weaponPicker = find('weapon-picker');
 const currentAmmo = find('current-ammo');
+const weaponGauge = find('weapon-gauge');
+const weaponGaugeLabel = find('weapon-gauge-label');
 const reloadButton = find('reload');
 const magazineIcon = reloadButton.querySelector('use');
 const reloadPrompt = find('reload-prompt');
@@ -521,7 +523,8 @@ function mount() {
     magazineIcon.setAttribute('href', `#magazine-${run.weapon}`);
     reloadButton.style.setProperty('--key-ring', weapons[run.weapon].color);
     shootButton.setAttribute('aria-label', breach ? 'パンチ' : `${weapons[run.weapon].name}で発砲 ${count}`);
-    shootButton.disabled = !combatReady || !weaponPicker.hidden || Boolean(grenadeHold || grenadeQueued);
+    shootButton.disabled = !combatReady || !weaponPicker.hidden || Boolean(grenadeHold || grenadeQueued)
+      || (!breach && shotAmmo(run) <= 0);
     grenadeButton.hidden = !hasWeapon(run, 'grenade');
     grenadeButton.disabled = !combatReady || !weaponPicker.hidden || breach;
     grenadeButton.querySelector('.ammo-count').textContent = String(run.reserves.grenade);
@@ -541,6 +544,16 @@ function mount() {
     }
     find('credits').textContent = String(run.credits);
     const { ammo } = run.arsenal[run.weapon];
+    const showWeaponGauge = playing && run.phase === 'play' && (run.weapon === 'flame' || run.weapon === 'beam');
+    weaponGauge.hidden = !showWeaponGauge;
+    if (showWeaponGauge) {
+      const { capacity, color } = weapons[run.weapon];
+      const percent = 100 * ammo / capacity;
+      weaponGaugeLabel.textContent = run.weapon === 'flame' ? 'FUEL' : 'ENERGY';
+      weaponGauge.style.setProperty('--gauge-color', color);
+      weaponGauge.style.setProperty('--gauge-fill', `${percent}%`);
+      weaponGauge.setAttribute('aria-valuenow', String(Math.round(percent)));
+    }
     const reserve = run.reserves[run.weapon];
     const reloadAvailable = playing && !motion && canReload(run);
     const reloadNeeded = reloadAvailable && ammo <= 0;
@@ -640,7 +653,7 @@ function mount() {
       if (!grenadeAvailable()) return;
       if (source === null) grenadeQueued ??= grenadeLanding(run, 0);
       else if (!grenadeHold && !grenadeQueued) grenadeHold = { source, started: performance.now() };
-    } else if (weaponPicker.hidden) {
+    } else if (!shootButton.disabled) {
       attackQueued = true;
     }
     dirty = true;
@@ -882,9 +895,10 @@ function mount() {
     const holdingWeapon = [...heldButtons.values()].includes(shootButton);
     const attacking = weaponPicker.hidden && (attackQueued || heldKeys.has('KeyV') || holdingWeapon);
     const fight = attacking && canPunch(run);
-    const fire = Boolean(attacking && !fight && !grenadeHold && !grenadeQueued);
+    const fire = Boolean(attacking && !fight && shotAmmo(run) > 0 && !grenadeHold && !grenadeQueued);
+    const finishingShot = attacking && run.shots.length > 0;
     const direction = transitioning ? 0 : Number(right) - Number(left);
-    const actionClock = left || right || fight || Boolean(grenadeHold || grenadeQueued) || run.melee > 0 || run.missiles.length > 0;
+    const actionClock = left || right || fight || finishingShot || Boolean(grenadeHold || grenadeQueued) || run.melee > 0 || run.missiles.length > 0;
     const grabbed = playing && run.phase === 'play' && Boolean(grapplerAt(run));
     const running = playing && !entering && weaponPicker.hidden && motion?.kind !== 'switch'
       && (run.reload > 0 || run.phase === 'play' && (fire || !transitioning && (actionClock || grabbed)));
@@ -951,6 +965,7 @@ function mount() {
     if (!keys.includes(event.code)) return;
     event.preventDefault();
     if ((event.code === 'KeyV' || event.code === 'KeyG') && event.repeat) return;
+    if (event.code === 'KeyV' && shootButton.disabled) return;
     heldKeys.add(event.code);
     if (event.code === 'KeyV') beginAttack('KeyV');
     if (event.code === 'KeyG') beginAttack('KeyG', true);

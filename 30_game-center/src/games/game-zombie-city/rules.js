@@ -133,7 +133,7 @@ export const upgrades = {
   handgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 16, step: 1, max: 10 },
   speed: { name: 'BULLET SPEED', description: '弾速', icon: 'speed', base: 7.5, step: 4.3, laterStep: 1, max: 10, precision: 1 },
   handgunReload: reloadUpgrade(.9, -.04),
-  shotgun: power('shotgun', 48, 2, 3),
+  shotgun: power('shotgun', 54, 2, 3),
   shotgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 3.2, step: .2, max: 10, precision: 1 },
   shotgunSpread: { name: 'SPREAD', description: '散弾の横幅', icon: 'spread', base: 100, step: 5, max: 10, suffix: '%' },
   shotgunReload: reloadUpgrade(1.45, -.06),
@@ -146,7 +146,7 @@ export const upgrades = {
   launcher: power('launcher', 85, 2, 3),
   launcherRange: { name: 'LOCK RANGE', description: 'ロックオン範囲', icon: 'range', base: 8, step: .45, max: 10, precision: 1 },
   launcherLocks: { name: 'LOCK LIMIT', description: '同時ロックオン数', icon: 'radius', base: 2, step: 1, max: 3 },
-  flame: power('flame', 90, 3, 4),
+  flame: power('flame', 100, 3, 4),
   flameSweep: { name: 'SWEEP', description: '左右の攻撃範囲', icon: 'radius', base: 34, step: 4, max: 10, suffix: '°' },
   flameRange: { name: 'RANGE', description: '攻撃距離', icon: 'range', base: 2.6, step: .14, max: 10, precision: 2 },
 };
@@ -493,6 +493,10 @@ function isInPunchRange(run, enemy) {
 }
 
 export const canPunch = run => Boolean(grapplerAt(run)) || run.enemies.some(enemy => isInPunchRange(run, enemy));
+
+export function shotAmmo(run) {
+  return run.weapon === 'grenade' ? run.reserves.grenade : run.arsenal[run.weapon].ammo;
+}
 
 export function hasWeapon(run, weapon) {
   return Boolean(run.arsenal[weapon]) && (weapon !== 'grenade' || run.reserves.grenade > 0);
@@ -1000,8 +1004,7 @@ export function advanceRun(run, dt, input) {
   updateEnemies(run, dt);
   advanceProjectiles(run, dt);
   advanceMissiles(run, dt);
-  const available = run.weapon === 'grenade' ? run.reserves.grenade : stock.ammo;
-  const firing = input.fire && available > 0 && !reloading && !run.melee && !canPunch(run);
+  const firing = input.fire && shotAmmo(run) > 0 && !reloading && !run.melee && !canPunch(run);
   const enemy = firing ? targetAt(run) : null;
   beamFire(run, run.weapon === 'beam' && firing, enemy, dt);
   if (run.weapon === 'sidearm' && firing && !stock.cooldown) {

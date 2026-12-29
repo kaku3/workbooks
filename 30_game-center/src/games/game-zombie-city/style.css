@@ -216,6 +216,29 @@ button:disabled { opacity: .45; cursor: default; }
 #life { transform-origin: left bottom; }
 .health-track { block-size: 3px; margin-top: 2px; background: #263e35; }
 .health-track i { display: block; block-size: 100%; inline-size: 100%; background: var(--hp-color); }
+.weapon-gauge {
+  position: absolute;
+  inset: 44% 3.4rem auto auto;
+  translate: 0 -50%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-items: center;
+  gap: .25rem;
+  block-size: clamp(3.5rem, 27%, 6.5rem);
+  color: var(--gauge-color);
+  font: 800 .61rem monospace;
+  text-shadow: 0 1px 4px #0c1611, 0 1px 2px #0c1611;
+  pointer-events: none;
+}
+.weapon-gauge-track {
+  display: flex;
+  align-items: end;
+  inline-size: .62rem;
+  padding: 1px;
+  border: 1px solid currentColor;
+  background: #10231ee8;
+}
+.weapon-gauge-track i { inline-size: 100%; block-size: var(--gauge-fill); background: currentColor; }
 .reload-prompt {
   position: absolute;
   inset: 50% auto auto 50%;
