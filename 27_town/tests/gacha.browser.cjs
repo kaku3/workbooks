@@ -180,11 +180,10 @@ async function run(){
   await openGacha();await page.waitForSelector('.gacha-draw');await page.click('.gacha-draw');
   await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).history.length===1,{},KEY);
   assert.equal((await state()).coins,0);
-  await page.waitForSelector('.gacha-open-capsule:not([hidden])',{visible:true});
+  await page.waitForSelector('.gacha-stage[data-phase=capsule]',{visible:true});
   assert(await page.$eval('.gacha-stage',node=>{const canvas=node.querySelector('canvas').getBoundingClientRect(),host=node.getBoundingClientRect();return Math.abs(canvas.width-host.width)<2&&Math.abs(canvas.height-host.height)<2;}));
-  assert.equal(await page.$eval('.gacha-stage',node=>node.dataset.phase),'capsule');
+  assert.equal(await page.$('.gacha-open-capsule'),null);
   await page.screenshot({path:path.join(require('os').tmpdir(),'town-gacha-capsule.png')});
-  await page.click('.gacha-open-capsule');
   await page.waitForSelector('.gacha-stage[data-phase=discovery]');
   assert(await page.$eval('.gacha-new-badge',node=>!node.hidden));
   await page.waitForFunction(()=>document.querySelector('.gacha-stage').dataset.phase==='result');
@@ -306,7 +305,7 @@ async function run(){
   await page.screenshot({path:path.join(require('os').tmpdir(),'town-gacha-collection-mobile.png')});
   await page.setViewport({width:1440,height:900});await town();await openGacha();
   await page.evaluate(()=>{window.savedGachaRandom=Math.random;Math.random=()=>0;});
-  await page.click('.gacha-draw');await page.waitForSelector('.gacha-open-capsule:not([hidden])',{visible:true});await page.click('.gacha-open-capsule');
+  await page.click('.gacha-draw');
   await page.waitForFunction(()=>window.workbooksTownDebug.state().gacha.scene.phase==='result');
   assert.equal(await page.evaluate(()=>window.workbooksTownDebug.state().gacha.scene.first),false);
   assert(await page.$eval('.gacha-new-badge',node=>node.hidden));

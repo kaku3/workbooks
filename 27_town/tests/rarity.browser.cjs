@@ -39,7 +39,6 @@ const {createServer}=require('../tools/serve.cjs');
     const snapshots=[];
     for(const [id,tier] of [['construction','N'],['blue-truck','R'],['cat','SR'],['guide','SSR']]){
       await page.evaluate(id=>{window.rarityDone=false;rarityStage.play(rarityModel(),{id,first:true}).then(()=>rarityDone=true);},id);
-      await page.waitForSelector('.gacha-stage[data-phase=capsule]');await page.click('.gacha-open-capsule');
       await page.waitForSelector('.gacha-stage[data-phase=discovery]');
       const snapshot=await page.evaluate(()=>{const snapshot=rarityStage.snapshot();if(snapshot.rarity!=='SSR')document.querySelector('.gacha-skip').click();return snapshot;});assert.equal(snapshot.rarity,tier);snapshots.push(snapshot);
       if(tier==='SSR'){

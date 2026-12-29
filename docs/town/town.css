@@ -475,7 +475,6 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .gacha-scene-caption{position:absolute;z-index:1;bottom:0;left:12px;right:12px;margin:0;padding:12px 8px;color:#625943;text-align:center;font-size:12px;line-height:1.7;background:#ded4bce8;pointer-events:none}
 .gacha-stage button{position:absolute;z-index:2;border-radius:3px}
 .gacha-stage button[hidden]{display:none}
-.gacha-open-capsule{bottom:66px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#9b5944;color:#fff4da;border:1px solid #774434;padding:12px 20px;box-shadow:0 3px #714e3b}
 .gacha-skip{top:12px;right:12px;padding:8px 10px;background:#eee3cbbd;color:#716348;border:1px solid #b7a680;font-size:11px}
 .gacha-stage-loading{margin:100px 24px;text-align:center;font-size:13px;color:#7c705a}
 .gacha-paper{padding:18px 24px 24px;min-width:0;background:#f2e9d3}
@@ -511,7 +510,7 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
  .gacha-layout:not(.is-collection):not(.is-list):not(.without-stage) .gacha-content>*{flex-shrink:0}
  .gacha-layout:not(.is-collection):not(.is-list):not(.without-stage) .gacha-workbooks{flex:1 1 auto;min-height:100px;max-height:340px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b6a27c #e8ddc1;padding-right:6px}
 }
-@media(max-width:650px){#gacha{width:96vw;max-height:95svh;border-width:3px;padding:0}.gacha-head{padding:10px 14px}.gacha-head h2{font-size:19px}.gacha-tabs{padding:4px 14px}.gacha-layout{grid-template-columns:minmax(0,1fr)}.gacha-stage{height:315px;min-height:280px;border-right:0;border-bottom:1px solid #c0b18f}.gacha-paper{padding:16px}.gacha-balance{margin-bottom:12px;font-size:15px}.gacha-scene-caption{font-size:11px;padding:8px 4px}.gacha-open-capsule{bottom:52px}.gacha-line{font-size:13px}}
+@media(max-width:650px){#gacha{width:96vw;max-height:95svh;border-width:3px;padding:0}.gacha-head{padding:10px 14px}.gacha-head h2{font-size:19px}.gacha-tabs{padding:4px 14px}.gacha-layout{grid-template-columns:minmax(0,1fr)}.gacha-stage{height:315px;min-height:280px;border-right:0;border-bottom:1px solid #c0b18f}.gacha-paper{padding:16px}.gacha-balance{margin-bottom:12px;font-size:15px}.gacha-scene-caption{font-size:11px;padding:8px 4px}.gacha-line{font-size:13px}}
 
 .gacha-viewport{position:relative;min-width:0;min-height:480px;overflow:hidden;background:#ded4bc;border-right:1px solid #c0b18f}
 .gacha-viewport .gacha-stage{position:absolute;inset:0;height:100%;min-height:0;border:0}
@@ -524,7 +523,6 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .gacha-speech .gacha-line::after,.gacha-viewport .gacha-scene-caption::after{content:'';position:absolute;bottom:-8px;left:30px;border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid #fff6e0}
 .gacha-viewport .gacha-scene-caption{position:absolute;bottom:18px;left:16px;right:16px;z-index:2}
 .gacha-viewport:has(.gacha-line:not(:empty)) .gacha-scene-caption{display:none}
-.gacha-viewport .gacha-open-capsule{bottom:96px}
 .gacha-new-badge{position:absolute;z-index:2;top:76px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:7px 14px;border:1px solid #c19336;background:#f8dfa0;color:#825126;border-radius:3px;font-size:13px;font-weight:800;box-shadow:0 2px 12px #bc944a55;pointer-events:none}
 .gacha-new-badge[hidden]{display:none}
 .gacha-layout.is-list .gacha-viewport{display:none}

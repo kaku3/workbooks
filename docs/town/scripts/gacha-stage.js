@@ -27,7 +27,7 @@ export function createGachaStage(host,backdrop){
   const resources=createResources(T,display),machine=createCapsuleMachine(T,resources);display.add(machine.group);
   const capsule=createCapsule(T,resources,0xb96850,.26);foreground.add(capsule.group);
   capsule.top.children[0].material=capsule.top.children[0].material.clone();
-  let model=null,modelScale=1,phase='ready',started=0,openingAt=0,visible=false,request=null,lastRender=0,resolvePlay=null;
+  let model=null,modelScale=1,phase='ready',started=0,landedAt=0,openingAt=0,visible=false,request=null,lastRender=0,resolvePlay=null;
   let drag=null,rotation=-.35,lastAnimation=0,isFirst=false,discoveryAt=0,previewId=null;
   const modelSize=new T.Vector3();
   let rarity=rarityOf('N'),rank=0,sounding=false,acquired=false;
@@ -39,10 +39,9 @@ export function createGachaStage(host,backdrop){
   display.traverse(useStageLayer);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const caption=document.createElement('p');caption.className='gacha-scene-caption';caption.setAttribute('role','status');
-  const openButton=document.createElement('button');openButton.type='button';openButton.className='gacha-open-capsule';openButton.textContent='カプセルを開ける';openButton.hidden=true;
   const skip=document.createElement('button');skip.type='button';skip.className='gacha-skip';skip.textContent='演出をスキップ';skip.hidden=true;
   const newBadge=document.createElement('div');newBadge.className='gacha-new-badge';newBadge.textContent='はじめてのミニチュア！';newBadge.hidden=true;
-  host.append(caption,openButton,skip,newBadge);
+  host.append(caption,skip,newBadge);
   const target=new T.Vector3(),normalTarget=new T.Vector3(0,1.28,0),closeTarget=new T.Vector3(.25,.8,1.25);
   const normalCamera=new T.Vector3(4.4,3.4,5.4),closeCamera=new T.Vector3(2,2.05,3.9);
   function setPhase(value,text){if(sounding&&value!==phase){const sound={turning:'gacha_turn',drop:'capsule_drop',opening:'capsule_open'}[value];if(sound)audioManager.effect(sound);}phase=value;host.dataset.phase=value;caption.textContent=text;}
@@ -69,7 +68,7 @@ export function createGachaStage(host,backdrop){
     delete host.dataset.rarity;
     host.removeAttribute('data-first');
     machine.group.rotation.set(0,0,0);machine.crank.rotation.z=0;machine.flap.rotation.x=0;
-    openButton.hidden=true;skip.hidden=true;setPhase('ready','コインを入れて、ハンドルをひとまわし。');paint(performance.now());
+    skip.hidden=true;setPhase('ready','コインを入れて、ハンドルをひとまわし。');paint(performance.now());
   }
   function installModel(object){
     clearModel();if(!object)throw new Error('景品のモデルを読み込めませんでした。');
@@ -87,16 +86,14 @@ export function createGachaStage(host,backdrop){
     capsule.group.visible=false;
     model.visible=true;model.scale.setScalar(modelScale);model.position.y=.03;acquireSound();
     halo.visible=false;for(const sparkle of sparkles)sparkle.visible=false;lamp.intensity=3;newBadge.hidden=!(isFirst||rank>0);
-    openButton.hidden=true;skip.hidden=true;setPhase('result',isFirst?'はじめてのミニチュアを手に入れた！':'これ、持っているやつだ…。');
+    skip.hidden=true;setPhase('result',isFirst?'はじめてのミニチュアを手に入れた！':'これ、持っているやつだ…。');
     const resolve=resolvePlay;resolvePlay=null;resolve();paint(performance.now());
   }
   function finish(){if(resolvePlay)reveal();}
-  function openCapsule(){if(phase!=='capsule')return;openingAt=performance.now();openButton.hidden=true;setPhase('opening','ぱかっ。中に入っていたのは……');if(reduced.matches)reveal();}
-  openButton.onclick=openCapsule;skip.onclick=finish;
-  renderer.domElement.addEventListener('click',()=>{if(!drag?.moved)openCapsule();});
-  renderer.domElement.addEventListener('pointerdown',event=>{drag={x:event.clientX,start:rotation,moved:false};renderer.domElement.setPointerCapture(event.pointerId);});
-  renderer.domElement.addEventListener('pointermove',event=>{if(!drag||!['result','collection'].includes(phase))return;drag.moved=drag.moved||Math.abs(event.clientX-drag.x)>5;rotation=drag.start+(event.clientX-drag.x)*.015;paint(performance.now());});
-  renderer.domElement.addEventListener('pointerup',()=>{if(drag)setTimeout(()=>{drag=null;},0);});
+  skip.onclick=finish;
+  renderer.domElement.addEventListener('pointerdown',event=>{drag={x:event.clientX,start:rotation};renderer.domElement.setPointerCapture(event.pointerId);});
+  renderer.domElement.addEventListener('pointermove',event=>{if(!drag||!['result','collection'].includes(phase))return;rotation=drag.start+(event.clientX-drag.x)*.015;paint(performance.now());});
+  renderer.domElement.addEventListener('pointerup',()=>{drag=null;});
   renderer.domElement.addEventListener('pointercancel',()=>{drag=null;});
   function paint(now){
     const dt=lastAnimation?Math.min(.1,(now-lastAnimation)/1000):0;lastAnimation=now;
@@ -112,7 +109,10 @@ export function createGachaStage(host,backdrop){
       machine.group.rotation.z=0;machine.flap.rotation.x=-Math.sin(p*Math.PI)*.7;
       capsule.group.position.set(.3*p,.27+(1-p)*.23+Math.abs(Math.sin(p*Math.PI*2))*(1-p)*.16,.6+ease(p)*.95);
       capsule.group.rotation.z=-p*Math.PI*2;
-      if(p>=1){setPhase('capsule','カプセルを開けてみよう。');openButton.hidden=false;}
+      if(p>=1){landedAt=now;setPhase('capsule','ころん。カプセルが止まりました。');}
+    }
+    if(phase==='capsule'&&now-landedAt>=350){
+      openingAt=now;setPhase('opening','ぱかっ。中に入っていたのは……');
     }
     if(phase==='opening'){
       const p=ease((now-openingAt)/850);
@@ -166,7 +166,7 @@ export function createGachaStage(host,backdrop){
   }
   function frame(now){
     request=null;if(!visible||document.hidden)return;request=requestAnimationFrame(frame);
-    const drawing=['turning','drop','opening','discovery'].includes(phase);
+    const drawing=['turning','drop','capsule','opening','discovery'].includes(phase);
     if((reduced.matches&&!drawing)||now-lastRender<1000/(drawing||model?.visible?30:15))return;
     lastRender=now;paint(now);
   }
