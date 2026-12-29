@@ -1350,6 +1350,9 @@ html:has(:is(.math-page, .jump-page) > .town-coin-notice) {
   color: var(--crt-amber);
 }
 .math-stars { color: var(--crt-amber); font: 700 1rem/1.25 system-ui, sans-serif; letter-spacing: .07em; }
+@media (max-width: 400px) {
+  .math-modes .math-stars { font-size: .75rem; letter-spacing: .02em; }
+}
 .math-star-pending { color: var(--crt-muted); }
 .math-star-goals {
   display: grid;

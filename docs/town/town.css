@@ -333,6 +333,13 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .cloud-ranking-name input:focus-visible{outline:2px solid #98602f;outline-offset:2px}
 .cloud-settings button{min-height:44px;padding:8px 12px;font:inherit;text-align:left;background:#e8ece5;color:#23334d;border:1px solid #bcc7bd;border-radius:4px}
 .cloud-settings button:hover{background:#d9e3d7}
+.notification-settings{min-width:0;margin:12px 0;padding:12px;border:1px solid #bcc7bd;border-radius:4px;color:#23334d}
+.notification-settings label{display:flex;align-items:baseline;gap:7px;margin:4px 0;font-size:13px;line-height:1.5}
+.notification-settings input{flex:none}
+.notification-topics{min-width:0;margin:6px 0 10px 10px;padding:0 0 0 10px;border:0;border-left:2px solid #d0d6cc}
+.notification-settings button{min-height:44px;padding:6px 12px;background:#e8ece5;color:#23334d;border:1px solid #bcc7bd;border-radius:4px}
+.notification-settings button:disabled{opacity:.55}
+.notification-settings p{margin:7px 0 0;font-size:12px;line-height:1.5}
 .cloud-settings .cloud-delete-records{background:#fff5f1;color:#783c32;border-color:#c89e93}
 .cloud-settings .cloud-delete-records:hover{background:#f6e3da}
 .cloud-settings .cloud-help-open{display:inline-grid;place-items:center;vertical-align:middle;width:32px;height:32px;min-height:32px;margin-left:6px;padding:0;border-radius:50%;font-size:14px;font-weight:700}

@@ -536,7 +536,7 @@ function mountMathGame() {
       ratio: reached ? 1 : !limit && goalPoints ? Math.min(1, best / goalPoints) : 0,
       reached,
     };
-    const charactersForMode = characters.filter(character => character.mode === mode).slice(0, 2);
+    const charactersForMode = characters.filter(character => character.mode === mode);
     return [clear, ...charactersForMode.map(character => {
       const { current, target, ratio, reached, lower } = unlockProgress(character, record);
       const metric = character.field === 'count' ? 'PLAY' : lower ? 'TIME' : 'POINT';

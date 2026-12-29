@@ -7,7 +7,7 @@ SITE_ORIGIN = "https://kaku3.github.io"
 TOWN_PATH = "/workbooks/town/"
 
 [triggers]
-crons = ["31 19 * * *"]
+crons = ["31 19 * * *", "*/5 * * * *"]
 
 [[d1_databases]]
 binding = "DB"

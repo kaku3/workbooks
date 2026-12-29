@@ -8,6 +8,8 @@ import { initialGacha, PRIZES } from '../src/scripts/gacha-state.js';
 import { stageNames } from '../../30_game-center/src/games/game-jump-man/rules.js';
 import { mathGames } from '../../30_game-center/src/common/math-games.js';
 import { rankingGameURL } from '../src/scripts/ranking-boards.js';
+import { flushNotifications, queueCardNotifications } from '../cloud/notifications.js';
+import { PICKUP_INTERVAL } from '../src/scripts/job-collection.js';
 
 const site = 'https://kaku3.github.io';
 const migrationDir = new URL('../cloud/migrations/', import.meta.url);
@@ -241,6 +243,86 @@ test('link completion consumes a one-time verified code; a second-device guest c
   assert.equal((await call('/me', { token: second.token })).status, 401);
   assert.equal((await call('/me', { token: loggedIn.token, method: 'DELETE' })).status, 200);
   assert.equal((await call('/me', { token: linked.token })).status, 401);
+});
+
+test('card placement notifies once per pickup window and stops when disabled', async () => {
+  const { call, guest, env } = setup();
+  Object.assign(env, { VAPID_PUBLIC_KEY: 'test', VAPID_PRIVATE_KEY: 'test', VAPID_SUBJECT: 'mailto:test@example.com' });
+  const { token } = await guest();
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/test-card';
+  const body = { endpoint, keys: { p256dh: 'A'.repeat(87), auth: 'B'.repeat(22) }, card: true, ranking: false };
+  assert.equal((await call('/me/notifications/save', { token, body: { ...body, endpoint: 'https://example.com/push' } })).status, 400);
+  assert.equal((await call('/me/notifications/save', { token, body })).status, 200);
+  assert.equal((await call('/me/notifications/status', { token, body: { endpoint } })).data.card, true);
+  const sent = [];
+  const send = async (_endpoint, _keys, notice) => { sent.push(notice); return { ok: true }; };
+  const cardNotices = () => sent.filter(notice => notice.tag === 'park-card');
+  const now = Date.now();
+  await queueCardNotifications(env, now);
+  await queueCardNotifications(env, now);
+  await flushNotifications(env, now, send);
+  assert.equal(cardNotices().length, 1);
+  assert.equal(cardNotices()[0].park, true);
+  await queueCardNotifications(env, now + 1);
+  await flushNotifications(env, now + 1, send);
+  assert.equal(cardNotices().length, 1);
+
+  const card = await call('/collections/job-card/claims', { token, body: { operationId: crypto.randomUUID(), kind: 'pickup' } });
+  const next = card.data.state.lastPickupAtMs + PICKUP_INTERVAL;
+  await queueCardNotifications(env, next - 1);
+  await flushNotifications(env, next - 1, send);
+  assert.equal(cardNotices().length, 1);
+  await queueCardNotifications(env, next);
+  await flushNotifications(env, next, send);
+  assert.equal(cardNotices().length, 2);
+  const jst = new Date(now + 9 * 3600_000);
+  const sunday = now + (7 - jst.getUTCDay()) * 24 * 3600_000;
+  const priorBonuses = sent.filter(notice => notice.tag === 'park-bonus').length;
+  await queueCardNotifications(env, sunday);
+  await queueCardNotifications(env, sunday);
+  await flushNotifications(env, sunday, send);
+  assert.equal(sent.filter(notice => notice.tag === 'park-bonus').length, priorBonuses + 1);
+  await call('/me/notifications/disable', { token, body: { endpoint } });
+  assert.equal((await call('/me/notifications/status', { token, body: { endpoint } })).data.enabled, false);
+});
+
+test('a new faster public time notifies the recipient once on the relevant board', async () => {
+  const { call, guest, env, sqlite } = setup();
+  Object.assign(env, { VAPID_PUBLIC_KEY: 'test', VAPID_PRIVATE_KEY: 'test', VAPID_SUBJECT: 'mailto:test@example.com' });
+  const local = await guest();
+  const rival = await guest();
+  const boardId = 'math:modeSprint-10:1';
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/test-rank';
+  sqlite.prepare('INSERT INTO identities VALUES (?, ?)').run('rival', rival.id);
+  const publish = listed => call('/me/profile', { token: rival.token, method: 'PATCH', body: { nickname: 'Rival', listed } });
+  const preferences = { endpoint, keys: { p256dh: 'A'.repeat(87), auth: 'B'.repeat(22) }, card: false, ranking: true };
+  assert.equal((await call('/me/notifications/save', { token: local.token, body: preferences })).status, 200);
+  const mine = await call('/me/personal-records', { token: local.token, body: {
+    operationId: crypto.randomUUID(), boardId, value: 20_000, correct: 10,
+  } });
+  assert.equal(mine.status, 200);
+  async function rivalRun(value, board = boardId, correct = 10) {
+    const start = await call('/games/math/runs', { token: rival.token, body: { boardId: board } });
+    assert.equal(start.status, 200);
+    const path = `/games/math/runs/${start.data.id}/result`;
+    const body = { value, correct };
+    assert.equal((await call(path, { token: rival.token, body })).status, 200);
+    assert.equal((await call(path, { token: rival.token, body })).status, 200);
+  }
+  await rivalRun(19_000);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM push_outbox').get().n, 0);
+  await publish(true);
+  await rivalRun(21_000);
+  await rivalRun(10_000, 'math:minusSprint-10:1');
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM push_outbox').get().n, 0);
+  await rivalRun(18_000);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM push_outbox').get().n, 1);
+  const sent = [];
+  await flushNotifications(env, Date.now(), async (target, _keys, notice) => {
+    sent.push([target, notice.boardId]);
+    return { ok: true };
+  });
+  assert.deepEqual(sent, [[endpoint, boardId]]);
 });
 
 test('Google ID tokens require the expected issuer, audience, nonce and valid signature', async t => {

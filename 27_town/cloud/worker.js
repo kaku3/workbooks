@@ -2,6 +2,7 @@ import catalogue from '../src/data/workbooks-town-jobs-2026-v3.json' with { type
 import { acquireJob, readJobCollection } from '../src/scripts/job-collection.js';
 import { changeGacha, initialGacha, readGacha, PRIZES } from '../src/scripts/gacha-state.js';
 import { boards, boardById, scoreFor, withCharacterName } from './boards.js';
+import { flushNotifications, notificationsEnabled, queueCardNotifications, queueRankingNotifications, updateNotificationSettings } from './notifications.js';
 import { googleToken, randomToken, digest } from './google.js';
 
 const DAY = 86400_000;
@@ -73,10 +74,17 @@ async function session(env, token) {
   return player;
 }
 
-async function issueSession(env, id, statements = []) {
+async function issueSession(env, id, statements = [], previous = null, revokePrevious = false) {
   const token = randomToken();
-  await env.DB.batch([...statements, sql(env, 'INSERT INTO sessions VALUES (?, ?, ?)',
-    await digest(token), id, Date.now() + 90 * DAY)]);
+  const hash = await digest(token);
+  const changes = [...statements, sql(env, 'INSERT INTO sessions VALUES (?, ?, ?)', hash, id, Date.now() + 90 * DAY)];
+  if (previous && notificationsEnabled(env)) {
+    changes.push(id === previous.id
+      ? sql(env, 'UPDATE push_subscriptions SET session_digest = ? WHERE session_digest = ?', hash, previous.digest)
+      : sql(env, 'DELETE FROM push_subscriptions WHERE session_digest = ?', previous.digest));
+  }
+  if (revokePrevious) changes.push(sql(env, 'DELETE FROM sessions WHERE digest = ?', previous.digest));
+  await env.DB.batch(changes);
   return { token, id };
 }
 
@@ -247,14 +255,18 @@ async function submitRun(env, player, game, id, body) {
   if (run.result !== null && run.result !== result) fail(409, 'result_conflict');
   if (run.result === null && (now - run.started > 2 * DAY ||
       (board.count && score.value > now - run.started + 120_000))) fail(422, 'invalid_run_time');
-  const [, saved] = await env.DB.batch([
+  const changes = [
     sql(env, 'UPDATE runs SET result = ?, received = ? WHERE id = ? AND result IS NULL', result, now, id),
     sql(env, 'SELECT result, received FROM runs WHERE id = ?', id),
     ...['online', 'personal'].map(kind => sql(env, `INSERT INTO bests ${bestColumns}
       SELECT player_id, board_id, ?, ?, ?, ?, received, ? FROM runs WHERE id = ? AND result = ?
       AND EXISTS (SELECT 1 FROM players WHERE id = runs.player_id AND merged_into IS NULL) ${bestConflict}`,
     kind, score.value, score.sortValue, score.secondary, score.characterId ?? null, id, result)),
-  ]);
+  ];
+  if (run.result === null && notificationsEnabled(env)) {
+    changes.push(queueRankingNotifications(env, id, player.id, board.id, score, now));
+  }
+  const [, saved] = await env.DB.batch(changes);
   if (saved.results[0]?.result !== result) fail(409, 'result_conflict');
   return { saved: true };
 }
@@ -328,15 +340,13 @@ async function authRoute(env, path, request, player) {
     if (!attempt || (attempt.player_id && attempt.session_digest !== player?.digest)) fail(400, 'invalid_auth');
     const identity = await sql(env, 'SELECT player_id FROM identities WHERE subject = ?', attempt.subject).first();
     if (identity) {
-      const updated = await issueSession(env, identity.player_id);
+      const updated = await issueSession(env, identity.player_id, [], player);
       return { ...updated, mergeAvailable: Boolean(player && !player.subject && player.id !== updated.id) };
     }
     const id = attempt.purpose === 'link' ? player.id : crypto.randomUUID();
-    const statements = attempt.purpose === 'link'
-      ? [sql(env, 'DELETE FROM sessions WHERE digest = ?', player.digest)]
-      : [newPlayer(env, id)];
+    const statements = attempt.purpose === 'link' ? [] : [newPlayer(env, id)];
     statements.push(sql(env, 'INSERT INTO identities VALUES (?, ?)', attempt.subject, id));
-    const updated = await issueSession(env, id, statements);
+    const updated = await issueSession(env, id, statements, player, attempt.purpose === 'link');
     return { ...updated, mergeAvailable: Boolean(player && !player.subject && player.id !== id) };
   }
   fail(404, 'not_found');
@@ -379,6 +389,9 @@ async function route(env, path, request) {
     if (ip && path === '/session/guest') await rateLimit(env, `guest:${await digest(ip)}`, 25, 60_000);
   }
   if (path.startsWith('/auth/google/')) return authRoute(env, path, request, player);
+  if (path === '/notifications/config' && method === 'GET') {
+    return { publicKey: notificationsEnabled(env) ? env.VAPID_PUBLIC_KEY : null };
+  }
   const leaderboard = await scores(env, player, path, method, request);
   if (leaderboard) return leaderboard;
   if (path === '/session/guest' && method === 'POST') {
@@ -387,6 +400,10 @@ async function route(env, path, request) {
     return issueSession(env, id, [newPlayer(env, id)]);
   }
   if (!player) fail(401, 'invalid_session');
+  const notificationAction = /^\/me\/notifications\/(status|save|disable)$/.exec(path);
+  if (notificationAction && method === 'POST') {
+    return updateNotificationSettings(env, player, notificationAction[1], await input(request));
+  }
   if (path === '/me' && method === 'GET') return profile(player);
   if (path === '/me/save' && method === 'GET') return snapshot(player);
   if (path === '/session/logout' && method === 'POST') {
@@ -484,8 +501,15 @@ async function route(env, path, request) {
 }
 
 export default {
-  async scheduled(_controller, env) {
+  async scheduled(controller, env) {
     const now = Date.now();
+    if (controller.cron === '*/5 * * * *') {
+      if (notificationsEnabled(env)) {
+        await queueCardNotifications(env, now);
+        await flushNotifications(env, now);
+      }
+      return;
+    }
     await env.DB.batch([
       sql(env, 'DELETE FROM request_limits WHERE window < ?', now - DAY),
       sql(env, 'DELETE FROM auth_attempts WHERE expires < ?', now),

@@ -1,5 +1,6 @@
 import {audioManager} from './audio/audio-manager.js';
 import {browserStorage} from './visit-state.js';
+import {setupNotificationSettings} from './notification-settings.js';
 export const QUALITY_KEY='workbooks-town:low-power-v1';
 export function readLowPower(storage,search='') {
   const params=new URLSearchParams(search);
@@ -33,6 +34,7 @@ export function createSettings() {
   function soundRender(){const state=audioManager.read();toggle.setAttribute('aria-checked',String(state.enabled));toggle.textContent=`サウンド：${state.enabled?'オン':'オフ'}`;for(const {key,input,value} of sliders){input.value=String(Math.round(state[key]*100));value.value=input.value+'%';}}
   toggle.onclick=()=>{audioManager.updateSettings({enabled:!audioManager.read().enabled});audioManager.effect('ui_click');};
   audioManager.subscribe(soundRender);soundRender();dialog.querySelector('#quality').after(sound);
+  setupNotificationSettings(dialog);
   quality.onclick=()=>{
     audioManager.effect('ui_click');enabled=!enabled;render();try{storage?.setItem(QUALITY_KEY,String(enabled));}catch{}
     dispatchEvent(new CustomEvent('town-quality',{detail:enabled}));

@@ -91,6 +91,7 @@ const calendar = createCalendarPortal(time, content, contentURL);
 const jobCollection = createJobCollection(local, session);
 setupParkRanking();
 prepareParkBoard = () => { calendar.prepareOpen(); jobCollection.refresh(); };
+if(new URLSearchParams(location.search).get('park')==='cards')ui.openParkBoard();
 const status = document.querySelector('#town-status');
 try {
   const {startTown} = await import('./engine.js');
@@ -117,8 +118,8 @@ try {
   const completion=engine?.beginArrival()??Promise.resolve('unavailable');
   completion.then(async reason=>{
     if(engine&&visit.welcomePending&&!returning){
-      const ranking=document.querySelector('#ranking-board');
-      if(ranking.open)await new Promise(resolve=>ranking.addEventListener('close',resolve,{once:true}));
+      const openBoard=document.querySelector('#ranking-board[open],#park-board[open]');
+      if(openBoard)await new Promise(resolve=>openBoard.addEventListener('close',resolve,{once:true}));
       const welcome=document.querySelector('#guide-welcome');
       const ok=welcome.querySelector('button');
       const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;

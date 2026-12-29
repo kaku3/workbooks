@@ -173,3 +173,23 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET
 npx wrangler d1 migrations apply DB --remote
 npx wrangler deploy
 ```
+
+### ブラウザへのプッシュ通知を有効にする
+
+Town の設定で「通知を受け取る」をオンにして、通知の種類を選んで保存する。設定とブラウザの許可は端末ごとに行う。iPhone・iPad ではホーム画面に追加した Town から設定する。 [ブラウザのプッシュ購読](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe)・[Apple の Web Push 資料](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers)
+
+- **公園のカード**は、カードを拾えるようになった時間帯につき 1 回通知する。日曜の配布もその日に 1 回通知する。通知を開くと公園だよりへ移動する。
+- **ランキング**は、そのプレイヤーの自己ベストを上回る新しい公開記録が同じ競技区分に入ったときに通知する。タイム競技は短い記録ほど上位とする。通知を開くと該当区分へ移動する。
+- Worker は 5 分ごとに通知を配信する。購読を解除すると、そのブラウザへの配信待ちも取り消す。
+
+本番を有効にするには `27_town/cloud` で `npm ci` を実行し、`npx web-push generate-vapid-keys --json` でこの Worker 用の鍵ペアを一度だけ作る。生成した `publicKey` と `privateKey` をそれぞれ下記の Secrets に登録し、`VAPID_SUBJECT` にはアプリの連絡先として使う `mailto:` URI または HTTPS の連絡先 URL を設定する。秘密鍵はリポジトリに入れず、継続運用のため安全な場所にも保管する。 [Cloudflare Workers の Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+```powershell
+npx wrangler secret put VAPID_PUBLIC_KEY
+npx wrangler secret put VAPID_PRIVATE_KEY
+npx wrangler secret put VAPID_SUBJECT
+npx wrangler d1 migrations apply DB --remote
+npx wrangler deploy
+```
+
+公開用の Town を再生成して GitHub Pages に反映したあと、既に開いていた Town のタブを閉じてから開き直す。新しいサービスワーカーが有効になったら、設定から通知の許可と実機での配信を確認する。
