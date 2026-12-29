@@ -1,4 +1,5 @@
 import { gameAudio } from '../../common/audio.js';
+import { createRanking } from '../../common/ranking.js';
 import { bindPush } from '../../common/input.js';
 import { load, recordTowerFloor, save } from '../../common/storage.js';
 import { explorationTrack, towerMusic } from './music.js';
@@ -21,6 +22,9 @@ const pendingRewardKey = 'maze:pending-gacha-reward';
 const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_game-center/src/');
 const townURL = new URL(sourceLayout ? '../../../../27_town/src/' : '../../../town/', import.meta.url);
 const loadWallet = () => import(new URL('scripts/gacha-state.js', townURL).href);
+const ranking = createRanking(townURL, 'tower-20');
+const rankingRunKey = 'maze:ranking-run';
+let rankingRun;
 const audio = gameAudio(find('sound'), { iconOnly: true, music: towerMusic() });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const flash = find('flash');
@@ -513,6 +517,7 @@ async function refreshShopWallet() {
   updateShop();
   try {
     wallet ??= await loadWallet();
+    await wallet.refreshCloudWallet();
     walletState = wallet.readGacha(localStorage);
     recoverGachaPurchases();
   } catch {
@@ -535,8 +540,11 @@ async function buyGachaCoin() {
     const runId = towerRunId(run);
     const { state } = await wallet.reserveTowerCoin({ runId, floor: run.floor }, date);
     walletState = state;
-    const reservation = state.grants[day].towerPurchase;
-    if (reservation?.runId === runId && !reservation.claimed && buy(run, 'gachaCoin', day)) {
+    const reservationDay = [day, wallet.localDay()].find(dateKey => {
+      const reserved = state.grants[dateKey]?.towerPurchase;
+      return reserved?.runId === runId && !reserved.claimed;
+    });
+    if (reservationDay && !run.gachaPurchaseDays?.includes(reservationDay) && buy(run, 'gachaCoin', reservationDay)) {
       saveCheckpoint();
       audio('item');
       showShopToast('ガチャコインを1枚購入しました。冒険終了時に受け取れます。');
@@ -1658,6 +1666,9 @@ function finish(message) {
   recordBest();
   const ended = { runId: towerRunId(run), purchaseDays: run.gachaPurchaseDays ?? [], cleared: run.floor >= 21,
     at: Date.now(), floor: run.floor, coin: run.coin, earnedCoins: run.earnedCoins };
+  const cachedRun = load(rankingRunKey, null);
+  const ticket = rankingRun ?? (cachedRun?.localId === ended.runId ? cachedRun.ticket : null);
+  void ranking.finish(ticket, 'main', ended.earnedCoins, { floor: ended.floor }, find('result'));
   if (ended.cleared || ended.purchaseDays.length) save(pendingRewardKey, ended);
   save(checkpointKey, null);
   showResult(ended, message);
@@ -1712,6 +1723,11 @@ async function showGachaReward(reward, status) {
 function start() {
   run = newSave();
   run.gachaRunId = globalThis.crypto?.randomUUID?.() ?? `${run.seed}-${Math.random()}`;
+  const localId = towerRunId(run);
+  rankingRun = ranking.start('main').then(ticket => {
+    if (ticket && run && towerRunId(run) === localId) save(rankingRunKey, { localId, ticket });
+    return ticket;
+  });
   save(checkpointKey, null);
   enter();
 }

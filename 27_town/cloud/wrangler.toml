@@ -1,0 +1,18 @@
+name = "workbooks-town-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+SITE_ORIGIN = "https://kaku3.github.io"
+TOWN_PATH = "/workbooks/town/"
+
+[triggers]
+crons = ["31 19 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "workbooks-town-save"
+database_id = "c7fe1806-2ab1-4383-911b-ed16e949b972"
+
+# Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the Worker environment
+# before enabling Google sign-in.

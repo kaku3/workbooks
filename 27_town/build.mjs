@@ -54,18 +54,26 @@ expected.set('sw.js',expected.get('sw.js').replace("const VERSION='development';
 const existing=await files(output);
 // Promo media is published separately from promo/ and must survive source builds.
 const stale=existing.filter(name=>!expected.has(name)&&!name.startsWith('assets/'));
+async function matches(target,contents){
+  const actual=await readFile(target,Buffer.isBuffer(contents)?undefined:'utf8').catch(error=>{
+    if(error.code==='ENOENT')return null;
+    throw error;
+  });
+  return Buffer.isBuffer(contents)?Boolean(actual?.equals(contents)):actual?.replace(/\r\n/g,'\n')===contents;
+}
 if(check) {
   const changed=[];
   for(const [name,contents] of expected) {
-    const actual=await readFile(path.join(output,name),Buffer.isBuffer(contents)?undefined:'utf8').catch(()=>null);
-    if(Buffer.isBuffer(contents)?!actual?.equals(contents):actual?.replace(/\r\n/g,'\n')!==contents)changed.push(name);
+    if(!await matches(path.join(output,name),contents))changed.push(name);
   }
   if(stale.length||changed.length)throw new Error(`Run node 27_town/build.mjs. Changed: ${changed.join(', ')}; extra: ${stale.join(', ')}`);
   console.log(`PASS: ${names.length} publication files match working sources; no development files.`);
 } else {
   for(const [name,contents] of expected) {
-    await mkdir(path.dirname(path.join(output,name)),{recursive:true});
-    await writeFile(path.join(output,name),contents);
+    const target=path.join(output,name);
+    if(await matches(target,contents))continue;
+    await mkdir(path.dirname(target),{recursive:true});
+    await writeFile(target,contents);
   }
   for(const name of stale) {
     const target=path.resolve(output,name);

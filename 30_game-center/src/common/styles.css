@@ -1860,3 +1860,4 @@ html:has(.math-page.math-playing) { overflow: hidden; }
   .math-answer-penalty { animation: none; }
   .jump-combo[data-expiring] { animation: none; }
 }
+[data-ranking-link]{color:inherit;text-decoration:underline;text-underline-offset:.2em}

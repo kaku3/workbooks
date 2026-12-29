@@ -11,6 +11,7 @@ import {rememberOpen} from './progress-history.js';
 import {browserStorage,beginVisit,acknowledgeWelcome,readView,saveView,saveDeparture,takeDeparture,VIEW_KEY} from './visit-state.js';
 import {createSettings} from './settings.js';
 import {createJobCollection} from './job-collection-ui.js';
+import {setupCloudSettings,setupParkRanking} from './cloud-ui.js';
 import './pwa.js';
 
 let navigate = index => ui.update(shops[index].x,false);
@@ -18,6 +19,7 @@ let enter = (index,open) => open();
 let prepareParkBoard = () => {};
 document.querySelectorAll('a[href="../index.html"]').forEach(link=>{link.href=contentURL('index.html');});
 createSettings();
+setupCloudSettings();
 const local=browserStorage('localStorage'),session=browserStorage('sessionStorage');
 const knownIds=shops.flatMap(shop=>shop.items.filter(item=>item.kind!=='book').map(item=>workbookId(item.href)));
 const explicitReturn=new URL(location.href).searchParams.has('from');
@@ -77,6 +79,7 @@ let shopOpen=!!document.querySelector('#bookshop[open],#book[open]');
 new MutationObserver(()=>{const next=!!document.querySelector('#bookshop[open],#book[open]');if(next!==shopOpen){if(!next||!engine?.takeShopEntranceSound())audioManager.effect(next?'shop_enter':'shop_exit');shopOpen=next;}}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 const calendar = createCalendarPortal(time, content, contentURL);
 const jobCollection = createJobCollection(local, session);
+setupParkRanking();
 prepareParkBoard = () => { calendar.prepareOpen(); jobCollection.refresh(); };
 const status = document.querySelector('#town-status');
 try {
@@ -102,8 +105,10 @@ try {
   if(restored)ui.restore(restored);
   if(!engine)audioManager.setMusicReady(true);
   const completion=engine?.beginArrival()??Promise.resolve('unavailable');
-  completion.then(reason=>{
+  completion.then(async reason=>{
     if(engine&&visit.welcomePending&&!returning){
+      const ranking=document.querySelector('#ranking-board');
+      if(ranking.open)await new Promise(resolve=>ranking.addEventListener('close',resolve,{once:true}));
       const welcome=document.querySelector('#guide-welcome');
       const ok=welcome.querySelector('button');
       const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;

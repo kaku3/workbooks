@@ -1,6 +1,7 @@
 import {audioManager} from './audio/audio-manager.js';
 import {JOB_COLLECTION_KEY, bonusRarity, copiesOf, createJobTransactions, jobAvailability, readJobCollection, totalCopies} from './job-collection.js';
 import {jobElement, jobNameElement, jobNumber, jobStars, renderJobCard, renderJobSources} from './job-card.js';
+import {cloudEnabled, cloudSave, claimCloudCard, refreshCloudSave, subscribeCloudSave} from './cloud-save.js';
 
 const dateLabel = new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const dataURL = new URL('../data/workbooks-town-jobs-2026-v3.json',import.meta.url);
@@ -253,12 +254,17 @@ export function createJobCollection(storage, session) {
     }
   }
 
-  function refresh() {
+  function renderSave() {
     if (data) {
-      try { state = readJobCollection(storage); if (failure === readFailure) failure = ''; }
+      try { state = cloudSave()?.cards ?? readJobCollection(storage); if (failure === readFailure) failure = ''; }
       catch { state = null; failure = readFailure; }
     }
     render();
+  }
+
+  function refresh() {
+    renderSave();
+    if (cloudEnabled) void refreshCloudSave().catch(() => {});
   }
 
   async function load() {
@@ -273,7 +279,10 @@ export function createJobCollection(storage, session) {
         if (!nextData.JOBS?.length || !nextData.AXES?.length) throw new Error('Invalid job data');
         get('job-source-content').replaceChildren(...renderJobSources(nextData));
         data = nextData;
-        transact = createJobTransactions({storage,jobs:data.JOBS});
+        transact = cloudEnabled ? async kind => {
+          const { state: next, acquired } = await claimCloudCard(kind);
+          return acquired ? { ...acquired, state: next, job: data.JOBS.find(job => job.id === acquired.jobId) } : null;
+        } : createJobTransactions({storage,jobs:data.JOBS});
       }
       refresh();
     } catch {
@@ -339,6 +348,7 @@ export function createJobCollection(storage, session) {
   get('job-atlas-close').onclick = () => atlas.close();
   get('job-shop-atlas').onclick = () => { refresh(); atlas.showModal(); };
   addEventListener('storage',event => { if (event.key === JOB_COLLECTION_KEY || event.key === null) refresh(); });
+  if (cloudEnabled) subscribeCloudSave(renderSave);
   addEventListener('pageshow',refresh);
   addEventListener('focus',refresh);
   document.addEventListener('visibilitychange',() => { if (!document.hidden) refresh(); });

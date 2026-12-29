@@ -2,6 +2,7 @@ import {audioManager} from './audio/audio-manager.js';
 import {PRIZE_CATEGORIES,RARITIES} from './prize-catalog.js';
 import {prizeIcon} from './prize-icons.js';
 import {GACHA_KEY,PRIZES,REWARD_WORKBOOKS,localDay,workbookRewardInfo,readGacha,transactGacha} from './gacha-state.js';
+import {cloudEnabled,subscribeCloudSave} from './cloud-save.js';
 
 export function createGacha(ui,shops,goTo,contentURL){
   const dialog=document.createElement('dialog');dialog.id='gacha';dialog.dataset.noPan='true';
@@ -35,6 +36,16 @@ export function createGacha(ui,shops,goTo,contentURL){
     balance.setAttribute('aria-label',`コイン ${state.coins}枚`);
     for(const fn of subscribers)fn(state);render();
   }
+  if(cloudEnabled)subscribeCloudSave(save=>{
+    if(save?.wallet&&!busy&&!opening)accept(save.wallet);
+    else if(!save&&!busy&&!opening){
+      state=null;
+      coin.querySelector('#town-coin-count').textContent='—';
+      panelCount.textContent='—';
+      ui.refreshCoinRewards(null);
+      render();
+    }
+  });
   function report(reason){error.textContent=reason?.message||'保存できませんでした。もう一度お試しください。';}
   async function refresh(){try{const value=await transactGacha({type:'visit'});accept(value.state);error.textContent='';}catch(e){report(e);}}
   function button(text,fn,parent=body){const node=document.createElement('button');node.type='button';node.textContent=text;node.onclick=fn;parent.append(node);return node;}

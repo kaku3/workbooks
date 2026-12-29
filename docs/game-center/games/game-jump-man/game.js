@@ -1,4 +1,5 @@
 import { gameAudio } from '../../common/audio.js';
+import { createRanking } from '../../common/ranking.js';
 import { mathModeDetails } from '../../common/math-games.js';
 import { drawOutlinedPixels } from '../../common/stage.js';
 import { load, save } from '../../common/storage.js';
@@ -182,6 +183,8 @@ const coinRetry = find('#coin-retry');
 const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_game-center/src/');
 const townURL = new URL(sourceLayout ? '../../../../27_town/src/' : '../../../town/', import.meta.url);
 const coinWallet = new URL('scripts/gacha-state.js', townURL);
+const ranking = createRanking(townURL, 'jump-man');
+let rankingRun;
 const sound = document.querySelector('#sound');
 const titleTools = sound.parentElement;
 const music = jumpMusic();
@@ -694,6 +697,7 @@ async function start() {
   find('#launch-status').textContent = 'ゲームを よみこんでいます。';
   try {
     game = newJump(selectedStage, selectedCharacter);
+    rankingRun = ranking.start(String(selectedStage));
     render ??= await jumpScene(screen, () => game);
     cancelAnimationFrame(previewFrame);
     previewFrame = 0;
@@ -767,6 +771,7 @@ function finishRun() {
 }
 
 function showResult() {
+  const mode = String(game.stage);
   const cleared = game.phase === 'clear';
   let clear;
   if (cleared) {
@@ -776,6 +781,7 @@ function showResult() {
     clear = { stage: game.stage, character: game.character.id, date: new Date() };
   }
   const { points, record, stageRecord } = finishRun();
+  void ranking.finish(rankingRun, mode, points, {}, result);
   if (!cleared) audio('gameOver');
   jump.hidden = pauseButton.hidden = cardLog.hidden = praise.hidden = abilityNotice.hidden = true;
   find('#summary').textContent = `${points} PTS`;

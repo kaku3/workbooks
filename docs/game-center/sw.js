@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `monaca:${scope.pathname}:`;
-const cacheName = `${cachePrefix}33`;
+const cacheName = `${cachePrefix}34`;
 
 const appDirectories = ['', 'games/game-jump-man/', 'games/game-tower-20/', 'games/math/'];
 const appFiles = ['index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png'];
@@ -17,6 +17,7 @@ const cachedFiles = [
   'common/LilitaOne-Regular.ttf',
   'common/math-games.js',
   'common/pwa.js',
+  'common/ranking.js',
   'common/random.js',
   'common/stage.js',
   'common/storage.js',
@@ -48,6 +49,8 @@ const walletURLs = [
   'audio/audio-config.js',
   'audio/audio-manager.js',
   'audio/drill-profiles.js',
+  'cloud-config.js',
+  'cloud-save.js',
   'gacha-state.js',
   'prize-catalog.js',
   'rewards/coin-notice-config.js',

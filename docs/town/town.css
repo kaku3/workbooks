@@ -86,7 +86,7 @@ body.town-loading{background:#000}
 
 .town-title{display:flex;align-items:center;gap:14px}.town-clock{display:flex;align-items:baseline;gap:5px;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}.town-clock time{font-size:14px;letter-spacing:.04em}
 .ribbon-panel.is-park{visibility:hidden}#fixedPlate.is-at-park{opacity:0;visibility:hidden}
-#park-tools{position:fixed;z-index:3;bottom:32px;left:50%;transform:translateX(-50%)}#park-tools[hidden]{display:none}#park-tools button{background:#f8f6f0e8;color:#23334d;font-size:12px;border:1px solid #a8b6ad;box-shadow:0 2px 9px #23334d18}
+#park-tools{position:fixed;z-index:3;bottom:32px;left:50%;transform:translateX(-50%);display:flex;gap:8px}#park-tools[hidden]{display:none}#park-tools button{min-height:44px;white-space:nowrap;background:#f8f6f0e8;color:#23334d;font-size:12px;border:1px solid #a8b6ad;box-shadow:0 2px 9px #23334d18}
 #park-board{width:min(840px,92vw);max-height:85dvh;border-radius:6px;background:#f8f6f0;color:#23334d}#park-board p{font-size:13px;line-height:1.7}#park-board::backdrop{background:#172536a8;backdrop-filter:blur(3px)}
 #park-board h3{font-size:15px;margin:18px 0 10px}#park-board h4{font-size:14px;margin:5px 0}#park-board button{color:#23334d;background:#fffdf7;border:1px solid #b6beb6}#park-board button:focus-visible{outline:3px solid #b57a28;outline-offset:2px}
 .calendar-overview{display:grid;grid-template-columns:1fr 1fr;gap:18px}.calendar-entry{padding:12px 14px;margin:8px 0;border:1px solid #d6d9cc;border-left:3px solid #6c8673;border-radius:4px;background:#fffdf7}.calendar-entry p{margin:5px 0}.calendar-kind{font-size:10px;color:#52694e}.calendar-when{color:#5a6779}.calendar-update{border-left-color:#b08749}.calendar-workbook{display:inline-block;color:#334d70;font-size:13px;margin-top:7px}.calendar-empty{color:#6c756e}.calendar-toolbar{display:flex;align-items:center;gap:10px;margin-top:20px}.calendar-toolbar h3{flex:1;text-align:center}.calendar-toolbar button{min-width:40px;min-height:40px}.calendar-legend{display:flex;gap:16px;color:#637b65;font-size:11px!important}.calendar-month-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}#calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.calendar-weekday{text-align:center;font-size:11px;padding:8px 0;color:#6b746d}#park-board .calendar-day{position:relative;min-width:0;min-height:44px;padding:4px 2px 12px;font:12px inherit}.calendar-day.has-events::after{content:'●';position:absolute;bottom:1px;left:30%;font-size:8px;color:#567b5c}.calendar-day.has-updates::before{content:'◆';position:absolute;bottom:1px;right:24%;font-size:8px;color:#a87932}#park-board .calendar-day[aria-pressed="true"]{background:#dce7d7;border-color:#567b5c;font-weight:bold}.calendar-day.is-today{text-decoration:underline;text-underline-offset:4px}#calendar-selection h3{margin-top:0}#calendar-status{padding:8px;background:#eee9d9}#park-catalog-open{margin:18px 0 4px}
@@ -267,9 +267,9 @@ header,header p,.quick a,.quick button{transition:color .8s ease,background-colo
 @media(max-width:650px){.ribbon-panel[data-room] .plate-head h2{font-size:clamp(16px,4.4vw,22px)}}
 #catalog .catalog-stop h3 { margin: 0; color: #273f39; font-size: 17px; font-weight: 700; line-height: 1.5; scroll-margin-top: 16px; }
 #catalog .products{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}#catalog .product{gap:7px;min-width:0;text-align:center}#catalog .product>strong{font-size:12px;line-height:1.45;overflow-wrap:anywhere}#catalog .product>.real-thumb,#catalog .product>svg,#catalog .product>.booktile{aspect-ratio:1.91/1;border:1px solid #b7c0b3;border-radius:0;box-shadow:none;padding:2px;object-fit:contain}#catalog .progress-badge{font-size:8px;padding:2px 4px;box-shadow:none;border:0}
-:is(#catalog,#park-board,#records,#book,#workbook-help) button.round-close{position:relative;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #6b7977;border-radius:50%;background:#f8f6ed;color:#304744;float:none}
+:is(#catalog,#park-board,#ranking-board,#records,#book,#workbook-help) button.round-close{position:relative;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #6b7977;border-radius:50%;background:#f8f6ed;color:#304744;float:none}
 .round-close span::before,.round-close span::after{content:'';position:absolute;left:12px;top:20px;width:18px;height:1.5px;background:currentColor;transform:rotate(45deg)}.round-close span::after{transform:rotate(-45deg)}
-:is(#catalog,#park-board,#records,#book,#workbook-help) button.round-close:hover{background:#e6e9dc}:is(#catalog,#park-board,#records,#book,#workbook-help) button.round-close:focus-visible{outline:3px solid #b57a28;outline-offset:3px}
+:is(#catalog,#park-board,#ranking-board,#records,#book,#workbook-help) button.round-close:hover{background:#e6e9dc}:is(#catalog,#park-board,#ranking-board,#records,#book,#workbook-help) button.round-close:focus-visible{outline:3px solid #b57a28;outline-offset:3px}
 @media(max-width:650px){.catalog-head{padding:16px;gap:10px}.catalog-head h2{font-size:20px;letter-spacing:.04em}#catalogItems{padding:0 16px;scrollbar-gutter:auto}.catalog-stop{gap:32px;min-height:156px;padding:12px}#catalog .catalog-stop h3{font-size:15px}#catalog .products{gap:7px}#catalog .product>strong{font-size:10px}#catalog .progress-badge{top:3px;right:3px;font-size:7px}}
 
 /* Park notices are paper sheets pinned to a cork board inside a wooden frame. */
@@ -322,6 +322,36 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .settings-head h2{font-size:20px;margin:0}
 #town-settings>button,#town-settings>a{display:block;width:100%;text-align:left;margin:10px 0;padding:12px;background:#e8ece5;color:#23334d;border:1px solid #bcc7bd;border-radius:4px;text-decoration:none}
 #town-settings #quality[aria-checked="true"]{background:#23334d;color:#fff}
+.cloud-settings{min-width:0;margin:12px 0;padding:12px;border:1px solid #bcc7bd;border-radius:4px;color:#23334d}
+.cloud-settings>div{display:grid;gap:8px}
+.cloud-settings label{display:block}
+.cloud-settings input:not([type="checkbox"]){width:100%;font:inherit;background:#fffdf8;color:#23334d}
+.cloud-settings button{min-height:44px;padding:8px 12px;font:inherit;text-align:left;background:#e8ece5;color:#23334d;border:1px solid #bcc7bd;border-radius:4px}
+.cloud-settings button:hover{background:#d9e3d7}
+#ranking-board{width:min(620px,94vw);max-width:94vw;max-height:88dvh;padding:0;overflow:hidden;border:7px solid #78654c;border-radius:3px;background:#f8f6ed;color:#30443a;box-shadow:0 4px 0 #5f513e,0 15px 38px #17253640}
+#ranking-board[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#ranking-board::backdrop{background:#172536a8;backdrop-filter:blur(3px)}
+.ranking-content{min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px clamp(12px,4vw,24px) 22px}
+.ranking-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 3px 8px;scrollbar-width:thin;scrollbar-color:#aaa38d transparent}
+.ranking-tabs button{flex:none;min-height:44px;padding:7px 12px;white-space:nowrap;background:#fffdf5;border:1px solid #b9bcaa;border-radius:5px;color:#3d5047;font-size:13px}
+.ranking-tabs button[aria-selected="true"]{background:#455f52;border-color:#455f52;color:#fffdf5;font-weight:700}
+.ranking-modes{border-top:1px solid #ded9c8;margin-top:5px;padding-top:8px}
+.ranking-modes button{background:#f1ecdc}
+.ranking-tabs button:focus-visible,.ranking-results:focus-visible,#ranking-retry:focus-visible{outline:2px solid #9b642e;outline-offset:2px}
+.ranking-results{min-width:0;margin-top:8px;padding:12px 14px 4px;background:#fffdf5;border:1px solid #ddd5c1;border-radius:5px}
+.ranking-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.ranking-heading h3{margin:0;font-size:16px}.ranking-heading span{font-size:11px;color:#645e49}
+#ranking-example,#ranking-status,#ranking-personal{margin:10px 0;font-size:13px;line-height:1.5}
+#ranking-example{padding:8px 10px;border-left:3px solid #ae9563;background:#f3eddc;color:#594a32}
+#ranking-entries{margin:8px 0;padding-left:2.1rem}
+#ranking-entries li{padding:8px 0;border-bottom:1px solid #e5e0d2;font-size:14px}
+#ranking-entries li:last-child{border-bottom:0}
+#ranking-entries li::marker{color:#6d6450;font-variant-numeric:tabular-nums}
+#ranking-entries li>div{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+#ranking-entries li span{overflow-wrap:anywhere}
+#ranking-entries strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+#ranking-entries.ranking-examples{color:#655d4d}
+#ranking-personal{padding:8px 10px;border-radius:4px;background:#e9eee3}
 #catalog .catalog-section{display:block;height:auto;padding:20px 0;border-bottom:1px solid #c6cbbd}
 #catalog .catalog-section h3{margin:0 0 13px;font-size:17px;line-height:1.5}
 #catalog .catalog-section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
@@ -411,7 +441,7 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #workbook-help-start { min-height: 44px; padding: 8px 20px; border-radius: 4px; background: #425f50; color: #fffdf2; }
 #workbook-help-start:hover { background: #304744; }
 #workbook-help-start:focus-visible { outline: 3px solid #b57a28; outline-offset: 3px; }
-@media(max-width:650px){.catalog-head{padding:14px 12px}.catalog-head h2{font-size:18px}#catalog .catalog-section{padding:16px 0}#catalog .catalog-stop .product>strong{font-size:12px}.catalog-recent-lead h4{font-size:18px}.quick #all,.quick #park-menu-open{min-height:36px;padding:8px 10px;font-size:12px}}
+@media(max-width:650px){.catalog-head{padding:14px 12px}.catalog-head h2{font-size:18px}#catalog .catalog-section{padding:16px 0}#catalog .catalog-stop .product>strong{font-size:12px}.catalog-recent-lead h4{font-size:18px}.quick #all,.quick #park-menu-open,.quick #ranking-menu-open{min-height:36px;padding:8px 10px;font-size:12px}}
 #park-board #calendar-status:not([hidden]){margin:0 0 18px;padding:12px;background:#f8edcc;border:1px solid #e8d7ae;color:#685c3e}#park-board #calendar-retry{margin-bottom:18px;background:#f8edcc;border-color:#c6b58d}
 @media(max-width:650px){#park-board{border-width:7px}.park-board-head{padding:10px 12px}.park-board-head h2{font-size:20px;padding:6px 22px;letter-spacing:.1em}.park-notices{padding:22px 13px 16px}.notice-layout{grid-template-columns:minmax(0,1fr);gap:24px}.notice-paper{padding:23px 15px 17px}#park-board .calendar-toolbar h3{font-size:22px}#park-board .calendar-overview{gap:24px}.notice-news{margin-top:24px}}
 
@@ -454,8 +484,8 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #gacha{width:min(930px,96vw);max-height:94svh;padding:0;border:4px solid #8f8066;border-radius:5px;background:#ece2c9;color:#494638;box-shadow:0 16px 80px #18181188}
 #gacha::backdrop{background:#25291fe6}
 @media(prefers-reduced-motion:no-preference){
- :is(#gacha,#park-board)[open]{animation:gacha-appear .28s ease-out}
- :is(#gacha,#park-board)[open]::backdrop{animation:gacha-backdrop-appear .28s ease-out}
+ :is(#gacha,#park-board,#ranking-board)[open]{animation:gacha-appear .28s ease-out}
+ :is(#gacha,#park-board,#ranking-board)[open]::backdrop{animation:gacha-backdrop-appear .28s ease-out}
 }
 @keyframes gacha-appear{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
 @keyframes gacha-backdrop-appear{from{opacity:0}to{opacity:1}}

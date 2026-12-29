@@ -1,4 +1,5 @@
 import { gameAudio } from '../../common/audio.js';
+import { createRanking } from '../../common/ranking.js';
 import { bindPush } from '../../common/input.js';
 import { mathGames } from '../../common/math-games.js';
 import { load, mathRecord, recordMath, save } from '../../common/storage.js';
@@ -145,6 +146,7 @@ function showStarGoals(list, goals) {
 const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_game-center/src/');
 const townScripts = new URL(sourceLayout ? '../../../../27_town/src/scripts/' : '../../../town/scripts/', import.meta.url);
 const townURL = new URL('../', townScripts);
+const ranking = createRanking(townURL, 'math');
 let walletModule;
 
 function loadCoinWallet() {
@@ -670,7 +672,7 @@ function mountMathGame() {
     pending = null;
     state = {
       correct: 0, streak: 0, points: 0, penalty: 0, started: performance.now(),
-      selected: new Set(), drawQuestion,
+      selected: new Set(), drawQuestion, rankingRun: ranking.start(modeKey(game, count)),
     };
     show('play');
     nextQuestion(firstQuestion);
@@ -913,6 +915,7 @@ function mountMathGame() {
     cancelAnimationFrame(frame);
     const result = { mode: key, correct: state.correct, value: points, date: new Date(), recordable };
     if (outcome === 'stopped') {
+      if (recordable) void ranking.finish(state.rankingRun, key, points, { correct: state.correct }, find('#result'));
       returnToSelection();
       if (recordable) void showCoinResult(result);
       return;
@@ -925,6 +928,7 @@ function mountMathGame() {
     find('#result-plays').textContent = record.plays.toLocaleString('ja-JP');
     find('#result-coin-goal').textContent = '—';
     find('#result-coin-claimed').hidden = true;
+    if (recordable) void ranking.finish(state.rankingRun, key, points, { correct: state.correct }, find('#result'));
     state = null;
     coinResult = result;
     show('result');

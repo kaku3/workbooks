@@ -1,5 +1,7 @@
 import {audioManager} from './audio/audio-manager.js';
 import {coinNoticeConfiguration} from './rewards/coin-notice-config.js';
+import {cloudEnabled,cloudSave,changeCloudWallet} from './cloud-save.js';
+export {refreshCloudSave as refreshCloudWallet} from './cloud-save.js';
 export {configureCoinNotice} from './rewards/coin-notice-config.js';
 // A single browser-owned record. Every writer uses the same origin-wide Web Lock.
 export const GACHA_KEY='workbooks-town:gacha-v1';
@@ -32,6 +34,7 @@ export function qualifiesForCoin({correct,count}={}){
   return Number.isSafeInteger(count)&&count>0&&Number.isSafeInteger(correct)&&correct>=0&&correct<=count&&correct/count>=.6;
 }
 export function localDay(date=new Date()){
+  if(cloudEnabled&&typeof window!=='undefined')return new Date(+date+9*3600000).toISOString().slice(0,10);
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
 
@@ -88,6 +91,7 @@ export function workbookRewardInfo(state,id,date=new Date()){
     detail};
 }
 export function readGacha(storage){
+  if(cloudEnabled&&storage===globalThis.localStorage&&cloudSave()?.wallet)return cloudSave().wallet;
   const raw=storage.getItem(GACHA_KEY);
   if(raw===null)return null;
   const state=JSON.parse(raw);
@@ -194,8 +198,9 @@ export function subscribeGachaBalance(listener){balanceListeners.add(listener);r
 export function readCoinBalance(){return readGacha(globalThis.localStorage)?.coins??null;}
 let receiptSequence=0;
 export async function transactGacha(action,{storage=globalThis.localStorage,locks=globalThis.navigator?.locks,date=new Date(),random=Math.random,notify=true}={}){
-  if(!locks?.request)throw new Error('この環境では安全に保存できません。対応ブラウザで開いてください。');
-  const changed=await locks.request(GACHA_KEY,()=>{
+  const useCloud=cloudEnabled&&storage===globalThis.localStorage&&typeof window!=='undefined';
+  if(!useCloud&&!locks?.request)throw new Error('この環境では安全に保存できません。対応ブラウザで開いてください。');
+  const changed=useCloud?await changeCloudWallet(action):await locks.request(GACHA_KEY,()=>{
     const previous=readGacha(storage)||initialGacha(date);
     const changed=changeGacha(previous,action,date,random);
     storage.setItem(GACHA_KEY,JSON.stringify(changed.state));
