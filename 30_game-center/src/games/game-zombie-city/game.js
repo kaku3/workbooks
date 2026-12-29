@@ -1,5 +1,5 @@
 import { load, save } from '../../common/storage.js';
-import { advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canBuyUpgrade, canPunch, canReload, collectWaveLoot, completeStage, createRun, initialCredits,
+import { advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canBuyUpgrade, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
   sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js';
 import { createScene } from './scene.js';
@@ -18,7 +18,6 @@ const soulLayer = find('enemy-souls');
 const lootLayer = find('loot-flights');
 const lootGainLayer = find('loot-gains');
 const lootLog = find('loot-log');
-const lootLogLimit = 6;
 const lootTransferDuration = .48;
 const soulFlightDuration = .46;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -49,6 +48,8 @@ function mount() {
   const heldButtons = new Map();
   let swipe = null;
   let attackQueued = false;
+  let grenadeHold = null;
+  let grenadeQueued = null;
   let playing = false;
   let dirty = true;
   let wasRunning = false;
@@ -87,6 +88,18 @@ function mount() {
   const upgradeRows = new Map();
   const branchButtons = new Map();
   const ammoProducts = new Map();
+  const lootSlots = new Map();
+  const lootIcons = [
+    ['upgrade:move', 'move'], ['upgrade:speed', 'speed'], ['upgrade:sidearm', 'sidearm'],
+    ['upgrade:shotgun', 'shotgun'], ['upgrade:beam', 'beam'], ['upgrade:grenade', 'grenade'],
+    ['credits', 'credits'], ['shotgun', 'ammo'], ['beam', 'power'], ['grenade', 'grenade'],
+  ];
+  for (const [id, icon] of lootIcons) {
+    const slot = document.createElement('li');
+    slot.dataset.lootType = id;
+    lootLog.append(slot);
+    lootSlots.set(id, { slot, icon });
+  }
   let selectedBranch = null;
   const root = find('upgrade-root');
   const detail = find('upgrade-detail');
@@ -224,6 +237,7 @@ function mount() {
   }
 
   function clearInputs() {
+    cancelGrenade();
     for (const [id, button] of heldButtons) {
       if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
       delete button.dataset.held;
@@ -264,7 +278,10 @@ function mount() {
     healthAnimation?.cancel();
     displayedLoot = null;
     lootGainLayer.replaceChildren();
-    lootLog.replaceChildren();
+    for (const { slot } of lootSlots.values()) {
+      slot.replaceChildren();
+      slot.removeAttribute('data-active');
+    }
     openPreparation();
     leaveShopButton.focus({ preventScroll: true });
   }
@@ -528,25 +545,57 @@ function mount() {
 
   function requestTurn(direction) {
     if (!playing || motion || entry < 1 || run.phase !== 'play' || run.reload > 0 || grapplerAt(run, true)) return;
+    cancelGrenade();
     if (reducedMotion.matches) turnView(run, direction);
     else motion = { kind: 'turn', direction, elapsed: 0, view: run.view };
     dirty = true;
   }
 
   function reload() {
-    if (playing && !motion && entry === 1 && requestReload(run)) dirty = true;
+    if (playing && !motion && entry === 1 && requestReload(run)) cancelGrenade();
   }
 
   function changeWeapon() {
-    if (playing && !motion && entry === 1 && switchWeapon(run)) dirty = true;
+    if (playing && !motion && entry === 1 && switchWeapon(run)) cancelGrenade();
   }
 
-  function queueWeaponAttack(button) {
+  function cancelGrenade() {
+    grenadeHold = grenadeQueued = null;
+    dirty = true;
+  }
+
+  function grenadeAvailable() {
+    return playing && entry === 1 && !motion && run.phase === 'play' && run.weapon === 'grenade'
+      && hasWeapon(run, 'grenade') && !run.reload && !run.melee && !canPunch(run);
+  }
+
+  function beginAttack(source) {
+    if (grenadeAvailable()) {
+      if (source === null) grenadeQueued ??= grenadeLanding(run, 0);
+      else if (!grenadeHold && !grenadeQueued) grenadeHold = { source, started: performance.now() };
+    } else if (run.weapon !== 'grenade' || canPunch(run)) {
+      attackQueued = true;
+    }
+    dirty = true;
+  }
+
+  function releaseGrenade(source, throwGrenade) {
+    if (grenadeHold?.source !== source) return;
+    if (throwGrenade && grenadeAvailable()) {
+      grenadeQueued = grenadeLanding(run, (performance.now() - grenadeHold.started) / 1000);
+    }
+    grenadeHold = null;
+    dirty = true;
+  }
+
+  function queueWeaponAttack(button, source) {
     if (button.disabled) return false;
     const weapon = button.dataset.weapon;
-    if (run.weapon !== weapon && !switchWeapon(run, weapon)) return false;
-    attackQueued = true;
-    dirty = true;
+    if (run.weapon !== weapon) {
+      if (!switchWeapon(run, weapon)) return false;
+      cancelGrenade();
+    }
+    beginAttack(source);
     return true;
   }
 
@@ -639,7 +688,6 @@ function mount() {
   }
 
   function showLootGains(gains) {
-    const entries = document.createDocumentFragment();
     const creditCounter = find('credits');
     const counters = new Map(weaponButtons.filter(button => !button.hidden).map(button => [
       button.dataset.weapon, button.querySelector('.ammo-count'),
@@ -648,11 +696,23 @@ function mount() {
     for (const { id, label, amount } of gains) {
       if (!amount) continue;
       const color = id === 'credits' ? 'var(--amber)' : weapons[id]?.color ?? upgrades[id.split(':')[1]]?.color;
-      const entry = document.createElement('li');
-      entry.textContent = `${label} +${amount}`;
-      if (color) entry.style.color = color;
-      entry.addEventListener('animationend', () => entry.remove(), { once: true });
-      entries.append(entry);
+      const display = lootSlots.get(id);
+      if (display) {
+        const { slot, icon } = display;
+        const entry = document.createElement('span');
+        entry.className = 'loot-log-entry';
+        entry.setAttribute('aria-label', `${label} +${amount}`);
+        entry.title = `${label} +${amount}`;
+        entry.append(upgradeIcon(icon), `+${amount}`);
+        if (color) entry.style.color = color;
+        entry.addEventListener('animationend', () => {
+          if (slot.firstElementChild !== entry) return;
+          slot.replaceChildren();
+          slot.removeAttribute('data-active');
+        }, { once: true });
+        slot.setAttribute('data-active', '');
+        slot.replaceChildren(entry);
+      }
 
       const anchor = id === 'credits' ? creditCounter : counters.get(id);
       if (!anchor) continue;
@@ -666,11 +726,6 @@ function mount() {
       badge.addEventListener('animationend', () => badge.remove(), { once: true });
       lootGainLayer.append(badge);
     }
-    while (lootLog.childElementCount + entries.childElementCount > lootLogLimit && lootLog.firstElementChild) {
-      lootLog.firstElementChild.remove();
-    }
-    while (entries.childElementCount > lootLogLimit) entries.firstElementChild.remove();
-    lootLog.append(entries);
   }
 
   function advanceMotion(dt) {
@@ -772,12 +827,14 @@ function mount() {
     if (entering) entry = reducedMotion.matches ? 1 : Math.min(1, entry + dt / (run.stage === 0 ? .32 : 1.35));
     const transitioning = playing && (motion !== null || run.phase === 'route' || run.phase === 'traverse' || run.phase === 'exit');
     if (transitioning) advanceMotion(dt);
+    if ((grenadeHold || grenadeQueued) && !grenadeAvailable()) cancelGrenade();
+    const readyToThrow = grenadeQueued && run.arsenal.grenade.cooldown <= dt ? grenadeQueued : null;
     const holdingWeapon = [...heldButtons.values()].some(button => button.dataset.weapon === run.weapon);
-    const attacking = attackQueued || heldKeys.has('KeyV') || holdingWeapon;
+    const attacking = attackQueued || heldKeys.has('KeyV') || holdingWeapon || readyToThrow;
     const fight = attacking && canPunch(run);
-    const fire = attacking && !fight;
+    const fire = Boolean(attacking && !fight && (run.weapon !== 'grenade' || readyToThrow));
     const direction = transitioning ? 0 : Number(right) - Number(left);
-    const actionClock = left || right || fight || run.melee > 0;
+    const actionClock = left || right || fight || Boolean(grenadeHold || grenadeQueued) || run.melee > 0;
     const grabbed = playing && run.phase === 'play' && Boolean(grapplerAt(run));
     const running = playing && !entering
       && (run.reload > 0 || run.phase === 'play' && (fire || !transitioning && (actionClock || grabbed)));
@@ -785,10 +842,11 @@ function mount() {
       const weapon = run.weapon;
       advanceRun(run, dt, {
         active: true, direction,
-        fight: !transitioning && fight, fire: !transitioning && fire, attackPressed: attackQueued,
+        fight: !transitioning && fight, fire: !transitioning && fire, grenadeLanding: readyToThrow,
       });
       if (weapon === 'grenade' && run.weapon === 'sidearm') heldKeys.delete('KeyV');
       attackQueued = false;
+      if (readyToThrow) grenadeQueued = null;
       advanceAfterCombat();
     }
     const grappler = playing && !transitioning ? grapplerAt(run, true) : null;
@@ -803,8 +861,9 @@ function mount() {
     if (dirty || entering || transitioning || running || visualEffects || running !== wasRunning
       || closeup !== previousCloseup || reloadCloseup !== previousReloadCloseup) {
       const moveDirection = playing && run.moving && !entering ? direction : 0;
+      const grenadeAim = grenadeHold ? grenadeLanding(run, (now - grenadeHold.started) / 1000) : grenadeQueued;
       scene.render(run, playing && entry === 1 && !transitioning, entry, motion?.frame,
-        moveDirection, fire || run.melee > 0, grappler, closeup, reloadCloseup);
+        moveDirection, fire || Boolean(grenadeAim) || run.melee > 0, grappler, closeup, reloadCloseup, grenadeAim);
       if (playing) launchSouls();
       updateHud(running && playing);
       dirty = false;
@@ -836,19 +895,20 @@ function mount() {
     event.preventDefault();
     if (event.code === 'KeyV' && event.repeat) return;
     heldKeys.add(event.code);
-    if (event.code === 'KeyV') attackQueued = true;
+    if (event.code === 'KeyV') beginAttack('KeyV');
     dirty = true;
   });
   document.addEventListener('keyup', event => {
     if (!heldKeys.delete(event.code)) return;
     event.preventDefault();
+    if (event.code === 'KeyV') releaseGrenade('KeyV', true);
     dirty = true;
   });
 
   for (const button of controls) {
     button.addEventListener('pointerdown', event => {
       if (!playing || event.button !== 0) return;
-      if (button.dataset.weapon && !queueWeaponAttack(button)) return;
+      if (button.dataset.weapon && !queueWeaponAttack(button, event.pointerId)) return;
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
       heldButtons.set(event.pointerId, button);
@@ -857,6 +917,7 @@ function mount() {
     });
     const release = event => {
       if (!heldButtons.delete(event.pointerId)) return;
+      releaseGrenade(event.pointerId, event.type === 'pointerup');
       if (![...heldButtons.values()].includes(button)) delete button.dataset.held;
       dirty = true;
     };
@@ -915,10 +976,20 @@ function mount() {
   find('loadout').addEventListener('submit', start);
   find('view-left').onclick = () => requestTurn(-1);
   find('view-right').onclick = () => requestTurn(1);
-  reloadButton.onclick = reload;
+  reloadButton.onpointerdown = event => {
+    if (event.button === 0) reload();
+  };
+  reloadButton.onkeydown = event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) reload();
+  };
+  reloadButton.onclick = event => {
+    if (event.detail === 0) reload();
+  };
   for (const button of weaponButtons) {
     button.onclick = event => {
-      if (event.detail === 0) queueWeaponAttack(button);
+      if (event.detail === 0) queueWeaponAttack(button, null);
     };
   }
   leaveShopButton.onclick = leaveShop;

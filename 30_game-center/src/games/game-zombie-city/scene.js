@@ -1,6 +1,6 @@
 import * as THREE from '../../common/three.module.min.js';
 import { burstDuration, canPunch, defeatedLifetime, elevation, enemyAimHeight, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
-  playerDepth, punchDuration, punchStagger, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js';
+  playerDepth, punchDuration, punchStagger, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -587,7 +587,7 @@ function posePlayer(player, run, motion, reduced, moveDirection, aiming, target)
   const sway = Math.sin(phase);
   const { right, left, elbow, recoil: weight, lean } = weaponPoses[run.weapon];
   const recoil = reduced ? 0 : run.recoil / .18 * weight;
-  const loadingRatio = run.reload / weapons[run.weapon].reloadTime;
+  const loadingRatio = run.reload > 0 ? run.reload / reloadTime(run) : 0;
   const loading = reduced ? Number(loadingRatio > 0) * .5 : Math.sin(loadingRatio * Math.PI);
   const swing = run.melee ? reduced ? .4 : Math.sin(run.melee * Math.PI / punchDuration) : 0;
   const high = target?.row === 'upper' ? .24 : 0;
@@ -1005,7 +1005,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.restore();
   }
 
-  function drawHud(run, active, target) {
+  function drawHud(run, active, target, grenadeAim) {
     context.clearRect(0, 0, width, height);
     if (!active) return;
     const ink = weapons[run.weapon].color;
@@ -1102,6 +1102,28 @@ export function createScene(canvas, overlay, reducedMotion) {
       context.strokeRect(0, 0, width, height);
     }
     if (canPunch(run) || run.melee || run.reload) return;
+    if (grenadeAim) {
+      const { x, z, row, radius } = grenadeAim;
+      const y = elevation[row] + .07;
+      const center = project(run, x, y, z);
+      if (!center.visible) return;
+      context.beginPath();
+      for (let i = 0; i <= 32; i++) {
+        const angle = i / 32 * Math.PI * 2;
+        const point = project(run, x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius);
+        if (i === 0) context.moveTo(point.x, point.y);
+        else context.lineTo(point.x, point.y);
+      }
+      context.closePath();
+      context.fillStyle = '#ffb37635';
+      context.fill();
+      context.strokeStyle = '#ffd69e';
+      context.lineWidth = 1.9;
+      context.stroke();
+      line({ x: center.x - 5, y: center.y }, { x: center.x + 5, y: center.y }, '#fff1d4', 2);
+      line({ x: center.x, y: center.y - 5 }, { x: center.x, y: center.y + 5 }, '#fff1d4', 2);
+      return;
+    }
     const depth = target?.z ?? -1.4;
     const aimHeight = target ? enemyAimHeight(target) : 1.03;
     const aim = project(run, run.x, aimHeight, depth);
@@ -1164,7 +1186,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       const side = (entity.view - run.view + 4) % 4;
       return { x: side === 1 ? width - 9 : side === 3 ? 9 : width / 2, y: height * .76 };
     },
-    render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, reloadCloseup) {
+    render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, reloadCloseup, grenadeAim) {
       zoneOffset = stageOffset(run.stage);
       const night = isDock(run.stage);
       const sailing = isShip(run.stage);
@@ -1200,7 +1222,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target);
       clearPlayerSightline(departure > 0);
       renderer.render(scene, camera);
-      drawHud(run, active && closeup === 0, target);
+      drawHud(run, active && closeup === 0, target, grenadeAim);
       if (active) drawImpacts(run);
     },
   };

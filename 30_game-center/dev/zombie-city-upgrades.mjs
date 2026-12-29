@@ -74,11 +74,10 @@ function totalPrice(key) {
   }
   return total;
 }
-const handgun = ['sidearm', 'handgunRange', 'speed'];
 const goals = [
   ['MOVE 20', { move: 20 }],
   ['HP 50', { health: 50 }],
-  ['HANDGUN 30', Object.fromEntries(handgun.map(key => [key, 10]))],
+  ['HANDGUN 40', Object.fromEntries(upgradeBranches.sidearm.keys.map(key => [key, upgrades[key].max]))],
   ['BEAM POWER 10', { beam: 10 }],
   ['All upgrades', Object.fromEntries(Object.entries(upgrades).map(([key, upgrade]) => [key, upgrade.max]))],
 ];

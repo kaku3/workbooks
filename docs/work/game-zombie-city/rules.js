@@ -86,22 +86,25 @@ export const impactDuration = .29;
 export const punchDuration = .44;
 export const punchStagger = .15;
 export const weapons = {
-  sidearm: { name: 'HANDGUN', color: '#ffd068', capacity: 6, reloadTime: 1 },
-  shotgun: { name: 'SHOTGUN', color: '#ffac73', capacity: 2, reloadTime: 1.15, supply: 'SHELL', drop: 1,
+  sidearm: { name: 'HANDGUN', color: '#ffd068', capacity: 6 },
+  shotgun: { name: 'SHOTGUN', color: '#ffac73', capacity: 2, supply: 'SHELL', drop: 1,
     price: 500, starterReserve: 0, ammoPack: { name: 'SHELL PACK', amount: 4, price: 70 } },
-  beam: { name: 'BEAM LANCE', color: '#76ffcf', capacity: 6, reloadTime: 1.25, supply: 'ENERGY', drop: 2,
+  beam: { name: 'BEAM LANCE', color: '#76ffcf', capacity: 6, supply: 'ENERGY', drop: 2,
     price: 1000, starterReserve: 0, ammoPack: { name: 'ENERGY PACK', amount: 6, price: 90 } },
   grenade: { name: 'GRENADE', color: '#b9c6ff', capacity: 0, supply: 'GRENADE', drop: 1,
     price: 200, starterReserve: 2, ammoPack: { name: 'GRENADE PACK', amount: 2, price: 60 } },
 };
 const weaponOrder = Object.keys(weapons);
-export const grenadeThrow = 4.5;
+const reloadUpgrades = { sidearm: 'handgunReload', shotgun: 'shotgunReload', beam: 'beamReload' };
+const grenadeMinThrow = 2.5;
+const grenadeMaxThrow = 9;
+const grenadeChargeTime = .9;
 export const upgradeBranches = {
   move: { name: 'MOVE', icon: 'move', keys: ['move'] },
   health: { name: 'HP', icon: 'health', keys: ['health'] },
-  sidearm: { ...weapons.sidearm, icon: 'sidearm', keys: ['sidearm', 'handgunRange', 'speed'] },
-  shotgun: { ...weapons.shotgun, icon: 'shotgun', keys: ['shotgun', 'shotgunRange', 'shotgunSpeed'] },
-  beam: { ...weapons.beam, icon: 'beam', keys: ['beam', 'beamRange', 'beamSpeed'] },
+  sidearm: { ...weapons.sidearm, icon: 'sidearm', keys: ['sidearm', 'handgunRange', 'speed', reloadUpgrades.sidearm] },
+  shotgun: { ...weapons.shotgun, icon: 'shotgun', keys: ['shotgun', 'shotgunRange', 'shotgunSpeed', reloadUpgrades.shotgun] },
+  beam: { ...weapons.beam, icon: 'beam', keys: ['beam', 'beamRange', 'beamSpeed', reloadUpgrades.beam] },
   grenade: { ...weapons.grenade, icon: 'grenade', keys: ['grenade', 'grenadeRadius'] },
 };
 const upgradeOwners = new Map(weaponOrder.flatMap(weapon => upgradeBranches[weapon].keys.map(key => [key, weapon])));
@@ -110,6 +113,9 @@ const power = (weapon, base, step, laterStep, precision = 0) => ({
   name: 'POWER', description: '威力', icon: 'power', color: weapons[weapon].color,
   base, step, laterStep, precision, max: powerPrices.length, priceMultiplier: weapon === 'sidearm' ? 1 : 3,
 });
+const reloadUpgrade = (base, step) => ({
+  name: 'RELOAD', description: 'リロード時間', icon: 'ammo', base, step, max: 10, precision: 2, suffix: 's',
+});
 export const upgrades = {
   move: { name: 'MOVE', description: '移動速度', icon: 'move', color: '#a7e7bd',
     base: 3.1, step: .56, laterStep: .07, max: 20, precision: 2 },
@@ -117,12 +123,15 @@ export const upgrades = {
   sidearm: power('sidearm', 20, 1, 2),
   handgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 16, step: 1, max: 10 },
   speed: { name: 'BULLET SPEED', description: '弾速', icon: 'speed', base: 7.5, step: 4.3, laterStep: 1, max: 10, precision: 1 },
+  handgunReload: reloadUpgrade(.9, -.04),
   shotgun: power('shotgun', 48, 2, 3),
   shotgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 3.2, step: .2, max: 10, precision: 1 },
   shotgunSpeed: { name: 'FIRE INTERVAL', description: '発射間隔', icon: 'speed', base: .65, step: -.025, max: 10, precision: 2, suffix: 's' },
+  shotgunReload: reloadUpgrade(1.45, -.06),
   beam: power('beam', 7, .5, .5, 1),
   beamRange: { name: 'RANGE', description: '射程', icon: 'range', base: 4, step: .25, max: 10, precision: 2 },
   beamSpeed: { name: 'PULSE RATE', description: '照射パルス速度', icon: 'speed', base: 8, step: .5, max: 10, precision: 1, suffix: '/s' },
+  beamReload: reloadUpgrade(1.8, -.08),
   grenade: power('grenade', 66, 2, 3),
   grenadeRadius: { name: 'BLAST RADIUS', description: '爆発半径', icon: 'radius', base: 2, step: .15, max: 10, precision: 2 },
 };
@@ -133,7 +142,7 @@ export function upgradeValue(key, level) {
 
 const weaponRanges = { sidearm: 'handgunRange', shotgun: 'shotgunRange', beam: 'beamRange' };
 const stat = (run, key) => upgradeValue(key, run.levels[key]);
-const weaponRange = run => run.weapon === 'grenade' ? grenadeThrow : stat(run, weaponRanges[run.weapon]);
+const weaponRange = run => run.weapon === 'grenade' ? grenadeMaxThrow : stat(run, weaponRanges[run.weapon]);
 
 const stockWeapon = weapon => ({ ammo: weapons[weapon].capacity, cooldown: 0 });
 export const burstDuration = weapon => weapon === 'grenade' ? .54 : .34;
@@ -341,6 +350,15 @@ export function targetAt(run) {
   return target;
 }
 
+export function grenadeLanding(run, heldSeconds) {
+  const progress = clamp(heldSeconds / grenadeChargeTime, 0, 1);
+  const z = depthPosition(run, run.view) - (grenadeMinThrow + (grenadeMaxThrow - grenadeMinThrow) * progress);
+  const radius = stat(run, 'grenadeRadius');
+  const closest = targetAt(run);
+  const row = closest && Math.hypot(closest.x - run.x, closest.z - z) <= radius ? closest.row : 'lower';
+  return { x: run.x, z, row, view: run.view, radius };
+}
+
 export function grapplerAt(run, includeStaggered = false) {
   let nearest = null;
   let distance = Infinity;
@@ -389,8 +407,13 @@ export function canReload(run) {
 
 export function requestReload(run) {
   if (!canReload(run)) return false;
-  run.reload = weapons[run.weapon].reloadTime;
+  run.reload = reloadTime(run);
   return true;
+}
+
+export function reloadTime(run) {
+  const key = reloadUpgrades[run.weapon];
+  return key ? stat(run, key) : 0;
 }
 
 function movePlayer(run, dt, input) {
@@ -560,15 +583,16 @@ function beamFire(run, firing, enemy, dt) {
   if (run.heat === 1) run.overheated = true;
 }
 
-function fireEmergencyWeapon(run, target) {
+function fireEmergencyWeapon(run, target, landing) {
   const { weapon, view, x } = run;
-  const row = target?.row ?? 'lower';
+  const row = landing?.row ?? target?.row ?? 'lower';
   const depth = depthPosition(run, view);
   const grenade = weapon === 'grenade';
   const range = weaponRange(run);
-  const radius = grenade ? stat(run, 'grenadeRadius') : 0;
-  const burstZ = grenade ? target?.z ?? depth - range : depth - range;
-  run.bursts.push({ weapon, view, row, x: grenade ? target?.x ?? x : x, z: burstZ, radius, age: 0,
+  const radius = landing?.radius ?? 0;
+  const burstX = landing?.x ?? x;
+  const burstZ = landing?.z ?? depth - range;
+  run.bursts.push({ weapon, view, row, x: burstX, z: burstZ, radius, age: 0,
     originX: x, originZ: depth, aimHeight: target ? enemyAimHeight(target) : elevation[row] + .95 });
   if (grenade) run.reserves.grenade--;
   else run.arsenal.shotgun.ammo--;
@@ -577,7 +601,7 @@ function fireEmergencyWeapon(run, target) {
   for (const enemy of run.enemies) {
     if (enemy.health <= 0 || enemy.breached || enemy.view !== view || enemy.row !== row) continue;
     const gap = depth - enemy.z;
-    const distance = grenade ? Math.hypot(enemy.x - (target?.x ?? x), enemy.z - burstZ) : gap;
+    const distance = grenade ? Math.hypot(enemy.x - burstX, enemy.z - burstZ) : gap;
     const reached = grenade ? distance <= radius : gap > .35 && gap <= range && Math.abs(enemy.x - x) <= .62 + gap * .27;
     if (!reached) continue;
     enemy.attack = null;
@@ -721,8 +745,8 @@ export function advanceRun(run, dt, input) {
   if (run.weapon === 'sidearm' && firing && !stock.cooldown) {
     fireProjectile(run, enemy);
     stock.cooldown = .31;
-  } else if (firing && !stock.cooldown && (run.weapon === 'shotgun' || (run.weapon === 'grenade' && input.attackPressed))) {
-    fireEmergencyWeapon(run, enemy);
+  } else if (firing && !stock.cooldown && (run.weapon === 'shotgun' || (run.weapon === 'grenade' && input.grenadeLanding))) {
+    fireEmergencyWeapon(run, enemy, input.grenadeLanding);
   }
 
   run.enemies = run.enemies.filter(enemy => enemy.health > 0);
