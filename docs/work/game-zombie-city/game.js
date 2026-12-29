@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=c500f6c9834f';
+import { load, save } from '../../game-center/common/storage.js?v=5b0a8cd00874';
 import { advancedLevel, advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=c500f6c9834f';
-import { createScene } from './scene.js?v=c500f6c9834f';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=5b0a8cd00874';
+import { createScene } from './scene.js?v=5b0a8cd00874';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -15,6 +15,7 @@ const weaponSwitch = find('weapon-switch');
 const weaponPicker = find('weapon-picker');
 const currentAmmo = find('current-ammo');
 const reloadButton = find('reload');
+const magazineIcon = reloadButton.querySelector('use');
 const reloadPrompt = find('reload-prompt');
 const enemyCount = find('enemies-left');
 const lifeCounter = find('life');
@@ -516,12 +517,15 @@ function mount() {
     shootButton.dataset.punch = String(breach);
     shootButton.style.setProperty('--key-ring', breach ? '#ff9b7c' : weapons[run.weapon].color);
     shootButton.querySelector('.weapon-icon use').setAttribute('href', `#upgrade-${run.weapon}`);
+    magazineIcon.setAttribute('href', `#magazine-${run.weapon}`);
+    reloadButton.style.setProperty('--key-ring', weapons[run.weapon].color);
     shootButton.setAttribute('aria-label', breach ? 'パンチ' : `${weapons[run.weapon].name}で発砲 ${count}`);
     shootButton.disabled = !combatReady || !weaponPicker.hidden || Boolean(grenadeHold || grenadeQueued);
     grenadeButton.hidden = !hasWeapon(run, 'grenade');
     grenadeButton.disabled = !combatReady || !weaponPicker.hidden || breach;
     grenadeButton.querySelector('.ammo-count').textContent = String(run.reserves.grenade);
-    weaponSwitch.disabled = !combatReady || breach;
+    weaponSwitch.hidden = selectableWeapons().length < 2;
+    weaponSwitch.disabled = weaponSwitch.hidden || !combatReady || breach;
     const threats = playing ? approachingSides(run) : new Set();
     if (playing) updateRadar(threats);
     field.dataset.threatRight = String(threats.has(1));
@@ -585,14 +589,20 @@ function mount() {
     dirty = true;
   }
 
+  function selectableWeapons() {
+    return Object.keys(weapons).filter(key => key !== 'grenade' && hasWeapon(run, key));
+  }
+
   function changeWeapon() {
     if (!weaponPicker.hidden) {
       closeWeaponPicker();
       return;
     }
     if (!playing || motion || entry !== 1 || run.phase !== 'play' || run.reload || canPunch(run)) return;
+    const available = selectableWeapons();
+    if (available.length < 2) return;
     clearInputs();
-    const choices = Object.keys(weapons).filter(key => key !== 'grenade' && hasWeapon(run, key)).map(key => {
+    const choices = available.map(key => {
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.equipWeapon = key;

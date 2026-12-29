@@ -1,6 +1,6 @@
 @font-face {
   font-family: Lilita;
-  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=c500f6c9834f) format("truetype");
+  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=5b0a8cd00874) format("truetype");
   font-display: swap;
 }
 
@@ -476,6 +476,7 @@ button:disabled { opacity: .45; cursor: default; }
 .control-row {
   display: grid;
   grid-template-columns: auto auto auto;
+  grid-template-rows: minmax(1.95rem, auto) auto;
   grid-template-areas: "grenade shot swap" "grenade shot reload";
   align-items: center;
   justify-items: center;
@@ -491,7 +492,7 @@ button:disabled { opacity: .45; cursor: default; }
 .controls button {
   --key-ring: #a0db79;
   border: 2px solid var(--key-ring);
-  background: radial-gradient(ellipse at 42% 21%, #414e3c, #202a23 59%, #121b15 85%);
+  background: radial-gradient(ellipse at 42% 21%, var(--key-face, #414e3c), #202a23 59%, #121b15 85%);
   box-shadow: 0 3px #080e0a, 0 0 7px color-mix(in srgb, var(--key-ring) 36%, transparent),
     inset 0 0 0 2px #141e17, inset 0 3px 5px #ffffff1e;
   padding: 0;
@@ -513,6 +514,10 @@ button:disabled { opacity: .45; cursor: default; }
   pointer-events: none;
 }
 .control-pad svg { width: 56%; pointer-events: none; }
+#shoot:not([data-punch="true"]) {
+  --key-face: color-mix(in srgb, var(--key-ring) 45%, #202a23);
+  color: color-mix(in srgb, var(--key-ring) 62%, #fff);
+}
 .controls .icon-detail { fill: none; stroke: #29382d; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
 .control-pad [data-weapon="sidearm"] { --key-ring: #f4c27d; }
 .control-pad [data-weapon="shotgun"] { --key-ring: #ffac73; }
@@ -541,7 +546,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 .controls button:enabled:is(:hover, [aria-pressed="true"]) {
   border-color: color-mix(in srgb, var(--key-ring) 70%, white);
-  background: radial-gradient(ellipse at 42% 21%, #50634b, #2a3a2d 67%, #131b16 90%);
+  background: radial-gradient(ellipse at 42% 21%, var(--key-face, #50634b), #2a3a2d 67%, #131b16 90%);
 }
 .controls button:enabled:is(:active, [data-held="true"]) {
   translate: 0 2px;

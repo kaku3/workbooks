@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101b18">
   <title>ZOMBIE CITY | MONACa</title>
-  <link rel="stylesheet" href="style.css?v=c500f6c9834f">
+  <link rel="stylesheet" href="style.css?v=5b0a8cd00874">
 </head>
 <body>
   <main class="shell">
@@ -134,6 +134,11 @@
             <symbol id="upgrade-grenade" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 8h10l2 4v6l-3 3H8l-3-3v-6z"/><path d="M9 8V4h6l3 2"/></symbol>
             <symbol id="upgrade-launcher" viewBox="0 0 24 24"><path d="M3 8h14l4 3-4 3H3zM8 14v4h4l2-4M16 8V6h3"/></symbol>
             <symbol id="upgrade-flame" viewBox="0 0 24 24"><path d="M13 3c1 4-3 5-2 8 2 0 3-1 4-3 4 4 5 7 2 10-3 4-11 3-12-2-1-5 4-8 8-13Z"/></symbol>
+            <symbol id="magazine-sidearm" viewBox="0 0 24 24"><path d="M9 3h6l1 14 2 2v2H7v-2l1-2zM10 8h4m-4 4h4m-5 4h5"/></symbol>
+            <symbol id="magazine-shotgun" viewBox="0 0 24 24"><path d="M4 9a3 3 0 0 1 6 0v10H4zM14 9a3 3 0 0 1 6 0v10h-6zM4 15h6m4 0h6"/></symbol>
+            <symbol id="magazine-beam" viewBox="0 0 24 24"><path d="M8 5V3h8v2m2 0H6v16h12zM13 8l-4 5h4l-2 4"/></symbol>
+            <symbol id="magazine-launcher" viewBox="0 0 24 24"><path d="M12 2c3 3 4 6 4 10v5H8v-5c0-4 1-7 4-10ZM8 13l-4 6h4m8-6 4 6h-4m-6 2v1m4-1v1"/><circle cx="12" cy="10" r="1.4"/></symbol>
+            <symbol id="magazine-flame" viewBox="0 0 24 24"><path d="M9 6V3h6v3m-6 0h6l3 4v10H6V10zM10 14c1-1 2-3 2-3s3 3 3 5a3 3 0 0 1-6 0c0-.7.4-1.4 1-2Z"/></symbol>
             <symbol id="punch-art" viewBox="0 0 24 24">
               <path fill="currentColor" d="M3 11V8a2 2 0 0 1 3.5-1.3 2 2 0 0 1 3.7-1 2 2 0 0 1 3.7.5 2 2 0 0 1 3.6 1.3v3.4l1-1a2 2 0 0 1 2.9 2.8L17 18v2H7v-2.6l-2-2A6 6 0 0 1 3 11Z"/>
               <path class="icon-detail" d="M6.5 8.3v2m3.7-2.7v2.7m3.7-2.3v2.3m2.7 1.6-2.2 1.4h-3.2"/>
@@ -141,14 +146,13 @@
           </svg>
           <div class="control-pad">
             <div class="control-row">
-              <button type="button" id="weapon-switch" aria-label="武器切り替え" aria-keyshortcuts="B" aria-controls="weapon-picker" aria-expanded="false">
+              <button type="button" id="weapon-switch" aria-label="武器切り替え" aria-keyshortcuts="B" aria-controls="weapon-picker" aria-expanded="false" hidden>
                 <svg class="upgrade-stat-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#upgrade-switch"/></svg>
               </button>
               <button type="button" id="reload" aria-label="リロード" aria-keyshortcuts="C">
                 <span class="ammo-count" id="current-ammo" aria-hidden="true">6/∞</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="currentColor" d="M9 3h7v3h-1l1 11 2 1v3H8l-1-2 1-2 1-11H8V3z"/>
-                  <path class="icon-detail" d="M10.8 8h2.3m-2.6 3h2.9m-3.2 3h3.5m-4.1 4h5.9"/>
+                <svg class="upgrade-stat-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <use href="#magazine-sidearm"/>
                 </svg>
               </button>
               <button type="button" id="grenade-control" data-control="grenade" aria-label="グレネードを投げる" aria-keyshortcuts="G" disabled hidden>
@@ -179,6 +183,6 @@
     <p class="touch-instructions">シーンを左右にスワイプして旋回</p>
     <noscript><p>プレイするには JavaScript を有効にしてください。</p></noscript>
   </main>
-  <script type="module" src="game.js?v=c500f6c9834f"></script>
+  <script type="module" src="game.js?v=5b0a8cd00874"></script>
 </body>
 </html>
