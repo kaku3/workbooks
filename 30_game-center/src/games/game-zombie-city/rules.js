@@ -345,7 +345,7 @@ export function targetAt(run) {
   for (const enemy of run.enemies) {
     if (!enemy.breached && enemy.view === run.view && enemy.z >= reach && enemy.z < depth - .45
       && enemy.health > 0 && Math.abs(enemy.x - run.x) <= (monsters[enemy.type].hitWidth ?? .74)
-      && (!target || enemy.z > target.z)) target = enemy;
+      && (!target || enemy.z > target.z || (enemy.z === target.z && enemy.id < target.id))) target = enemy;
   }
   return target;
 }
@@ -449,7 +449,16 @@ function damage(run, enemy, amount, push = 0, point = null) {
   }
   if (enemy.hit === 0 || push) {
     enemy.hit = hitDuration;
-    enemy.z -= (.22 + push) / monsters[enemy.type].scale;
+    let pushedZ = enemy.z - (.22 + push) / monsters[enemy.type].scale;
+    if (enemy.health > 0 && !enemy.breached) {
+      for (const behind of run.enemies) {
+        if (behind.health > 0 && !behind.breached && behind.view === enemy.view && behind.row === enemy.row
+          && behind.z < enemy.z && Math.abs(behind.x - enemy.x) <= .52) {
+          pushedZ = Math.max(pushedZ, Math.min(enemy.z, behind.z + .05));
+        }
+      }
+    }
+    enemy.z = pushedZ;
   }
   if (enemy.health <= 0) {
     run.fallen.push({ ...enemy, fall: 0, travel: run.travel });
@@ -536,9 +545,11 @@ function advanceProjectiles(run, dt) {
       const xAtEnemy = shot.x + shot.vx * step * fraction;
       const enemyX = enemy.previousX + (enemy.x - enemy.previousX) * hitFraction;
       const monster = monsters[enemy.type];
-      if (Math.abs(xAtEnemy - enemyX) <= (monster.hitWidth ?? .5 * monster.scale) && (!hit || enemy.z > hit.z)) {
+      const contactTime = step * fraction;
+      if (Math.abs(xAtEnemy - enemyX) <= (monster.hitWidth ?? .5 * monster.scale)
+        && (!hit || contactTime < hitTime || (contactTime === hitTime && enemy.id < hit.id))) {
         hit = enemy;
-        hitTime = step * fraction;
+        hitTime = contactTime;
       }
     }
     if (hit) {

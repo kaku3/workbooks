@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=bf65f2ab879d';
+import { load, save } from '../../game-center/common/storage.js?v=573f09385597';
 import { advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canBuyUpgrade, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=bf65f2ab879d';
-import { createScene } from './scene.js?v=bf65f2ab879d';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=573f09385597';
+import { createScene } from './scene.js?v=573f09385597';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -411,7 +411,8 @@ function mount() {
     saveProgress();
     const cleared = run.phase === 'clear';
     find('brief-title').textContent = cleared ? 'SINKING SHIP CLEAR' : 'GAME OVER';
-    find('brief-text').textContent = cleared ? `${results}　救命艇で脱出。対岸の貨物ヤードへ向かう。` : results;
+    find('brief-text').textContent = cleared ? `${results}　救命艇で脱出。対岸の貨物ヤードへ向かう。` : '';
+    find('brief-text').hidden = !cleared;
     find('start').firstChild.textContent = 'RETRY ';
     find('start').focus({ preventScroll: true });
   }

@@ -1126,7 +1126,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
     const depth = target?.z ?? -1.4;
     const aimHeight = target ? enemyAimHeight(target) : 1.03;
-    const aim = project(run, run.x, aimHeight, depth);
+    const aim = project(run, target?.x ?? run.x, aimHeight, depth);
     const { x, y } = aim;
     const radius = (width < 480 ? 5 : 6.5) + (target ? .75 : 0);
     const color = target ? ink : '#daeee3';

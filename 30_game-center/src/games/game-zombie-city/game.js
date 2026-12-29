@@ -411,7 +411,8 @@ function mount() {
     saveProgress();
     const cleared = run.phase === 'clear';
     find('brief-title').textContent = cleared ? 'SINKING SHIP CLEAR' : 'GAME OVER';
-    find('brief-text').textContent = cleared ? `${results}　救命艇で脱出。対岸の貨物ヤードへ向かう。` : results;
+    find('brief-text').textContent = cleared ? `${results}　救命艇で脱出。対岸の貨物ヤードへ向かう。` : '';
+    find('brief-text').hidden = !cleared;
     find('start').firstChild.textContent = 'RETRY ';
     find('start').focus({ preventScroll: true });
   }

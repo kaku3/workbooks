@@ -1,6 +1,6 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=bf65f2ab879d';
+import * as THREE from '../../game-center/common/three.module.min.js?v=573f09385597';
 import { burstDuration, canPunch, defeatedLifetime, elevation, enemyAimHeight, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
-  playerDepth, punchDuration, punchStagger, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=bf65f2ab879d';
+  playerDepth, punchDuration, punchStagger, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=573f09385597';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -1126,7 +1126,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
     const depth = target?.z ?? -1.4;
     const aimHeight = target ? enemyAimHeight(target) : 1.03;
-    const aim = project(run, run.x, aimHeight, depth);
+    const aim = project(run, target?.x ?? run.x, aimHeight, depth);
     const { x, y } = aim;
     const radius = (width < 480 ? 5 : 6.5) + (target ? .75 : 0);
     const color = target ? ink : '#daeee3';
