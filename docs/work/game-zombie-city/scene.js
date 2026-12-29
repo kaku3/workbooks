@@ -1,6 +1,6 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=bc3a02f9d0cc';
+import * as THREE from '../../game-center/common/three.module.min.js?v=d575c30e462f';
 import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isDock, isShip, launcherTargets, monsters,
-  playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=bc3a02f9d0cc';
+  playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance, sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=d575c30e462f';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -1104,6 +1104,27 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.restore();
   }
 
+  function drawShotgunRange(run, spread) {
+    const { view, row, range } = spread;
+    const near = shotgunCrossSection(spread, 0);
+    const far = shotgunCrossSection(spread, range);
+    const y = elevation[row] + .035;
+    const points = [[near, -1], [far, -1], [far, 1], [near, 1]].map(([section, side]) =>
+      project(run, section.x + side * section.halfWidth, y, section.z, view));
+    if (points.some(point => !point.visible)) return;
+    context.save();
+    context.beginPath();
+    context.moveTo(points[0].x, points[0].y);
+    for (const point of points.slice(1)) context.lineTo(point.x, point.y);
+    context.closePath();
+    context.fillStyle = '#ffac7316';
+    context.fill();
+    context.strokeStyle = '#ffac7377';
+    context.lineWidth = 1;
+    context.stroke();
+    context.restore();
+  }
+
   function drawHud(run, active, target, grenadeAim) {
     context.clearRect(0, 0, width, height);
     if (!active) return;
@@ -1219,10 +1240,13 @@ export function createScene(canvas, overlay, reducedMotion) {
       }
       if (burst.view !== run.view) continue;
       const color = weapons[burst.weapon].color;
+      const spread = burst.spread;
+      const far = shotgunCrossSection(spread, spread.range);
       context.globalAlpha = (1 - progress) * .86;
-      const start = project(run, burst.originX + .36, 1.24, burst.originZ - .35);
-      for (const offset of [-1.65, -.85, 0, .85, 1.65]) {
-        line(start, project(run, burst.x + offset, burst.aimHeight, burst.z), color, offset === 0 ? 2.6 : 1.55);
+      const start = project(run, spread.x + .36, 1.24, spread.z);
+      for (const fraction of [-1, -.5, 0, .5, 1]) {
+        line(start, project(run, far.x + fraction * far.halfWidth, spread.aimHeight, far.z),
+          color, fraction === 0 ? 2.6 : 1.55);
       }
     }
     context.globalAlpha = 1;
@@ -1263,6 +1287,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       }
       return;
     }
+    if (run.weapon === 'shotgun') drawShotgunRange(run, shotgunSpread(run, target));
     const depth = target?.z ?? -1.4;
     const aimHeight = target ? enemyAimHeight(target) : 1.03;
     const aim = project(run, target?.x ?? run.x, aimHeight, depth, target?.view ?? run.view);

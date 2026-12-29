@@ -428,13 +428,29 @@ export function targetAt(run, weapon = run.weapon) {
     if (enemy.health <= 0) continue;
     const monster = monsters[enemy.type];
     const { x, z } = positionInView(enemy, run.view);
-    if (z >= reach && z < depth && Math.abs(x - run.x) <= (monster.aimWidth ?? monster.hitWidth ?? .74)
+    const aimWidth = weapon === 'shotgun' ? shotgunHalfWidth(depth - z) : monster.aimWidth ?? monster.hitWidth ?? .74;
+    if (z >= reach && z < depth && Math.abs(x - run.x) <= aimWidth
       && (z > targetZ || (z === targetZ && enemy.id < target.id))) {
       target = enemy;
       targetZ = z;
     }
   }
   return target;
+}
+
+const shotgunHalfWidth = distance => .68 + distance * .27;
+
+export function shotgunSpread(run, target) {
+  const { x, view } = run;
+  const z = depthPosition(run, view);
+  const point = target && positionInView(target, view);
+  const slope = point ? clamp((point.x - x) / Math.max(.95, z - point.z), -.75, .75) : 0;
+  return { x, z, view, slope, range: weaponRange(run, 'shotgun'), row: target?.row ?? 'lower',
+    aimHeight: target ? enemyAimHeight(target) : .95 };
+}
+
+export function shotgunCrossSection(spread, distance) {
+  return { x: spread.x + spread.slope * distance, z: spread.z - distance, halfWidth: shotgunHalfWidth(distance) };
 }
 
 export function grenadeLanding(run, heldSeconds) {
@@ -720,12 +736,12 @@ function fireEmergencyWeapon(run, target, landing) {
   const row = landing?.row ?? target?.row ?? 'lower';
   const depth = depthPosition(run, view);
   const grenade = weapon === 'grenade';
+  const spread = grenade ? null : shotgunSpread(run, target);
   const range = weaponRange(run, weapon);
   const radius = landing?.radius ?? 0;
   const burstX = landing?.x ?? x;
   const burstZ = landing?.z ?? depth - range;
-  run.bursts.push({ weapon, view, row, x: burstX, z: burstZ, radius, age: 0,
-    originX: x, originZ: depth, aimHeight: target ? enemyAimHeight(target) : elevation[row] + .95 });
+  run.bursts.push({ weapon, view, row, x: burstX, z: burstZ, radius, age: 0, spread });
   if (grenade) run.reserves.grenade--;
   else run.arsenal.shotgun.ammo--;
   run.arsenal[weapon].cooldown = grenade ? .95 : stat(run, 'shotgunSpeed');
@@ -734,9 +750,9 @@ function fireEmergencyWeapon(run, target, landing) {
     if (enemy.health <= 0 || enemy.row !== row) continue;
     const position = positionInView(enemy, view);
     const gap = depth - position.z;
-    const distance = Math.hypot(position.x - burstX, position.z - burstZ);
-    const reached = grenade ? distance <= radius : gap > 0 && gap <= range
-      && Math.abs(position.x - x) <= Math.max(monsters[enemy.type].aimWidth ?? monsters[enemy.type].hitWidth ?? .74, .62 + gap * .27);
+    const section = spread && shotgunCrossSection(spread, gap);
+    const reached = grenade ? Math.hypot(position.x - burstX, position.z - burstZ) <= radius
+      : gap > 0 && gap <= range && Math.abs(position.x - section.x) <= section.halfWidth;
     if (!reached) continue;
     enemy.attack = null;
     enemy.stagger = grenade ? 1.05 : .62;

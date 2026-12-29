@@ -917,7 +917,7 @@ function mount() {
         moveDirection, fire || Boolean(grenadeAim) || run.melee > 0, grappler, closeup, reloadCloseup, grenadeAim);
       if (playing) launchSouls();
       updateHud(running && playing);
-      dirty = false;
+      dirty = transitioning && !motion && run.phase === 'play';
     }
     if (playing && run.phase === 'over' && !soulFlights.length) finish();
     wasRunning = running;

@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=bc3a02f9d0cc';
+import { load, save } from '../../game-center/common/storage.js?v=d575c30e462f';
 import { advancedLevel, advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=bc3a02f9d0cc';
-import { createScene } from './scene.js?v=bc3a02f9d0cc';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=d575c30e462f';
+import { createScene } from './scene.js?v=d575c30e462f';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -917,7 +917,7 @@ function mount() {
         moveDirection, fire || Boolean(grenadeAim) || run.melee > 0, grappler, closeup, reloadCloseup, grenadeAim);
       if (playing) launchSouls();
       updateHud(running && playing);
-      dirty = false;
+      dirty = transitioning && !motion && run.phase === 'play';
     }
     if (playing && run.phase === 'over' && !soulFlights.length) finish();
     wasRunning = running;
