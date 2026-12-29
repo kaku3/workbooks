@@ -4,7 +4,8 @@ import {
   replaceExpiredCloudSession, restoreCloudGuest, startGoogle,
 } from './cloud-save.js';
 import { CLOUD_API_ORIGIN } from './cloud-config.js';
-import { boards as bundledBoards } from './ranking-boards.js';
+import { boards as bundledBoards, rankingGameURL } from './ranking-boards.js';
+import { directSource } from './content-base.js';
 
 function element(tag, text) {
   const node = document.createElement(tag);
@@ -267,6 +268,8 @@ export function setupParkRanking() {
   const results = get('ranking-results');
   const recordPanel = get('ranking-record-panel');
   const modeTitle = get('ranking-mode-title');
+  const play = get('ranking-play');
+  const gamesURL = new URL(directSource ? '../../../30_game-center/src/games/' : '../../game-center/games/', import.meta.url);
   const entries = get('ranking-entries');
   const table = entries.closest('table');
   const scoreHeading = get('ranking-score-heading');
@@ -288,6 +291,14 @@ export function setupParkRanking() {
   function selectBoard(next) {
     board = next;
     selectedBoards.set(board.game, board);
+    const destination = rankingGameURL(board, gamesURL);
+    play.hidden = !destination;
+    if (destination) {
+      play.href = destination.href;
+      const { game, mode } = boardLabels(board);
+      const context = game === mode ? [game] : [game, mode, board.modeLabel].filter(Boolean);
+      play.setAttribute('aria-label', `${context.join('・')}を遊ぶ`);
+    }
     if (!playModes.hidden) selectRankingTab(playModes, board.id, recordPanel);
     return showRecords();
   }
@@ -409,6 +420,10 @@ export function setupParkRanking() {
     }
     renderRankingTabs(games, [...groups].map(([key, [first]]) => ({ key, label: boardLabels(first).game })),
       gamePanel, game => void selectGame(game));
+    const mathTab = games.querySelector('[data-key="math"]');
+    if (mathTab?.textContent === '脳トレ数字ゲーム') {
+      mathTab.replaceChildren(element('span', '脳トレ'), element('wbr'), element('span', '数字ゲーム'));
+    }
     const initial = ordered.find(item => item.id === (board?.id ?? requested)) ?? ordered[0];
     selectedBoards.set(initial.game, initial);
     gamePanel.hidden = false;

@@ -7,6 +7,7 @@ import { digest, googleToken } from '../cloud/google.js';
 import { initialGacha, PRIZES } from '../src/scripts/gacha-state.js';
 import { stageNames } from '../../30_game-center/src/games/game-jump-man/rules.js';
 import { mathGames } from '../../30_game-center/src/common/math-games.js';
+import { rankingGameURL } from '../src/scripts/ranking-boards.js';
 
 const site = 'https://kaku3.github.io';
 const migrationDir = new URL('../cloud/migrations/', import.meta.url);
@@ -133,6 +134,21 @@ test('math times are ascending, imported records are private, and the owner can 
     Object.values(mathGames).map(game => game.title));
   assert.deepEqual(supported.filter(board => board.game === 'jump-man').map(({ mode, label }) => [mode, label]),
     stageNames.map((name, index) => [String(index), `JUMP MAN / ${name}`]));
+  const gamesURL = new URL('https://kaku3.github.io/workbooks/game-center/games/');
+  for (const board of supported) {
+    const destination = rankingGameURL(board, gamesURL);
+    if (board.game === 'math') {
+      const [game] = Object.entries(mathGames).find(([, details]) => details.mode === board.category);
+      assert.equal(destination.pathname, gamesURL.pathname + 'math/');
+      assert.equal(destination.searchParams.get('game'), game);
+      assert.equal(destination.searchParams.get('count'), String(board.count ?? 0));
+    } else if (board.game === 'jump-man') {
+      assert.equal(destination.pathname, gamesURL.pathname + 'game-jump-man/');
+      assert.equal(destination.searchParams.get('stage'), board.mode);
+    } else {
+      assert.equal(destination.href, new URL('game-tower-20/', gamesURL).href);
+    }
+  }
 });
 
 test('JUMP MAN keeps the character of the best run without guessing for older scores', async () => {

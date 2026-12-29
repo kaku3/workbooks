@@ -355,13 +355,18 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .ranking-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 3px 8px;scrollbar-width:thin;scrollbar-color:#75839f transparent}
 .ranking-tabs button{flex:none;min-height:44px;padding:7px 12px;white-space:nowrap;background:#262d46;border:1px solid #677491;border-radius:4px;color:#f3eddf;font-size:13px}
 .ranking-tabs button[aria-selected="true"]{background:#ffdb8c;border-color:#ffdb8c;color:#211c19;font-weight:700}
+#ranking-games button span{white-space:nowrap}
 .ranking-modes{border-top:1px solid #414b66;margin-top:5px;padding-top:8px}
 .ranking-play-modes{margin-top:8px;padding-inline:2px}
 .ranking-play-modes button{min-width:0;flex:0 1 auto;padding-inline:10px;font-family:ui-monospace,"MS Gothic",monospace}
 .ranking-tabs button:focus-visible,.ranking-results:focus-visible,#ranking-retry:focus-visible{outline:2px solid #82e0d3;outline-offset:2px}
 .ranking-results{min-width:0;margin-top:8px;padding:12px 14px 4px;background:repeating-linear-gradient(0deg,#ffffff06 0 1px,transparent 1px 4px),#191f34;border:1px solid #5b6888;border-radius:5px}
-.ranking-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.ranking-heading{display:flex;align-items:center;justify-content:space-between;gap:8px 12px}
+.ranking-heading>div{min-width:0}
 .ranking-heading h3{min-width:0;margin:0;font-size:16px;overflow-wrap:anywhere}.ranking-heading span{font-size:11px;color:#bcc5db}
+#ranking-play{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:66px;padding:6px 13px;border:1px solid #ffdb8c;border-radius:4px;background:#ffdb8c;color:#211c19;text-decoration:none;font-size:14px;font-weight:700}
+#ranking-play:hover{background:#ffe7b2}
+#ranking-play:focus-visible{outline:2px solid #82e0d3;outline-offset:2px}
 #ranking-status,#ranking-personal{margin:10px 0;font-size:13px;line-height:1.5}
 .ranking-table{width:100%;margin:12px 0 4px;table-layout:fixed;border-collapse:collapse;font:600 14px/1.4 ui-monospace,"MS Gothic",monospace}
 .ranking-table :is(th,td){padding:7px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}

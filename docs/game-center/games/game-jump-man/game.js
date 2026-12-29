@@ -203,7 +203,10 @@ const selectionKey = 'jump:selection';
 const previousSelection = load(selectionKey, {});
 const savedStage = previousSelection.stage;
 const savedCharacter = previousSelection.character;
-let requestedStage = Number.isInteger(savedStage) && stageNames[savedStage] ? savedStage : 0;
+const stageParam = new URLSearchParams(location.search).get('stage');
+const linkedStage = stageNames.findIndex((_, index) => String(index) === stageParam);
+const savedStageIndex = Number.isInteger(savedStage) && stageNames[savedStage] ? savedStage : 0;
+let requestedStage = linkedStage >= 0 ? linkedStage : savedStageIndex;
 let selectedStage = 0;
 let stageProgress;
 let selectedCharacter = Number.isInteger(savedCharacter) && characters[savedCharacter] &&
@@ -341,7 +344,7 @@ stageNames.forEach((name, index) => {
   button.setAttribute('role', 'tab');
   button.setAttribute('aria-controls', preview.id);
   button.addEventListener('click', () => {
-    if (index > stageProgress.lastVisible) return;
+    if (index > stageProgress.lastVisible && index !== linkedStage) return;
     hideCharacterToast();
     selectedStage = index;
     saveSelection();
@@ -350,13 +353,15 @@ stageNames.forEach((name, index) => {
   stage.append(button);
 });
 stage.addEventListener('keydown', event => {
-  const count = stageProgress.lastVisible + 1;
-  const next = { ArrowLeft: (selectedStage + count - 1) % count,
-    ArrowRight: (selectedStage + 1) % count, Home: 0, End: count - 1 }[event.key];
+  const tabs = Array.from(stage.children).filter(button => !button.hidden);
+  const current = tabs.indexOf(stage.children[selectedStage]);
+  const count = tabs.length;
+  const next = { ArrowLeft: (current + count - 1) % count,
+    ArrowRight: (current + 1) % count, Home: 0, End: count - 1 }[event.key];
   if (next === undefined) return;
   event.preventDefault();
-  stage.children[next].click();
-  stage.children[next].focus();
+  tabs[next].click();
+  tabs[next].focus();
 });
 for (const entry of characters) {
   const button = document.createElement('button');
@@ -480,11 +485,11 @@ function refreshSetup() {
   if (!unlocked(characters[selectedCharacter])) selectedCharacter = 0;
   stageProgress = jumpStageProgress(rewardedClears);
   const { stages, lastUnlocked, lastVisible } = stageProgress;
-  selectedStage = Math.min(requestedStage, lastVisible);
+  selectedStage = requestedStage === linkedStage ? linkedStage : Math.min(requestedStage, lastVisible);
   for (const [index, button] of Array.from(stage.children).entries()) {
     const selected = index === selectedStage;
     const locked = index > lastUnlocked;
-    button.hidden = index > lastVisible;
+    button.hidden = index > lastVisible && index !== linkedStage;
     button.tabIndex = selected ? 0 : -1;
     button.setAttribute('aria-selected', String(selected));
     button.toggleAttribute('data-locked', locked);
@@ -498,7 +503,9 @@ function refreshSetup() {
     const required = stages[nextStage].required;
     const cleared = stages[lastUnlocked];
     const count = Math.max(Number(cleared.cleared), cleared.clearedCharacters.size);
-    find('#stage-unlock-condition').textContent = `${stageNames[lastUnlocked]} を ${required}キャラでクリア`;
+    const nextUnlock = `${stageNames[lastUnlocked]} を ${required}キャラでクリア`;
+    find('#stage-unlock-condition').textContent = selectedStage > nextStage
+      ? `${stageNames[selectedStage]} まで順に解放。次は ${nextUnlock}` : nextUnlock;
     find('#stage-unlock-count').textContent = `${count} / ${required} キャラ`;
   }
   find('#stage-lock').hidden = !locked;

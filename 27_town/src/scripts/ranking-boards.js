@@ -1,7 +1,8 @@
 const jumpStages = ['VILLAGE', 'TOWN', 'CITY', 'MOUNTAIN', 'FOREST', 'DESERT', 'COAST'];
 const mathModes = [
-  ['mode', 'たし１０'], ['modeSingle', 'ヒトケタス'], ['minus', 'ヒク２０'], ['mul99', 'カケ９９'],
-  ['mul1x', 'カケ１ｘ'], ['mul9x', 'カケ９ｘ'], ['mix', 'ミックス'],
+  ['mode', 'たし１０', 'game-plus-10'], ['modeSingle', 'ヒトケタス', 'game-plus-single'],
+  ['minus', 'ヒク２０', 'game-minus-20'], ['mul99', 'カケ９９', 'game-mul-99'],
+  ['mul1x', 'カケ１ｘ', 'game-mul-1x'], ['mul9x', 'カケ９ｘ', 'game-mul-9x'], ['mix', 'ミックス', 'mix'],
 ];
 const mathTitle = '脳トレ数字ゲーム';
 
@@ -22,3 +23,21 @@ export const boards = [
   ...jumpStages.map((name, index) => defineBoard('jump-man', String(index), 'JUMP MAN', String(index), name, '点')),
   defineBoard('tower-20', 'main', 'TOWER 20', 'main', 'TOWER 20', '枚'),
 ];
+
+const mathGameIds = new Map(mathModes.map(([mode, , gameId]) => [mode, gameId]));
+
+export function rankingGameURL(board, gamesURL) {
+  if (board.game === 'math') {
+    const game = mathGameIds.get(board.category);
+    if (!game) return null;
+    const url = new URL('math/', gamesURL);
+    url.search = new URLSearchParams({ game, count: String(board.count ?? 0) });
+    return url;
+  }
+  if (board.game === 'jump-man') {
+    const url = new URL('game-jump-man/', gamesURL);
+    url.searchParams.set('stage', board.mode);
+    return url;
+  }
+  return board.game === 'tower-20' ? new URL('game-tower-20/', gamesURL) : null;
+}
