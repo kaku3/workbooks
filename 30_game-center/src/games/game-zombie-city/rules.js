@@ -148,7 +148,16 @@ const stat = (run, key) => upgradeValue(key, run.levels[key]);
 const weaponRange = run => run.weapon === 'grenade' ? grenadeMaxThrow : stat(run, weaponRanges[run.weapon]);
 
 const stockWeapon = weapon => ({ ammo: weapons[weapon].capacity, cooldown: 0 });
-export const burstDuration = weapon => weapon === 'grenade' ? .54 : .34;
+export const burstDuration = weapon => weapon === 'grenade' ? .88 : .34;
+export const enemyFallDuration = enemy => enemy.blastFlight?.duration ?? fallDuration;
+const blastProgress = (age, duration) => Math.min(1, age / duration);
+const blastTravel = progress => 1 - (1 - progress) ** 2;
+export const enemyBlastHeight = enemy => {
+  if (!enemy.blastFlight) return 0;
+  const { height, takeoff, age, duration } = enemy.blastFlight;
+  const progress = blastProgress(enemy.fall ?? age, duration);
+  return (takeoff ?? 0) * (1 - progress) + height * 4 * progress * (1 - progress);
+};
 
 export const monsters = {
   walker: { health: 100, speed: .72, reach: 1.75, warning: 1.2, credits: [6, 12], shirt: 0xc47b52, skin: 0xc4d88a, scale: 1 },
@@ -160,7 +169,8 @@ export const monsters = {
 };
 
 export const elevation = { lower: 0, upper: 2.25 };
-export const enemyAimHeight = enemy => elevation[enemy.row] + (monsters[enemy.type]?.aim ?? 1.03) + (enemy.tableLift ?? 0);
+export const enemyAimHeight = enemy => elevation[enemy.row] + (monsters[enemy.type]?.aim ?? 1.03)
+  + (enemy.tableLift ?? 0) + enemyBlastHeight(enemy);
 const standardGrapple = { line: .65, x: .82, depth: .85, settle: .51 };
 const grappleProfile = enemy => monsters[enemy.type].grapple ?? standardGrapple;
 function withinGrapple(enemy, dx, dz) {
@@ -262,7 +272,7 @@ export function buyAmmo(run, key) {
 }
 
 export function completeStage(run) {
-  if (run.phase !== 'collect' || run.pickups.length || run.reload || run.fallen.some(enemy => enemy.fall < fallDuration)) return false;
+  if (run.phase !== 'collect' || run.pickups.length || run.reload || run.fallen.some(enemy => enemy.fall < enemyFallDuration(enemy))) return false;
   if (!run.moved) {
     beginRoute(run);
     return true;
@@ -279,6 +289,17 @@ export function completeStage(run) {
 }
 
 export function advanceVisuals(run, dt) {
+  for (const enemy of run.enemies) {
+    const blast = enemy.blastFlight;
+    if (!blast) continue;
+    const previous = blastTravel(blastProgress(blast.age, blast.duration));
+    blast.age += dt;
+    const progress = blastProgress(blast.age, blast.duration);
+    const travel = blastTravel(progress) - previous;
+    enemy.x += blast.dx * travel;
+    enemy.z += blast.dz * travel;
+    if (progress === 1) enemy.blastFlight = null;
+  }
   for (const enemy of run.fallen) enemy.fall += dt;
   run.fallen = run.fallen.filter(enemy => enemy.fall < defeatedLifetime);
   for (const burst of run.bursts) burst.age += dt;
@@ -343,6 +364,17 @@ function depthPosition(run, view) {
   return playerDepth + [run.depth, -run.x, -run.depth, run.x][difference];
 }
 
+function positionInView({ x, z, view }, facing) {
+  const difference = (facing - view + headings.length) % headings.length;
+  const depth = z - playerDepth;
+  switch (difference) {
+    case 1: return { x: depth, z: playerDepth - x };
+    case 2: return { x: -x, z: playerDepth - depth };
+    case 3: return { x: -depth, z: playerDepth + x };
+    default: return { x, z };
+  }
+}
+
 export function radarPosition(run, enemy) {
   const side = (enemy.view - run.view + headings.length) % headings.length;
   return { side, x: enemy.x - lateralPosition(run, enemy.view), depth: depthPosition(run, enemy.view) - enemy.z };
@@ -364,13 +396,18 @@ export function approachingSides(run) {
 export function targetAt(run) {
   if (canPunch(run)) return null;
   let target = null;
+  let targetZ = -Infinity;
   const depth = playerDepth + run.depth;
   const reach = depth - weaponRange(run);
   for (const enemy of run.enemies) {
+    if (enemy.health <= 0) continue;
     const monster = monsters[enemy.type];
-    if (enemy.health > 0 && enemy.view === run.view && enemy.z >= reach && enemy.z < depth - .45
-      && Math.abs(enemy.x - run.x) <= (monster.aimWidth ?? monster.hitWidth ?? .74)
-      && (!target || enemy.z > target.z || (enemy.z === target.z && enemy.id < target.id))) target = enemy;
+    const { x, z } = positionInView(enemy, run.view);
+    if (z >= reach && z < depth && Math.abs(x - run.x) <= (monster.aimWidth ?? monster.hitWidth ?? .74)
+      && (z > targetZ || (z === targetZ && enemy.id < target.id))) {
+      target = enemy;
+      targetZ = z;
+    }
   }
   return target;
 }
@@ -380,7 +417,8 @@ export function grenadeLanding(run, heldSeconds) {
   const z = depthPosition(run, run.view) - (grenadeMinThrow + (grenadeMaxThrow - grenadeMinThrow) * progress);
   const radius = stat(run, 'grenadeRadius');
   const closest = targetAt(run);
-  const row = closest && Math.hypot(closest.x - run.x, closest.z - z) <= radius ? closest.row : 'lower';
+  const point = closest && positionInView(closest, run.view);
+  const row = point && Math.hypot(point.x - run.x, point.z - z) <= radius ? closest.row : 'lower';
   return { x: run.x, z, row, view: run.view, radius };
 }
 
@@ -388,7 +426,7 @@ export function grapplerAt(run, includeStaggered = false) {
   let nearest = null;
   let distance = Infinity;
   for (const enemy of run.enemies) {
-    if (!enemy.breached || enemy.health <= 0 || (!includeStaggered && enemy.stagger > 0)) continue;
+    if (!enemy.breached || enemy.health <= 0 || enemy.blastFlight || (!includeStaggered && enemy.stagger > 0)) continue;
     const dx = enemy.x - lateralPosition(run, enemy.view);
     const dz = enemy.z - depthPosition(run, enemy.view);
     const gap = Math.hypot(dx, dz);
@@ -401,7 +439,7 @@ export function grapplerAt(run, includeStaggered = false) {
 }
 
 function isInPunchRange(run, enemy) {
-  if (!enemy.breached || enemy.health <= 0 || enemy.view !== run.view) return false;
+  if (!enemy.breached || enemy.health <= 0 || enemy.blastFlight || enemy.view !== run.view) return false;
   return withinGrapple(enemy, enemy.x - run.x, enemy.z - depthPosition(run, enemy.view));
 }
 
@@ -466,7 +504,7 @@ export function enemyCredits(enemy, random = Math.random) {
 export const enemySupply = enemy => enemy.supplyDrop
   ?? ({ runner: 'shotgun', brute: 'grenade' }[enemy.type] ?? 'beam');
 
-function damage(run, enemy, amount, push = 0, point = null) {
+function damage(run, enemy, amount, push = 0, point = null, blast = null) {
   if (!enemy || enemy.health <= 0) return;
   enemy.health -= amount;
   if (enemy.hit === 0 || push || enemy.health <= 0) {
@@ -474,7 +512,29 @@ function damage(run, enemy, amount, push = 0, point = null) {
     run.impacts.push({ ...position, view: enemy.view, age: 0, angle: enemy.id * 2.4 + run.time * 9 });
     if (run.impacts.length > 24) run.impacts.shift();
   }
-  if (enemy.hit === 0 || push) {
+  if (blast) {
+    const { x, z } = positionInView(blast, enemy.view);
+    const ahead = positionInView({ ...blast, z: blast.z - 1 }, enemy.view);
+    const direct = Math.hypot(enemy.x - x, enemy.z - z) < .08;
+    const dx = direct ? ahead.x - x : enemy.x - x;
+    const dz = direct ? ahead.z - z : enemy.z - z;
+    const length = Math.hypot(dx, dz);
+    const dead = enemy.health <= 0;
+    const distance = (dead ? 5.15 : 2.75) / Math.sqrt(monsters[enemy.type].scale);
+    const launchX = dx / length * distance;
+    const launchZ = dz / length * distance;
+    enemy.blastFlight = {
+      dx: dead ? launchX : clamp(enemy.x + launchX, Math.min(-4.5, enemy.x), Math.max(4.5, enemy.x)) - enemy.x,
+      dz: dead ? launchZ : Math.min(launchZ, Math.max(0, depthPosition(run, enemy.view) - .7 - enemy.z)),
+      height: dead ? 2.85 : 1.8,
+      takeoff: (enemy.tableLift ?? 0) + enemyBlastHeight(enemy),
+      duration: dead ? .94 : .72,
+      age: 0,
+    };
+    enemy.hit = hitDuration;
+    enemy.tableAction = null;
+    enemy.tableLift = 0;
+  } else if (enemy.hit === 0 || push) {
     enemy.hit = hitDuration;
     let pushedZ = enemy.z - (.22 + push) / monsters[enemy.type].scale;
     if (enemy.health > 0 && !enemy.breached) {
@@ -488,7 +548,12 @@ function damage(run, enemy, amount, push = 0, point = null) {
     enemy.z = pushedZ;
   }
   if (enemy.health <= 0) {
-    run.fallen.push({ ...enemy, fall: 0, travel: run.travel });
+    const fall = { ...enemy, fall: 0, travel: run.travel };
+    if (!blast && enemy.blastFlight) {
+      fall.tableLift = (fall.tableLift ?? 0) + enemyBlastHeight(enemy);
+      fall.blastFlight = null;
+    }
+    run.fallen.push(fall);
     run.combo++;
     run.comboTime = 2.25;
     run.pickups.push({
@@ -533,11 +598,13 @@ export function collectWaveLoot(run) {
 }
 
 function fireProjectile(run, enemy) {
-  const aim = enemy ?? { x: run.x, z: playerDepth + run.depth - 10, y: 1.1, row: 'lower' };
+  const depth = playerDepth + run.depth;
+  const aim = enemy ? { ...positionInView(enemy, run.view), y: enemyAimHeight(enemy) } : { x: run.x, z: depth - 10, y: 1.1 };
+  const muzzleOffset = Math.min(.4, (depth - aim.z) / 2);
   const speed = stat(run, 'speed');
   const shot = {
-    x: run.x, y: 1.2, z: playerDepth + run.depth - .4, row: aim.row, view: enemy?.view ?? run.view,
-    speed, power: stat(run, 'sidearm'), time: (weaponRange(run) - .4) / speed,
+    x: run.x, y: 1.2, z: depth - muzzleOffset, row: enemy?.row ?? 'lower', view: run.view,
+    speed, power: stat(run, 'sidearm'), time: (weaponRange(run) - muzzleOffset) / speed,
   };
   aimProjectile(shot, aim);
   run.shots.push(shot);
@@ -547,7 +614,7 @@ function fireProjectile(run, enemy) {
 
 function aimProjectile(shot, enemy) {
   const x = enemy.x - shot.x;
-  const y = (enemy.y ?? enemyAimHeight(enemy)) - shot.y;
+  const y = enemy.y - shot.y;
   const z = enemy.z - shot.z;
   const length = Math.hypot(x, y, z) || 1;
   shot.vx = x / length * shot.speed;
@@ -563,14 +630,16 @@ function advanceProjectiles(run, dt) {
     let hit;
     let hitTime = 0;
     for (const enemy of run.enemies) {
-      if (enemy.health <= 0 || enemy.view !== shot.view || enemy.row !== shot.row) continue;
-      const before = shot.z - enemy.previousZ;
-      const after = nextZ - enemy.z;
+      if (enemy.health <= 0 || enemy.row !== shot.row) continue;
+      const current = positionInView(enemy, shot.view);
+      const previous = positionInView({ x: enemy.previousX, z: enemy.previousZ, view: enemy.view }, shot.view);
+      const before = shot.z - previous.z;
+      const after = nextZ - current.z;
       if (before < 0 || after > 0) continue;
       const fraction = before === after ? 0 : before / (before - after);
       const hitFraction = fraction * step / dt;
       const xAtEnemy = shot.x + shot.vx * step * fraction;
-      const enemyX = enemy.previousX + (enemy.x - enemy.previousX) * hitFraction;
+      const enemyX = previous.x + (current.x - previous.x) * hitFraction;
       const monster = monsters[enemy.type];
       const contactTime = step * fraction;
       if (Math.abs(xAtEnemy - enemyX) <= (monster.hitWidth ?? .5 * monster.scale)
@@ -580,9 +649,8 @@ function advanceProjectiles(run, dt) {
       }
     }
     if (hit) {
-      damage(run, hit, shot.power, 0, {
-        x: shot.x + shot.vx * hitTime, y: shot.y + shot.vy * hitTime, z: shot.z + shot.vz * hitTime,
-      });
+      const impact = positionInView({ x: shot.x + shot.vx * hitTime, z: shot.z + shot.vz * hitTime, view: shot.view }, hit.view);
+      damage(run, hit, shot.power, 0, { ...impact, y: shot.y + shot.vy * hitTime });
       return false;
     }
     shot.x += shot.vx * step;
@@ -612,7 +680,7 @@ function beamFire(run, firing, enemy, dt) {
   run.beam = enemy ?? { x: run.x, z: playerDepth + run.depth - weaponRange(run), row: 'lower', view: run.view };
   const beam = run.arsenal.beam;
   beam.ammo = Math.max(0, beam.ammo - dt * 2.5);
-  const close = enemy && depthPosition(run, run.view) - enemy.z < 4;
+  const close = enemy && depthPosition(run, run.view) - positionInView(enemy, run.view).z < 4;
   if (!beam.cooldown) {
     damage(run, enemy, stat(run, 'beam'), close && !enemy.hit ? .42 : 0);
     beam.cooldown = 1 / stat(run, 'beamSpeed');
@@ -637,15 +705,17 @@ function fireEmergencyWeapon(run, target, landing) {
   run.arsenal[weapon].cooldown = grenade ? .95 : stat(run, 'shotgunSpeed');
   run.recoil = .18;
   for (const enemy of run.enemies) {
-    if (enemy.health <= 0 || enemy.view !== view || enemy.row !== row) continue;
-    const gap = depth - enemy.z;
-    const distance = grenade ? Math.hypot(enemy.x - burstX, enemy.z - burstZ) : gap;
-    const reached = grenade ? distance <= radius : gap > .35 && gap <= range && Math.abs(enemy.x - x) <= .62 + gap * .27;
+    if (enemy.health <= 0 || enemy.row !== row) continue;
+    const position = positionInView(enemy, view);
+    const gap = depth - position.z;
+    const distance = Math.hypot(position.x - burstX, position.z - burstZ);
+    const reached = grenade ? distance <= radius : gap > 0 && gap <= range
+      && Math.abs(position.x - x) <= Math.max(monsters[enemy.type].aimWidth ?? monsters[enemy.type].hitWidth ?? .74, .62 + gap * .27);
     if (!reached) continue;
     enemy.attack = null;
     enemy.stagger = grenade ? 1.05 : .62;
     const damageFactor = grenade ? 1 : 1 - gap * .07;
-    damage(run, enemy, stat(run, weapon) * damageFactor, grenade ? .8 : 1.15);
+    damage(run, enemy, stat(run, weapon) * damageFactor, grenade ? 0 : 1.15, null, grenade ? landing : null);
   }
   if (grenade && run.reserves.grenade === 0) run.weapon = 'sidearm';
 }
@@ -734,6 +804,7 @@ function updateEnemies(run, dt) {
     enemy.age += dt;
     enemy.hit = Math.max(0, enemy.hit - dt);
     enemy.stagger = Math.max(0, (enemy.stagger ?? 0) - dt);
+    if (enemy.blastFlight) continue;
     if (enemy.breached) {
       const limits = grappleProfile(enemy);
       const playerX = lateralPosition(run, enemy.view);

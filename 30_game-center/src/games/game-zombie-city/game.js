@@ -819,7 +819,8 @@ function mount() {
   function update(now) {
     const dt = previousTime ? Math.min((now - previousTime) / 1000, .04) : 0;
     previousTime = now;
-    const visualEffects = run.fallen.length > 0 || run.bursts.length > 0 || run.impacts.length > 0;
+    const visualEffects = run.fallen.length > 0 || run.bursts.length > 0 || run.impacts.length > 0
+      || run.enemies.some(enemy => enemy.blastFlight);
     if (visualEffects) advanceVisuals(run, dt);
     advanceSouls(dt);
     advanceWaiting(dt);

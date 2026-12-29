@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=8904ca746164';
+import { load, save } from '../../game-center/common/storage.js?v=3100642cd21f';
 import { advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canBuyUpgrade, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=8904ca746164';
-import { createScene } from './scene.js?v=8904ca746164';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=3100642cd21f';
+import { createScene } from './scene.js?v=3100642cd21f';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -819,7 +819,8 @@ function mount() {
   function update(now) {
     const dt = previousTime ? Math.min((now - previousTime) / 1000, .04) : 0;
     previousTime = now;
-    const visualEffects = run.fallen.length > 0 || run.bursts.length > 0 || run.impacts.length > 0;
+    const visualEffects = run.fallen.length > 0 || run.bursts.length > 0 || run.impacts.length > 0
+      || run.enemies.some(enemy => enemy.blastFlight);
     if (visualEffects) advanceVisuals(run, dt);
     advanceSouls(dt);
     advanceWaiting(dt);

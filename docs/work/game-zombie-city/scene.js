@@ -1,6 +1,6 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=8904ca746164';
-import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
-  playerDepth, punchDuration, punchStagger, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=8904ca746164';
+import * as THREE from '../../game-center/common/three.module.min.js?v=3100642cd21f';
+import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isDock, isShip, monsters,
+  playerDepth, punchDuration, punchStagger, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=3100642cd21f';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -835,12 +835,16 @@ export function createScene(canvas, overlay, reducedMotion) {
         ? Math.sin((enemy.age + motion.arrival * 1.4) * 9 + enemy.id) * .48 : entrance < 1
         ? Math.sin(walk * Math.PI * (elevated ? 4 : 9) + enemy.id) * Math.sin(walk * Math.PI) * .62
         : Math.sin(enemy.age * 7 + enemy.id) * .42;
-      const flight = fallen ? Math.min(1, enemy.fall / fallDuration) : 0;
+      const blast = enemy.blastFlight;
+      const fallTime = enemyFallDuration(enemy);
+      const flight = fallen ? Math.min(1, enemy.fall / fallTime) : 0;
       const land = reducedMotion.matches && fallen ? 1 : flight;
-      const jump = Math.sin(land * Math.PI) * .56;
-      const push = fallen ? .24 + 1.05 * (1 - (1 - land) ** 2) : 0;
+      const travelFraction = 1 - (1 - land) ** 2;
+      const jump = blast ? (reducedMotion.matches && fallen ? 0 : enemyBlastHeight(enemy)) : Math.sin(land * Math.PI) * .56;
+      const blastX = fallen && blast ? blast.dx * travelFraction : 0;
+      const push = fallen ? blast ? -blast.dz * travelFraction : .24 + 1.05 * travelFraction : 0;
       const travel = fallen ? enemy.travel : incoming ? traversing ? sectionSpacing : distance : run.travel;
-      const position = world(enemy.view, enemy.x + across * remaining,
+      const position = world(enemy.view, enemy.x + blastX + across * remaining,
         elevation[enemy.row] + (enemy.tableLift ?? 0) * (1 - land) + jump + land * .18 - (elevated ? .8 * remaining : 0),
         enemy.z - push + back * remaining, travel);
       let yaw = angleOf(enemy.view) + .16 * Math.sin(enemy.age * 2 + enemy.id) + Math.atan2(-across, -back) * remaining;
@@ -861,8 +865,10 @@ export function createScene(canvas, overlay, reducedMotion) {
       }
       body.position.set(position.x, position.y, position.z);
       body.rotation.y = yaw;
+      const spin = blast && !reducedMotion.matches ? (fallen ? land : blast.age / blast.duration) : 0;
+      const roll = spin * (enemy.id % 2 ? 2.1 : -2.1);
       if (fallen) {
-        fadeModel(model, 1 - THREE.MathUtils.smoothstep(enemy.fall, fallDuration + .22, defeatedLifetime));
+        fadeModel(model, 1 - THREE.MathUtils.smoothstep(enemy.fall, fallTime + .12, defeatedLifetime));
       } else if (model.fadeMaterials) fadeModel(model, 1);
       if (model.jaw) {
         const pounce = enemy.attack || enemy === grappler || enemy.tableAction?.vault;
@@ -870,8 +876,8 @@ export function createScene(canvas, overlay, reducedMotion) {
         const flinch = enemy.hit / hitDuration;
         if (enemy === grappler) body.rotation.y = bout.yaw;
         body.position.y += Math.abs(gait) * .1;
-        body.rotation.x = fallen ? -.6 * land : pounce ? -.18 : .08 * gait - .2 * flinch;
-        body.rotation.z = fallen ? land * 1.42 : 0;
+        body.rotation.x = fallen ? -.6 * land - spin * Math.PI * 2 : pounce ? -.18 : .08 * gait - .2 * flinch - spin * .8;
+        body.rotation.z = fallen ? land * 1.42 + roll : roll * .4;
         model.jaw.rotation.x = pounce ? .42 : .09 + Math.abs(gait) * .13;
         feet.forEach((leg, i) => { leg.rotation.x = .12 - gait * (i ? .64 : 1); });
         arms.forEach((leg, i) => { leg.rotation.x = (pounce ? -.56 : -.09) + gait * (i ? 1 : .61); });
@@ -880,15 +886,21 @@ export function createScene(canvas, overlay, reducedMotion) {
       feet.forEach((leg, i) => { leg.rotation.x = stride * (i ? 1 : -1); });
       arms.forEach((arm, i) => { arm.rotation.x = enemy.attack ? -1.65 : enemy.type === 'sniper' ? -1.35 : -.7 + stride * (i ? 1 : -1); });
       body.rotation.x = enemy.tableAction?.vault && !reducedMotion.matches ? .13 : 0;
+      body.rotation.z = 0;
       arms.forEach(arm => { arm.rotation.z = 0; });
       const impact = enemy.hit / hitDuration;
       if (fallen) {
-        body.rotation.x = -Math.PI / 2 * (1 - (1 - land) ** 2);
+        body.rotation.x = -Math.PI / 2 * travelFraction - spin * Math.PI * 2;
+        body.rotation.z = roll;
         feet.forEach((leg, index) => { leg.rotation.x = (index ? -.29 : .2) * (1 - land) - .05; });
         arms.forEach((arm, index) => {
           arm.rotation.x = -.8 * (1 - land) - .1;
           arm.rotation.z = (index ? 1 : -1) * (.36 + (1 - land) * .68);
         });
+      } else if (blast) {
+        body.rotation.x = -.36 - spin * 1.3;
+        body.rotation.z = roll * .4;
+        for (const arm of arms) arm.rotation.x = -1.65;
       } else if (enemy === grappler) {
         const flinch = Math.min(1, (enemy.stagger ?? 0) / punchStagger);
         body.rotation.y = bout.yaw;
@@ -949,32 +961,41 @@ export function createScene(canvas, overlay, reducedMotion) {
 
   function drawGrenadeBlast(run, burst, progress) {
     const reduced = reducedMotion.matches;
-    const growth = reduced ? .8 : 1 - (1 - progress) ** 2;
+    const growth = reduced ? .88 : 1 - (1 - progress) ** 3;
     const y = elevation[burst.row];
-    const center = project(run, burst.x, y + .55, burst.z);
+    const center = project(run, burst.x, y + .55, burst.z, burst.view);
     if (!center.visible) return;
-    const edge = project(run, burst.x + 1.2, y + .55, burst.z);
-    const size = THREE.MathUtils.clamp(Math.abs(center.x - edge.x), 19, width * .15);
-    const glowRadius = size * (.65 + growth * 1.6);
+    const edge = project(run, burst.x + 1.2, y + .55, burst.z, burst.view);
+    const size = THREE.MathUtils.clamp(Math.hypot(center.x - edge.x, center.y - edge.y), 22, width * .18);
+    const glowRadius = size * (.8 + growth * 2.35);
     const light = context.createRadialGradient(center.x, center.y, 0, center.x, center.y, glowRadius);
-    light.addColorStop(0, '#fff9da');
-    light.addColorStop(.24, '#ffd993');
-    light.addColorStop(.57, '#ff914d9c');
+    light.addColorStop(0, '#fffdf0');
+    light.addColorStop(.23, '#ffdc90');
+    light.addColorStop(.58, '#ff813dbb');
     light.addColorStop(1, '#f06b2600');
 
     context.save();
-    context.globalAlpha = (1 - progress) ** 1.5 * (reduced ? .55 : 1);
+    context.globalAlpha = (1 - progress) ** 1.7 * (reduced ? .55 : 1);
     context.fillStyle = light;
     context.beginPath();
     context.arc(center.x, center.y, glowRadius, 0, Math.PI * 2);
     context.fill();
 
-    const wave = burst.radius * (.12 + growth * .88);
-    for (const [radius, color, thickness] of [[wave, '#ffb376', 4.2], [wave * .72, '#fff2cf', 1.8]]) {
+    if (!reduced) {
+      context.globalAlpha = Math.max(0, 1 - progress * 4.2) * .87;
+      context.fillStyle = '#fff4c7';
+      context.beginPath();
+      context.arc(center.x, center.y, size * (.28 + growth * .46), 0, Math.PI * 2);
+      context.fill();
+    }
+
+    const wave = burst.radius * (.16 + growth * 1.16);
+    context.globalAlpha = (1 - progress) ** 1.35 * (reduced ? .65 : 1);
+    for (const [radius, color, thickness] of [[wave, '#ffe0a1', 4], [wave * .77, '#ff9b51', 2.4], [wave * .54, '#fff2cf', 1.4]]) {
       context.beginPath();
       for (let i = 0; i <= 32; i++) {
         const angle = i / 32 * Math.PI * 2;
-        const point = project(run, burst.x + Math.cos(angle) * radius, y + .15, burst.z + Math.sin(angle) * radius);
+        const point = project(run, burst.x + Math.cos(angle) * radius, y + .15, burst.z + Math.sin(angle) * radius, burst.view);
         if (i === 0) context.moveTo(point.x, point.y);
         else context.lineTo(point.x, point.y);
       }
@@ -985,16 +1006,26 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
 
     if (!reduced) {
-      context.globalAlpha = (1 - progress) * .94;
-      for (let i = 0; i < 13; i++) {
+      context.globalAlpha = Math.sin(Math.PI * progress) * .48;
+      for (let i = 0; i < 8; i++) {
         const angle = i * 2.4 + burst.x;
-        const distance = size * (.45 + growth * (1.25 + (i % 4) * .24));
+        const dx = Math.cos(angle) * size * growth * (1 + i % 3 * .38);
+        const dy = Math.sin(angle) * size * growth * .4 - progress * size * (1 + i % 4 * .34);
+        context.fillStyle = i % 2 ? '#4f4d47' : '#9b7054';
+        context.beginPath();
+        context.arc(center.x + dx, center.y + dy, size * (.22 + progress * .59), 0, Math.PI * 2);
+        context.fill();
+      }
+      context.globalAlpha = (1 - progress) ** 1.15;
+      for (let i = 0; i < 26; i++) {
+        const angle = i * 2.4 + burst.z;
+        const distance = size * (.4 + growth * (1.9 + (i % 7) * .24));
         const dx = Math.cos(angle);
-        const dy = Math.sin(angle) * .7;
-        const drop = progress ** 2 * 18;
-        line({ x: center.x + dx * distance * .68, y: center.y + dy * distance * .68 + drop },
-          { x: center.x + dx * distance, y: center.y + dy * distance + drop },
-          i % 3 === 0 ? '#fff7d7' : '#ffc368', i % 3 === 0 ? 2.5 : 1.5);
+        const dy = Math.sin(angle) * .73;
+        const arc = size * (progress ** 2 * .65 - growth * (i % 4) * .25);
+        line({ x: center.x + dx * distance * .73, y: center.y + dy * distance * .73 + arc },
+          { x: center.x + dx * distance, y: center.y + dy * distance + arc },
+          i % 3 === 0 ? '#fff7d7' : '#ffc368', i % 3 === 0 ? 3 : 1.7);
       }
     }
     context.restore();
@@ -1006,9 +1037,10 @@ export function createScene(canvas, overlay, reducedMotion) {
     const ink = weapons[run.weapon].color;
     const weaponTip = project(run, run.x + .36, 1.24, playerDepth + run.depth - .52);
     for (const enemy of run.enemies) {
-      if (enemy.view !== run.view) continue;
+      if (enemy.view !== run.view && enemy !== target) continue;
       const monster = monsters[enemy.type];
-      const head = project(run, enemy.x, elevation[enemy.row] + (enemy.tableLift ?? 0) + (monster.top ?? 1.94 * monster.scale), enemy.z);
+      const head = project(run, enemy.x, elevation[enemy.row] + (enemy.tableLift ?? 0) + enemyBlastHeight(enemy)
+        + (monster.top ?? 1.94 * monster.scale), enemy.z, enemy.view);
       if (enemy.breached) {
         context.font = 'bold 15px monospace';
         context.textAlign = 'center';
@@ -1016,7 +1048,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         context.fillText('!', head.x, head.y - 4);
       }
       if (enemy.attack) {
-        const ground = project(run, enemy.attack.x, .01, enemy.attack.z);
+        const ground = project(run, enemy.attack.x, .01, enemy.attack.z, enemy.view);
         if (enemy.type === 'sniper') line(head, ground, '#ff796781', 1);
         context.fillStyle = '#ff674b49';
         context.beginPath();
@@ -1077,12 +1109,12 @@ export function createScene(canvas, overlay, reducedMotion) {
       context.fill();
     }
     for (const burst of run.bursts) {
-      if (burst.view !== run.view) continue;
       const progress = burst.age / burstDuration(burst.weapon);
       if (burst.weapon === 'grenade') {
         drawGrenadeBlast(run, burst, progress);
         continue;
       }
+      if (burst.view !== run.view) continue;
       const color = weapons[burst.weapon].color;
       context.globalAlpha = (1 - progress) * .86;
       const start = project(run, burst.originX + .36, 1.24, burst.originZ - .35);
@@ -1121,7 +1153,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
     const depth = target?.z ?? -1.4;
     const aimHeight = target ? enemyAimHeight(target) : 1.03;
-    const aim = project(run, target?.x ?? run.x, aimHeight, depth);
+    const aim = project(run, target?.x ?? run.x, aimHeight, depth, target?.view ?? run.view);
     const { x, y } = aim;
     const radius = (width < 480 ? 5 : 6.5) + (target ? .75 : 0);
     const color = target ? ink : '#daeee3';
