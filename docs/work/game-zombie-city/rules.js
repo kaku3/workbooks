@@ -72,12 +72,15 @@ export const dockStart = 3;
 export const shipStart = 6;
 export const initialCredits = 30;
 export const sectionSpacing = 17;
+export const playerDepth = 4.4;
 export const isDock = stage => stage >= dockStart && stage < shipStart;
 export const isShip = stage => stage >= shipStart;
 export const stageOffset = stage => isShip(stage) ? (stage - shipStart) * sectionSpacing
   : isDock(stage) ? (stage - dockStart) * sectionSpacing : 0;
 export const headings = ['FRONT', 'RIGHT', 'REAR', 'LEFT'];
 export const routeDistance = stage => isShip(stage) ? 6.2 : isDock(stage) ? 6.8 : 3.6;
+export const displayTables = [0, routeDistance(0)].flatMap(travel => [-2.75, 2.75].flatMap(offset =>
+  [-2.75, 2.75].map(x => ({ x, z: playerDepth - travel + offset, width: 1.13, depth: 1.03, height: .795 }))));
 export const exitDistance = stage => isShip(stage) ? 16.6 : isDock(stage) ? 14.6 : 10.8;
 export const fallDuration = .64;
 export const defeatedLifetime = 1.48;
@@ -149,16 +152,33 @@ export const burstDuration = weapon => weapon === 'grenade' ? .54 : .34;
 
 export const monsters = {
   walker: { health: 100, speed: .72, reach: 1.75, warning: 1.2, credits: [6, 12], shirt: 0xc47b52, skin: 0xc4d88a, scale: 1 },
-  runner: { health: 66, speed: 1.4, reach: 2.15, warning: .9, credits: [10, 16], shirt: 0xc94d58, skin: 0xe8bd78, scale: .9, aim: .56, top: 1.1 },
+  runner: { health: 66, speed: 1.4, reach: 2.15, warning: .9, credits: [10, 16], shirt: 0xc94d58, skin: 0xe8bd78, scale: .9, aim: .56, top: 1.1,
+    aimWidth: .9, grapple: { line: .62, x: .74, depth: .8, settle: .5 } },
   spitter: { health: 110, speed: .58, reach: -4.4, warning: 1.4, ranged: true, credits: [14, 22], shirt: 0x9765bf, skin: 0xbadf8d, scale: 1 },
   sniper: { health: 115, speed: 0, warning: .68, ranged: true, credits: [20, 28], shirt: 0x7775c3, skin: 0xe2d18d, scale: 1 },
   brute: { health: 165, speed: .59, reach: 1.4, warning: 1.5, credits: [24, 36], shirt: 0xc69540, skin: 0xe7c67c, scale: 1.28, aim: 1.67, top: 2.95, hitWidth: .82 },
 };
 
-export const playerDepth = 4.4;
 export const elevation = { lower: 0, upper: 2.25 };
-export const enemyAimHeight = enemy => elevation[enemy.row] + (monsters[enemy.type]?.aim ?? 1.03);
+export const enemyAimHeight = enemy => elevation[enemy.row] + (monsters[enemy.type]?.aim ?? 1.03) + (enemy.tableLift ?? 0);
+const standardGrapple = { line: .65, x: .82, depth: .85, settle: .51 };
+const grappleProfile = enemy => monsters[enemy.type].grapple ?? standardGrapple;
+function withinGrapple(enemy, dx, dz) {
+  const limits = grappleProfile(enemy);
+  return Math.abs(dx) <= limits.x && Math.abs(dz) <= limits.depth;
+}
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+const tableLanes = [0, routeDistance(0)].map(travel => headings.map((_, view) => displayTables.map(table => {
+  const dz = table.z - playerDepth + travel;
+  const x = [table.x, dz, -table.x, -dz][view];
+  const z = playerDepth + [dz, -table.x, -dz, table.x][view];
+  const halfWidth = (view % 2 ? table.depth : table.width) / 2;
+  const halfDepth = (view % 2 ? table.width : table.depth) / 2;
+  return { x, halfWidth, back: z - halfDepth, front: z + halfDepth, height: table.height };
+})));
+
+const tablesFor = (stage, moved, view) => stage < dockStart ? tableLanes[Number(moved)][view] : [];
 
 function spawnStage(index, moved = false) {
   const areaStart = isShip(index) ? shipStart : isDock(index) ? dockStart : 0;
@@ -168,8 +188,12 @@ function spawnStage(index, moved = false) {
   return (moved ? approach : formations)[index].map(([type, x, z, row, view, drop, supplyDrop], id) => {
     const enemyId = index * 40 + (moved ? 20 : 0) + id;
     const maxHealth = Math.ceil(monsters[type].health * healthPercent / 100);
+    const spawnX = x + Math.sin(enemyId) * .56;
+    const table = row === 'lower' && tablesFor(index, moved, view).find(table =>
+      z > table.back - .16 && z < table.front + .16 && Math.abs(spawnX - table.x) < table.halfWidth + .25);
+    const safeX = table ? table.x + (spawnX < table.x ? -1 : 1) * (table.halfWidth + .4) : spawnX;
     return {
-      id: enemyId, type, lane: x, x: x + Math.sin(enemyId) * .56, z, row, view, drop, age: 0, attack: null,
+      id: enemyId, type, lane: table ? safeX : x, x: safeX, z, row, view, drop, age: 0, attack: null,
       supplyDrop,
       health: maxHealth, maxHealth, creditPercent, recovery: id * .2, hit: 0,
     };
@@ -343,8 +367,9 @@ export function targetAt(run) {
   const depth = playerDepth + run.depth;
   const reach = depth - weaponRange(run);
   for (const enemy of run.enemies) {
-    if (!enemy.breached && enemy.view === run.view && enemy.z >= reach && enemy.z < depth - .45
-      && enemy.health > 0 && Math.abs(enemy.x - run.x) <= (monsters[enemy.type].hitWidth ?? .74)
+    const monster = monsters[enemy.type];
+    if (enemy.health > 0 && enemy.view === run.view && enemy.z >= reach && enemy.z < depth - .45
+      && Math.abs(enemy.x - run.x) <= (monster.aimWidth ?? monster.hitWidth ?? .74)
       && (!target || enemy.z > target.z || (enemy.z === target.z && enemy.id < target.id))) target = enemy;
   }
   return target;
@@ -367,7 +392,7 @@ export function grapplerAt(run, includeStaggered = false) {
     const dx = enemy.x - lateralPosition(run, enemy.view);
     const dz = enemy.z - depthPosition(run, enemy.view);
     const gap = Math.hypot(dx, dz);
-    if (Math.abs(dx) < 1.22 && Math.abs(dz) < 1.32 && gap < distance) {
+    if (withinGrapple(enemy, dx, dz) && gap < distance) {
       nearest = enemy;
       distance = gap;
     }
@@ -375,8 +400,10 @@ export function grapplerAt(run, includeStaggered = false) {
   return nearest;
 }
 
-const isInPunchRange = (run, enemy) => enemy.breached && enemy.health > 0 && enemy.view === run.view
-  && Math.abs(enemy.x - run.x) <= .82 && Math.abs(enemy.z - depthPosition(run, enemy.view)) <= 1.35;
+function isInPunchRange(run, enemy) {
+  if (!enemy.breached || enemy.health <= 0 || enemy.view !== run.view) return false;
+  return withinGrapple(enemy, enemy.x - run.x, enemy.z - depthPosition(run, enemy.view));
+}
 
 export const canPunch = run => Boolean(grapplerAt(run)) || run.enemies.some(enemy => isInPunchRange(run, enemy));
 
@@ -536,7 +563,7 @@ function advanceProjectiles(run, dt) {
     let hit;
     let hitTime = 0;
     for (const enemy of run.enemies) {
-      if (enemy.health <= 0 || enemy.breached || enemy.view !== shot.view || enemy.row !== shot.row) continue;
+      if (enemy.health <= 0 || enemy.view !== shot.view || enemy.row !== shot.row) continue;
       const before = shot.z - enemy.previousZ;
       const after = nextZ - enemy.z;
       if (before < 0 || after > 0) continue;
@@ -610,7 +637,7 @@ function fireEmergencyWeapon(run, target, landing) {
   run.arsenal[weapon].cooldown = grenade ? .95 : stat(run, 'shotgunSpeed');
   run.recoil = .18;
   for (const enemy of run.enemies) {
-    if (enemy.health <= 0 || enemy.breached || enemy.view !== view || enemy.row !== row) continue;
+    if (enemy.health <= 0 || enemy.view !== view || enemy.row !== row) continue;
     const gap = depth - enemy.z;
     const distance = grenade ? Math.hypot(enemy.x - burstX, enemy.z - burstZ) : gap;
     const reached = grenade ? distance <= radius : gap > .35 && gap <= range && Math.abs(enemy.x - x) <= .62 + gap * .27;
@@ -655,6 +682,48 @@ function advanceSniperShots(run, dt) {
   });
 }
 
+function navigateTable(run, enemy, goalX, nextZ, reach, dt) {
+  if (enemy.row !== 'lower' || run.stage >= dockStart) return false;
+  if (!enemy.tableAction && nextZ > enemy.z) {
+    const table = tablesFor(run.stage, run.moved, enemy.view).find(table => reach > table.back
+      && nextZ >= table.back - .68 && enemy.z < table.front + .24
+      && Math.min(Math.abs(enemy.x - table.x), Math.abs(goalX - table.x)) < table.halfWidth + .25);
+    if (table) {
+      const vault = (enemy.type === 'walker' || enemy.type === 'runner') && reach >= table.front + .45
+        && enemy.z < table.back && Math.abs(enemy.x - table.x) <= table.halfWidth + .1;
+      const side = enemy.x < table.x ? -1 : 1;
+      enemy.tableAction = {
+        vault, table, start: enemy.z, sideX: table.x + side * (table.halfWidth + .44),
+        end: table.front + (vault ? .45 : .3),
+      };
+    }
+  }
+  const action = enemy.tableAction;
+  if (!action) return false;
+  if (action.vault) {
+    enemy.z = Math.min(nextZ, action.end);
+    const ascent = clamp((enemy.z - action.start) / Math.max(.08, action.table.back - action.start), 0, 1);
+    const descent = clamp((action.end - enemy.z) / (action.end - action.table.front), 0, 1);
+    const progress = clamp((enemy.z - action.start) / (action.end - action.start), 0, 1);
+    enemy.tableLift = action.table.height * Math.min(ascent, descent)
+      + Math.sin(progress * Math.PI) * (enemy.type === 'runner' ? .19 : .045);
+    if (enemy.z >= action.end) {
+      enemy.tableAction = null;
+      enemy.tableLift = 0;
+    }
+  } else {
+    enemy.x += clamp(action.sideX - enemy.x, -dt * 2, dt * 2);
+    if (Math.abs(enemy.x - action.sideX) < .05) {
+      enemy.z = nextZ;
+      if (enemy.z >= action.end || enemy.z >= reach) {
+        if (enemy.z < action.end) enemy.lane = action.sideX;
+        enemy.tableAction = null;
+      }
+    }
+  }
+  return true;
+}
+
 function updateEnemies(run, dt) {
   let warnings = run.enemies.filter(enemy => enemy.attack).length;
   let grabPressure = 0;
@@ -666,13 +735,14 @@ function updateEnemies(run, dt) {
     enemy.hit = Math.max(0, enemy.hit - dt);
     enemy.stagger = Math.max(0, (enemy.stagger ?? 0) - dt);
     if (enemy.breached) {
+      const limits = grappleProfile(enemy);
       const playerX = lateralPosition(run, enemy.view);
       const gap = depthPosition(run, enemy.view) - enemy.z;
       if (!enemy.stagger) {
         enemy.x += clamp(playerX - enemy.x, -dt * 1.65, dt * 1.65);
-        enemy.z += clamp(gap - .78, -dt * 1.4, dt * 1.4);
+        enemy.z += clamp(gap - limits.settle, -dt * 1.4, dt * 1.4);
       } else enemy.z -= dt * 1.05;
-      if (!enemy.stagger && Math.abs(playerX - enemy.x) < 1.22 && Math.abs(gap) < 1.32) {
+      if (!enemy.stagger && withinGrapple(enemy, playerX - enemy.x, gap)) {
         const pressure = enemy.type === 'brute' ? 19 : 13;
         grabPressure = Math.max(grabPressure, pressure);
       }
@@ -693,15 +763,18 @@ function updateEnemies(run, dt) {
       enemy.recovery = sniper ? .95 : 1.25;
       continue;
     }
+    const playerZ = depthPosition(run, enemy.view);
+    const reach = type.ranged ? type.reach ?? enemy.z : playerZ - grappleProfile(enemy).line;
     if (type.speed) {
       const goalX = enemy.lane + Math.sin(enemy.age * (enemy.type === 'runner' ? 2.1 : 1.15) + enemy.id) * .56;
-      enemy.x += clamp(goalX - enemy.x, -dt * 1.6, dt * 1.6);
+      const nextZ = enemy.z < reach ? Math.min(reach, enemy.z + type.speed * (1 + run.stage * .08) * dt) : enemy.z;
+      if (!navigateTable(run, enemy, goalX, nextZ, reach, dt)) {
+        enemy.x += clamp(goalX - enemy.x, -dt * 1.6, dt * 1.6);
+        enemy.z = nextZ;
+      }
     }
-    const playerZ = depthPosition(run, enemy.view);
-    const reach = type.ranged ? type.reach ?? enemy.z : playerZ - 1;
-    if (enemy.z < reach) enemy.z = Math.min(reach, enemy.z + type.speed * (1 + run.stage * .08) * dt);
     enemy.recovery = Math.max(0, enemy.recovery - dt);
-    if (!type.ranged && enemy.z >= reach) enemy.breached = true;
+    if (!type.ranged && !enemy.tableAction && enemy.z >= reach) enemy.breached = true;
     if (type.ranged && enemy.view === run.view && enemy.z >= reach && !enemy.recovery && warnings < 2) {
       enemy.attack = { x: run.x, z: playerDepth + run.depth, remaining: type.warning };
       warnings++;

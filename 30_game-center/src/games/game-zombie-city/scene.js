@@ -1,5 +1,5 @@
 import * as THREE from '../../common/three.module.min.js';
-import { burstDuration, canPunch, defeatedLifetime, elevation, enemyAimHeight, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
+import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
   playerDepth, punchDuration, punchStagger, reloadTime, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js';
 
 const cube = new THREE.BoxGeometry();
@@ -174,14 +174,9 @@ function buildShop(scene) {
 }
 
 function createDisplayTables(scene) {
-  for (const travel of [0, routeDistance(0)]) {
-    for (const localZ of [-2.75, 2.75]) {
-      for (const x of [-2.75, 2.75]) {
-        const z = playerDepth - travel + localZ;
-        block(scene, 0x557365, x, .35, z, 1.05, .7, .95);
-        block(scene, 0xc2b89c, x, .74, z, 1.13, .11, 1.03);
-      }
-    }
+  for (const { x, z, width, depth, height } of displayTables) {
+    block(scene, 0x557365, x, .35, z, width - .08, .7, depth - .08);
+    block(scene, 0xc2b89c, x, height - .055, z, width, .11, depth);
   }
 }
 
@@ -590,7 +585,7 @@ function posePlayer(player, run, motion, reduced, moveDirection, aiming, target)
   const loadingRatio = run.reload > 0 ? run.reload / reloadTime(run) : 0;
   const loading = reduced ? Number(loadingRatio > 0) * .5 : Math.sin(loadingRatio * Math.PI);
   const swing = run.melee ? reduced ? .4 : Math.sin(run.melee * Math.PI / punchDuration) : 0;
-  const high = target?.row === 'upper' ? .24 : 0;
+  const elevationPitch = target?.row === 'upper' ? .24 : target?.type === 'runner' ? -.28 : 0;
   player.body.position.y += Math.abs(sway) * gait * .075;
   player.body.rotation.y = angleOf(motion?.view ?? run.view) - runDirection * Math.PI / 2;
   player.body.rotation.x = (runDirection ? -.17 : lean) * gait - recoil * .32;
@@ -601,9 +596,9 @@ function posePlayer(player, run, motion, reduced, moveDirection, aiming, target)
     leg.rotation.x = sway * gait * side * (runDirection ? .76 : route ? .46 : .16);
     player.knees[index].rotation.x = Math.max(0, -sway * side) * gait * (runDirection ? .95 : .55) + .04;
   });
-  player.arms[0].rotation.x = left + high + loading * .67 + swing * 1.06;
+  player.arms[0].rotation.x = left + elevationPitch + loading * .67 + swing * 1.06;
   player.arms[0].rotation.z = .2 + loading * .47 - swing * .46;
-  player.arms[1].rotation.x = right + high + recoil - loading * .61 + swing * .85;
+  player.arms[1].rotation.x = right + elevationPitch + recoil - loading * .61 + swing * .85;
   player.arms[1].rotation.z = -.11 + recoil * .27 + swing * .72;
   player.elbows[0].rotation.x = .59 + loading * .74 - swing * .51;
   player.elbows[1].rotation.x = elbow - swing * .45 + loading * .65;
@@ -846,7 +841,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       const push = fallen ? .24 + 1.05 * (1 - (1 - land) ** 2) : 0;
       const travel = fallen ? enemy.travel : incoming ? traversing ? sectionSpacing : distance : run.travel;
       const position = world(enemy.view, enemy.x + across * remaining,
-        elevation[enemy.row] + jump + land * .18 - (elevated ? .8 * remaining : 0),
+        elevation[enemy.row] + (enemy.tableLift ?? 0) * (1 - land) + jump + land * .18 - (elevated ? .8 * remaining : 0),
         enemy.z - push + back * remaining, travel);
       let yaw = angleOf(enemy.view) + .16 * Math.sin(enemy.age * 2 + enemy.id) + Math.atan2(-across, -back) * remaining;
       if (bypassed) {
@@ -870,7 +865,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         fadeModel(model, 1 - THREE.MathUtils.smoothstep(enemy.fall, fallDuration + .22, defeatedLifetime));
       } else if (model.fadeMaterials) fadeModel(model, 1);
       if (model.jaw) {
-        const pounce = enemy.attack || enemy === grappler;
+        const pounce = enemy.attack || enemy === grappler || enemy.tableAction?.vault;
         const gait = reducedMotion.matches || fallen ? 0 : Math.sin(enemy.age * 13 + enemy.id) * (entrance < 1 ? Math.abs(stride) : .78);
         const flinch = enemy.hit / hitDuration;
         if (enemy === grappler) body.rotation.y = bout.yaw;
@@ -884,7 +879,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       }
       feet.forEach((leg, i) => { leg.rotation.x = stride * (i ? 1 : -1); });
       arms.forEach((arm, i) => { arm.rotation.x = enemy.attack ? -1.65 : enemy.type === 'sniper' ? -1.35 : -.7 + stride * (i ? 1 : -1); });
-      body.rotation.x = 0;
+      body.rotation.x = enemy.tableAction?.vault && !reducedMotion.matches ? .13 : 0;
       arms.forEach(arm => { arm.rotation.z = 0; });
       const impact = enemy.hit / hitDuration;
       if (fallen) {
@@ -1013,7 +1008,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     for (const enemy of run.enemies) {
       if (enemy.view !== run.view) continue;
       const monster = monsters[enemy.type];
-      const head = project(run, enemy.x, elevation[enemy.row] + (monster.top ?? 1.94 * monster.scale), enemy.z);
+      const head = project(run, enemy.x, elevation[enemy.row] + (enemy.tableLift ?? 0) + (monster.top ?? 1.94 * monster.scale), enemy.z);
       if (enemy.breached) {
         context.font = 'bold 15px monospace';
         context.textAlign = 'center';
@@ -1222,7 +1217,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target);
       clearPlayerSightline(departure > 0);
       renderer.render(scene, camera);
-      drawHud(run, active && closeup === 0, target, grenadeAim);
+      drawHud(run, active && (closeup === 0 || target || grenadeAim), target, grenadeAim);
       if (active) drawImpacts(run);
     },
   };
