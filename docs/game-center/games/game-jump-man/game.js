@@ -772,6 +772,7 @@ function finishRun() {
 
 function showResult() {
   const mode = String(game.stage);
+  const characterId = game.character.id;
   const cleared = game.phase === 'clear';
   let clear;
   if (cleared) {
@@ -781,7 +782,7 @@ function showResult() {
     clear = { stage: game.stage, character: game.character.id, date: new Date() };
   }
   const { points, record, stageRecord } = finishRun();
-  void ranking.finish(rankingRun, mode, points, {}, result);
+  void ranking.finish(rankingRun, mode, points, { characterId }, result);
   if (!cleared) audio('gameOver');
   jump.hidden = pauseButton.hidden = cardLog.hidden = praise.hidden = abilityNotice.hidden = true;
   find('#summary').textContent = `${points} PTS`;

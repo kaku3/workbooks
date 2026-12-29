@@ -3,6 +3,8 @@ import {
   hasCloudGuest, importCloudSave, legacyCloudSave, mergeCloudGuest, refreshCloudSave,
   replaceExpiredCloudSession, restoreCloudGuest, startGoogle,
 } from './cloud-save.js';
+import { CLOUD_API_ORIGIN } from './cloud-config.js';
+import { boards as bundledBoards } from './ranking-boards.js';
 
 function element(tag, text) {
   const node = document.createElement(tag);
@@ -196,7 +198,7 @@ export function setupCloudSettings() {
 
 function boardLabels(board) {
   const [game, mode = game] = board.label.split(' / ', 2);
-  return { game, mode };
+  return { game: board.gameLabel ?? game, mode: board.categoryLabel ?? mode };
 }
 
 function formattedScore(board, row) {
@@ -209,9 +211,9 @@ function defaultRankingRecords(board) {
   const initials = ['ACE', 'JET', 'MAX', 'RIO', 'SKY', 'RAY', 'FOX', 'NEO', 'ASH', 'ZED'];
   return initials.map((nickname, index) => ({
     nickname,
-    value: board.unit === 'ms' ? (5000 + index * 450) * board.count
-      : board.game === 'jump-man' ? 1200 - index * 100 : 500 - index * 40,
-    secondary: 5 - Math.floor(index / 2),
+    value: board.unit === 'ms' ? 999_990 : board.game === 'math' ? 500 - index * 40 : 10,
+    secondary: board.game === 'tower-20' ? 1 : 0,
+    character: board.game === 'jump-man' ? 'FORK' : null,
   }));
 }
 
@@ -252,14 +254,18 @@ function selectRankingTab(list, key, panel) {
 }
 
 export function setupParkRanking() {
-  if (!cloudEnabled) return;
+  const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
+  const localPreview = !cloudEnabled
+    || (loopback.has(location.hostname) && !loopback.has(new URL(CLOUD_API_ORIGIN).hostname));
   const get = id => document.getElementById(id);
   const requested = new URL(location.href).searchParams.get('ranking');
   const dialog = get('ranking-board');
   const games = get('ranking-games');
   const gamePanel = get('ranking-game-panel');
   const modes = get('ranking-modes');
+  const playModes = get('ranking-play-modes');
   const results = get('ranking-results');
+  const recordPanel = get('ranking-record-panel');
   const modeTitle = get('ranking-mode-title');
   const entries = get('ranking-entries');
   const table = entries.closest('table');
@@ -269,7 +275,9 @@ export function setupParkRanking() {
   const retry = get('ranking-retry');
   const groups = new Map();
   const selectedBoards = new Map();
-  let board, catalog, generation = 0;
+  const bundledById = new Map(bundledBoards.map(item => [item.id, item]));
+  const boardOrder = new Map(bundledBoards.map((item, index) => [item.id, index]));
+  let board, catalog, useBundledCatalog = localPreview, generation = 0;
 
   function setStatus(message, canRetry = false) {
     status.textContent = message;
@@ -280,83 +288,131 @@ export function setupParkRanking() {
   function selectBoard(next) {
     board = next;
     selectedBoards.set(board.game, board);
-    modeTitle.textContent = boardLabels(board).mode;
-    if (!modes.hidden) selectRankingTab(modes, board.id, results);
+    if (!playModes.hidden) selectRankingTab(playModes, board.id, recordPanel);
     return showRecords();
   }
 
   function selectGame(game) {
     selectRankingTab(games, game, gamePanel);
-    const choices = groups.get(game);
-    modes.hidden = choices.length === 1;
+    const categories = new Map();
+    for (const item of groups.get(game)) {
+      const key = item.category ?? item.mode;
+      if (!categories.has(key)) categories.set(key, []);
+      categories.get(key).push(item);
+    }
+    modes.hidden = categories.size === 1;
     results.setAttribute('role', modes.hidden ? 'region' : 'tabpanel');
     results.setAttribute('aria-labelledby', modeTitle.id);
-    renderRankingTabs(modes, choices.map(item => ({ key: item.id, label: boardLabels(item).mode })),
-      results, id => void selectBoard(choices.find(item => item.id === id)));
-    return selectBoard(selectedBoards.get(game) ?? choices[0]);
+    function selectCategory(key) {
+      const choices = categories.get(key);
+      const title = boardLabels(choices[0]).mode;
+      modeTitle.textContent = title;
+      if (!modes.hidden) selectRankingTab(modes, key, results);
+      playModes.hidden = choices.length === 1;
+      if (playModes.hidden) recordPanel.removeAttribute('role');
+      else recordPanel.setAttribute('role', 'tabpanel');
+      recordPanel.setAttribute('aria-labelledby', modeTitle.id);
+      renderRankingTabs(playModes, choices.map(item => ({ key: item.id, label: item.modeLabel ?? item.mode })),
+        recordPanel, id => void selectBoard(choices.find(item => item.id === id)));
+      const selectedId = selectedBoards.get(game)?.id;
+      return selectBoard(choices.find(item => item.id === selectedId) ?? choices[0]);
+    }
+    renderRankingTabs(modes, [...categories].map(([key, [first]]) => ({ key, label: boardLabels(first).mode })),
+      results, key => void selectCategory(key));
+    const remembered = selectedBoards.get(game);
+    const category = remembered?.category ?? remembered?.mode;
+    return selectCategory(categories.has(category) ? category : categories.keys().next().value);
+  }
+
+  function renderRecords(currentBoard, records = []) {
+    scoreHeading.textContent = currentBoard.unit === 'ms' ? 'TIME' : 'SCORE';
+    const rows = records.length ? records.slice(0, 20) : defaultRankingRecords(currentBoard);
+    entries.replaceChildren(...rows.map((row, index) => {
+      const entry = element('tr');
+      const rank = String(row.rank ?? index + 1).padStart(2, '0');
+      const name = element('td', row.nickname);
+      if (currentBoard.game === 'jump-man') {
+        const character = element('small', row.character ?? '—');
+        character.className = 'ranking-character';
+        name.append(character);
+      }
+      entry.append(element('td', rank), name, element('td', formattedScore(currentBoard, row)));
+      return entry;
+    }));
+    table.hidden = false;
   }
 
   async function showRecords() {
     const current = ++generation;
     const currentBoard = board;
-    const id = encodeURIComponent(currentBoard.id);
-    entries.replaceChildren();
-    table.hidden = true;
     personal.hidden = true;
+    if (useBundledCatalog) {
+      renderRecords(currentBoard);
+      setStatus(localPreview ? '' : '公開ランキングを読み込めませんでした。', !localPreview);
+      return;
+    }
+    const id = encodeURIComponent(currentBoard.id);
+    table.hidden = true;
     setStatus('ランキングを読み込んでいます…');
     try {
       const { entries: records } = await cloudRequest(`/leaderboards/${id}`, { public: true });
       if (current !== generation) return;
-      scoreHeading.textContent = currentBoard.unit === 'ms' ? 'TIME' : 'SCORE';
-      const rows = records.length ? records.slice(0, 20) : defaultRankingRecords(currentBoard);
-      entries.replaceChildren(...rows.map((row, index) => {
-        const entry = element('tr');
-        const rank = String(row.rank ?? index + 1).padStart(2, '0');
-        entry.append(element('td', rank), element('td', row.nickname), element('td', formattedScore(currentBoard, row)));
-        return entry;
-      }));
-      table.hidden = false;
+      renderRecords(currentBoard, records);
       setStatus('');
       if (!await getCloudSession().catch(() => null) || current !== generation) return;
       const mine = await cloudRequest(`/me/leaderboards/${id}`).catch(() => null);
       if (current !== generation || !mine?.personal) return;
-      personal.textContent = `自己ベスト ${formattedScore(currentBoard, mine.personal)}` +
+      const character = mine.personal.character ? `・${mine.personal.character}` : '';
+      personal.textContent = `自己ベスト ${formattedScore(currentBoard, mine.personal)}${character}` +
         (mine.published ? ` ／ 掲載順位 ${mine.published.rank}位（${formattedScore(currentBoard, mine.published)}）` : '');
       personal.hidden = false;
     } catch {
-      if (current === generation) setStatus('ランキングを読み込めませんでした。', true);
+      if (current !== generation) return;
+      renderRecords(currentBoard);
+      setStatus('公開ランキングを読み込めませんでした。', true);
     }
   }
 
   async function loadRanking() {
-    if (board) return showRecords();
+    if (board && (localPreview || !useBundledCatalog)) return showRecords();
     const current = ++generation;
-    setStatus('ランキングを読み込んでいます…');
-    try {
+    let boards = bundledBoards;
+    if (!localPreview) {
+      setStatus('ランキングを読み込んでいます…');
       catalog ??= cloudRequest('/leaderboards', { public: true }).catch(error => {
         catalog = undefined;
         throw error;
       });
-      const { boards } = await catalog;
-      if (current !== generation) return;
-      if (!boards.length) {
-        catalog = undefined;
-        setStatus('公開中のランキングはまだありません。', true);
-        return;
+      try {
+        ({ boards } = await catalog);
+        if (current !== generation) return;
+        useBundledCatalog = false;
+      } catch {
+        if (current !== generation) return;
+        useBundledCatalog = true;
       }
-      for (const item of boards) {
-        if (!groups.has(item.game)) groups.set(item.game, []);
-        groups.get(item.game).push(item);
-      }
-      renderRankingTabs(games, [...groups].map(([key, [first]]) => ({ key, label: boardLabels(first).game })),
-        gamePanel, game => void selectGame(game));
-      const initial = boards.find(item => item.id === requested) ?? boards[0];
-      selectedBoards.set(initial.game, initial);
-      gamePanel.hidden = false;
-      await selectGame(initial.game);
-    } catch {
-      if (current === generation) setStatus('ランキングを読み込めませんでした。', true);
     }
+    if (!boards.length) {
+      catalog = undefined;
+      board = undefined;
+      games.replaceChildren();
+      gamePanel.hidden = true;
+      setStatus('公開中のランキングはまだありません。', true);
+      return;
+    }
+    groups.clear();
+    const byOrder = (a, b) => (boardOrder.get(a.id) ?? boardOrder.size) - (boardOrder.get(b.id) ?? boardOrder.size);
+    const ordered = boards.map(item => ({ ...bundledById.get(item.id), ...item })).sort(byOrder);
+    for (const item of ordered) {
+      if (!groups.has(item.game)) groups.set(item.game, []);
+      groups.get(item.game).push(item);
+    }
+    renderRankingTabs(games, [...groups].map(([key, [first]]) => ({ key, label: boardLabels(first).game })),
+      gamePanel, game => void selectGame(game));
+    const initial = ordered.find(item => item.id === (board?.id ?? requested)) ?? ordered[0];
+    selectedBoards.set(initial.game, initial);
+    gamePanel.hidden = false;
+    return selectGame(initial.game);
   }
 
   function openRanking() {

@@ -86,6 +86,10 @@ Worker の CORS は本番の `https://kaku3.github.io` と環境ごとの検証�
 
 公園の前の「ランキング」は、公園だよりとは別の画面で開く。ゲームとモード・ステージをタブで選び、上位 20 件と本人の順位・記録を確認できる。公開記録が空の区分には、アーケードゲーム風の初期スコアを 10 件表示する。初期スコアは画面側で表示し、D1 の保存や順位の集計には含めない。ゲームのリザルトからは該当区分を直接開ける。公開集計と本人順位は別の API で取得し、読み込みに失敗した場合は画面から再試行できる。
 
+最初に脳トレ数字ゲームの「たし１０ / SHORT 10」を開く。脳トレ数字ゲームは種目名をタブにし、`SHORT 10` などのプレイモードは順位表内で切り替える。初期スコアは JUMP MAN が 10 点、TOWER 20 が 10 枚・1 階、タイム競技が 999.99 秒。JUMP MAN の新しい記録は使用キャラを表示し、既存の記録でキャラ情報がない場合は「—」を表示する。
+
+Live Server などで `localhost` や `127.0.0.1` から開いた際、本番 API が設定されていれば同梱の競技区分と初期スコアでレイアウトを確認できる。接続先にローカル Worker を指定したときは、その API を使って保存・表示を検証できる。
+
 ## API の境界
 
 | API（`/api/v1` 配下） | 用途 |
@@ -157,4 +161,13 @@ https://workbooks-town-api.kaku3.workers.dev/api/v1/auth/google/callback
 ```powershell
 npx wrangler secret put GOOGLE_CLIENT_ID
 npx wrangler secret put GOOGLE_CLIENT_SECRET
+```
+
+### JUMP MAN の使用キャラを本番で有効にする
+
+`27_town/cloud` で次のコマンドを実行する。既存の D1 に使用キャラ用の列を追加し、対応する Worker をデプロイする。
+
+```powershell
+npx wrangler d1 migrations apply DB --remote
+npx wrangler deploy
 ```

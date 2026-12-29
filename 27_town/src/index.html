@@ -108,14 +108,17 @@
   <div class="ranking-content">
     <div id="ranking-games" class="ranking-tabs" role="tablist" aria-label="ゲーム"></div>
     <div id="ranking-game-panel" role="tabpanel" hidden>
-      <div id="ranking-modes" class="ranking-tabs ranking-modes" role="tablist" aria-label="モード・ステージ" hidden></div>
+      <div id="ranking-modes" class="ranking-tabs ranking-modes" role="tablist" aria-label="種目・ステージ" hidden></div>
       <div id="ranking-results" class="ranking-results" tabindex="0">
         <div class="ranking-heading"><h3 id="ranking-mode-title"></h3><span>通算・参考記録</span></div>
-        <table class="ranking-table" aria-labelledby="ranking-mode-title" hidden>
-          <thead><tr><th scope="col">RANK</th><th scope="col">NAME</th><th scope="col" id="ranking-score-heading">SCORE</th></tr></thead>
-          <tbody id="ranking-entries"></tbody>
-        </table>
-        <p id="ranking-personal" hidden></p>
+        <div id="ranking-play-modes" class="ranking-tabs ranking-play-modes" role="tablist" aria-label="PLAY MODE" hidden></div>
+        <div id="ranking-record-panel">
+          <table class="ranking-table" aria-labelledby="ranking-mode-title" hidden>
+            <thead><tr><th scope="col">RANK</th><th scope="col">NAME</th><th scope="col" id="ranking-score-heading">SCORE</th></tr></thead>
+            <tbody id="ranking-entries"></tbody>
+          </table>
+          <p id="ranking-personal" hidden></p>
+        </div>
       </div>
     </div>
     <p id="ranking-status" role="status" hidden></p>

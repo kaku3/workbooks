@@ -356,6 +356,8 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 .ranking-tabs button{flex:none;min-height:44px;padding:7px 12px;white-space:nowrap;background:#262d46;border:1px solid #677491;border-radius:4px;color:#f3eddf;font-size:13px}
 .ranking-tabs button[aria-selected="true"]{background:#ffdb8c;border-color:#ffdb8c;color:#211c19;font-weight:700}
 .ranking-modes{border-top:1px solid #414b66;margin-top:5px;padding-top:8px}
+.ranking-play-modes{margin-top:8px;padding-inline:2px}
+.ranking-play-modes button{min-width:0;flex:0 1 auto;padding-inline:10px;font-family:ui-monospace,"MS Gothic",monospace}
 .ranking-tabs button:focus-visible,.ranking-results:focus-visible,#ranking-retry:focus-visible{outline:2px solid #82e0d3;outline-offset:2px}
 .ranking-results{min-width:0;margin-top:8px;padding:12px 14px 4px;background:repeating-linear-gradient(0deg,#ffffff06 0 1px,transparent 1px 4px),#191f34;border:1px solid #5b6888;border-radius:5px}
 .ranking-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
@@ -370,11 +372,14 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #ranking-entries tr+tr td{border-top:1px solid #414b66}
 #ranking-entries td:first-child{color:#82e0d3}
 #ranking-entries td:last-child{color:#ffdb8c;font-variant-numeric:tabular-nums}
+.ranking-character{display:block;margin-top:2px;color:#bcc5db;font-size:11px}
 #ranking-entries tr:first-child{background:#262d46}
 #ranking-personal{padding:8px 10px;border-radius:4px;background:#262d46}
 @media(max-width:650px){
   #ranking-games{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
   #ranking-games button{min-width:0;padding-inline:5px;white-space:normal;overflow-wrap:anywhere}
+  .ranking-play-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr))}
+  .ranking-play-modes button{padding-inline:4px;font-size:12px}
   .ranking-results{padding-inline:10px}
   .ranking-table :is(th,td){padding-inline:5px}
   .ranking-table th:first-child{width:2.9rem}

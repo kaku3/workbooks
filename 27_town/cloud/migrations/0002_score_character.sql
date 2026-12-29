@@ -1,0 +1,1 @@
+ALTER TABLE bests ADD COLUMN character_id INTEGER;

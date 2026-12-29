@@ -326,8 +326,8 @@ export function syncScores() {
       let queue = (await get(key)) ?? [];
       for (const entry of queue) {
         if ((await getCloudSession())?.token !== session.token) break;
-        const { id, game, boardId, operationId, value, correct, floor } = entry;
-        const result = { value, correct, floor };
+        const { id, game, boardId, operationId, value, correct, floor, characterId } = entry;
+        const result = { value, correct, floor, characterId };
         try {
           if (id) {
             try {

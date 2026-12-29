@@ -1,7 +1,7 @@
 import catalogue from '../src/data/workbooks-town-jobs-2026-v3.json' with { type: 'json' };
 import { acquireJob, readJobCollection } from '../src/scripts/job-collection.js';
 import { changeGacha, initialGacha, readGacha, PRIZES } from '../src/scripts/gacha-state.js';
-import { boards, boardById, scoreFor } from './boards.js';
+import { boards, boardById, scoreFor, withCharacterName } from './boards.js';
 import { googleToken, randomToken, digest } from './google.js';
 
 const DAY = 86400_000;
@@ -225,13 +225,15 @@ async function mutate(env, id, operation, fingerprint, apply) {
 }
 
 const bestConflict = `ON CONFLICT(player_id, board_id, record_class) DO UPDATE SET
-  value = excluded.value, sort_value = excluded.sort_value, secondary = excluded.secondary, received = excluded.received
+  value = excluded.value, sort_value = excluded.sort_value, secondary = excluded.secondary,
+  received = excluded.received, character_id = excluded.character_id
   WHERE (excluded.sort_value, excluded.secondary, -excluded.received) >
     (bests.sort_value, bests.secondary, -bests.received)`;
+const bestColumns = '(player_id, board_id, record_class, value, sort_value, secondary, received, character_id)';
 
 function record(env, id, board, kind, score, time) {
-  return sql(env, `INSERT INTO bests VALUES (?, ?, ?, ?, ?, ?, ?) ${bestConflict}`,
-    id, board.id, kind, score.value, score.sortValue, score.secondary, time);
+  return sql(env, `INSERT INTO bests ${bestColumns} VALUES (?, ?, ?, ?, ?, ?, ?, ?) ${bestConflict}`,
+    id, board.id, kind, score.value, score.sortValue, score.secondary, time, score.characterId ?? null);
 }
 
 async function submitRun(env, player, game, id, body) {
@@ -248,10 +250,10 @@ async function submitRun(env, player, game, id, body) {
   const [, saved] = await env.DB.batch([
     sql(env, 'UPDATE runs SET result = ?, received = ? WHERE id = ? AND result IS NULL', result, now, id),
     sql(env, 'SELECT result, received FROM runs WHERE id = ?', id),
-    ...['online', 'personal'].map(kind => sql(env, `INSERT INTO bests
-      SELECT player_id, board_id, ?, ?, ?, ?, received FROM runs WHERE id = ? AND result = ?
+    ...['online', 'personal'].map(kind => sql(env, `INSERT INTO bests ${bestColumns}
+      SELECT player_id, board_id, ?, ?, ?, ?, received, ? FROM runs WHERE id = ? AND result = ?
       AND EXISTS (SELECT 1 FROM players WHERE id = runs.player_id AND merged_into IS NULL) ${bestConflict}`,
-    kind, score.value, score.sortValue, score.secondary, id, result)),
+    kind, score.value, score.sortValue, score.secondary, score.characterId ?? null, id, result)),
   ]);
   if (saved.results[0]?.result !== result) fail(409, 'result_conflict');
   return { saved: true };
@@ -273,7 +275,7 @@ async function mergeAccounts(env, player, body) {
     receipt(env, player, id, 'merge', {}, now), receipt(env, guest, id, 'merge', {}, now),
     writeSave(env, player.id, save),
     walletEvent(env, player.id, id, 'merge', oldBalance, save.wallet.coins, now),
-    sql(env, `INSERT INTO bests SELECT ?, board_id, record_class, value, sort_value, secondary, received
+    sql(env, `INSERT INTO bests ${bestColumns} SELECT ?, board_id, record_class, value, sort_value, secondary, received, character_id
       FROM bests WHERE player_id = ? ${bestConflict}`, player.id, guest.id),
     sql(env, 'UPDATE runs SET player_id = ? WHERE player_id = ?', player.id, guest.id),
     sql(env, 'DELETE FROM bests WHERE player_id = ?', guest.id),
@@ -350,16 +352,17 @@ async function scores(env, player, path, method, request) {
     const publicRows = `FROM bests b JOIN players p ON p.id = b.player_id
       WHERE b.board_id = ? AND b.record_class = 'online' AND p.listed = 1 AND p.merged_into IS NULL`;
     if (!match[1]) {
-      const { results } = await sql(env, `SELECT p.nickname, b.value, b.secondary ${publicRows} ORDER BY ${ordering} LIMIT 20`, board.id).all();
-      return { board, entries: results.map((row, index) => ({ ...row, rank: index + 1 })) };
+      const { results } = await sql(env, `SELECT p.nickname, b.value, b.secondary, b.character_id ${publicRows}
+        ORDER BY ${ordering} LIMIT 20`, board.id).all();
+      return { board, entries: results.map((row, index) => ({ ...withCharacterName(row), rank: index + 1 })) };
     }
     if (!player) fail(401, 'invalid_session');
-    const personal = await sql(env, `SELECT value, secondary FROM bests
+    const personal = await sql(env, `SELECT value, secondary, character_id FROM bests
       WHERE player_id = ? AND board_id = ? AND record_class = 'personal'`, player.id, board.id).first();
-    const published = await sql(env, `SELECT rank, value, secondary FROM (
-      SELECT b.player_id, b.value, b.secondary, ROW_NUMBER() OVER (ORDER BY ${ordering}) AS rank ${publicRows}
+    const published = await sql(env, `SELECT rank, value, secondary, character_id FROM (
+      SELECT b.player_id, b.value, b.secondary, b.character_id, ROW_NUMBER() OVER (ORDER BY ${ordering}) AS rank ${publicRows}
     ) WHERE player_id = ?`, board.id, player.id).first();
-    return { personal, published };
+    return { personal: withCharacterName(personal), published: withCharacterName(published) };
   }
   return null;
 }

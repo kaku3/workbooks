@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import worker from '../cloud/worker.js';
 import { digest, googleToken } from '../cloud/google.js';
 import { initialGacha, PRIZES } from '../src/scripts/gacha-state.js';
+import { stageNames } from '../../30_game-center/src/games/game-jump-man/rules.js';
+import { mathGames } from '../../30_game-center/src/common/math-games.js';
 
 const site = 'https://kaku3.github.io';
-const migration = readFileSync(new URL('../cloud/migrations/0001_save.sql', import.meta.url), 'utf8');
+const migrationDir = new URL('../cloud/migrations/', import.meta.url);
+const migrations = readdirSync(migrationDir).filter(file => file.endsWith('.sql')).sort()
+  .map(file => readFileSync(new URL(file, migrationDir), 'utf8'));
 
 function setup() {
   const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(migration);
+  for (const migration of migrations) sqlite.exec(migration);
   const db = {
     prepare(query) {
       return {
@@ -124,7 +128,35 @@ test('math times are ascending, imported records are private, and the owner can 
   await publish(second, '二人目', false);
   assert.deepEqual((await call(boardPath)).data.entries.map(row => row.nickname), ['初回']);
   const supported = (await call('/leaderboards')).data.boards;
-  assert.deepEqual(new Set(supported.map(board => board.game)), new Set(['jump-man', 'math', 'tower-20']));
+  assert.deepEqual([...new Set(supported.map(board => board.game))], ['math', 'jump-man', 'tower-20']);
+  assert.deepEqual([...new Set(supported.filter(board => board.game === 'math').map(board => board.categoryLabel))],
+    Object.values(mathGames).map(game => game.title));
+  assert.deepEqual(supported.filter(board => board.game === 'jump-man').map(({ mode, label }) => [mode, label]),
+    stageNames.map((name, index) => [String(index), `JUMP MAN / ${name}`]));
+});
+
+test('JUMP MAN keeps the character of the best run without guessing for older scores', async () => {
+  const { call, guest, sqlite } = setup();
+  const player = await guest();
+  const previous = await guest();
+  const boardId = 'jump-man:0:1';
+  for (const [account, nickname] of [[player, 'New player'], [previous, 'Previous player']]) {
+    sqlite.prepare('INSERT INTO identities VALUES (?, ?)').run(nickname, account.id);
+    const profile = await call('/me/profile', { token: account.token, method: 'PATCH', body: { nickname, listed: true } });
+    assert.equal(profile.status, 200);
+  }
+  async function play(account, body) {
+    const start = await call('/games/jump-man/runs', { token: account.token, body: { boardId } });
+    assert.equal(start.status, 200);
+    return call(`/games/jump-man/runs/${start.data.id}/result`, { token: account.token, body });
+  }
+  assert.equal((await play(player, { value: 950, characterId: 0 })).status, 200);
+  assert.equal((await play(player, { value: 800, characterId: 1 })).status, 200);
+  assert.equal((await play(player, { value: 1200, characterId: 999 })).status, 400);
+  assert.equal((await play(previous, { value: 850 })).status, 200);
+  const path = `/leaderboards/${encodeURIComponent(boardId)}`;
+  assert.deepEqual((await call(path)).data.entries.map(row => [row.value, row.character]), [[950, 'FORK'], [850, undefined]]);
+  assert.equal((await call(`/me${path}`, { token: player.token })).data.personal.character, 'FORK');
 });
 
 test('legacy cards, prizes, and coins are recovered on a new cloud save without duplicating them on retry', async () => {
