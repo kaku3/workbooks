@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = `monaca:${scope.pathname}:`;
-const cacheName = `${cachePrefix}37`;
+const cacheName = `${cachePrefix}38`;
 
 const appDirectories = ['', 'games/game-jump-man/', 'games/game-tower-20/', 'games/math/'];
 const appFiles = ['index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png'];

@@ -254,6 +254,7 @@ function mountMathGame() {
           <div><dt>GACHA <span id="result-coin-claimed" class="math-coin-claimed" role="img" aria-label="本日獲得済み" lang="ja" hidden>✓</span></dt><dd id="result-coin-goal"></dd></div>
         </dl>
         <p id="coin-status" class="math-coin-status" role="status"></p>
+        <button type="button" id="coin-retry" lang="ja" hidden>コインを再確認</button>
         <div class="actions math-menu-actions math-result-actions" id="result-actions">
           <button type="button" id="back" lang="en">BACK</button>
           <button type="button" class="primary" id="again" lang="en">RETRY</button>
@@ -312,6 +313,7 @@ function mountMathGame() {
   const resultModelName = find('#result-model-name');
   const resultActions = find('#result-actions');
   const coinStatus = find('#coin-status');
+  const coinRetry = find('#coin-retry');
   const pad = find('#pad');
   const sound = document.querySelector('#sound');
   const soundHome = sound.parentElement;
@@ -1040,9 +1042,10 @@ function mountMathGame() {
     context.fill();
   }
 
-  async function showCoinResult(result, retry = true, starsFinished) {
+  async function showCoinResult(result, firstCheck = true, starsFinished) {
     if (coinResult === result) {
       resultActions.inert = result.recordable;
+      coinRetry.hidden = true;
       coinStatus.textContent = result.recordable ? 'ガチャコインを確認中…' : '';
     }
     try {
@@ -1052,7 +1055,7 @@ function mountMathGame() {
         find('#result-coin-goal').textContent = formatCoinGoal(target);
         find('#result-coin-claimed').hidden = !coinClaimedToday(wallet, result.mode);
         const goals = showResultStars(result.mode, target?.value);
-        if (retry) starsFinished = showNewStars(result, goals, target?.value);
+        if (firstCheck) starsFinished = showNewStars(result, goals, target?.value);
       }
       if (result.recordable && !wallet) throw new Error('ガチャコインを保存できませんでした。');
       if (!result.recordable || !wallet.qualifiesForMathCoin(result)) {
@@ -1072,9 +1075,11 @@ function mountMathGame() {
         if (!starsFinished || coinResult === result) await showGachaReward(wallet, result, reward);
       }
     } catch {
-      if (retry) return await showCoinResult(result, false, starsFinished);
+      if (coinResult !== result && firstCheck) return await showCoinResult(result, false, starsFinished);
       if (coinResult === result) {
         coinStatus.textContent = 'ガチャコインを保存できませんでした。';
+        coinRetry.onclick = () => void showCoinResult(result, false, starsFinished);
+        coinRetry.hidden = false;
       }
     } finally {
       if (coinResult === result) resultActions.inert = false;

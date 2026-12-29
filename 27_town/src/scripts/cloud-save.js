@@ -134,12 +134,16 @@ export async function refreshCloudSave() {
   return save;
 }
 
-async function operation(path, payload) {
+async function operation(path, payload, alreadyApplied) {
   const session = await ensureCloudSession();
   const key = `pending:${session.id}:${path}:${JSON.stringify(payload)}`;
   return lock(key, async () => {
     let operationId = await get(key);
     if (!operationId) {
+      const save = saveCache?.id === session.id ? saveCache.save : null;
+      if (save?.wallet && alreadyApplied?.(save.wallet)) {
+        return { session, cached: true, result: { state: save.wallet, result: null, reward: null, revision: save.revision } };
+      }
       operationId = crypto.randomUUID();
       await put(key, operationId);
     }
@@ -164,11 +168,25 @@ export async function claimCloudCard(kind) {
 
 export async function changeCloudWallet(action) {
   const draw = action.type === 'draw';
-  const { session, result } = await operation(draw ? '/collections/gacha-prize/draws' : '/rewards/claims', draw ? {} : { action });
-  if ((await getCloudSession())?.token === session.token) {
+  const { session, result, cached } = await operation(
+    draw ? '/collections/gacha-prize/draws' : '/rewards/claims', draw ? {} : { action },
+    wallet => gameRewardAlreadyClaimed(wallet, action),
+  );
+  if (!cached && (await getCloudSession())?.token === session.token) {
     acceptSave(session.id, { wallet: result.state, revision: result.revision }, true);
   }
   return result;
+}
+
+function gameRewardAlreadyClaimed(wallet, action) {
+  // The Worker resets daily rewards at midnight in Japan.
+  const day = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const grants = wallet.grants[day];
+  if (action.type === 'math-reward') return grants?.mathModes?.includes(action.mode);
+  if (action.type === 'jump-clear-reward') {
+    return grants?.jumpStages?.includes(action.stage) && wallet.jumpClears?.includes(`${action.stage}:${action.character}`);
+  }
+  return false;
 }
 
 async function sha256(value) {
