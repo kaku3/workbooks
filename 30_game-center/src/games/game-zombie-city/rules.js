@@ -111,7 +111,7 @@ export const upgradeBranches = {
   health: { name: 'HP', icon: 'health', keys: ['health'] },
   grenade: { ...weapons.grenade, icon: 'grenade', keys: ['grenade', 'grenadeRadius'] },
   sidearm: { ...weapons.sidearm, icon: 'sidearm', keys: ['sidearm', 'handgunRange', 'speed', reloadUpgrades.sidearm] },
-  shotgun: { ...weapons.shotgun, icon: 'shotgun', keys: ['shotgun', 'shotgunRange', reloadUpgrades.shotgun] },
+  shotgun: { ...weapons.shotgun, icon: 'shotgun', keys: ['shotgun', 'shotgunRange', 'shotgunSpread', reloadUpgrades.shotgun] },
   flame: { ...weapons.flame, icon: 'flame', keys: ['flame', 'flameSweep', 'flameRange'] },
   launcher: { ...weapons.launcher, icon: 'launcher', keys: ['launcher', 'launcherRange', 'launcherLocks'] },
   beam: { ...weapons.beam, icon: 'beam', keys: ['beam', 'beamRange', 'beamSpeed', reloadUpgrades.beam] },
@@ -135,6 +135,7 @@ export const upgrades = {
   handgunReload: reloadUpgrade(.9, -.04),
   shotgun: power('shotgun', 48, 2, 3),
   shotgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 3.2, step: .2, max: 10, precision: 1 },
+  shotgunSpread: { name: 'SPREAD', description: '散弾の横幅', icon: 'spread', base: 100, step: 5, max: 10, suffix: '%' },
   shotgunReload: reloadUpgrade(1.45, -.06),
   beam: power('beam', 7, .5, .5, 1),
   beamRange: { name: 'RANGE', description: '射程', icon: 'range', base: 4, step: .25, max: 10, precision: 2 },
@@ -429,11 +430,12 @@ export function targetAt(run, weapon = run.weapon) {
   let targetZ = -Infinity;
   const depth = playerDepth + run.depth;
   const reach = depth - weaponRange(run, weapon);
+  const widthScale = weapon === 'shotgun' ? shotgunWidthScale(run) : 1;
   for (const enemy of run.enemies) {
     if (enemy.health <= 0) continue;
     const monster = monsters[enemy.type];
     const { x, z } = positionInView(enemy, run.view);
-    const aimWidth = weapon === 'shotgun' ? shotgunHalfWidth(depth - z) : monster.aimWidth ?? monster.hitWidth ?? .74;
+    const aimWidth = weapon === 'shotgun' ? shotgunHalfWidth(depth - z, widthScale) : monster.aimWidth ?? monster.hitWidth ?? .74;
     if (z >= reach && z < depth && Math.abs(x - run.x) <= aimWidth
       && (z > targetZ || (z === targetZ && enemy.id < target.id))) {
       target = enemy;
@@ -443,19 +445,20 @@ export function targetAt(run, weapon = run.weapon) {
   return target;
 }
 
-const shotgunHalfWidth = distance => .68 + distance * .27;
+const shotgunWidthScale = run => stat(run, 'shotgunSpread') / 100;
+const shotgunHalfWidth = (distance, widthScale) => (.68 + distance * .27) * widthScale;
 
 export function shotgunSpread(run, target) {
   const { x, view } = run;
   const z = depthPosition(run, view);
   const point = target && positionInView(target, view);
   const slope = point ? clamp((point.x - x) / Math.max(.95, z - point.z), -.75, .75) : 0;
-  return { x, z, view, slope, range: weaponRange(run, 'shotgun'), row: target?.row ?? 'lower',
+  return { x, z, view, slope, widthScale: shotgunWidthScale(run), range: weaponRange(run, 'shotgun'), row: target?.row ?? 'lower',
     aimHeight: target ? enemyAimHeight(target) : .95 };
 }
 
 export function shotgunCrossSection(spread, distance) {
-  return { x: spread.x + spread.slope * distance, z: spread.z - distance, halfWidth: shotgunHalfWidth(distance) };
+  return { x: spread.x + spread.slope * distance, z: spread.z - distance, halfWidth: shotgunHalfWidth(distance, spread.widthScale) };
 }
 
 export function grenadeLanding(run, heldSeconds) {

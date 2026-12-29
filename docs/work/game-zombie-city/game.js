@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=fe04905bb200';
+import { load, save } from '../../game-center/common/storage.js?v=8c04c47350ac';
 import { advancedLevel, advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=fe04905bb200';
-import { createScene } from './scene.js?v=fe04905bb200';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=8c04c47350ac';
+import { createScene } from './scene.js?v=8c04c47350ac';
 
 const find = id => document.getElementById(id);
 const field = find('field');
