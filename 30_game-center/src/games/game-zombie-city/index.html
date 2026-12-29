@@ -11,8 +11,42 @@
   <main class="shell">
     <header class="masthead">
       <h1 lang="en">ZOMBIE <em>CITY</em></h1>
-      <a class="cabinet-link" href="../../" lang="en">GAME CENTER ↗</a>
+      <div class="masthead-actions">
+        <button class="masthead-icon" id="open-help" type="button" aria-label="ゲーム説明" aria-haspopup="dialog" aria-controls="game-help">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.6 0c0 2-2.8 2.1-2.8 4m0 3v.25"/></svg>
+        </button>
+        <a class="masthead-icon" href="../../" aria-label="ゲームセンターへ戻る">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h14m-11 0V4h10v16m-10 0 7 2V7l-7-3m4.5 10h.1"/></svg>
+        </a>
+      </div>
     </header>
+
+    <dialog class="game-help" id="game-help" aria-labelledby="game-help-title">
+      <header class="game-help-header">
+        <h2 id="game-help-title">ゲーム説明</h2>
+        <form method="dialog">
+          <button class="masthead-icon" type="submit" aria-label="ゲーム説明を閉じる" autofocus>×</button>
+        </form>
+      </header>
+      <section aria-labelledby="game-story">
+        <h3 id="game-story">シナリオ</h3>
+        <p>感染が広がる夜、救助隊員のあなたはスーパーに取り残された。無線で「夜の港から最後の避難船が出る」と聞き、ゾンビの群れを突破して船へ向かう。</p>
+      </section>
+      <section aria-labelledby="game-controls">
+        <h3 id="game-controls">操作</h3>
+        <table>
+          <thead><tr><th scope="col">操作</th><th scope="col">キーボード</th><th scope="col">スマホ</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">左右に移動</th><td><kbd>←</kbd> <kbd>→</kbd></td><td>右下の左右ボタン</td></tr>
+            <tr><th scope="row">90°旋回</th><td><kbd>Z</kbd> <kbd>X</kbd></td><td>画面を左右にスワイプ、または <span aria-label="左右の三角ボタン">◀ ▶</span></td></tr>
+            <tr><th scope="row">発砲・格闘</th><td><kbd>V</kbd></td><td>武器・パンチボタン</td></tr>
+            <tr><th scope="row">リロード</th><td><kbd>C</kbd></td><td>マガジンアイコン</td></tr>
+            <tr><th scope="row">武器切り替え</th><td><kbd>B</kbd></td><td>使う武器のアイコン</td></tr>
+          </tbody>
+        </table>
+        <p>移動・攻撃を押している間や、リロード中に時間が進む。グレネードは押している間に飛距離を伸ばし、離すと投げる。</p>
+      </section>
+    </dialog>
 
     <section class="cabinet" aria-labelledby="stage-name">
       <header class="stage-heading">

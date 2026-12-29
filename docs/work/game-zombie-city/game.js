@@ -1,11 +1,13 @@
-import { load, save } from '../../game-center/common/storage.js?v=df69f9729d5e';
+import { load, save } from '../../game-center/common/storage.js?v=8904ca746164';
 import { advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canBuyUpgrade, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=df69f9729d5e';
-import { createScene } from './scene.js?v=df69f9729d5e';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=8904ca746164';
+import { createScene } from './scene.js?v=8904ca746164';
 
 const find = id => document.getElementById(id);
 const field = find('field');
+const helpDialog = find('game-help');
+find('open-help').onclick = () => helpDialog.showModal();
 const controls = [...document.querySelectorAll('[data-control]')];
 const weaponButtons = controls.filter(button => button.hasAttribute('data-weapon'));
 const reloadButton = find('reload');
@@ -805,7 +807,7 @@ function mount() {
       }
     } else lootProgress = 0;
 
-    if (run.phase === 'shop') {
+    if (run.phase === 'shop' && !helpDialog.open) {
       shopTime = Math.max(0, shopTime - dt);
       const countdown = find('shop-countdown');
       const text = `${Math.ceil(shopTime)}s →`;

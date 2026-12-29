@@ -1,6 +1,6 @@
 @font-face {
   font-family: Lilita;
-  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=df69f9729d5e) format("truetype");
+  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=8904ca746164) format("truetype");
   font-display: swap;
 }
 
@@ -35,8 +35,41 @@ button:disabled { opacity: .45; cursor: default; }
 .masthead { margin-bottom: .6rem; }
 .masthead h1 { margin: 0; font: clamp(1.9rem, 6.5vw, 3.6rem)/.95 Lilita, sans-serif; letter-spacing: .035em; }
 .masthead em { color: var(--mint); font-style: normal; }
-.cabinet-link { font: 700 .69rem monospace; letter-spacing: .03em; color: var(--muted); text-decoration: none; white-space: nowrap; }
-.cabinet-link:hover { color: var(--paper); }
+.masthead-actions { display: flex; flex: none; gap: .35rem; }
+.masthead-icon {
+  display: grid;
+  place-items: center;
+  width: 2.55rem;
+  height: 2.55rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: #172923;
+  color: var(--mint);
+}
+.masthead-icon:hover { border-color: var(--mint); color: var(--paper); }
+.masthead-icon svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.game-help {
+  width: min(calc(100% - 1.6rem), 30rem);
+  max-height: calc(100% - 1.6rem);
+  padding: clamp(.9rem, 4vw, 1.45rem);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--mint);
+  border-radius: .48rem;
+  background: #172923;
+  color: var(--paper);
+}
+.game-help::backdrop { background: #070e0bd4; }
+.game-help-header { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.game-help-header h2 { margin: 0; font-size: 1.35rem; }
+.game-help-header .masthead-icon { width: 2.75rem; height: 2.75rem; font-size: 1.45rem; }
+.game-help section { margin-top: .85rem; }
+.game-help h3 { margin: 0 0 .32rem; color: var(--mint); font-size: .95rem; }
+.game-help p { margin: 0; font-size: .87rem; }
+.game-help table { width: 100%; margin: .4rem 0 .6rem; border-collapse: collapse; font-size: .81rem; }
+.game-help th, .game-help td { padding: .28rem .36rem; border-bottom: 1px solid var(--line); text-align: left; }
+.game-help thead th { color: var(--muted); font-size: .74rem; }
+.game-help kbd { color: var(--amber); white-space: nowrap; }
 
 .cabinet { position: relative; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 .7rem 2.5rem #080e0b99; }
 .stage-heading { min-height: 2.5rem; padding: .35rem .7rem; border-bottom: 1px solid var(--line); }

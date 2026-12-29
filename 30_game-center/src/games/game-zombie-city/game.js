@@ -6,6 +6,8 @@ import { createScene } from './scene.js';
 
 const find = id => document.getElementById(id);
 const field = find('field');
+const helpDialog = find('game-help');
+find('open-help').onclick = () => helpDialog.showModal();
 const controls = [...document.querySelectorAll('[data-control]')];
 const weaponButtons = controls.filter(button => button.hasAttribute('data-weapon'));
 const reloadButton = find('reload');
@@ -805,7 +807,7 @@ function mount() {
       }
     } else lootProgress = 0;
 
-    if (run.phase === 'shop') {
+    if (run.phase === 'shop' && !helpDialog.open) {
       shopTime = Math.max(0, shopTime - dt);
       const countdown = find('shop-countdown');
       const text = `${Math.ceil(shopTime)}s →`;
