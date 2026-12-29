@@ -92,15 +92,15 @@ export const weapons = {
   sidearm: { name: 'HANDGUN', color: '#ffd068', capacity: 6 },
   shotgun: { name: 'SHOTGUN', color: '#ffac73', capacity: 2, supply: 'SHELL', drop: 1,
     price: 500, starterReserve: 0, ammoPack: { name: 'SHELL PACK', amount: 4, price: 70 } },
-  beam: { name: 'BEAM LANCE', color: '#76ffcf', capacity: 6, supply: 'ENERGY', drop: 2,
-    price: 1000, starterReserve: 0, ammoPack: { name: 'ENERGY PACK', amount: 6, price: 90 } },
+  beam: { name: 'LASER', color: '#76ffcf', capacity: 6, supply: 'ENERGY', drop: 2,
+    requires: 'flame', starterReserve: 0, ammoPack: { name: 'ENERGY PACK', amount: 6, price: 90 } },
   grenade: { name: 'GRENADE', color: '#b9c6ff', capacity: 0, supply: 'GRENADE', drop: 1,
     price: 200, starterReserve: 2, ammoPack: { name: 'GRENADE PACK', amount: 2, price: 60 } },
-  launcher: { name: 'LOCK-ON LAUNCHER', color: '#e2c9ff', capacity: 2, starterReserve: 2, ammoPack: { name: 'ROCKET PACK', amount: 3, price: 150 }, requires: 'shotgun' },
-  flame: { name: 'FLAMETHROWER', color: '#ff895b', capacity: 8, starterReserve: 8, ammoPack: { name: 'FUEL PACK', amount: 8, price: 140 }, requires: 'beam' },
+  launcher: { name: 'LOCK-ON MISSILE', color: '#e2c9ff', capacity: 2, starterReserve: 2, ammoPack: { name: 'ROCKET PACK', amount: 3, price: 150 }, requires: 'shotgun' },
+  flame: { name: 'FLAMETHROWER', color: '#ff895b', capacity: 8, price: 1000, starterReserve: 8, ammoPack: { name: 'FUEL PACK', amount: 8, price: 140 } },
 };
 const weaponOrder = Object.keys(weapons);
-const advancedLevel = 5;
+export const advancedLevel = 5;
 const reloadUpgrades = { sidearm: 'handgunReload', shotgun: 'shotgunReload', beam: 'beamReload' };
 const grenadeMinThrow = 2.5;
 const grenadeMaxThrow = 9;
@@ -108,12 +108,12 @@ const grenadeChargeTime = .9;
 export const upgradeBranches = {
   move: { name: 'MOVE', icon: 'move', keys: ['move'] },
   health: { name: 'HP', icon: 'health', keys: ['health'] },
+  grenade: { ...weapons.grenade, icon: 'grenade', keys: ['grenade', 'grenadeRadius'] },
   sidearm: { ...weapons.sidearm, icon: 'sidearm', keys: ['sidearm', 'handgunRange', 'speed', reloadUpgrades.sidearm] },
   shotgun: { ...weapons.shotgun, icon: 'shotgun', keys: ['shotgun', 'shotgunRange', 'shotgunSpeed', reloadUpgrades.shotgun] },
-  beam: { ...weapons.beam, icon: 'beam', keys: ['beam', 'beamRange', 'beamSpeed', reloadUpgrades.beam] },
-  grenade: { ...weapons.grenade, icon: 'grenade', keys: ['grenade', 'grenadeRadius'] },
-  launcher: { ...weapons.launcher, icon: 'launcher', keys: ['launcher', 'launcherRange', 'launcherLocks'] },
   flame: { ...weapons.flame, icon: 'flame', keys: ['flame', 'flameSweep', 'flameRange'] },
+  launcher: { ...weapons.launcher, icon: 'launcher', keys: ['launcher', 'launcherRange', 'launcherLocks'] },
+  beam: { ...weapons.beam, icon: 'beam', keys: ['beam', 'beamRange', 'beamSpeed', reloadUpgrades.beam] },
 };
 const upgradeOwners = new Map(weaponOrder.flatMap(weapon => upgradeBranches[weapon].keys.map(key => [key, weapon])));
 const powerPrices = [18, 36, 66, 400, 460, 520, 580, 640, 700, 760];

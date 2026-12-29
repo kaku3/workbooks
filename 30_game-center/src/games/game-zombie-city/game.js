@@ -1,5 +1,5 @@
 import { load, save } from '../../common/storage.js';
-import { advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
+import { advancedLevel, advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
   sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js';
 import { createScene } from './scene.js';
@@ -143,15 +143,21 @@ function mount() {
     button.append(upgradeIcon(branch.icon), title, level, price);
     const weapon = weapons[key];
     button.onclick = () => {
-      if (!run.ownedWeapons.has(key)) {
-        if (buyWeapon(run, key)) completePurchase();
-        return;
-      }
       showBranch(key);
       if (!wideShop.matches) upgradeBack.focus();
     };
     root.append(button);
-    branchButtons.set(key, { button, level, price });
+    const purchase = weapon.price ? createProductCard(weapon.name, branch.icon, weapon.price, () => {
+      if (!buyWeapon(run, key)) return;
+      completePurchase();
+      button.focus({ preventScroll: true });
+    }) : null;
+    if (purchase) {
+      purchase.row.style.setProperty('--upgrade-color', branch.color);
+      purchase.note.hidden = true;
+      root.append(purchase.row);
+    }
+    branchButtons.set(key, { button, level, price, purchase });
     if (weapon.ammoPack) {
       const ammo = createProductCard(weapon.ammoPack.name, 'ammo', weapon.ammoPack.price, () => {
         if (!buyAmmo(run, key)) return;
@@ -374,12 +380,24 @@ function mount() {
       button.setAttribute('aria-label', cost === null ? `${description}は最大` : `${description}を${cost} CRで購入`);
       button.disabled = cost === null || cost > run.credits;
     }
-    for (const [key, { button, level, price }] of branchButtons) {
+    for (const [key, { button, level, price, purchase }] of branchButtons) {
       const keys = upgradeBranches[key].keys;
       const total = keys.reduce((sum, stat) => sum + run.purchasedLevels[stat], 0);
       const owned = run.ownedWeapons.has(key);
       const required = weapons[key].requires;
-      button.disabled = !owned && (Boolean(required) || run.credits < weapons[key].price);
+      if (purchase) {
+        button.hidden = !owned;
+        purchase.row.hidden = owned;
+        purchase.button.disabled = run.credits < weapons[key].price;
+        if (owned) {
+          button.dataset.branch = key;
+          delete purchase.row.dataset.branch;
+        } else {
+          purchase.row.dataset.branch = key;
+          delete button.dataset.branch;
+        }
+      }
+      button.disabled = !owned;
       if (owned) {
         button.setAttribute('aria-controls', 'upgrade-detail');
         button.setAttribute('aria-expanded', String(selectedBranch === key));
@@ -387,13 +405,13 @@ function mount() {
       } else {
         button.removeAttribute('aria-controls');
         button.removeAttribute('aria-expanded');
-        button.setAttribute('aria-label', required ? `${weapons[key].name}は${weapons[required].name}の威力Lv.5で解放`
+        button.setAttribute('aria-label', required ? `${weapons[key].name}は${weapons[required].name}の威力Lv.${advancedLevel}で解放`
           : `${weapons[key].name}を${weapons[key].price} CRで購入`);
       }
       level.hidden = !owned;
       level.textContent = `LV.${total}`;
       price.hidden = owned;
-      price.textContent = owned ? '' : required ? `${weapons[required].name} POWER LV.5` : `BUY ${weapons[key].price} CR`;
+      price.textContent = owned ? '' : required ? `${weapons[required].name} POWER LV.${advancedLevel}` : `BUY ${weapons[key].price} CR`;
     }
     for (const [key, ammo] of ammoProducts) {
       const { ammoPack } = weapons[key];

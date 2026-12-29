@@ -1,5 +1,5 @@
 import {
-  buyUpgrade, buyWeapon, canBuyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, enemySupply, finishRoute, initialCredits,
+  advancedLevel, buyUpgrade, buyWeapon, canBuyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, enemySupply, finishRoute, initialCredits,
   monsters, priceOf, stages, startNextStage, upgradeBranches, upgradeValue, upgrades, weapons,
 } from '../src/games/game-zombie-city/rules.js';
 
@@ -65,10 +65,10 @@ console.table(Array.from({ length: upgrades.sidearm.max + 1 }, (_, level) => {
   };
 }));
 
-function totalPrice(key) {
+function totalPrice(key, level) {
   const run = createRun();
   let total = 0;
-  while (priceOf(run, key) !== null) {
+  while (run.purchasedLevels[key] < level) {
     total += priceOf(run, key);
     run.purchasedLevels[key]++;
   }
@@ -78,13 +78,13 @@ const goals = [
   ['MOVE 20', { move: 20 }],
   ['HP 50', { health: 50 }],
   ['HANDGUN 40', Object.fromEntries(upgradeBranches.sidearm.keys.map(key => [key, upgrades[key].max]))],
-  ['BEAM POWER 10', { beam: 10 }],
+  ['LASER POWER 10', { flame: advancedLevel, beam: 10 }],
   ['All upgrades', Object.fromEntries(Object.entries(upgrades).map(([key, upgrade]) => [key, upgrade.max]))],
 ];
 const unlocksFor = levels => Object.keys(weapons).filter(key => weapons[key].price
   && upgradeBranches[key].keys.some(stat => Object.hasOwn(levels, stat)));
 console.table(goals.map(([goal, levels]) => ({
-  goal, 'Total CR incl. unlocks': Object.keys(levels).reduce((total, key) => total + totalPrice(key), 0)
+  goal, 'Total CR incl. unlocks': Object.entries(levels).reduce((total, [key, level]) => total + totalPrice(key, level), 0)
     + unlocksFor(levels).reduce((total, key) => total + weapons[key].price, 0),
 })));
 

@@ -1,6 +1,6 @@
 @font-face {
   font-family: Lilita;
-  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=23ac4c77a0dd) format("truetype");
+  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=c500f6c9834f) format("truetype");
   font-display: swap;
 }
 
@@ -102,7 +102,9 @@ button:disabled { opacity: .45; cursor: default; }
 .radar-dot { inline-size: 4px; aspect-ratio: 1; border-radius: 50%; background: var(--amber); }
 .radar-dot[data-warning="true"] { background: #ff9177; box-shadow: 0 0 4px #ff9177; }
 .radar-dot.radar-shot { inline-size: 6px; border-radius: 0; rotate: 45deg; background: #fff3b2; box-shadow: 0 0 6px #ff7353; }
-.field { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 16 / 9; background: #263b34; }
+.field { position: relative; isolation: isolate; inline-size: 100%; overflow: hidden; aspect-ratio: 16 / 9; background: #263b34; }
+.cabinet:has(#shop:not([hidden])) > .console { display: none; }
+.cabinet:has(#shop:not([hidden])) > .field { min-block-size: min(38rem, calc(100svh - 8rem)); }
 .field canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .weapon-picker {
   position: absolute;
@@ -340,6 +342,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 .briefing:has(#shop:not([hidden])) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
   width: min(100%, 36rem);
   min-height: 0;
@@ -361,6 +364,7 @@ button:disabled { opacity: .45; cursor: default; }
   scrollbar-width: thin;
 }
 .upgrade-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .36rem; }
+#upgrade-root > [data-branch="launcher"] { grid-column: 2; }
 #upgrade-detail { grid-template-columns: repeat(var(--upgrade-columns, 3), minmax(0, 1fr)); }
 @media (max-width: 500px) {
   #upgrade-detail:has([data-upgrade$="Reload"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -382,8 +386,8 @@ button:disabled { opacity: .45; cursor: default; }
 .upgrade-card svg { width: 1.65rem; height: 1.65rem; color: var(--upgrade-color, var(--mint)); }
 .upgrade-stat-icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .upgrade-card .icon-detail { fill: none; stroke: #172921; stroke-width: 1; stroke-linecap: round; }
-.upgrade-card strong { font: 800 clamp(.56rem, 2.6vw, .75rem) monospace; }
-.upgrade-card small { color: var(--muted); font: 700 .62rem monospace; }
+.upgrade-card strong { max-inline-size: 100%; overflow-wrap: anywhere; font: 800 clamp(.56rem, 2.6vw, .75rem) monospace; }
+.upgrade-card small { max-inline-size: 100%; overflow-wrap: anywhere; color: var(--muted); font: 700 .62rem monospace; }
 .upgrade-card .upgrade-level {
   position: absolute;
   inset: .25rem auto auto .25rem;
@@ -399,6 +403,12 @@ button:disabled { opacity: .45; cursor: default; }
 .upgrade-card progress { width: 82%; height: .23rem; accent-color: var(--upgrade-color, var(--mint)); }
 .upgrade-card > button { width: 100%; min-height: 1.55rem; padding: .13rem .2rem; border: 1px solid var(--line); background: #304c3d; font: 700 .69rem monospace; }
 .upgrade-card > button:enabled:hover, .upgrade-weapon:enabled:hover { border-color: var(--amber); }
+#upgrade-root > .upgrade-card:has(> button) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#upgrade-root > .upgrade-card > button { margin-block-start: auto; }
 .upgrade-card[data-ammo-pack] {
   grid-column: 1 / -1;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -432,7 +442,6 @@ button:disabled { opacity: .45; cursor: default; }
 }
 @media (min-width: 760px) {
   .briefing:has(#shop:not([hidden])) { width: min(100%, 43rem); }
-  #upgrade-root { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #upgrade-detail { margin-top: .5rem; }
 }
 @media (max-width: 759px) {
@@ -546,6 +555,7 @@ button:disabled { opacity: .45; cursor: default; }
 
 @media (max-width: 629px) {
   .field { aspect-ratio: 1.03; }
+  .cabinet:has(#shop:not([hidden])) > .field { min-block-size: min(calc(100vw + 4rem), calc(100svh - 8rem)); }
   .screen-overlay { background: linear-gradient(0deg, #111b18f0, #111b184a 70%, #111b180e); }
 }
 @media (pointer: coarse) {
