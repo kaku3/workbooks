@@ -1,6 +1,6 @@
 import * as THREE from '../../common/three.module.min.js';
-import { burstDuration, defeatedLifetime, elevation, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
-  playerDepth, punchDuration, punchStagger, routeDistance, sectionSpacing, stages, stageOffset, targetAt, underBreach, upgrades, weapons } from './rules.js';
+import { burstDuration, canPunch, defeatedLifetime, elevation, exitDistance, fallDuration, hitDuration, impactDuration, isDock, isShip, monsters,
+  playerDepth, punchDuration, punchStagger, routeDistance, sectionSpacing, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -893,7 +893,7 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.arc(center.x, center.y, glowRadius, 0, Math.PI * 2);
     context.fill();
 
-    const wave = .35 + growth * 2.5;
+    const wave = burst.radius * (.12 + growth * .88);
     for (const [radius, color, thickness] of [[wave, '#ffb376', 4.2], [wave * .72, '#fff2cf', 1.8]]) {
       context.beginPath();
       for (let i = 0; i <= 32; i++) {
@@ -1021,7 +1021,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       context.lineWidth = 5;
       context.strokeRect(0, 0, width, height);
     }
-    if (underBreach(run) || run.melee || run.reload) return;
+    if (canPunch(run) || run.melee || run.reload) return;
     const depth = target?.z ?? -1.4;
     const aimHeight = elevation[target?.row ?? 'lower'] + (target ? monsters[target.type].scale : 1) * 1.03;
     const aim = project(run, run.x, aimHeight, depth);
@@ -1074,13 +1074,14 @@ export function createScene(canvas, overlay, reducedMotion) {
 
   return {
     resize,
-    lootOrigin(run, pickup) {
-      const ground = project(run, pickup.x, .04, pickup.z, pickup.view);
-      if (ground.visible) return {
-        x: THREE.MathUtils.clamp(ground.x, 9, width - 9),
-        y: THREE.MathUtils.clamp(ground.y, 9, height - 9),
+    effectOrigin(run, entity, soul = false) {
+      const y = soul ? elevation[entity.row] + monsters[entity.type].scale * 1.1 : .04;
+      const point = project(run, entity.x, y, entity.z, entity.view);
+      if (point.visible) return {
+        x: THREE.MathUtils.clamp(point.x, 9, width - 9),
+        y: THREE.MathUtils.clamp(point.y, 9, height - 9),
       };
-      const side = (pickup.view - run.view + 4) % 4;
+      const side = (entity.view - run.view + 4) % 4;
       return { x: side === 1 ? width - 9 : side === 3 ? 9 : width / 2, y: height * .76 };
     },
     render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, reloadCloseup) {

@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=17636e792feb';
-import { advanceVisuals, advanceRun, approachingSides, baseLevel, buyUpgrade, canReload, collectWaveLoot, completeStage, createRun, earnedBaseExperience,
-  exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, maxBaseExperience, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, underBreach, upgrades, weapons } from './rules.js?v=17636e792feb';
-import { createScene } from './scene.js?v=17636e792feb';
+import { load, save } from '../../game-center/common/storage.js?v=1f2535fb422b';
+import { advanceVisuals, advanceRun, approachingSides, buyUpgrade, canPunch, canReload, collectWaveLoot, completeStage, createRun, initialCredits,
+  exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=1f2535fb422b';
+import { createScene } from './scene.js?v=1f2535fb422b';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -13,9 +13,11 @@ const reloadPrompt = find('reload-prompt');
 const enemyCount = find('enemies-left');
 const lifeCounter = find('life');
 const leaveShopButton = find('leave-shop');
+const soulLayer = find('enemy-souls');
 const lootLayer = find('loot-flights');
 const lootGainLayer = find('loot-gains');
 const lootTransferDuration = .48;
+const soulFlightDuration = .46;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function pulseCounter(counter, color, scale, duration) {
@@ -55,42 +57,120 @@ function mount() {
   let lootProgress = 0;
   let lootFlights = [];
   let displayedLoot = null;
-  let displayedKills = 0;
+  const seenSouls = new WeakSet();
+  let soulFlights = [];
+  let soulArrived = false;
   let enemyCountAnimation;
   let displayedHealth = 100;
   let healthAnimation;
   let shopTime = 0;
-  const saveKey = 'zombie:base-experience';
-  const saved = load(saveKey, 0);
-  let experience = Number.isSafeInteger(saved) ? Math.max(0, Math.min(saved, maxBaseExperience)) : 0;
-  let settledExperience = 0;
-  let run = createRun(experience);
-  updateBasePower();
+  const progressKey = 'zombie:upgrade-progress';
+  const saved = load(progressKey, null);
+  const savedCredits = saved?.credits ?? load('zombie:last-earned-credits', initialCredits);
+  let startingCredits = Number.isSafeInteger(savedCredits) && savedCredits >= 0 ? savedCredits : initialCredits;
+  let run = createRun(startingCredits, saved?.levels);
   const radar = find('radar');
   const radarCounts = [...radar.querySelectorAll('[data-side]')];
   const radarBlips = find('radar-blips');
   const dots = [];
   const upgradeRows = new Map();
-  for (const [key, upgrade] of Object.entries(upgrades)) {
+  const branchButtons = new Map();
+  let selectedBranch = null;
+  const root = find('upgrade-root');
+  const detail = find('upgrade-detail');
+  const upgradeBack = find('upgrade-back');
+  const wideShop = matchMedia('(min-width: 760px)');
+  for (const [key, branch] of Object.entries(upgradeBranches)) {
+    if (branch.keys.length === 1) {
+      root.append(createUpgradeCard(key));
+      continue;
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'upgrade-card upgrade-weapon';
+    button.dataset.branch = key;
+    button.setAttribute('aria-controls', 'upgrade-detail');
+    button.setAttribute('aria-expanded', 'false');
+    button.style.setProperty('--upgrade-color', branch.color);
+    const title = document.createElement('strong');
+    title.lang = 'en';
+    title.textContent = branch.name;
+    const level = document.createElement('small');
+    button.append(upgradeIcon(branch.icon), title, level);
+    button.onclick = () => {
+      showBranch(key);
+      if (run.phase === 'shop') shopTime = Math.max(shopTime, 12);
+      if (!wideShop.matches) upgradeBack.focus();
+    };
+    root.append(button);
+    branchButtons.set(key, { button, level });
+  }
+  for (const key of Object.keys(upgrades)) {
+    if (!upgradeRows.has(key)) createUpgradeCard(key);
+  }
+  upgradeBack.onclick = () => {
+    const previous = selectedBranch;
+    showBranch(null);
+    branchButtons.get(previous)?.button.focus();
+  };
+
+  function upgradeIcon(key) {
+    const weapon = weaponButtons.find(button => button.dataset.weapon === key)?.querySelector('.weapon-icon');
+    if (weapon) return weapon.cloneNode(true);
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.classList.add('upgrade-stat-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', `#upgrade-${key}`);
+    svg.append(use);
+    return svg;
+  }
+
+  function createUpgradeCard(key) {
+    const upgrade = upgrades[key];
     const row = document.createElement('div');
-    row.className = 'upgrade-item';
-    const copy = document.createElement('div');
+    row.className = 'upgrade-card';
+    if (upgrade.color) row.style.setProperty('--upgrade-color', upgrade.color);
     const title = document.createElement('strong');
     const level = document.createElement('small');
+    const value = document.createElement('small');
+    value.className = 'upgrade-value';
+    const progress = document.createElement('progress');
+    progress.max = upgrade.max;
+    progress.setAttribute('aria-label', `${upgrade.description}の購入レベル`);
     const button = document.createElement('button');
     title.lang = 'en';
     title.textContent = upgrade.name;
     button.type = 'button';
     button.dataset.upgrade = key;
     button.onclick = () => {
+      const cost = priceOf(run, key);
       if (!buyUpgrade(run, key)) return;
-      shopTime = Math.max(shopTime, 5);
+      saveProgress(Math.max(0, startingCredits - cost));
+      if (run.phase === 'shop') shopTime = Math.max(shopTime, 5);
       updateShop();
     };
-    copy.append(title, level);
-    row.append(copy, button);
-    find('upgrade-list').append(row);
-    upgradeRows.set(key, { level, button });
+    row.append(upgradeIcon(upgrade.icon), title, level, progress, value, button);
+    upgradeRows.set(key, { row, level, value, progress, button });
+    return row;
+  }
+
+  function showBranch(key) {
+    selectedBranch = key;
+    root.toggleAttribute('data-branch-open', Boolean(key));
+    for (const [branch, { button }] of branchButtons) {
+      button.setAttribute('aria-expanded', String(branch === key));
+    }
+    detail.hidden = !key;
+    upgradeBack.hidden = !key;
+    find('upgrade-heading').textContent = key ? upgradeBranches[key].name : '';
+    if (key) {
+      detail.style.setProperty('--upgrade-color', upgradeBranches[key].color);
+      detail.replaceChildren(...upgradeBranches[key].keys.map(stat => upgradeRows.get(stat).row));
+    }
+    find('upgrade-list').scrollTop = 0;
   }
 
   function clearInputs() {
@@ -128,15 +208,34 @@ function mount() {
       enterStage();
       return;
     }
-    run = createRun(experience);
-    displayedKills = 0;
+    run = createRun(startingCredits, run.purchasedLevels);
     enemyCountAnimation?.cancel();
     displayedHealth = run.life;
     healthAnimation?.cancel();
     displayedLoot = null;
     lootGainLayer.replaceChildren();
-    settledExperience = 0;
-    enterStage();
+    openPreparation();
+    leaveShopButton.focus({ preventScroll: true });
+  }
+
+  function saveProgress(credits) {
+    startingCredits = credits;
+    save(progressKey, { credits, levels: { ...run.purchasedLevels } });
+  }
+
+  function openPreparation() {
+    run.phase = 'prep';
+    showRun(false);
+    find('stage-number').textContent = '01';
+    find('stage-label').textContent = stages[0];
+    find('loadout').hidden = true;
+    find('shop').hidden = false;
+    find('brief-title').textContent = 'UPGRADES';
+    find('brief-text').textContent = '購入したレベルは次回に引き継ぎます。';
+    find('shop-action').textContent = 'START';
+    find('shop-countdown').textContent = '';
+    updateShop();
+    showBranch(null);
   }
 
   function enterStage(seamless = false) {
@@ -148,6 +247,9 @@ function mount() {
     lootProgress = 0;
     lootFlights = [];
     lootLayer.replaceChildren();
+    soulFlights = [];
+    soulArrived = false;
+    soulLayer.replaceChildren();
     shopTime = 0;
     find('stage-number').textContent = String(run.stage + 1).padStart(2, '0');
     find('stage-label').textContent = stages[run.stage];
@@ -159,28 +261,27 @@ function mount() {
 
   function updateShop() {
     find('shop-credit').textContent = String(run.credits);
-    for (const [key, { level, button }] of upgradeRows) {
+    for (const [key, { level, value, progress, button }] of upgradeRows) {
+      const { max, prefix = '', suffix = '', precision = 0, description } = upgrades[key];
       const cost = priceOf(run, key);
-      level.textContent = `${upgrades[key].description} · Lv.${run.levels[key]}`;
-      button.textContent = cost === null ? 'MAX' : `BUY ${cost}`;
-      button.setAttribute('aria-label', cost === null ? `${upgrades[key].description}は最大` : `${upgrades[key].description}を${cost} CRで購入`);
+      const purchased = run.purchasedLevels[key];
+      const rank = run.levels[key];
+      const format = rank => `${prefix}${upgradeValue(key, rank).toFixed(precision)}${suffix}`;
+      const bonus = rank > purchased ? `+${rank - purchased}` : '';
+      const next = cost !== null && rank < max ? ` → ${format(rank + 1)}` : '';
+      level.textContent = `Lv.${purchased}${bonus} / ${max}`;
+      value.textContent = `${format(rank)}${next}`;
+      progress.value = purchased;
+      button.textContent = cost === null ? 'MAX' : `${cost} CR`;
+      button.setAttribute('aria-label', cost === null ? `${description}は最大` : `${description}を${cost} CRで購入`);
       button.disabled = cost === null || cost > run.credits;
     }
-  }
-
-  function updateBasePower() {
-    find('base-power').textContent = `BASE POWER Lv.${baseLevel(experience)} · ${experience}/${maxBaseExperience} XP`;
-  }
-
-  function bankExperience() {
-    const earned = earnedBaseExperience(run);
-    const next = Math.min(maxBaseExperience, experience + Math.max(0, earned - settledExperience));
-    const recovered = next - experience;
-    settledExperience = earned;
-    experience = next;
-    save(saveKey, experience);
-    updateBasePower();
-    return recovered;
+    for (const [key, { level }] of branchButtons) {
+      const keys = upgradeBranches[key].keys;
+      const total = keys.reduce((sum, stat) => sum + run.purchasedLevels[stat], 0);
+      const max = keys.reduce((sum, stat) => sum + upgrades[stat].max, 0);
+      level.textContent = `Lv. ${total} / ${max} ›`;
+    }
   }
 
   function finish() {
@@ -198,13 +299,15 @@ function mount() {
     if (run.phase === 'shop') {
       shopTime = 6;
       find('brief-title').textContent = 'UPGRADES';
-      find('brief-text').textContent = `SCORE ${run.score}`;
+      find('brief-text').textContent = '次のステージへ進む前に装備を強化できます。';
+      find('shop-action').textContent = 'NEXT';
+      find('shop-countdown').textContent = '6s →';
       updateShop();
-      find('upgrade-list').querySelector('button:enabled')?.focus({ preventScroll: true });
+      showBranch(null);
+      leaveShopButton.focus({ preventScroll: true });
       return;
     }
-    const recovered = bankExperience();
-    const results = `SCORE ${run.score}${recovered ? ` · BASE XP +${recovered}` : ''}`;
+    const results = `CR +${run.earnedCredits}`;
     if (run.phase === 'checkpoint') {
       const dockCleared = isDock(run.stage);
       find('brief-title').textContent = dockCleared ? 'NIGHT DOCK CLEAR' : 'SUPERMARKET CLEAR';
@@ -215,6 +318,7 @@ function mount() {
       find('start').focus({ preventScroll: true });
       return;
     }
+    saveProgress(run.earnedCredits);
     const cleared = run.phase === 'clear';
     find('brief-title').textContent = cleared ? 'SINKING SHIP CLEAR' : 'GAME OVER';
     find('brief-text').textContent = cleared ? `${results}　救命艇で脱出。対岸の貨物ヤードへ向かう。` : results;
@@ -223,6 +327,11 @@ function mount() {
   }
 
   function leaveShop() {
+    if (run.phase === 'prep') {
+      run.phase = 'play';
+      enterStage();
+      return;
+    }
     if (run.phase !== 'shop') return;
     run.phase = 'exit';
     shopTime = 0;
@@ -231,7 +340,7 @@ function mount() {
   }
 
   function advanceAfterCombat() {
-    if (run.phase === 'shop' || run.phase === 'over') finish();
+    if (run.phase === 'shop') finish();
     else if (run.phase === 'next-section' && startNextStage(run)) enterStage();
   }
 
@@ -279,9 +388,9 @@ function mount() {
       healthAnimation = pulseCounter(lifeCounter, '#ff625e', 1.75, 430);
     }
     displayedHealth = health;
-    find('health-fill').style.inlineSize = `${health}%`;
-    const breach = playing && underBreach(run);
-    const grabbed = breach && grapplerAt(run, true);
+    find('health-fill').style.inlineSize = `${100 * health / upgradeValue('health', run.levels.health)}%`;
+    const breach = playing && run.phase === 'play' && canPunch(run);
+    const grabbed = playing && grapplerAt(run, true);
     field.dataset.breach = String(breach);
     for (const button of weaponButtons) {
       const weapon = button.dataset.weapon;
@@ -306,12 +415,13 @@ function mount() {
     field.dataset.threatRight = String(threats.has(1));
     field.dataset.threatRear = String(threats.has(2));
     field.dataset.threatLeft = String(threats.has(3));
-    enemyCount.textContent = String(run.enemies.length);
-    if (run.kills > displayedKills) {
+    const remaining = String(run.enemies.length + soulFlights.length);
+    if (enemyCount.textContent !== remaining) enemyCount.textContent = remaining;
+    if (soulArrived) {
       enemyCountAnimation?.cancel();
       enemyCountAnimation = pulseCounter(enemyCount, 'var(--amber)', 1.7, 380);
+      soulArrived = false;
     }
-    displayedKills = run.kills;
     find('credits').textContent = String(run.credits);
     const { ammo } = run.arsenal[run.weapon];
     const reserve = run.reserves[run.weapon];
@@ -322,9 +432,8 @@ function mount() {
     reloadPrompt.hidden = !reloadNeeded;
     find('view-left').disabled = find('view-right').disabled = !playing || run.phase !== 'play'
       || entry !== 1 || Boolean(motion) || Boolean(grabbed) || run.reload > 0;
-    find('score').textContent = String(run.score).padStart(4, '0');
     let defense = '';
-    if (grabbed) defense = 'GRABBED · PUNCH';
+    if (grabbed && breach) defense = 'GRABBED · PUNCH';
     else if (breach) defense = 'BREACH · PUNCH';
     else if (run.phase === 'exit') defense = 'EXIT OPEN';
     find('defense').textContent = defense;
@@ -393,7 +502,7 @@ function mount() {
     }
 
     for (const pickup of run.pickups) {
-      const position = scene.lootOrigin(run, pickup);
+      const position = scene.effectOrigin(run, pickup);
       const from = { x: sceneBounds.left - layer.left + position.x, y: sceneBounds.top - layer.top + position.y };
       const targets = new Map([[credits, '#ffd068']]);
       targets.set(destinations.get(pickup.supply) ?? summary, weapons[pickup.supply].color);
@@ -402,6 +511,7 @@ function mount() {
       for (const [to, color] of targets) {
         const mark = document.createElement('i');
         mark.style.color = color;
+        if (to === credits && pickup.credits >= 20) mark.style.scale = '1.5';
         lootLayer.append(mark);
         lootFlights.push({ mark, from, to });
       }
@@ -415,6 +525,49 @@ function mount() {
       const y = from.y + (to.y - from.y) * blend - Math.sin(lootProgress * Math.PI) * 26;
       mark.style.translate = `${x}px ${y}px`;
     }
+  }
+
+  function launchSouls() {
+    for (const enemy of run.fallen) {
+      if (seenSouls.has(enemy)) continue;
+      seenSouls.add(enemy);
+      if (reducedMotion.matches) {
+        soulArrived = true;
+        continue;
+      }
+      const bounds = soulLayer.getBoundingClientRect();
+      const screen = field.getBoundingClientRect();
+      const point = scene.effectOrigin(run, enemy, true);
+      const x = screen.left - bounds.left + point.x;
+      const y = screen.top - bounds.top + point.y;
+      const mark = document.createElement('i');
+      mark.style.translate = `${x}px ${y}px`;
+      soulLayer.append(mark);
+      soulFlights.push({ mark, x, y, elapsed: 0 });
+    }
+  }
+
+  function advanceSouls(dt) {
+    if (!soulFlights.length) return;
+    const bounds = soulLayer.getBoundingClientRect();
+    const counter = enemyCount.getBoundingClientRect();
+    const toX = counter.left - bounds.left + counter.width * .25;
+    const toY = counter.top - bounds.top + counter.height / 2;
+    soulFlights = soulFlights.filter(flight => {
+      flight.elapsed += dt;
+      const progress = Math.min(1, flight.elapsed / soulFlightDuration);
+      if (progress === 1 || reducedMotion.matches) {
+        flight.mark.remove();
+        soulArrived = dirty = true;
+        return false;
+      }
+      const ease = progress * progress;
+      const x = flight.x + (toX - flight.x) * ease;
+      const y = flight.y + (toY - flight.y) * ease - Math.sin(progress * Math.PI) * 30;
+      flight.mark.style.translate = `${x}px ${y}px`;
+      flight.mark.style.scale = String(1 - progress * .55);
+      return true;
+    });
   }
 
   function showLootGains(note) {
@@ -541,6 +694,7 @@ function mount() {
     previousTime = now;
     const visualEffects = run.fallen.length > 0 || run.bursts.length > 0 || run.impacts.length > 0;
     if (visualEffects) advanceVisuals(run, dt);
+    advanceSouls(dt);
     advanceWaiting(dt);
     const pressed = [...heldButtons.values()].map(button => button.dataset.control);
     const left = heldKeys.has('ArrowLeft') || pressed.includes('left');
@@ -551,7 +705,7 @@ function mount() {
     if (transitioning) advanceMotion(dt);
     const holdingWeapon = [...heldButtons.values()].some(button => button.dataset.weapon === run.weapon);
     const attacking = attackQueued || heldKeys.has('KeyV') || holdingWeapon;
-    const fight = attacking && underBreach(run);
+    const fight = attacking && canPunch(run);
     const fire = attacking && !fight;
     const direction = transitioning ? 0 : Number(right) - Number(left);
     const actionClock = left || right || fight || run.melee > 0;
@@ -576,15 +730,17 @@ function mount() {
     const previousReloadCloseup = reloadCloseup;
     const reloadTarget = playing && !transitioning && run.reload > 0 ? 1 : 0;
     reloadCloseup = reducedMotion.matches ? reloadTarget
-      : reloadCloseup + Math.sign(reloadTarget - reloadCloseup) * Math.min(Math.abs(reloadTarget - reloadCloseup), dt / .2);
+      : reloadCloseup + Math.sign(reloadTarget - reloadCloseup) * Math.min(Math.abs(reloadTarget - reloadCloseup), dt / .13);
     if (dirty || entering || transitioning || running || visualEffects || running !== wasRunning
       || closeup !== previousCloseup || reloadCloseup !== previousReloadCloseup) {
       const moveDirection = playing && run.moving && !entering ? direction : 0;
       scene.render(run, playing && entry === 1 && !transitioning, entry, motion?.frame,
         moveDirection, fire || run.melee > 0, grappler, closeup, reloadCloseup);
+      if (playing) launchSouls();
       updateHud(running && playing);
       dirty = false;
     }
+    if (playing && run.phase === 'over' && !soulFlights.length) finish();
     wasRunning = running;
     requestAnimationFrame(update);
   }
@@ -697,6 +853,6 @@ function mount() {
     };
   }
   leaveShopButton.onclick = leaveShop;
-  showRun(false);
+  openPreparation();
   requestAnimationFrame(update);
 }

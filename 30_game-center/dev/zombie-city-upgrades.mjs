@@ -1,0 +1,103 @@
+import {
+  buyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, finishRoute, initialCredits,
+  priceOf, stages, startNextStage, upgrades,
+} from '../src/games/game-zombie-city/rules.js';
+
+function playWaves(run, waveLimit, random, leaveOneBehind = true) {
+  for (let wave = 1; wave <= waveLimit; wave++) {
+    const defeated = [...run.enemies];
+    if (!run.moved && leaveOneBehind) {
+      const survivor = defeated.findIndex(enemy => !enemy.drop && !enemy.weaponDrop && enemy.type === 'walker');
+      if (survivor >= 0) defeated.splice(survivor, 1);
+    }
+    run.pickups = defeated.map(enemy => ({
+      credits: enemyCredits(enemy, random),
+      supply: enemy.weaponDrop ?? (enemy.type === 'runner' ? 'shotgun' : enemy.type === 'brute' ? 'grenade' : 'beam'),
+      weapon: enemy.weaponDrop,
+      upgrade: enemy.drop,
+    }));
+    run.enemies = [];
+    run.phase = 'collect';
+    collectWaveLoot(run);
+    if (wave === waveLimit) break;
+    if (!completeStage(run)) throw new Error(`Unable to finish wave ${wave}`);
+    if (finishRoute(run)) continue;
+    if (run.phase === 'shop') run.phase = 'checkpoint';
+    if (!startNextStage(run)) throw new Error(`Unable to start after wave ${wave}`);
+  }
+  return run.earnedCredits;
+}
+
+const routes = [
+  ['Two waves', 2], ['Supermarket', 6], ['Through the port', 12], ['Full clear', 18],
+];
+const trials = 128;
+function sample(measure) {
+  return Array.from({ length: trials }, (_, trial) => {
+    let state = trial + 1;
+    const random = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 2 ** 32;
+    };
+    return measure(random);
+  }).sort((a, b) => a - b);
+}
+
+const percentile = (values, fraction) => values[Math.ceil(fraction * values.length) - 1];
+const incomeRange = (waves, leaveOneBehind) => {
+  const values = sample(random => playWaves(createRun(), waves, random, leaveOneBehind));
+  return `${percentile(values, .1)}-${percentile(values, .9)}`;
+};
+
+console.table(routes.map(([route, waves]) => ({
+  route, waves, 'CR P10-P90 with escapes': incomeRange(waves, true),
+  'CR P10-P90 without escapes': incomeRange(waves, false),
+})));
+
+function totalPrice(key) {
+  const run = createRun();
+  let total = 0;
+  while (priceOf(run, key) !== null) {
+    total += priceOf(run, key);
+    run.purchasedLevels[key]++;
+  }
+  return total;
+}
+const handgun = ['sidearm', 'handgunRange', 'speed'];
+const goals = [
+  ['MOVE 20', { move: 20 }],
+  ['HP 50', { health: 50 }],
+  ['HANDGUN 30', Object.fromEntries(handgun.map(key => [key, 10]))],
+  ['BEAM POWER 10', { beam: 10 }],
+  ['All upgrades', Object.fromEntries(Object.entries(upgrades).map(([key, upgrade]) => [key, upgrade.max]))],
+];
+console.table(goals.map(([goal, levels]) => ({
+  goal, 'Total CR': Object.keys(levels).reduce((total, key) => total + totalPrice(key), 0),
+})));
+
+function simulate(waves, levels, random, roundLimit = 80) {
+  let run = createRun(initialCredits);
+  const keys = Object.keys(levels);
+  for (let runNumber = 1; runNumber <= roundLimit; runNumber++) {
+    run.phase = 'prep';
+    while (true) {
+      const candidates = keys.filter(key => run.purchasedLevels[key] < levels[key] && priceOf(run, key) <= run.credits);
+      if (!candidates.length) break;
+      candidates.sort((a, b) => run.purchasedLevels[a] / levels[a] - run.purchasedLevels[b] / levels[b]
+        || priceOf(run, a) - priceOf(run, b));
+      if (!buyUpgrade(run, candidates[0])) throw new Error('Upgrade unexpectedly unavailable');
+    }
+    if (keys.every(key => run.purchasedLevels[key] === levels[key])) return runNumber;
+    const earned = playWaves(run, waves, random);
+    run = createRun(earned, run.purchasedLevels);
+  }
+  return Infinity;
+}
+console.table(routes.map(([route, waves]) => ({
+  route,
+  ...Object.fromEntries(goals.map(([goal, levels]) => {
+    const results = sample(random => simulate(waves, levels, random));
+    const median = percentile(results, .5);
+    return [goal, Number.isFinite(median) ? median : 'Not reached in 80'];
+  })),
+})));
