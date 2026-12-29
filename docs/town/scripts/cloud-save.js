@@ -66,6 +66,16 @@ function acceptSave(id, update, announce = false) {
   if (saveCache?.id !== id) saveCache = { id, save: {} };
   if (update.revision < (saveCache.save.revision ?? -1)) return;
   saveCache.save = { ...saveCache.save, ...update };
+  if (update.wallet) {
+    const key = `wallet-view:${id}`;
+    void lock(key, async () => {
+      if ((await getCloudSession())?.id !== id) return;
+      const previous = await get(key);
+      if (!previous || update.revision >= previous.revision) {
+        await put(key, { revision: update.revision, wallet: update.wallet });
+      }
+    }).catch(() => {});
+  }
   notify();
   if (announce) channel?.postMessage('save');
 }
@@ -85,6 +95,13 @@ async function request(path, { method = 'GET', body, token } = {}) {
 
 export function getCloudSession() {
   return cloudEnabled ? get('session') : Promise.resolve(null);
+}
+
+export async function readCachedCloudWallet() {
+  const session = await getCloudSession();
+  if (!session) return null;
+  const cached = await get(`wallet-view:${session.id}`);
+  return (await getCloudSession())?.token === session.token ? cached?.wallet ?? null : null;
 }
 
 export async function ensureCloudSession() {
@@ -221,6 +238,8 @@ export async function endCloudSession(deleting = false) {
   if (deleting) await remove(`scores:${session.id}`);
   await remove('session');
   saveCache = undefined;
+  const walletKey = `wallet-view:${session.id}`;
+  void lock(walletKey, () => remove(walletKey)).catch(() => {});
   notify();
   channel?.postMessage('session');
 }
