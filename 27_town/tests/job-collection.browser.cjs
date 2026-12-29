@@ -28,7 +28,7 @@ const dialog = (page,id,open=true) => page.waitForFunction((id,open)=>document.g
 const waitForCardSlide = page => page.waitForFunction(()=>!document.getElementById('job-detail').hasAttribute('data-sliding'));
 const save = page => page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
 
-async function prepare(page,{width,source,failData=false}) {
+async function prepare(page,{width,source,failData=false,cloudSave}) {
   await page.setViewport({width,height:width===320?640:900,isMobile:width===320,hasTouch:width===320});
   await page.evaluateOnNewDocument(now => {
     window.cardNow = now;
@@ -39,7 +39,8 @@ async function prepare(page,{width,source,failData=false}) {
   let fail = failData;
   page.on('request',req=>{
     const url=req.url();
-    if (url.endsWith('/scripts/cloud-config.js')) return req.respond({contentType:'application/javascript',body:"export const CLOUD_API_ORIGIN = '';"});
+    if (url.endsWith('/scripts/cloud-config.js')) return req.respond({contentType:'application/javascript',body:`export const CLOUD_API_ORIGIN = ${cloudSave ? 'location.origin' : "''"};`});
+    if (cloudSave && url.endsWith('/api/v1/me/save')) return cloudSave(req);
     if (!source && url.includes('/scripts/engine.js')) return req.abort();
     if (url.includes('workbooks-town-jobs-2026-v3.json') && fail) { fail=false; return req.respond({status:503}); }
     if (url.includes('cdn.jsdelivr.net/npm/three@0.160.0')) return req.respond({status:200,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:three});
@@ -162,6 +163,7 @@ async function run() {
     assert(await mobile.$eval('#job-detail',node=>node.getBoundingClientRect().right<=320));
     await mobile.click('#job-detail-close'); await dialog(mobile,'job-detail',false);
     assert.equal(await read(mobile,'#job-bonus-label'),'本日分はいただきました');
+    assert.equal(await mobile.$eval('#guide-job-notice',node=>node.hidden),false);
     await mobile.click('#job-pickup'); await dialog(mobile,'job-detail');
     await mobile.keyboard.press('Escape'); await dialog(mobile,'job-detail',false);
     assert.match(await read(mobile,'#job-park-status'),/06:00/);
@@ -170,8 +172,7 @@ async function run() {
     assert.equal(await mobile.$eval('[data-destination="BOOKS"]',node=>node.getAttribute('aria-current')),'location');
     assert.equal(await mobile.$eval('#job-atlas',node=>node.open),false);
     await mobile.click('#catalogClose'); await dialog(mobile,'catalog',false);
-    await mobile.click('#guide-job-notice button');
-    await mobile.waitForSelector('#guide-job-notice',{hidden:true});
+    assert.equal(await mobile.$eval('#guide-job-notice',node=>node.hidden),true);
     await mobile.click('#all'); await dialog(mobile,'catalog');
     await mobile.click('#catalogItems .bookshop-entry'); await dialog(mobile,'bookshop');
     assert.equal(await mobile.$eval('#bookshopGrid',node=>node.firstElementChild.id),'job-shop-atlas');
@@ -335,6 +336,38 @@ async function run() {
     assert.equal(await mobile.$eval('#job-back',node=>node.inert),false);
     await context.close();
     console.log('PASS 320px: 2D access, card sides, sorting, job notice, bookshop, focus and cross-tab updates');
+
+    const cloudContext = await browser.createIncognitoBrowserContext();
+    const cloudPage = await cloudContext.newPage();
+    await cloudPage.goto(`http://127.0.0.1:${server.address().port}/storage-tab`);
+    await cloudPage.evaluate(() => new Promise((resolve,reject) => {
+      const request = indexedDB.open('workbooks-town-cloud-v1',1);
+      request.onerror = () => reject(request.error);
+      request.onupgradeneeded = () => request.result.createObjectStore('data');
+      request.onsuccess = () => {
+        const tx = request.result.transaction('data','readwrite');
+        tx.objectStore('data').put({id:'player',token:'session'},'session');
+        tx.oncomplete = () => { request.result.close(); resolve(); };
+        tx.onabort = () => reject(tx.error);
+      };
+    }));
+    const requested = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    await prepare(cloudPage,{width:320,source:false,cloudSave:async request => {
+      requested.resolve();
+      await release.promise;
+      await request.respond({contentType:'application/json',body:JSON.stringify({revision:1,cards:{
+        schemaVersion:1,countsById:{},lastPickupAtMs:sunday,lastBonusDateJst:'2026-12-20',completedAtMs:null,
+      }})});
+    }});
+    await requested.promise;
+    const noticeHidden = await cloudPage.$eval('#guide-job-notice',node=>node.hidden);
+    release.resolve();
+    assert.equal(noticeHidden,true);
+    await cloudPage.waitForFunction(()=>document.getElementById('job-park-status').textContent.includes('06:00'));
+    assert.equal(await cloudPage.$eval('#guide-job-notice',node=>node.hidden),true);
+    await cloudContext.close();
+    console.log('PASS cloud: no card notice while the save is loading or while both cards are unavailable');
   } finally {
     if (browser) await browser.close();
     server.close();

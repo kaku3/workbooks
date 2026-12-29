@@ -100,7 +100,7 @@ export const weapons = {
   flame: { name: 'FLAMETHROWER', color: '#ff895b', capacity: 8, price: 1000, starterReserve: 8, ammoPack: { name: 'FUEL PACK', amount: 8, price: 140 } },
 };
 const weaponOrder = Object.keys(weapons);
-export const advancedLevel = 5;
+export const advancedUnlockLevel = 15;
 const reloadUpgrades = { sidearm: 'handgunReload', shotgun: 'shotgunReload', beam: 'beamReload' };
 const grenadeMinThrow = 2.5;
 const grenadeMaxThrow = 9;
@@ -117,10 +117,17 @@ export const upgradeBranches = {
   beam: { ...weapons.beam, icon: 'beam', keys: ['beam', 'beamRange', 'beamSpeed', reloadUpgrades.beam] },
 };
 const upgradeOwners = new Map(weaponOrder.flatMap(weapon => upgradeBranches[weapon].keys.map(key => [key, weapon])));
-const powerPrices = [18, 36, 66, 400, 460, 520, 580, 640, 700, 760];
+export function branchLevel(purchasedLevels, branch) {
+  return upgradeBranches[branch].keys.reduce((total, key) => total + purchasedLevels[key], 0);
+}
+
+const standardPrices = [12, 18, 26, 38, 52, 70, 92, 118, 148, 182];
+const handgunPowerPrices = [18, 30, 46, 66, 90, 118, 150, 186, 226, 270];
+const extraWeaponPowerPrices = [30, 48, 72, 100, 135, 175, 220, 270, 325, 385];
 const power = (weapon, base, step, laterStep, precision = 0) => ({
   name: 'DAMAGE', description: '威力', icon: 'damage', color: weapons[weapon].color,
-  base, step, laterStep, precision, max: powerPrices.length, priceMultiplier: weapon === 'sidearm' ? 1 : 3,
+  base, step, laterStep, precision, max: handgunPowerPrices.length, fieldLimit: 3,
+  prices: weapon === 'sidearm' ? handgunPowerPrices : extraWeaponPowerPrices,
 });
 const reloadUpgrade = (base, step) => ({
   name: 'RELOAD', description: 'リロード時間', icon: 'ammo', base, step, max: 10, precision: 2, suffix: 's',
@@ -136,7 +143,7 @@ export const upgrades = {
   shotgun: power('shotgun', 54, 2, 3),
   shotgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 3.2, step: .2, max: 10, precision: 1 },
   shotgunSpread: { name: 'SPREAD', description: '散弾の横幅', icon: 'spread', base: 100, step: 5, max: 10, suffix: '%' },
-  shotgunReload: reloadUpgrade(1.45, -.06),
+  shotgunReload: reloadUpgrade(.8, -.03),
   beam: power('beam', 7, .5, .5, 1),
   beamRange: { name: 'RANGE', description: '射程', icon: 'range', base: 4, step: .25, max: 10, precision: 2 },
   beamSpeed: { name: 'PULSE RATE', description: '照射パルス速度', icon: 'speed', base: 8, step: .5, max: 10, precision: 1, suffix: '/s' },
@@ -145,7 +152,7 @@ export const upgrades = {
   grenadeRadius: { name: 'BLAST RADIUS', description: '爆発半径', icon: 'radius', base: 2, step: .15, max: 10, precision: 2 },
   launcher: power('launcher', 85, 2, 3),
   launcherRange: { name: 'LOCK RANGE', description: 'ロックオン範囲', icon: 'range', base: 8, step: .45, max: 10, precision: 1 },
-  launcherLocks: { name: 'LOCK LIMIT', description: '同時ロックオン数', icon: 'radius', base: 2, step: 1, max: 3 },
+  launcherLocks: { name: 'LOCK LIMIT', description: '同時ロックオン数', icon: 'radius', base: 2, step: 1, max: 3, prices: [55, 110, 180] },
   flame: power('flame', 100, 3, 4),
   flameSweep: { name: 'SWEEP', description: '左右の攻撃範囲', icon: 'radius', base: 34, step: 4, max: 10, suffix: '°' },
   flameRange: { name: 'RANGE', description: '攻撃距離', icon: 'range', base: 2.6, step: .14, max: 10, precision: 2 },
@@ -235,7 +242,7 @@ export function createRun(credits = 0, savedLevels = {}, savedWeapons = [], stag
   const ownedWeapons = new Set(['sidearm', ...weaponOrder.filter(key => Array.isArray(savedWeapons) && savedWeapons.includes(key))]);
   for (const key of weaponOrder) {
     const parent = weapons[key].requires;
-    if (parent && ownedWeapons.has(parent) && purchasedLevels[parent] >= advancedLevel) ownedWeapons.add(key);
+    if (parent && ownedWeapons.has(parent) && branchLevel(purchasedLevels, parent) >= advancedUnlockLevel) ownedWeapons.add(key);
   }
   const arsenal = Object.fromEntries([...ownedWeapons].map(key => [key, stockWeapon(key)]));
   const reserves = Object.fromEntries(weaponOrder.map(key => [
@@ -258,10 +265,10 @@ export function priceOf(run, key) {
   const level = run.purchasedLevels[key];
   const upgrade = upgrades[key];
   if (!upgrade || level >= upgrade.max) return null;
-  if (upgrade.priceMultiplier) return powerPrices[level] * upgrade.priceMultiplier;
-  if (key === 'health') return 12 + 6 * Math.floor(level / 5);
-  if (key === 'move' && level >= 5) return 36 + 6 * Math.ceil((level - 4) / 3);
-  return 12 + level * 6;
+  if (key === 'health') return 12 + 10 * Math.floor(level / 5);
+  if (key === 'move' && level >= 5) return 36 + 12 * Math.ceil((level - 4) / 3);
+  if (key === 'move') return 12 + level * 6;
+  return (upgrade.prices ?? standardPrices)[level];
 }
 
 const inShop = run => run.phase === 'prep';
@@ -274,9 +281,11 @@ export function buyUpgrade(run, key) {
   run.purchasedLevels[key]++;
   run.levels[key] = Math.min(upgrades[key].max, run.levels[key] + 1);
   if (key === 'health') run.life += upgrades.health.step;
+  const parent = upgradeOwners.get(key);
   for (const advanced of weaponOrder) {
     const weapon = weapons[advanced];
-    if (weapon.requires === key && run.purchasedLevels[key] >= advancedLevel && !run.ownedWeapons.has(advanced)) {
+    if (parent && weapon.requires === parent && !run.ownedWeapons.has(advanced) &&
+      branchLevel(run.purchasedLevels, parent) >= advancedUnlockLevel) {
       run.ownedWeapons.add(advanced);
       run.arsenal[advanced] = stockWeapon(advanced);
       run.reserves[advanced] = weapon.starterReserve;
@@ -531,7 +540,7 @@ export function requestReload(run) {
 
 export function reloadTime(run) {
   const key = reloadUpgrades[run.weapon];
-  return key ? stat(run, key) : ({ launcher: 1.9, flame: 1.6 })[run.weapon] ?? 0;
+  return key ? stat(run, key) : ({ launcher: 1.9, flame: .9 })[run.weapon] ?? 0;
 }
 
 function movePlayer(run, dt, input) {
@@ -628,7 +637,7 @@ export function collectWaveLoot(run) {
     let credits = pickup.credits;
     if (pickup.upgrade) {
       const upgrade = upgrades[pickup.upgrade];
-      const fieldLimit = upgrade.priceMultiplier ? 3 : upgrade.max;
+      const fieldLimit = upgrade.fieldLimit ?? upgrade.max;
       if (run.levels[pickup.upgrade] >= fieldLimit) credits += 2;
       else {
         run.levels[pickup.upgrade]++;

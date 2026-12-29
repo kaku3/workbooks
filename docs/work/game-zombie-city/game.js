@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=00caf88eab03';
-import { advancedLevel, advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
+import { load, save } from '../../game-center/common/storage.js?v=8f55cea145ed';
+import { advancedUnlockLevel, advanceVisuals, advanceRun, approachingSides, branchLevel, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, shotAmmo, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=00caf88eab03';
-import { createScene } from './scene.js?v=00caf88eab03';
+  sectionSpacing, shotAmmo, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=8f55cea145ed';
+import { createScene } from './scene.js?v=8f55cea145ed';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -385,10 +385,10 @@ function mount() {
       button.disabled = cost === null || cost > run.credits;
     }
     for (const [key, { button, level, price, purchase }] of branchButtons) {
-      const keys = upgradeBranches[key].keys;
-      const total = keys.reduce((sum, stat) => sum + run.purchasedLevels[stat], 0);
+      const total = branchLevel(run.purchasedLevels, key);
       const owned = run.ownedWeapons.has(key);
       const required = weapons[key].requires;
+      const requiredTotal = required ? branchLevel(run.purchasedLevels, required) : 0;
       if (purchase) {
         button.hidden = !owned;
         purchase.row.hidden = owned;
@@ -409,13 +409,13 @@ function mount() {
       } else {
         button.removeAttribute('aria-controls');
         button.removeAttribute('aria-expanded');
-        button.setAttribute('aria-label', required ? `${weapons[key].name}は${weapons[required].name}の威力Lv.${advancedLevel}で解放`
+        button.setAttribute('aria-label', required ? `${weapons[key].name}は${weapons[required].name}の購入合計Lv.${advancedUnlockLevel}で解放。現在Lv.${requiredTotal}`
           : `${weapons[key].name}を${weapons[key].price} CRで購入`);
       }
       level.hidden = !owned;
       level.textContent = `LV.${total}`;
       price.hidden = owned;
-      price.textContent = owned ? '' : required ? `${weapons[required].name} ${upgrades[required].name} LV.${advancedLevel}` : `BUY ${weapons[key].price} CR`;
+      price.textContent = owned ? '' : required ? `${weapons[required].name} TOTAL LV.${requiredTotal}/${advancedUnlockLevel}` : `BUY ${weapons[key].price} CR`;
     }
     for (const [key, ammo] of ammoProducts) {
       const { ammoPack } = weapons[key];

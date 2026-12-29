@@ -1,6 +1,6 @@
 import {
-  advancedLevel, buyUpgrade, buyWeapon, canBuyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, enemySupply, finishRoute, initialCredits,
-  monsters, priceOf, stages, startNextStage, upgradeBranches, upgradeValue, upgrades, weapons,
+  advancedUnlockLevel, buyUpgrade, buyWeapon, canBuyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, enemySupply, finishRoute, initialCredits,
+  monsters, priceOf, startNextStage, upgradeBranches, upgradeValue, upgrades, weapons,
 } from '../src/games/game-zombie-city/rules.js';
 
 function playWaves(run, waveLimit, random, leaveOneBehind = true) {
@@ -28,7 +28,7 @@ function playWaves(run, waveLimit, random, leaveOneBehind = true) {
 }
 
 const routes = [
-  ['Two waves', 2], ['Supermarket', 6], ['Through the port', 12], ['Full clear', 18],
+  ['Two waves', 2], ['Supermarket', 6], ['Through the port', 12], ['Through the ship', 18],
 ];
 const trials = 128;
 function sample(measure) {
@@ -74,11 +74,26 @@ function totalPrice(key, level) {
   }
   return total;
 }
+
+function unlockLevels(weapon) {
+  const run = createRun();
+  const keys = [...upgradeBranches[weapon].keys];
+  for (let level = 0; level < advancedUnlockLevel; level++) {
+    const available = keys.filter(key => priceOf(run, key) !== null);
+    available.sort((a, b) => priceOf(run, a) - priceOf(run, b));
+    run.purchasedLevels[available[0]]++;
+  }
+  return Object.fromEntries(keys.map(key => [key, run.purchasedLevels[key]]));
+}
+
+const laserUnlock = unlockLevels('flame');
 const goals = [
   ['MOVE 20', { move: 20 }],
   ['HP 50', { health: 50 }],
   ['HANDGUN 40', Object.fromEntries(upgradeBranches.sidearm.keys.map(key => [key, upgrades[key].max]))],
-  ['LASER DAMAGE 10', { flame: advancedLevel, beam: 10 }],
+  ['MISSILE UNLOCK', unlockLevels('shotgun')],
+  ['LASER UNLOCK', laserUnlock],
+  ['LASER DAMAGE 10', { ...laserUnlock, beam: 10 }],
   ['All upgrades', Object.fromEntries(Object.entries(upgrades).map(([key, upgrade]) => [key, upgrade.max]))],
 ];
 const unlocksFor = levels => Object.keys(weapons).filter(key => weapons[key].price

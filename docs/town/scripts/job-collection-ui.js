@@ -1,7 +1,7 @@
 import {audioManager} from './audio/audio-manager.js';
 import {JOB_COLLECTION_KEY, bonusRarity, copiesOf, createJobTransactions, jobAvailability, readJobCollection, totalCopies} from './job-collection.js';
 import {jobElement, jobNameElement, jobNumber, jobStars, renderJobCard, renderJobSources} from './job-card.js';
-import {cloudEnabled, cloudSave, claimCloudCard, refreshCloudSave, subscribeCloudSave} from './cloud-save.js';
+import {cloudEnabled, cloudSave, claimCloudCard, getCloudSession, refreshCloudSave, subscribeCloudSave} from './cloud-save.js';
 
 const dateLabel = new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const dataURL = new URL('../data/workbooks-town-jobs-2026-v3.json',import.meta.url);
@@ -33,9 +33,10 @@ export function createJobCollection(storage, session) {
   function offerNotice(available) {
     const pickupKey = available.pickup ? (state.lastPickupAtMs ?? 'initial') : null;
     const bonusDate = available.bonus ? available.dateJst : null;
+    shown = {};
     if (pickupKey !== null && pickupKey !== acknowledged.pickup) shown.pickup = pickupKey;
     if (bonusDate !== null && bonusDate !== acknowledged.bonus) shown.bonus = bonusDate;
-    if (Object.keys(shown).length) guideNotice.hidden = false;
+    guideNotice.hidden = Object.keys(shown).length === 0;
   }
 
   guideNotice.querySelector('button').onclick = () => {
@@ -254,17 +255,29 @@ export function createJobCollection(storage, session) {
     }
   }
 
-  function renderSave() {
+  async function renderSave() {
     if (data) {
-      try { state = cloudSave()?.cards ?? readJobCollection(storage); if (failure === readFailure) failure = ''; }
+      try {
+        if (cloudEnabled && !cloudSave()?.cards) {
+          const session = await getCloudSession();
+          state = cloudSave()?.cards ?? (session ? null : readJobCollection(storage));
+        } else {
+          state = cloudSave()?.cards ?? readJobCollection(storage);
+        }
+        if (state && failure === readFailure) failure = '';
+      }
       catch { state = null; failure = readFailure; }
     }
     render();
   }
 
   function refresh() {
-    renderSave();
-    if (cloudEnabled) void refreshCloudSave().catch(() => {});
+    void renderSave();
+    if (cloudEnabled) void refreshCloudSave().catch(() => {
+      if (!data || state) return;
+      failure ||= readFailure;
+      render();
+    });
   }
 
   async function load() {
