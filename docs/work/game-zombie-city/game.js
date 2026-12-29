@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=b231dd1d14b8';
+import { load, save } from '../../game-center/common/storage.js?v=6046380a06d2';
 import { advancedLevel, advanceVisuals, advanceRun, approachingSides, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=b231dd1d14b8';
-import { createScene } from './scene.js?v=b231dd1d14b8';
+  sectionSpacing, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=6046380a06d2';
+import { createScene } from './scene.js?v=6046380a06d2';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -372,17 +372,15 @@ function mount() {
       const cost = priceOf(run, key);
       const purchased = run.purchasedLevels[key];
       const rank = run.levels[key];
-      const shortfall = cost === null ? 0 : Math.max(0, cost - run.credits);
       const format = rank => `${prefix}${upgradeValue(key, rank).toFixed(precision)}${suffix}`;
       const bonus = rank > purchased ? `+${rank - purchased}` : '';
       const next = cost !== null && rank < max ? ` → ${format(rank + 1)}` : '';
       level.textContent = `LV.${purchased}${bonus}`;
       value.textContent = `${format(rank)}${next}`;
       progress.value = purchased;
-      button.textContent = cost === null ? 'MAX' : shortfall ? `NEED ${shortfall} CR` : `${cost} CR`;
-      const purchaseLabel = shortfall ? `${description}は${cost} CR、あと${shortfall} CR必要` : `${description}を${cost} CRで購入`;
-      button.setAttribute('aria-label', cost === null ? `${description}は最大` : purchaseLabel);
-      button.disabled = cost === null || shortfall > 0;
+      button.textContent = cost === null ? 'MAX' : `${cost} CR`;
+      button.setAttribute('aria-label', cost === null ? `${description}は最大` : `${description}を${cost} CRで購入`);
+      button.disabled = cost === null || cost > run.credits;
     }
     for (const [key, { button, level, price, purchase }] of branchButtons) {
       const keys = upgradeBranches[key].keys;
@@ -911,7 +909,8 @@ function mount() {
     const reloadTarget = playing && !transitioning && run.reload > 0 ? 1 : 0;
     reloadCloseup = reducedMotion.matches ? reloadTarget
       : reloadCloseup + Math.sign(reloadTarget - reloadCloseup) * Math.min(Math.abs(reloadTarget - reloadCloseup), dt / .13);
-    if (dirty || entering || transitioning || running || visualEffects || running !== wasRunning
+    const flameVisuals = scene.updateFlame(run, dt, playing && running && !transitioning && fire && dt > 0);
+    if (dirty || entering || transitioning || running || visualEffects || flameVisuals || running !== wasRunning
       || closeup !== previousCloseup || reloadCloseup !== previousReloadCloseup) {
       const moveDirection = playing && run.moving && !entering ? direction : 0;
       const grenadeAim = grenadeHold ? grenadeLanding(run, (now - grenadeHold.started) / 1000) : grenadeQueued;

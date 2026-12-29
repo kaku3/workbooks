@@ -104,6 +104,22 @@ function label(parent, text, x, y, z, width, height, color = '#edfae4', backgrou
   parent.add(mesh);
 }
 
+function makeFlameTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext('2d');
+  for (const [x, y, radius] of [[32, 41, 25], [22, 30, 14], [39, 28, 19], [35, 17, 12], [28, 10, 7]]) {
+    const glow = context.createRadialGradient(x, y + 2, 0, x, y, radius);
+    glow.addColorStop(0, '#fff4b9');
+    glow.addColorStop(.29, '#ffbd4fe0');
+    glow.addColorStop(.66, '#ff631b88');
+    glow.addColorStop(1, '#dc310000');
+    context.fillStyle = glow;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  return canvas;
+}
+
 function buildShop(scene) {
   const tileCount = 36;
   block(scene, 0x303e3a, 0, -.14, playerDepth - 2, tileCount, .24, tileCount);
@@ -684,6 +700,8 @@ export function createScene(canvas, overlay, reducedMotion) {
 
   const player = person(true);
   scene.add(player.body);
+  const handgunMuzzle = new THREE.Vector3();
+  const handgunTracerOffsets = new WeakMap();
   const enemies = new Map();
   const closeEye = new THREE.Vector3();
   const closeFocus = new THREE.Vector3();
@@ -698,6 +716,10 @@ export function createScene(canvas, overlay, reducedMotion) {
   const shutterOffset = new THREE.Vector3();
   const hiddenMatrix = new THREE.Matrix4().makeTranslation(0, -1000, 0);
   const context = overlay.getContext('2d');
+  let flameTexture;
+  let flameRun;
+  let flamePuffs = [];
+  let flameEmission = 1;
   let width = 0;
   let height = 0;
 
@@ -789,7 +811,11 @@ export function createScene(canvas, overlay, reducedMotion) {
 
   function project(run, x, y, z, view = run.view) {
     const position = world(view, x, y, z, run.travel);
-    point.set(position.x, position.y, position.z).project(camera);
+    return projectWorld(position.x, position.y, position.z);
+  }
+
+  function projectWorld(x, y, z) {
+    point.set(x, y, z).project(camera);
     return { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2, visible: point.z >= -1 && point.z <= 1 };
   }
 
@@ -1125,11 +1151,90 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.restore();
   }
 
+  function updateFlame(run, dt, emitting) {
+    const hadPuffs = flamePuffs.length > 0;
+    if (run !== flameRun || run.phase !== 'play') {
+      flamePuffs = [];
+      flameEmission = 1;
+      flameRun = run;
+    }
+    if (flamePuffs.length) {
+      for (const puff of flamePuffs) puff.age += dt;
+      flamePuffs = flamePuffs.filter(puff => puff.age < puff.life);
+    }
+    if (!emitting || !run.flame) {
+      flameEmission = 1;
+      return hadPuffs;
+    }
+
+    const { angle, range } = run.flame;
+    const reduced = reducedMotion.matches;
+    flameEmission += dt * (reduced ? 26 : 60);
+    while (flameEmission >= 1) {
+      flameEmission--;
+      const heading = angle + (Math.random() - .5) * .8;
+      const distance = (range - .52) * (.58 + Math.random() * .42);
+      const life = .53 + Math.random() * .24;
+      flamePuffs.push({
+        x: run.x + .36, y: 1.24 + (Math.random() - .5) * .13, z: playerDepth + run.depth - .52,
+        view: run.view, age: 0, life, dx: Math.sin(heading) * distance, dz: Math.cos(heading) * distance,
+        rise: .14 + Math.random() * .4, size: .7 + Math.random() * .55, tilt: (Math.random() - .5) * 1.2,
+      });
+    }
+    return hadPuffs || flamePuffs.length > 0;
+  }
+
+  function drawFlame(run) {
+    if (!flamePuffs.length) return;
+    flameTexture ??= makeFlameTexture();
+    for (const puff of flamePuffs) {
+      const progress = puff.age / puff.life;
+      const travel = progress * (1.45 - .45 * progress);
+      const x = puff.x + puff.dx * travel, y = puff.y + puff.rise * progress, z = puff.z - puff.dz * travel;
+      const center = project(run, x, y, z, puff.view);
+      if (!center.visible) continue;
+      const top = project(run, x, y + 1, z, puff.view);
+      const size = Math.abs(center.y - top.y) * (.26 + .68 * progress) * puff.size;
+      context.save();
+      context.globalAlpha = .86 * (1 - progress ** 1.6);
+      context.translate(center.x, center.y);
+      context.rotate(puff.tilt);
+      context.drawImage(flameTexture, -size / 2, -size / 2, size, size);
+      context.restore();
+    }
+  }
+
+  function drawHandgunShot(run, shot) {
+    if (shot.age === 0 && !handgunTracerOffsets.has(shot)) {
+      const origin = world(shot.view, shot.x, shot.y, shot.z, run.travel);
+      player.gear.sidearm.localToWorld(handgunMuzzle.set(0, -.29, 0));
+      handgunTracerOffsets.set(shot, {
+        x: handgunMuzzle.x - origin.x, y: handgunMuzzle.y - origin.y, z: handgunMuzzle.z - origin.z,
+      });
+    }
+    const offset = handgunTracerOffsets.get(shot);
+    const sample = back => {
+      const position = world(shot.view, shot.x - shot.vx * back, shot.y - shot.vy * back, shot.z - shot.vz * back, run.travel);
+      // Blend the muzzle position into the simulated path over the first part of the tracer.
+      const blend = offset ? Math.max(0, 1 - (shot.age - back) / .16) : 0;
+      return projectWorld(position.x + (offset?.x ?? 0) * blend,
+        position.y + (offset?.y ?? 0) * blend, position.z + (offset?.z ?? 0) * blend);
+    };
+    const tip = sample(0);
+    const tail = sample(Math.min(.035, shot.age));
+    line(tail, tip, weapons.sidearm.color, 2);
+    if (offset && shot.age < .045 && tail.visible) {
+      context.fillStyle = '#ffedb6';
+      context.fillRect(tail.x - 1.5, tail.y - 1.5, 3, 3);
+    }
+  }
+
   function drawHud(run, active, target, grenadeAim) {
     context.clearRect(0, 0, width, height);
     if (!active) return;
     const ink = weapons[run.weapon].color;
     const weaponTip = project(run, run.x + .36, 1.24, playerDepth + run.depth - .52);
+    drawFlame(run);
     for (const enemy of run.enemies) {
       if (enemy.view !== run.view && enemy !== target) continue;
       const monster = monsters[enemy.type];
@@ -1175,28 +1280,6 @@ export function createScene(canvas, overlay, reducedMotion) {
       line(weaponTip, to, '#83ffd763', 7);
       line(weaponTip, to, '#caffee', 2);
     }
-    if (run.flame) {
-      const { angle, range } = run.flame;
-      const depth = playerDepth + run.depth;
-      context.save();
-      const colors = ['#ff762737', '#ffac4f99', '#ffe4aa'];
-      for (const [index, color] of colors.entries()) {
-        const length = range * (1 - index * .22);
-        context.fillStyle = color;
-        context.beginPath();
-        context.moveTo(weaponTip.x, weaponTip.y);
-        for (let i = 0; i <= 10; i++) {
-          const direction = angle + (i / 10 - .5) * (.86 - index * .22);
-          const wobble = 1 - .16 * Math.sin(i * 1.8 + run.time * 34) ** 2;
-          const point = project(run, run.x + Math.sin(direction) * length * wobble, 1.05,
-            depth - Math.cos(direction) * length * wobble);
-          context.lineTo(point.x, point.y);
-        }
-        context.closePath();
-        context.fill();
-      }
-      context.restore();
-    }
     for (const missile of run.missiles) {
       const from = project(run, missile.x, 1.25, missile.z, missile.view);
       const enemy = missile.enemy;
@@ -1207,9 +1290,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       line(tip(Math.max(0, progress - .13)), tip(progress), '#fff7d5', 2);
     }
     for (const shot of run.shots) {
-      if (shot.view !== run.view) continue;
-      const from = project(run, shot.x - shot.vx * .035, shot.y - shot.vy * .035, shot.z - shot.vz * .035);
-      line(from, project(run, shot.x, shot.y, shot.z), weapons.sidearm.color, 2);
+      if (shot.view === run.view) drawHandgunShot(run, shot);
     }
     for (const shot of run.sniperShots) {
       const tip = project(run, shot.x, shot.y, shot.z, shot.view);
@@ -1340,6 +1421,7 @@ export function createScene(canvas, overlay, reducedMotion) {
 
   return {
     resize,
+    updateFlame,
     visibleTargets,
     effectOrigin(run, entity, soul = false) {
       const y = soul ? enemyAimHeight(entity) : .04;

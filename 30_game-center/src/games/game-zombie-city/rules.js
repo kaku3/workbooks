@@ -654,7 +654,7 @@ function fireProjectile(run, enemy) {
   const speed = stat(run, 'speed');
   const shot = {
     x: run.x, y: 1.2, z: depth - muzzleOffset, row: enemy?.row ?? 'lower', view: run.view,
-    speed, power: stat(run, 'sidearm'), time: (weaponRange(run) - muzzleOffset) / speed,
+    speed, power: stat(run, 'sidearm'), age: 0, time: (weaponRange(run) - muzzleOffset) / speed,
   };
   aimProjectile(shot, aim);
   run.shots.push(shot);
@@ -706,6 +706,7 @@ function advanceProjectiles(run, dt) {
     shot.x += shot.vx * step;
     shot.y += shot.vy * step;
     shot.z = nextZ;
+    shot.age += step;
     return shot.time > 0;
   });
 }
