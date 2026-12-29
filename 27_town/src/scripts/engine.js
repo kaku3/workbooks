@@ -239,6 +239,8 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     const dt = Math.min(.1, (now - last) / 1000 || .016);
     last = now;
     const moving = movement.update(dt, now);
+    if(moving)jobNotice.toggleAttribute('data-travelling',true);
+    else if(jobNotice.hasAttribute('data-travelling'))dirty=true;
     if(arrival.active&&(moving||movement.goal!==0))arrival.finish();
     ui.update(movement.position, moving);
     const soundFocus=town.bend(movement.position),soundMachine=gachaWorld.machine?.position;
@@ -352,11 +354,15 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     const guidePoint=guide.project();
     const guideScreen={x:(guidePoint.x+1)*width/2,y:(1-guidePoint.y)*height/2,z:guidePoint.z};
     if(welcomeBubble.open)anchorGuideBubble(welcomeBubble,guideScreen);
-    if(!jobNotice.hidden){
-      const inView=guideScreen.z>=-1&&guideScreen.z<=1&&guideScreen.x>12&&guideScreen.x<width-12&&guideScreen.y>150&&guideScreen.y<height-48;
-      if(inView)anchorGuideBubble(jobNotice,guideScreen);
-      else if(jobNotice.hasAttribute('data-anchored')){jobNotice.style.left='';jobNotice.style.top='';}
-      jobNotice.toggleAttribute('data-anchored',inView);
+    if(!moving){
+      if(!jobNotice.hidden){
+        const inView=guideScreen.z>=-1&&guideScreen.z<=1&&guideScreen.x>12&&guideScreen.x<width-12&&guideScreen.y>150&&guideScreen.y<height-48;
+        if(inView)anchorGuideBubble(jobNotice,guideScreen);
+        else if(jobNotice.hasAttribute('data-anchored')){jobNotice.style.left='';jobNotice.style.top='';}
+        jobNotice.toggleAttribute('data-anchored',inView);
+      }
+      // Reveal after projecting against the settled camera.
+      jobNotice.removeAttribute('data-travelling');
     }
     speech.update({travelling:moving||!!entry||!!gachaCamera||arrival.active,events:decorations.snapshot().active.map(id=>id.split(':')[0]),
       point:guideScreen,width,height});

@@ -39,6 +39,7 @@ async function prepare(page,{width,source,failData=false}) {
   let fail = failData;
   page.on('request',req=>{
     const url=req.url();
+    if (url.endsWith('/scripts/cloud-config.js')) return req.respond({contentType:'application/javascript',body:"export const CLOUD_API_ORIGIN = '';"});
     if (!source && url.includes('/scripts/engine.js')) return req.abort();
     if (url.includes('workbooks-town-jobs-2026-v3.json') && fail) { fail=false; return req.respond({status:503}); }
     if (url.includes('cdn.jsdelivr.net/npm/three@0.160.0')) return req.respond({status:200,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:three});
@@ -71,6 +72,17 @@ async function run() {
     await desktop.waitForFunction(()=>Math.abs(window.workbooksTownDebug.state().position-48)<.01);
     await desktop.waitForSelector('#guide-job-notice[data-anchored]',{visible:true});
     assert.equal(await desktop.$eval('#guide-job-notice p',node=>node.innerText),'公園にカードが\n置かれたみたいです');
+    await desktop.click('#nav [data-destination="BOOKS"]');
+    await desktop.waitForFunction(()=>{
+      const notice = document.querySelector('#guide-job-notice');
+      return !notice.hidden && notice.hasAttribute('data-travelling') && getComputedStyle(notice).visibility === 'hidden';
+    });
+    await desktop.waitForFunction(()=>Math.abs(window.workbooksTownDebug.state().position-84)<.01);
+    await desktop.waitForSelector('#guide-job-notice:not([data-travelling])',{visible:true});
+    assert.equal(await desktop.$eval('#guide-job-notice p',node=>node.innerText),'公園にカードが\n置かれたみたいです');
+    await desktop.click('#job-park-map-marker');
+    await desktop.waitForFunction(()=>Math.abs(window.workbooksTownDebug.state().position-48)<.01);
+    await desktop.waitForSelector('#guide-job-notice[data-anchored]:not([data-travelling])',{visible:true});
     await desktop.keyboard.press('Escape');
     await new Promise(resolve=>setTimeout(resolve,6700));
     assert.equal(await desktop.$eval('#guide-job-notice',node=>node.hidden),false);

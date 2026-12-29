@@ -666,7 +666,7 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #guide-job-notice{z-index:8;left:max(12px,calc(50% - 96px));}
 #guide-job-notice p{margin:0;}
 #guide-job-notice:not([data-anchored])::after{display:none;}
-:is(.town-loading,.is-arriving,.is-entering) #guide-job-notice, body:has(#guide-job-notice:not([hidden])) #guide-speech{visibility:hidden;}
+#guide-job-notice[data-travelling],:is(.town-loading,.is-arriving,.is-entering) #guide-job-notice,body:has(#guide-job-notice:not([hidden])) #guide-speech{visibility:hidden;}
 #guide-speech.is-idle{z-index:7}
 .arrival-title{position:absolute;top:44%;left:50%;width:min(92vw,850px);transform:translate(-50%,-44%) translateY(10px);opacity:0;text-align:center;color:#fffdf4;text-shadow:0 2px 18px #172536,0 1px 5px #172536aa;transition:opacity .7s,transform 1s}
 .arrival-title.is-visible{opacity:1;transform:translate(-50%,-44%)}
