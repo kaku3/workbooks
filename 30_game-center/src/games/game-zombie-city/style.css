@@ -218,11 +218,11 @@ button:disabled { opacity: .45; cursor: default; }
 .health-track i { display: block; block-size: 100%; inline-size: 100%; background: var(--hp-color); }
 .weapon-gauge {
   position: absolute;
-  inset: 44% 3.4rem auto auto;
+  inset: 44% .48rem auto auto;
   translate: 0 -50%;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  justify-items: center;
+  justify-items: end;
   gap: .25rem;
   block-size: clamp(3.5rem, 27%, 6.5rem);
   color: var(--gauge-color);
