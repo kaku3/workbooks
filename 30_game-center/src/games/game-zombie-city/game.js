@@ -1063,7 +1063,7 @@ function mount() {
       if (!fire) run.flame = null;
       const frame = interludeElapsed === null ? motion?.frame : { interlude: reducedMotion.matches ? 1 : interludeElapsed / interludeDuration };
       scene.render(run, playing && entry === 1 && !transitioning, entry, frame,
-        moveDirection, fire || Boolean(grenadeAim) || run.melee > 0, grappler, closeup, reloadCloseup, grenadeAim);
+        moveDirection, fire || Boolean(grenadeAim) || run.melee > 0, grappler, closeup, reloadCloseup, grenadeAim, dt);
       if (playing) launchSouls();
       updateHud(running && playing);
       dirty = transitioning && !motion && run.phase === 'play';

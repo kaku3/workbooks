@@ -1,9 +1,9 @@
-import { load, save } from '../../game-center/common/storage.js?v=34309c18ce87';
+import { load, save } from '../../game-center/common/storage.js?v=d966d7482c38';
 import { advancedUnlockLevel, advanceVisuals, advanceRun, approachingSides, branchLevel, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits, labLiftStage, labStart, labWalk,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isLab, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  shotAmmo, stageOffset, stageStarts, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=34309c18ce87';
-import { createScene } from './scene.js?v=34309c18ce87';
-import { zombieAudio } from './audio.js?v=34309c18ce87';
+  shotAmmo, stageOffset, stageStarts, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=d966d7482c38';
+import { createScene } from './scene.js?v=d966d7482c38';
+import { zombieAudio } from './audio.js?v=d966d7482c38';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -1063,7 +1063,7 @@ function mount() {
       if (!fire) run.flame = null;
       const frame = interludeElapsed === null ? motion?.frame : { interlude: reducedMotion.matches ? 1 : interludeElapsed / interludeDuration };
       scene.render(run, playing && entry === 1 && !transitioning, entry, frame,
-        moveDirection, fire || Boolean(grenadeAim) || run.melee > 0, grappler, closeup, reloadCloseup, grenadeAim);
+        moveDirection, fire || Boolean(grenadeAim) || run.melee > 0, grappler, closeup, reloadCloseup, grenadeAim, dt);
       if (playing) launchSouls();
       updateHud(running && playing);
       dirty = transitioning && !motion && run.phase === 'play';

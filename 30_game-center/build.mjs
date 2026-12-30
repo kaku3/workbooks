@@ -6,7 +6,7 @@ const source = fileURLToPath(new URL('./src/', import.meta.url));
 const output = fileURLToPath(new URL('../docs/game-center/', import.meta.url));
 const check = process.argv.includes('--check');
 // The promotional videos are published directly, outside the game source tree.
-const publishedVideos = new Set(['jump-man.mp4', 'math.mp4', 'tower20.mp4']);
+const publishedVideos = new Set(['jump-man.mp4', 'math.mp4', 'tower20.mp4', 'zombie-city.mp4']);
 
 async function files(directory, prefix = '') {
   const entries = await readdir(join(directory, prefix), { withFileTypes: true });

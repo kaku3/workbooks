@@ -1,4 +1,4 @@
-import { gameAudio } from '../../game-center/common/audio.js?v=34309c18ce87';
+import { gameAudio } from '../../game-center/common/audio.js?v=d966d7482c38';
 
 const music = {
   title: ['bgm-title.wav', .2],

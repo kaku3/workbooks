@@ -923,6 +923,9 @@ export function createScene(canvas, overlay, reducedMotion) {
   const enemies = new Map();
   const closeEye = new THREE.Vector3();
   const closeFocus = new THREE.Vector3();
+  const closeTarget = new THREE.Vector3();
+  let firstGrappleYaw;
+  let closeYaw = 0;
   const eye = new THREE.Vector3();
   const focus = new THREE.Vector3();
   const samples = [
@@ -1003,7 +1006,8 @@ export function createScene(canvas, overlay, reducedMotion) {
     camera.updateProjectionMatrix();
   }
 
-  function updateCamera(run, entry, motion, bout, closeup, reloadCloseup) {
+  function updateCamera(run, entry, motion, bout, closeup, reloadCloseup, dt) {
+    if (closeup === 0) firstGrappleYaw = undefined;
     if (motion?.labPose) {
       const { position, yaw, cameraNear } = motion.labPose;
       const distance = THREE.MathUtils.lerp(7.6, 2.65, cameraNear);
@@ -1045,13 +1049,23 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
     if (bout) {
       const { protagonist, opponent, yaw, aimHeight } = bout;
-      const x = (protagonist.x + opponent.x) / 2;
-      const z = (protagonist.z + opponent.z) / 2;
-      const heightOffset = aimHeight - 1.03;
+      const firstGrip = firstGrappleYaw === undefined;
+      if (firstGrip) firstGrappleYaw = closeYaw = yaw;
+      const turn = yaw - firstGrappleYaw;
+      const shortestTurn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      const maxTurn = THREE.MathUtils.degToRad(10);
+      const targetYaw = firstGrappleYaw + THREE.MathUtils.clamp(shortestTurn, -maxTurn, maxTurn);
+      const blend = firstGrip || reducedMotion.matches ? 1 : 1 - Math.exp(-dt / .12);
+      closeYaw = THREE.MathUtils.lerp(closeYaw, targetYaw, blend);
+      closeFocus.lerp(closeTarget.set((protagonist.x + opponent.x) / 2,
+        protagonist.y + 1.02 + (aimHeight - 1.03) * .55, (protagonist.z + opponent.z) / 2), blend);
+      const { x, z } = closeFocus;
+      const heightOffset = (closeFocus.y - protagonist.y - 1.02) / .55;
       const distance = 3.25 + Math.max(0, heightOffset) * .75;
-      closeFocus.set(x, 1.02 + heightOffset * .55, z);
-      closeEye.set(x + Math.cos(yaw) * distance + Math.sin(yaw) * 1.55, 2.05 + heightOffset * .35,
-        z - Math.sin(yaw) * distance + Math.cos(yaw) * 1.55);
+      const sin = Math.sin(closeYaw);
+      const cos = Math.cos(closeYaw);
+      closeEye.set(x + cos * distance + sin * 1.55, protagonist.y + 2.05 + heightOffset * .35,
+        z - sin * distance + cos * 1.55);
     }
     const easing = closeup ** 2 * (3 - 2 * closeup);
     camera.position.copy(eye.lerp(closeEye, easing));
@@ -1806,7 +1820,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       const side = (entity.view - run.view + 4) % 4;
       return { x: side === 1 ? width - 9 : side === 3 ? 9 : width / 2, y: height * .76 };
     },
-    render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, reloadCloseup, grenadeAim) {
+    render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, reloadCloseup, grenadeAim, dt = 0) {
       zoneOffset = stageOffset(run.stage);
       zoneFloor = isLab(run.stage) ? labFloor(run.stage) : 0;
       const night = isDock(run.stage);
@@ -1869,7 +1883,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         const yaw = Math.atan2(protagonist.x - opponent.x, protagonist.z - opponent.z);
         bout = { protagonist, opponent, yaw, aimHeight: enemyAimHeight(grappler) };
       }
-      updateCamera(run, entry, motion, bout, closeup, reloadCloseup);
+      updateCamera(run, entry, motion, bout, closeup, reloadCloseup, dt);
       const target = active && !run.reload ? targetAt(run, run.weapon, run.weapon === 'beam' ? visibleTargets(run) : null) : null;
       drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target);
       clearPlayerSightline(sinkingProgress > 0);
