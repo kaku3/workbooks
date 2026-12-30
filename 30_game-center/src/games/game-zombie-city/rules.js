@@ -148,7 +148,9 @@ const grenadeMaxThrow = 9;
 const grenadeChargeTime = .9;
 const shotgunFireInterval = .5;
 const flameBurnDuration = 1.6;
+const flameStunDuration = 1.1;
 const flameBurnDamageRatio = .24;
+export const isBurnStunned = enemy => enemy.burnRemaining > flameBurnDuration - flameStunDuration;
 export const upgradeBranches = {
   move: { name: 'MOVE', icon: 'move', keys: ['move'] },
   health: { name: 'HP', icon: 'health', keys: ['health'] },
@@ -543,7 +545,7 @@ export function grapplerAt(run, includeStaggered = false) {
   let nearest = null;
   let distance = Infinity;
   for (const enemy of run.enemies) {
-    if (!enemy.breached || enemy.health <= 0 || enemy.blastFlight || enemy.burnRemaining > 0 || enemy.dizzyRemaining > 0 ||
+    if (!enemy.breached || enemy.health <= 0 || enemy.blastFlight || isBurnStunned(enemy) || enemy.dizzyRemaining > 0 ||
       (!includeStaggered && enemy.stagger > 0)) continue;
     const dx = enemy.x - lateralPosition(run, enemy.view);
     const dz = enemy.z - depthPosition(run, enemy.view);
@@ -557,7 +559,7 @@ export function grapplerAt(run, includeStaggered = false) {
 }
 
 function isInPunchRange(run, enemy) {
-  if (!enemy.breached || enemy.health <= 0 || enemy.blastFlight || enemy.burnRemaining > 0 || enemy.dizzyRemaining > 0 || enemy.view !== run.view) return false;
+  if (!enemy.breached || enemy.health <= 0 || enemy.blastFlight || isBurnStunned(enemy) || enemy.dizzyRemaining > 0 || enemy.view !== run.view) return false;
   return withinGrapple(enemy, enemy.x - run.x, enemy.z - depthPosition(run, enemy.view));
 }
 
@@ -989,15 +991,18 @@ function updateEnemies(run, dt) {
     enemy.stagger = Math.max(0, (enemy.stagger ?? 0) - dt);
     const dazed = enemy.dizzyRemaining > 0;
     if (dazed) enemy.dizzyRemaining = Math.max(0, enemy.dizzyRemaining - dt);
+    const burnStunned = isBurnStunned(enemy);
     if (enemy.burnRemaining > 0) {
       const elapsed = Math.min(dt, enemy.burnRemaining);
       enemy.burnRemaining -= elapsed;
       const loss = enemy.burnDamagePerSecond * elapsed;
-      if (loss >= enemy.health) damage(run, enemy, loss);
-      else enemy.health -= loss;
-      continue;
+      if (loss >= enemy.health) {
+        damage(run, enemy, loss);
+        continue;
+      }
+      enemy.health -= loss;
     }
-    if (enemy.blastFlight || dazed) continue;
+    if (enemy.blastFlight || dazed || burnStunned) continue;
     if (enemy.breached) {
       const limits = grappleProfile(enemy);
       const playerX = lateralPosition(run, enemy.view);

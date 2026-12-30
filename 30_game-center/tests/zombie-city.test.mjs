@@ -112,18 +112,28 @@ test('a grenade survivor is dazed after landing and resumes movement after the d
   assert.ok(survivor.z > landedZ);
 });
 
-test('burning effects can animate without spending combat time or dealing paused damage', () => {
+test('burning pauses with combat and keeps dealing damage after the enemy can move again', () => {
   const run = createRun(0, {}, ['flame'], labStart);
   run.weapon = 'flame';
   const [enemy] = run.enemies;
   Object.assign(enemy, { x: 0, lane: 0, z: playerDepth - 2, view: 0 });
   advanceRun(run, .02, { active: true, fire: true });
   const { health, burnRemaining, z } = enemy;
-  assert.ok(burnRemaining > 0);
+  assert.equal(burnRemaining, 1.6);
   advanceVisuals(run, .25);
   assert.equal(enemy.burnRemaining, burnRemaining);
   assert.equal(enemy.health, health);
   advanceRun(run, .25, { active: true });
   assert.equal(enemy.health, health - 6);
   assert.equal(enemy.z, z);
+  advanceRun(run, .84, { active: true });
+  assert.equal(enemy.z, z);
+  advanceRun(run, .02, { active: true });
+  advanceRun(run, .04, { active: true });
+  assert.ok(enemy.z > z);
+  assert.ok(enemy.burnRemaining > 0);
+  assert.ok(Math.abs(enemy.health - (health - 24 * 1.15)) < 1e-9);
+  advanceRun(run, .5, { active: true });
+  assert.equal(enemy.burnRemaining, 0);
+  assert.ok(Math.abs(enemy.health - (health - 24 * 1.6)) < 1e-9);
 });

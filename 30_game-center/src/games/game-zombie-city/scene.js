@@ -1,5 +1,5 @@
 import * as THREE from '../../common/three.module.min.js';
-import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isDock, isLab, isShip, labStart, launcherTargets, monsters,
+import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isBurnStunned, isDock, isLab, isShip, labStart, launcherTargets, monsters,
   labFloor, labLiftHeight, labLiftStage, labLiftZ, labWalk, playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance,
   sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js';
 
@@ -1130,10 +1130,10 @@ export function createScene(canvas, overlay, reducedMotion) {
       if (fallen) {
         fadeModel(model, 1 - THREE.MathUtils.smoothstep(enemy.fall, fallTime + .12, defeatedLifetime));
       } else if (model.fadeMaterials) fadeModel(model, 1);
-      const burning = enemy.burnRemaining > 0;
+      const burnStunned = isBurnStunned(enemy);
       const dazed = enemy.dizzyRemaining > 0;
-      if (!fallen && !blast && (burning || dazed)) {
-        poseAffectedEnemy(model, burning, statusTime, enemy.id, reducedMotion.matches);
+      if (!fallen && !blast && (burnStunned || dazed)) {
+        poseAffectedEnemy(model, burnStunned, statusTime, enemy.id, reducedMotion.matches);
         continue;
       }
       if (model.jaw) {
@@ -1537,7 +1537,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         + (monster.top ?? 1.94 * monster.scale), enemy.z, enemy.view);
       if (burning) drawBurningEnemy(enemy, monster);
       if (dazed && head.visible) drawDaze(head, enemy);
-      if (enemy.breached && !burning && !dazed) {
+      if (enemy.breached && !isBurnStunned(enemy) && !dazed) {
         context.font = 'bold 15px monospace';
         context.textAlign = 'center';
         context.fillStyle = '#ffab82';
