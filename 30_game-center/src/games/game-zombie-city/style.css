@@ -656,7 +656,7 @@ button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 629px) and (min-height: calc(100vw + 340px)) {
   .console[data-active="true"] { --turn-row-space: 3.35rem; }
   .mobile-turn-pad { display: flex; gap: .38rem; }
-  .mobile-turn-pad button { height: 3rem; border-radius: .55rem; --key-ring: #87b7a1; }
+  .mobile-turn-pad button { height: 3rem; border-radius: .55rem; font-size: 1.7rem; --key-ring: #87b7a1; }
 }
 @media (pointer: coarse) and (min-width: 630px) {
   .shell:has(.field.playing) { padding-bottom: calc(5.65rem + env(safe-area-inset-bottom, 0px)); }
