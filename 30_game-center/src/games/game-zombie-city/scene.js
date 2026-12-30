@@ -1236,10 +1236,19 @@ export function createScene(canvas, overlay, reducedMotion) {
     const weaponTip = project(run, run.x + .36, 1.24, playerDepth + run.depth - .52);
     drawFlame(run);
     for (const enemy of run.enemies) {
-      if (enemy.view !== run.view && enemy !== target) continue;
+      const burning = enemy.burnRemaining > 0;
+      if (enemy.view !== run.view && enemy !== target && !burning) continue;
       const monster = monsters[enemy.type];
       const head = project(run, enemy.x, elevation[enemy.row] + (enemy.tableLift ?? 0) + enemyBlastHeight(enemy)
         + (monster.top ?? 1.94 * monster.scale), enemy.z, enemy.view);
+      if (burning) {
+        const body = project(run, enemy.x, enemyAimHeight(enemy), enemy.z, enemy.view);
+        if (body.visible) {
+          flameTexture ??= makeFlameTexture();
+          const size = Math.max(14, Math.abs(body.y - head.y) * 1.7);
+          context.drawImage(flameTexture, body.x - size / 2, body.y - size * .72, size, size);
+        }
+      }
       if (enemy.breached) {
         context.font = 'bold 15px monospace';
         context.textAlign = 'center';
@@ -1260,10 +1269,10 @@ export function createScene(canvas, overlay, reducedMotion) {
         context.fillStyle = '#ffab82';
         context.fillText('!', head.x, head.y - 4);
       }
-      if (enemy.breached || enemy === target || enemy.hit > 0) {
+      if (burning || enemy.breached || enemy === target || enemy.hit > 0) {
         context.fillStyle = '#101f1c';
         context.fillRect(head.x - 13, head.y + 2, 26, 3);
-        context.fillStyle = enemy.hit > hitDuration / 2 ? '#fdf9cc' : ink;
+        context.fillStyle = burning ? weapons.flame.color : enemy.hit > hitDuration / 2 ? '#fdf9cc' : ink;
         context.fillRect(head.x - 13, head.y + 2, 26 * enemy.health / enemy.maxHealth, 3);
       }
     }
@@ -1465,7 +1474,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         bout = { protagonist, opponent, yaw, aimHeight: enemyAimHeight(grappler) };
       }
       updateCamera(run, entry, motion, bout, closeup, reloadCloseup);
-      const target = active && !run.reload ? targetAt(run) : null;
+      const target = active && !run.reload ? targetAt(run, run.weapon, run.weapon === 'beam' ? visibleTargets(run) : null) : null;
       drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target);
       clearPlayerSightline(departure > 0);
       renderer.render(scene, camera);

@@ -106,6 +106,8 @@ const grenadeMinThrow = 2.5;
 const grenadeMaxThrow = 9;
 const grenadeChargeTime = .9;
 const shotgunFireInterval = .5;
+const flameBurnDuration = 1.6;
+const flameBurnDamageRatio = .24;
 export const upgradeBranches = {
   move: { name: 'MOVE', icon: 'move', keys: ['move'] },
   health: { name: 'HP', icon: 'health', keys: ['health'] },
@@ -145,7 +147,7 @@ export const upgrades = {
   shotgunSpread: { name: 'SPREAD', description: '散弾の横幅', icon: 'spread', base: 100, step: 5, max: 10, suffix: '%' },
   shotgunReload: reloadUpgrade(.8, -.03),
   beam: power('beam', 7, .5, .5, 1),
-  beamRange: { name: 'RANGE', description: '射程', icon: 'range', base: 4, step: .25, max: 10, precision: 2 },
+  beamRange: { name: 'RANGE', description: '射程', icon: 'range', base: 13, step: .25, max: 10, precision: 2 },
   beamSpeed: { name: 'PULSE RATE', description: '照射パルス速度', icon: 'speed', base: 8, step: .5, max: 10, precision: 1, suffix: '/s' },
   beamReload: reloadUpgrade(1.8, -.08),
   grenade: power('grenade', 66, 2, 3),
@@ -433,25 +435,38 @@ export function approachingSides(run) {
   return sides;
 }
 
-export function targetAt(run, weapon = run.weapon) {
+export function targetAt(run, weapon = run.weapon, visibleIds) {
   if (canPunch(run)) return null;
   let target = null;
   let targetZ = -Infinity;
+  let sniper = null;
+  let sniperDistance = Infinity;
   const depth = playerDepth + run.depth;
-  const reach = depth - weaponRange(run, weapon);
+  const range = weaponRange(run, weapon);
   const widthScale = weapon === 'shotgun' ? shotgunWidthScale(run) : 1;
   for (const enemy of run.enemies) {
     if (enemy.health <= 0) continue;
     const monster = monsters[enemy.type];
     const { x, z } = positionInView(enemy, run.view);
+    const gap = depth - z;
+    if (gap <= 0 || gap > range) continue;
+    if (weapon === 'beam' && enemy.type === 'sniper') {
+      if (!visibleIds?.has(enemy.id)) continue;
+      const distance = Math.hypot(x - run.x, gap);
+      if (distance <= range && (distance < sniperDistance || (distance === sniperDistance && enemy.id < sniper.id))) {
+        sniper = enemy;
+        sniperDistance = distance;
+      }
+      continue;
+    }
     const aimWidth = weapon === 'shotgun' ? shotgunHalfWidth(depth - z, widthScale) : monster.aimWidth ?? monster.hitWidth ?? .74;
-    if (z >= reach && z < depth && Math.abs(x - run.x) <= aimWidth
+    if (Math.abs(x - run.x) <= aimWidth
       && (z > targetZ || (z === targetZ && enemy.id < target.id))) {
       target = enemy;
       targetZ = z;
     }
   }
-  return target;
+  return sniper ?? target;
 }
 
 const shotgunWidthScale = run => stat(run, 'shotgunSpread') / 100;
@@ -484,7 +499,7 @@ export function grapplerAt(run, includeStaggered = false) {
   let nearest = null;
   let distance = Infinity;
   for (const enemy of run.enemies) {
-    if (!enemy.breached || enemy.health <= 0 || enemy.blastFlight || (!includeStaggered && enemy.stagger > 0)) continue;
+    if (!enemy.breached || enemy.health <= 0 || enemy.blastFlight || enemy.burnRemaining > 0 || (!includeStaggered && enemy.stagger > 0)) continue;
     const dx = enemy.x - lateralPosition(run, enemy.view);
     const dz = enemy.z - depthPosition(run, enemy.view);
     const gap = Math.hypot(dx, dz);
@@ -497,7 +512,7 @@ export function grapplerAt(run, includeStaggered = false) {
 }
 
 function isInPunchRange(run, enemy) {
-  if (!enemy.breached || enemy.health <= 0 || enemy.blastFlight || enemy.view !== run.view) return false;
+  if (!enemy.breached || enemy.health <= 0 || enemy.blastFlight || enemy.burnRemaining > 0 || enemy.view !== run.view) return false;
   return withinGrapple(enemy, enemy.x - run.x, enemy.z - depthPosition(run, enemy.view));
 }
 
@@ -826,6 +841,7 @@ function flameFire(run, firing, dt) {
   const depth = playerDepth + run.depth;
   const stock = run.arsenal.flame;
   const burnTime = Math.min(dt, stock.ammo / 3.5);
+  const power = stat(run, 'flame');
   stock.ammo = Math.max(0, stock.ammo - burnTime * 3.5);
   run.flame = { angle, range };
   for (const enemy of run.enemies) {
@@ -833,7 +849,10 @@ function flameFire(run, firing, dt) {
     const point = positionInView(enemy, run.view);
     const dx = point.x - run.x, dz = depth - point.z;
     if (dz > 0 && Math.hypot(dx, dz) <= range && Math.abs(Math.atan2(dx, dz) - angle) <= .42) {
-      damage(run, enemy, stat(run, 'flame') * burnTime);
+      damage(run, enemy, power * burnTime);
+      enemy.burnRemaining = flameBurnDuration;
+      enemy.burnDamagePerSecond = power * flameBurnDamageRatio;
+      enemy.attack = null;
     }
   }
 }
@@ -922,6 +941,14 @@ function updateEnemies(run, dt) {
     enemy.age += dt;
     enemy.hit = Math.max(0, enemy.hit - dt);
     enemy.stagger = Math.max(0, (enemy.stagger ?? 0) - dt);
+    if (enemy.burnRemaining > 0) {
+      const elapsed = Math.min(dt, enemy.burnRemaining);
+      enemy.burnRemaining -= elapsed;
+      const loss = enemy.burnDamagePerSecond * elapsed;
+      if (loss >= enemy.health) damage(run, enemy, loss);
+      else enemy.health -= loss;
+      continue;
+    }
     if (enemy.blastFlight) continue;
     if (enemy.breached) {
       const limits = grappleProfile(enemy);
@@ -1014,7 +1041,7 @@ export function advanceRun(run, dt, input) {
   advanceProjectiles(run, dt);
   advanceMissiles(run, dt);
   const firing = input.fire && shotAmmo(run) > 0 && !reloading && !run.melee && !canPunch(run);
-  const enemy = firing ? targetAt(run) : null;
+  const enemy = firing ? targetAt(run, run.weapon, input.visibleIds) : null;
   beamFire(run, run.weapon === 'beam' && firing, enemy, dt);
   if (run.weapon === 'sidearm' && firing && !stock.cooldown) {
     fireProjectile(run, enemy);
@@ -1033,6 +1060,7 @@ export function advanceRun(run, dt, input) {
   if (run.life <= 0) run.phase = 'over';
   else if (run.enemies.length === 0 || (!run.moved && run.enemies.length === 1
     && !run.enemies[0].attack && !run.enemies[0].breached && !run.enemies[0].drop
+    && !(run.enemies[0].burnRemaining > 0)
     && !run.enemies[0].supplyDrop
     && run.enemies[0].type !== 'sniper' && !run.reload)) {
     run.shots = [];

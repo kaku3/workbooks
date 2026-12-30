@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=8f55cea145ed';
+import { load, save } from '../../game-center/common/storage.js?v=a909847b7ea8';
 import { advancedUnlockLevel, advanceVisuals, advanceRun, approachingSides, branchLevel, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, shotAmmo, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=8f55cea145ed';
-import { createScene } from './scene.js?v=8f55cea145ed';
+  sectionSpacing, shotAmmo, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=a909847b7ea8';
+import { createScene } from './scene.js?v=a909847b7ea8';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -907,7 +907,8 @@ function mount() {
       advanceRun(run, dt, {
         active: true, direction,
         fight: !transitioning && fight, fire: !transitioning && fire, grenadeLanding: readyToThrow,
-        attackPressed: attackQueued, visibleIds: run.weapon === 'launcher' ? scene.visibleTargets(run) : null,
+        attackPressed: attackQueued,
+        visibleIds: (run.weapon === 'launcher' || run.weapon === 'beam') && fire ? scene.visibleTargets(run) : null,
       });
       if (weapon === 'grenade' && run.weapon === 'sidearm') heldKeys.delete('KeyV');
       attackQueued = false;

@@ -907,7 +907,8 @@ function mount() {
       advanceRun(run, dt, {
         active: true, direction,
         fight: !transitioning && fight, fire: !transitioning && fire, grenadeLanding: readyToThrow,
-        attackPressed: attackQueued, visibleIds: run.weapon === 'launcher' ? scene.visibleTargets(run) : null,
+        attackPressed: attackQueued,
+        visibleIds: (run.weapon === 'launcher' || run.weapon === 'beam') && fire ? scene.visibleTargets(run) : null,
       });
       if (weapon === 'grenade' && run.weapon === 'sidearm') heldKeys.delete('KeyV');
       attackQueued = false;
