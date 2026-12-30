@@ -118,7 +118,7 @@ button:disabled { opacity: .45; cursor: default; }
 .radar-dot[data-warning="true"] { background: #ff9177; box-shadow: 0 0 4px #ff9177; }
 .radar-dot.radar-shot { inline-size: 6px; border-radius: 0; rotate: 45deg; background: #fff3b2; box-shadow: 0 0 6px #ff7353; }
 .field { position: relative; isolation: isolate; inline-size: 100%; overflow: hidden; aspect-ratio: 16 / 9; background: #263b34; }
-.cabinet:has(#shop:not([hidden])) > .console { display: none; }
+.cabinet:has(#shop:not([hidden]), .field[data-interlude="true"]) > .console { display: none; }
 .cabinet:has(#shop:not([hidden])) > .field { min-block-size: min(38rem, calc(100svh - 8rem)); }
 .field canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .weapon-picker {
@@ -369,6 +369,16 @@ button:disabled { opacity: .45; cursor: default; }
 .briefing { width: min(100%, 20rem); padding: .35rem 0 .05rem; }
 .briefing h3 { margin: 0 0 .4rem; font-size: clamp(1.38rem, 5vw, 2.15rem); line-height: 1.15; }
 .briefing p { margin: 0 0 .85rem; color: #d5e4cf; font-size: .88rem; }
+.field[data-interlude="true"] .screen-overlay {
+  background: linear-gradient(0deg, #0d1715f5, #0d1715de 27%, #0d171551 62%, #0d171522 86%);
+}
+.field[data-interlude="true"] .briefing { width: min(100%, 29rem); }
+.field[data-interlude="true"] .briefing p {
+  color: var(--paper);
+  font-size: clamp(.84rem, 2.75vw, .97rem);
+  line-height: 1.75;
+  white-space: pre-line;
+}
 #loadout { display: grid; gap: .35rem; width: min(100%, 16rem); }
 .start { padding: .52rem .72rem; border: 1px solid #e4e8c1; background: var(--amber); color: #1d241a; font: 800 .93rem monospace; text-align: left; }
 .start span:last-child { float: right; }

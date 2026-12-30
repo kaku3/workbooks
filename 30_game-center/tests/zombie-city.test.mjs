@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   advanceRun, advanceVisuals, collectWaveLoot, completeStage, createRun, finishRoute, grenadeDazeDuration, isLab, isShip, labFloor, labLiftHeight, labLiftStage, labLiftZ,
-  labStart, labWalk, playerDepth, routeDistance, stageOffset, stages, startNextStage,
+  labStart, labWalk, playerDepth, routeDistance, stageOffset, stages, startNextStage, targetAt,
 } from '../src/games/game-zombie-city/rules.js';
 
 test('the ship ends at a checkpoint and equipment carries into the lab', () => {
@@ -31,12 +31,17 @@ test('the ship ends at a checkpoint and equipment carries into the lab', () => {
 
 test('eight lab waves alternate with movement and only the final wave starts the ending', () => {
   const run = createRun(0, {}, [], labStart);
-  const waveSizes = [3, 4, 3, 4, 3, 4, 4, 6];
+  const waveSizes = [3, 7, 3, 7, 3, 8, 4, 16];
   for (const [index, count] of waveSizes.entries()) {
+    const lastWave = index === waveSizes.length - 1;
     assert.equal(run.enemies.length, count);
+    if (lastWave) {
+      const countsByView = [0, 1, 2, 3].map(view => run.enemies.filter(enemy => enemy.view === view).length);
+      assert.deepEqual(countsByView, [6, 4, 3, 3]);
+    }
     run.enemies = [];
     advanceRun(run, .01, { active: true });
-    if (index === waveSizes.length - 1) {
+    if (lastWave) {
       assert.equal(run.stage, stages.length - 1);
       assert.equal(run.phase, 'exit');
       assert.equal(startNextStage(run), false);
@@ -85,6 +90,22 @@ test('winding paths meet the combat positions and the lift joins two floors', ()
   const { points } = labWalk(labLiftStage, true);
   assert.ok(points[0][1] > labLiftZ && points.at(-1)[1] < labLiftZ);
   assert.equal(labFloor(labLiftStage + 1) - labFloor(labLiftStage), labLiftHeight);
+});
+
+test('the containment sniper can be targeted from a perch in front of the partition', () => {
+  const stage = stages.length - 1;
+  const run = createRun(0, {}, [], stage);
+  run.enemies = [];
+  advanceRun(run, .01, { active: true });
+  assert.ok(finishRoute(run));
+
+  const sniper = run.enemies.find(enemy => enemy.type === 'sniper');
+  const perchZ = sniper.z - run.travel - stageOffset(stage);
+  const doorZ = -stageOffset(stage) - routeDistance(stage) - 2;
+  assert.ok(perchZ > doorZ + .75);
+  assert.ok(sniper.z < playerDepth);
+  run.x = sniper.x;
+  assert.equal(targetAt(run), sniper);
 });
 
 test('a grenade survivor is dazed after landing and resumes movement after the daze', () => {

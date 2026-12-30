@@ -1,7 +1,7 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=0791bbf85bfb';
+import * as THREE from '../../game-center/common/three.module.min.js?v=ba997ab34450';
 import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isBurnStunned, isDock, isLab, isShip, labStart, launcherTargets, monsters,
   labFloor, labLiftHeight, labLiftStage, labLiftZ, labWalk, playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance,
-  sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=0791bbf85bfb';
+  sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=ba997ab34450';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -116,6 +116,23 @@ function makeFlameTexture() {
     glow.addColorStop(.66, '#ff631b88');
     glow.addColorStop(1, '#dc310000');
     context.fillStyle = glow;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  return canvas;
+}
+
+function makeSmokeTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext('2d');
+  for (const [x, y, radius] of [[62, 67, 39], [44, 78, 30], [81, 69, 34], [83, 48, 26],
+    [56, 41, 28], [34, 57, 22], [69, 88, 27], [96, 75, 17], [73, 33, 17]]) {
+    const mist = context.createRadialGradient(x - 3, y - 5, radius * .08, x, y, radius);
+    mist.addColorStop(0, '#d8d4ccae');
+    mist.addColorStop(.42, '#c6c2ba75');
+    mist.addColorStop(.73, '#9e9a922b');
+    mist.addColorStop(1, '#9e9a9200');
+    context.fillStyle = mist;
     context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }
   return canvas;
@@ -445,6 +462,8 @@ function buildResearchLab(lab) {
   const amber = new THREE.MeshBasicMaterial({ color: 0xffbd73 });
   const teal = new THREE.MeshBasicMaterial({ color: 0x89e0ce });
   const red = new THREE.MeshBasicMaterial({ color: 0xfa6d67 });
+  const wall = surface(0xeeeee6, .16);
+  const wallTrim = surface(0xcdd7d6, .12);
   block(lab, 0x274051, -15.5, -.95, 7, 18, .12, 42);
   const floor = (near, far, y) => block(lab, 0x4b515a, .7, y - .19, (near + far) / 2, 27, .38, near - far);
   floor(16, labLiftZ - 15, 0);
@@ -467,23 +486,24 @@ function buildResearchLab(lab) {
     const stage = index + labStart;
     const z = -stageOffset(stage) - 4.6;
     const y = labFloor(stage);
+    const headerHeight = 5.06;
     const light = [amber, teal, teal, red][index];
     for (const x of [-4.9, 4.9]) {
-      block(lab, 0x4a535b, x, y + 2.12, z, .22, 4.24, .26);
+      block(lab, 0x4a535b, x, y + headerHeight / 2, z, .22, headerHeight, .26);
       block(lab, light, x, y + 3.8, z + .15, .27, .22, .08);
     }
-    block(lab, 0x4a535b, 0, y + 4.24, z, 10, .22, .28);
-    label(lab, name, 0, y + 4.18, z + .17, 4.6, .49, '#f0e5cc', '#27323a');
+    block(lab, 0x4a535b, 0, y + headerHeight, z, 10, .22, .28);
+    label(lab, name, 0, y + headerHeight - .06, z + .17, 4.6, .49, '#f0e5cc', '#27323a');
   }
   for (let z = -14; z > -84; z -= 3.8) {
     if (Math.abs(z - labLiftZ) < 2) continue;
     const y = z < labLiftZ ? labLiftHeight : 0;
     const wing = z < labLiftZ && z > -62;
     for (const x of [-6.7, 6.7]) {
-      block(lab, wing ? 0x7e8d86 : 0x515d68, x, y + .64, z, .38, 1.28, 2.45);
+      block(lab, z < labLiftZ ? wall : wallTrim, x, y + .64, z, .38, 1.28, 2.45);
       block(lab, wing ? teal : z < -62 ? red : amber, x, y + 1.33, z, .42, .08, 2.15);
       if (wing) {
-        block(lab, 0x50656a, x * 1.28, y + 1.9, z, 1.25, 3.8, .76);
+        block(lab, wall, x * 1.28, y + 1.9, z, 1.25, 3.8, .76);
         block(lab, 0x88aea7, x * 1.28, y + 2.21, z + .4, .88, 1.35, .08);
       }
     }
@@ -508,7 +528,7 @@ function buildResearchLab(lab) {
   }
 
   for (const x of [-2.33, 2.33]) {
-    block(lab, 0x596671, x, 4.25, labLiftZ, .21, 8.5, 3.65);
+    block(lab, wallTrim, x, 4.25, labLiftZ, .21, 8.5, 3.65);
     block(lab, amber, x * .94, 4.25, labLiftZ + .15, .06, 8.5, .065);
   }
   const lift = new THREE.Group();
@@ -522,14 +542,14 @@ function buildResearchLab(lab) {
 
   const lastStage = stages.length - 1;
   const doorZ = -stageOffset(lastStage) - routeDistance(lastStage) - 2;
-  for (const x of [-4.7, 4.7]) block(lab, 0x3d4b54, x, labLiftHeight + 2, doorZ, 4.55, 4, .74);
+  for (const x of [-4.7, 4.7]) block(lab, wall, x, labLiftHeight + 2, doorZ, 4.55, 4, .74);
   const door = new THREE.Group();
   door.position.set(0, labLiftHeight + 3.75, doorZ);
   lab.add(door);
   block(door, 0x596268, 0, 1.85, 0, 4.8, 3.7, .32);
   block(door, red, 0, 1.85, .17, 2.6, .075, .035);
   label(door, '◆', 0, 2.45, .18, .62, .62, '#ffbd73', '#39444b');
-  block(lab, 0x2f3b43, 0, labLiftHeight + 2, doorZ - 3, 12.7, 4, .4);
+  block(lab, wallTrim, 0, labLiftHeight + 2, doorZ - 3, 12.7, 4, .4);
   return { door, lift, gates };
 }
 
@@ -544,18 +564,47 @@ function buildLabEnding(ending) {
   ending.add(lights);
   for (const x of [-5, -2, 1, 4, 7]) block(lights, flat(0xffb16d), x, 2.9, -12.73, 1.2, .18, .03);
   for (let i = 0; i < 15; i++) block(ending, flat(0x879098), -17 + i * 2.8, -.61, 4 - i % 4 * 2.3, 1.65, .012, .07);
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({
-    color: 0xffc17b, transparent: true, depthWrite: false,
-  }));
-  glow.position.set(0, 4.2, -14);
-  ending.add(glow);
-  const smokeGeometry = new THREE.IcosahedronGeometry(1, 0);
-  const smoke = Array.from({length: 7}, (_, index) => {
-    const cloud = new THREE.Mesh(smokeGeometry, flat(index % 2 ? 0x545262 : 0x423f4a));
-    ending.add(cloud);
-    return cloud;
+  const sprites = (canvas, colors) => {
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return colors.map(tint => {
+      const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: tint, transparent: true, depthWrite: false }));
+      ending.add(puff);
+      return puff;
+    });
+  };
+  const fire = sprites(makeFlameTexture(), [0xffd78c, 0xffb461, 0xffe5ab, 0xff984e, 0xffbd71]);
+  const smoke = sprites(makeSmokeTexture(), Array.from({ length: 16 }, (_, index) =>
+    [0x5e5b58, 0x7a736e, 0x545454, 0x8a8178][index % 4]));
+  return { lights, fire, smoke };
+}
+
+function poseLabExplosion(fire, smoke, departure, reduced) {
+  const ignition = .65;
+  fire.forEach((puff, index) => {
+    const age = (departure - ignition - index * .012) / .12;
+    puff.visible = !reduced && age >= 0 && age < 1;
+    if (!puff.visible) return;
+    const x = index - 2;
+    puff.position.set(x * (.55 + 1.35 * age), 4.1 + (index % 3) * .48 + age * 1.9, -13.9 + index % 2 * 1.1);
+    puff.scale.set(2.6 + age * 5, 2.1 + age * 4.1, 1);
+    puff.material.rotation = x * .37;
+    puff.material.opacity = .94 * (1 - age);
   });
-  return { lights, glow, smoke };
+  smoke.forEach((puff, index) => {
+    const emittedAt = ignition + .025 + index * .014;
+    const age = THREE.MathUtils.clamp((departure - emittedAt) / (1 - ignition), 0, 1);
+    puff.visible = age > 0;
+    if (!puff.visible) return;
+    const column = index % 4 - 1.5;
+    const drift = age * age;
+    puff.position.set(column * (1.15 + .9 * age) + 4.3 * drift,
+      4.05 + age * (7.3 + index % 3 * 1.9), -14.7 + (index % 3 - 1) * 1.25);
+    const size = 1.35 + age * 5.9 + index % 3 * .4;
+    puff.scale.set(size * (1 + .35 * age), size * .83, 1);
+    puff.material.rotation = column * .43 + drift * .6;
+    puff.material.opacity = Math.min(1, age * 13) * (.92 - age * .53);
+  });
 }
 
 function person(player, type) {
@@ -712,6 +761,13 @@ const weaponPoses = {
   flame: { right: 1.05, left: 1.04, elbow: .64, recoil: .05, lean: .13 },
 };
 
+const interludeShots = [
+  { actor: [1.45, 0, 4.6], eye: [-2.35, 2.35, 10.5], move: [1.15, -.3, -1.45], focus: [.25, 1.23, 3.7], turn: [-.6, .45] },
+  { actor: [1.7, 0, -1.1], eye: [-2.9, 2.4, 5.8], move: [1.5, -.2, -1.45], focus: [.3, 1.3, -2.25], turn: [-1.45, -.65] },
+  { actor: [1.45, 0, -.7], eye: [-2.15, 2.2, 5.9], move: [.95, -.33, -1.65], focus: [.2, 1.16, -1.8], turn: [-.85, -.35] },
+  { actor: [-3.1, 0, 8.85], eye: [-7, 2.65, 14.6], move: [.85, -.4, -1.25], focus: [-4.4, 1.12, 7.65], turn: [-.65, -.3] },
+];
+
 function poseAffectedEnemy(model, burning, time, id, reduced) {
   const { body, feet, arms, jaw } = model;
   const beat = reduced ? 0 : Math.sin(time * (burning ? 13 : 8) + id);
@@ -833,7 +889,7 @@ export function createScene(canvas, overlay, reducedMotion) {
   buildNightDock(dock);
   const { hull, boat, flood } = buildSinkingShip(ship);
   const { door: labDoor, lift, gates } = buildResearchLab(lab);
-  const { lights: yardLights, glow: labGlow, smoke: labSmoke } = buildLabEnding(ending);
+  const { lights: yardLights, fire: labFire, smoke: labSmoke } = buildLabEnding(ending);
   batchStaticBlocks(market);
   batchStaticBlocks(dock);
   batchStaticBlocks(ship);
@@ -885,6 +941,26 @@ export function createScene(canvas, overlay, reducedMotion) {
   let statusTime = 0;
   let width = 0;
   let height = 0;
+
+  function drawInterlude(run, chapter, progress) {
+    const { actor, eye, move, focus, turn } = interludeShots[chapter];
+    enemyActors.visible = false;
+    const ease = THREE.MathUtils.smoothstep(progress, 0, 1);
+    camera.position.set(eye[0] + move[0] * ease, eye[1] + move[1] * ease, eye[2] + move[2] * ease);
+    camera.lookAt(...focus);
+    player.body.position.set(...actor);
+    posePlayer(player, run, null, true, 0, false, null);
+    player.body.rotation.y = turn[0] + turn[1] * ease;
+    const inspectHand = THREE.MathUtils.smoothstep(progress, .08, .72);
+    player.arms[0].rotation.set(chapter >= 2 ? -inspectHand * 1.15 : -.33, 0, .22);
+    player.elbows[0].rotation.x = chapter >= 2 ? -inspectHand * .84 : -.65;
+    player.arms[1].rotation.set(chapter === 0 ? -.48 : -.25, 0, -.14);
+    player.elbows[1].rotation.x = -.58;
+    player.body.rotation.x = chapter >= 2 ? .16 * inspectHand : 0;
+    if (chapter >= 2) player.gear[run.weapon].visible = false;
+    renderer.render(scene, camera);
+    context.clearRect(0, 0, width, height);
+  }
 
   function labPose(run, motion) {
     const { progress, lift: riding } = motion.labWalk;
@@ -1752,16 +1828,8 @@ export function createScene(canvas, overlay, reducedMotion) {
       if (exterior) {
         scene.background = dawnSky;
         scene.fog = null;
-        const aftermath = THREE.MathUtils.smoothstep(departure, .65, .9);
-        yardLights.visible = departure < .7;
-        labGlow.visible = !reducedMotion.matches && departure >= .67 && departure < .81;
-        labGlow.scale.setScalar(.8 + aftermath * 5.4);
-        labGlow.material.opacity = Math.max(0, .72 - aftermath);
-        labSmoke.forEach((cloud, index) => {
-          cloud.visible = aftermath > index * .045;
-          cloud.position.set((index - 3) * aftermath * .95, 4.2 + index * aftermath * .81, -15);
-          cloud.scale.set(1 + aftermath * 2, .6 + aftermath, 1 + aftermath);
-        });
+        yardLights.visible = departure < .69;
+        poseLabExplosion(labFire, labSmoke, departure, reducedMotion.matches);
         camera.position.set(4.8, 4.1, 17);
         camera.lookAt(0, 3.4, -14);
         renderer.render(scene, camera);
@@ -1789,6 +1857,10 @@ export function createScene(canvas, overlay, reducedMotion) {
         hull.rotation.x = -.13 * sinking;
         flood.visible = run.stage === labStart - 1;
         flood.material.opacity = .2 + Math.min(.23, run.time * .016 + (motion?.exit ?? 0) * .2);
+      }
+      if (motion?.interlude !== undefined) {
+        drawInterlude(run, research ? 3 : sailing ? 2 : night ? 1 : 0, motion.interlude);
+        return;
       }
       let bout = null;
       if (grappler) {

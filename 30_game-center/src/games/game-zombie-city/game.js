@@ -24,7 +24,13 @@ const lifeCounter = find('life');
 const healthFill = find('health-fill');
 const leaveShopButton = find('leave-shop');
 const storyLine = find('story-line');
-const shoreBrief = '岸に着いた。銃を握る手が震え、皮膚が変色している。';
+const interludes = [
+  ['SUPERMARKET', '原因不明の疫病で街にゾンビがあふれていた。俺はマーケットで物資を補給して最後の脱出船を目指すことにした。'],
+  ['NIGHT DOCK', 'すでにゾンビに制圧されたマーケットをなんとか抜け出した時には既に夜になっていた。船はまだ出ていないようだ。'],
+  ['SINKING SHIP', '冷静に考えれば分かったのだろうが、誰がこの状況で冷静になれるだろうか。船は既にゾンビに占拠されていた。\n\nそれにしても喉がかわく。'],
+  ['LAST EXIT', '手足が変色している…この状況で自分だけがゾンビにならないというのも虫のいい話だとは思ったんだ。\n\n街の外にでられなかったのは幸いだ。最後の仕事は研究所の破壊としよう。'],
+];
+const interludeDuration = 5.5;
 const labBriefs = [
   '無線「街の感染は研究所から。兵器がまだ中にある」',
   '港で見たマークだ。この通路は研究所につながっている。',
@@ -72,6 +78,7 @@ function mount() {
   let wasRunning = false;
   let previousTime = 0;
   let entry = 1;
+  let interludeElapsed = null;
   let storyRemaining = 0;
   let motion = null;
   let closeup = 0;
@@ -303,7 +310,7 @@ function mount() {
 
   function start(event) {
     event.preventDefault();
-    if (run.phase === 'checkpoint' && startNextStage(run)) {
+    if (interludeElapsed !== null) {
       openPreparation();
       leaveShopButton.focus({ preventScroll: true });
       return;
@@ -318,8 +325,7 @@ function mount() {
       slot.replaceChildren();
       slot.removeAttribute('data-active');
     }
-    openPreparation();
-    leaveShopButton.focus({ preventScroll: true });
+    showInterlude(true);
   }
 
   function saveProgress(state, checkpoint = null) {
@@ -339,6 +345,8 @@ function mount() {
 
   function openPreparation() {
     clearInputs();
+    interludeElapsed = null;
+    delete field.dataset.interlude;
     entry = 0;
     motion = null;
     run.phase = 'prep';
@@ -346,12 +354,31 @@ function mount() {
     updateStageHeading();
     find('loadout').hidden = true;
     find('shop').hidden = false;
-    find('brief-title').textContent = isLab(run.stage) ? 'LAST EXIT' : 'UPGRADES';
-    find('brief-text').hidden = !isLab(run.stage);
-    if (isLab(run.stage)) find('brief-text').textContent = shoreBrief;
+    find('brief-title').textContent = 'UPGRADE';
+    find('brief-text').hidden = true;
     updateShop();
     showBranch(null);
     savePreparation();
+  }
+
+  function showInterlude(focus = false) {
+    clearInputs();
+    motion = null;
+    interludeElapsed = 0;
+    entry = 1;
+    showRun(false);
+    field.dataset.interlude = 'true';
+    updateStageHeading();
+    const chapter = stageStarts.indexOf(run.stage);
+    const [title, text] = interludes[chapter];
+    find('stage-number').textContent = String(chapter + 1).padStart(2, '0');
+    find('brief-title').textContent = title;
+    find('brief-text').textContent = text;
+    find('brief-text').hidden = false;
+    find('loadout').hidden = false;
+    find('shop').hidden = true;
+    find('start').firstChild.textContent = 'START ';
+    if (focus) find('start').focus({ preventScroll: true });
   }
 
   function updateStageHeading() {
@@ -446,16 +473,9 @@ function mount() {
     find('brief-text').hidden = false;
     find('loadout').hidden = false;
     find('shop').hidden = true;
-    if (run.phase === 'checkpoint') {
-      const next = { ...run };
-      if (startNextStage(next)) savePreparation(next);
-      const [title, text, nextTitle] = isShip(run.stage) ? ['SINKING SHIP CLEAR', shoreBrief, 'LAST EXIT']
-        : isDock(run.stage) ? ['NIGHT DOCK CLEAR', '最終便が暗礁に乗り上げた。救命艇へ急げ。', 'SINKING SHIP']
-        : ['SUPERMARKET CLEAR', '搬入口から脱出。港の最終便に向かう。', 'NIGHT DOCK'];
-      find('brief-title').textContent = title;
-      find('brief-text').textContent = text;
-      find('start').firstChild.textContent = `${nextTitle} `;
-      find('start').focus({ preventScroll: true });
+    if (run.phase === 'checkpoint' && startNextStage(run)) {
+      savePreparation();
+      showInterlude(true);
       return;
     }
     saveProgress(run);
@@ -839,7 +859,7 @@ function mount() {
       return;
     }
     const lift = motion.kind === 'traverse' && run.stage === labLiftStage;
-    const duration = lift ? 7.8 : motion.lab?.duration ?? (motion.kind === 'exit' ? isShip(run.stage) || isLab(run.stage) ? 5.3 : 3.25
+    const duration = lift ? 7.8 : motion.lab?.duration ?? (motion.kind === 'exit' ? isLab(run.stage) ? 7 : isShip(run.stage) ? 5.3 : 3.25
       : motion.kind === 'traverse' ? 1.9 : motion.kind === 'route' ? run.stage === 0 && !run.enemies.length ? .8 : 1.4 : .28);
     motion.elapsed += dt;
     const progress = reducedMotion.matches ? 1 : Math.min(1, motion.elapsed / duration);
@@ -904,6 +924,8 @@ function mount() {
   function update(now) {
     const dt = previousTime ? Math.min((now - previousTime) / 1000, .04) : 0;
     previousTime = now;
+    const animatingInterlude = interludeElapsed !== null && interludeElapsed < interludeDuration && !reducedMotion.matches;
+    if (animatingInterlude) interludeElapsed = Math.min(interludeDuration, interludeElapsed + dt);
     if (!storyLine.hidden) {
       storyRemaining -= dt;
       if (storyRemaining <= 0) storyLine.hidden = true;
@@ -955,12 +977,13 @@ function mount() {
     reloadCloseup = reducedMotion.matches ? reloadTarget
       : reloadCloseup + Math.sign(reloadTarget - reloadCloseup) * Math.min(Math.abs(reloadTarget - reloadCloseup), dt / .13);
     const flameVisuals = scene.updateEffects(run, dt, playing && running && !transitioning && fire && dt > 0);
-    if (dirty || entering || transitioning || running || visualEffects || flameVisuals || running !== wasRunning
+    if (dirty || animatingInterlude || entering || transitioning || running || visualEffects || flameVisuals || running !== wasRunning
       || closeup !== previousCloseup || reloadCloseup !== previousReloadCloseup) {
       const moveDirection = playing && run.moving && !entering ? direction : 0;
       const grenadeAim = grenadeHold ? grenadeLanding(run, (now - grenadeHold.started) / 1000) : grenadeQueued;
       if (!fire) run.flame = null;
-      scene.render(run, playing && entry === 1 && !transitioning, entry, motion?.frame,
+      const frame = interludeElapsed === null ? motion?.frame : { interlude: reducedMotion.matches ? 1 : interludeElapsed / interludeDuration };
+      scene.render(run, playing && entry === 1 && !transitioning, entry, frame,
         moveDirection, fire || Boolean(grenadeAim) || run.melee > 0, grappler, closeup, reloadCloseup, grenadeAim);
       if (playing) launchSouls();
       updateHud(running && playing);
@@ -1095,6 +1118,6 @@ function mount() {
   shootButton.onclick = event => { if (event.detail === 0) beginAttack(null); };
   grenadeButton.onclick = event => { if (event.detail === 0) beginAttack(null, true); };
   leaveShopButton.onclick = leaveShop;
-  openPreparation();
+  showInterlude();
   requestAnimationFrame(update);
 }
