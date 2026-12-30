@@ -615,7 +615,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 @media (pointer: coarse) {
   .instructions { display: none; }
-  .touch-instructions { display: block; margin: .52rem 0 0; color: var(--muted); font-size: .73rem; }
+  .cabinet:has(.field.playing) ~ .touch-instructions { display: block; margin: .52rem 0 0; color: var(--muted); font-size: .73rem; }
   .shell:has(.field.playing) { padding-bottom: calc(5.65rem + env(safe-area-inset-bottom, 0px)); }
   .console:not([data-active="true"]) .move-pad { display: none; }
   .move-pad {

@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=ba997ab34450';
+import { load, save } from '../../game-center/common/storage.js?v=c098b08c57ff';
 import { advancedUnlockLevel, advanceVisuals, advanceRun, approachingSides, branchLevel, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits, labLiftStage, labStart, labWalk,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isLab, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  shotAmmo, stageOffset, stageStarts, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=ba997ab34450';
-import { createScene } from './scene.js?v=ba997ab34450';
+  shotAmmo, stageOffset, stageStarts, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=c098b08c57ff';
+import { createScene } from './scene.js?v=c098b08c57ff';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -26,7 +26,7 @@ const leaveShopButton = find('leave-shop');
 const storyLine = find('story-line');
 const interludes = [
   ['SUPERMARKET', '原因不明の疫病で街にゾンビがあふれていた。俺はマーケットで物資を補給して最後の脱出船を目指すことにした。'],
-  ['NIGHT DOCK', 'すでにゾンビに制圧されたマーケットをなんとか抜け出した時には既に夜になっていた。船はまだ出ていないようだ。'],
+  ['NIGHT DOCK', 'ゾンビに制圧されたマーケットをなんとか抜け出した時には夜になっていた。船はまだ出ていないようだ。'],
   ['SINKING SHIP', '冷静に考えれば分かったのだろうが、誰がこの状況で冷静になれるだろうか。船は既にゾンビに占拠されていた。\n\nそれにしても喉がかわく。'],
   ['LAST EXIT', '手足が変色している…この状況で自分だけがゾンビにならないというのも虫のいい話だとは思ったんだ。\n\n街の外にでられなかったのは幸いだ。最後の仕事は研究所の破壊としよう。'],
 ];
