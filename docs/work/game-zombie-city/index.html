@@ -5,7 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101b18">
   <title>ZOMBIE CITY | MONACa</title>
-  <link rel="stylesheet" href="style.css?v=c098b08c57ff">
+  <meta name="description" content="ゾンビがあふれる街を抜け、最後の避難船を目指す3Dアーケードシューター。武器を強化しながら全4面を突破しよう。">
+  <link rel="canonical" href="https://kaku3.github.io/workbooks/game-center/games/game-zombie-city/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:site_name" content="MONACa">
+  <meta property="og:title" content="ZOMBIE CITY | MONACa">
+  <meta property="og:description" content="ゾンビがあふれる街を抜け、最後の避難船を目指す3Dアーケードシューター。武器を強化しながら全4面を突破しよう。">
+  <meta property="og:url" content="https://kaku3.github.io/workbooks/game-center/games/game-zombie-city/">
+  <meta property="og:image" content="https://kaku3.github.io/workbooks/game-center/games/game-zombie-city/ogp.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ZOMBIE CITYのロゴと、夜の港で避難船とゾンビの群れを見つめる主人公。">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image:alt" content="ZOMBIE CITYのロゴと、夜の港で避難船とゾンビの群れを見つめる主人公。">
+  <link rel="stylesheet" href="style.css?v=3b4ec68fc4bb">
+  <script data-goatcounter="https://kaku3.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
   <main class="shell">
@@ -87,6 +103,8 @@
             <p id="brief-text">原因不明の疫病で街にゾンビがあふれていた。俺はマーケットで物資を補給して最後の脱出船を目指すことにした。</p>
             <form id="loadout">
               <button id="start" class="start" type="submit" lang="en">START <span aria-hidden="true">→</span></button>
+              <p id="coin-status" role="status" hidden></p>
+              <button id="coin-retry" type="button" hidden>ガチャコインを再取得</button>
             </form>
             <section id="shop" class="upgrade-shop" aria-label="強化ショップ" hidden>
               <div class="shop-toolbar">
@@ -190,6 +208,6 @@
     <p class="touch-instructions">シーンを左右にスワイプして旋回</p>
     <noscript><p>プレイするには JavaScript を有効にしてください。</p></noscript>
   </main>
-  <script type="module" src="game.js?v=c098b08c57ff"></script>
+  <script type="module" src="game.js?v=3b4ec68fc4bb"></script>
 </body>
 </html>

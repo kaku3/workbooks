@@ -116,6 +116,38 @@ test('tower wallet limits purchases to the first play and settles multiple confi
   assert.equal((await claim(finish)).reward, null);
 });
 
+test('Zombie City rewards each chapter once through the cloud wallet', async () => {
+  const { call, guest } = setup();
+  const { token } = await guest();
+  const action = { type: 'zombie-clear-reward', id: 'zombie-city', stage: 0, completed: true };
+  const claim = overrides => call('/rewards/claims', { token, body: { operationId: crypto.randomUUID(), action: { ...action, ...overrides } } });
+  assert.equal((await claim({ stage: 4 })).status, 400);
+  assert.equal((await claim({ completed: false })).status, 400);
+  const simultaneous = await Promise.all([claim(), claim()]);
+  assert.deepEqual(simultaneous.map(result => result.status), [200, 200]);
+  assert.deepEqual(simultaneous.map(result => result.data.reward?.amount ?? 0).sort(), [0, 10]);
+  assert.equal((await claim({ stage: 3 })).data.reward.amount, 10);
+  const { data } = await call('/me/save', { token });
+  assert.deepEqual(data.wallet.zombieClears, [0, 3]);
+  assert.equal(data.wallet.coins, 22);
+});
+
+test('Zombie City rewards each chapter once through the cloud wallet', async () => {
+  const { call, guest } = setup();
+  const { token } = await guest();
+  const action = { type: 'zombie-clear-reward', id: 'zombie-city', stage: 0, completed: true };
+  const claim = overrides => call('/rewards/claims', { token, body: { operationId: crypto.randomUUID(), action: { ...action, ...overrides } } });
+  assert.equal((await claim({ stage: 4 })).status, 400);
+  assert.equal((await claim({ completed: false })).status, 400);
+  const simultaneous = await Promise.all([claim(), claim()]);
+  assert.deepEqual(simultaneous.map(result => result.status), [200, 200]);
+  assert.deepEqual(simultaneous.map(result => result.data.reward?.amount ?? 0).sort(), [0, 10]);
+  assert.equal((await claim({ stage: 3 })).data.reward.amount, 10);
+  const { data } = await call('/me/save', { token });
+  assert.deepEqual(data.wallet.zombieClears, [0, 3]);
+  assert.equal(data.wallet.coins, 22);
+});
+
 test('math times are ascending, imported records are private, and the owner can withdraw publication', async () => {
   const { call, guest, sqlite } = setup();
   const boardId = 'math:modeSprint-10:1';

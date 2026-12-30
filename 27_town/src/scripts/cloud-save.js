@@ -179,6 +179,7 @@ export async function changeCloudWallet(action) {
 }
 
 function gameRewardAlreadyClaimed(wallet, action) {
+  if (action.type === 'zombie-clear-reward') return wallet.zombieClears?.includes(action.stage);
   // The Worker resets daily rewards at midnight in Japan.
   const day = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const grants = wallet.grants[day];

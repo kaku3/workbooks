@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=c098b08c57ff';
+import { load, save } from '../../game-center/common/storage.js?v=3b4ec68fc4bb';
 import { advancedUnlockLevel, advanceVisuals, advanceRun, approachingSides, branchLevel, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits, labLiftStage, labStart, labWalk,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isLab, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  shotAmmo, stageOffset, stageStarts, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=c098b08c57ff';
-import { createScene } from './scene.js?v=c098b08c57ff';
+  shotAmmo, stageOffset, stageStarts, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=3b4ec68fc4bb';
+import { createScene } from './scene.js?v=3b4ec68fc4bb';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -23,6 +23,13 @@ const enemyCount = find('enemies-left');
 const lifeCounter = find('life');
 const healthFill = find('health-fill');
 const leaveShopButton = find('leave-shop');
+const coinStatus = find('coin-status');
+const coinRetry = find('coin-retry');
+const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_game-center/src/');
+const previewLayout = new URL('../', import.meta.url).pathname.endsWith('/work/');
+const townURL = new URL(sourceLayout ? '../../../../27_town/src/' : previewLayout ? '../../town/' : '../../../town/', import.meta.url);
+const coinWallet = new URL('scripts/gacha-state.js', townURL);
+const pendingCoinKey = stage => `zombie:pending-clear-coins:${stage}`;
 const storyLine = find('story-line');
 const interludes = [
   ['SUPERMARKET', '原因不明の疫病で街にゾンビがあふれていた。俺はマーケットで物資を補給して最後の脱出船を目指すことにした。'],
@@ -92,6 +99,7 @@ function mount() {
   let enemyCountAnimation;
   let displayedHealth = 100;
   let healthAnimation;
+  let claimingCoins = false;
   const progressKey = 'zombie:upgrade-progress';
   const saved = load(progressKey, null);
   const savedCredits = saved?.credits ?? load('zombie:last-earned-credits', initialCredits);
@@ -468,6 +476,11 @@ function mount() {
   }
 
   function finish() {
+    if (run.phase === 'checkpoint' || run.phase === 'clear') {
+      const chapter = stageStarts.findLastIndex(start => start <= run.stage);
+      save(pendingCoinKey(chapter), true);
+      void claimClearCoins();
+    }
     clearInputs();
     showRun(false);
     find('brief-text').hidden = false;
@@ -485,6 +498,29 @@ function mount() {
     find('brief-text').hidden = !cleared;
     find('start').firstChild.textContent = 'RETRY ';
     find('start').focus({ preventScroll: true });
+  }
+
+  async function claimClearCoins() {
+    if (claimingCoins || !stageStarts.some((_, stage) => load(pendingCoinKey(stage), false))) return;
+    claimingCoins = true;
+    coinRetry.hidden = true;
+    coinStatus.hidden = false;
+    coinStatus.textContent = 'ガチャコインを確認中…';
+    try {
+      const wallet = await import(coinWallet.href);
+      wallet.configureCoinNotice({ workbookId: 'zombie-city', townURL });
+      for (const stage of stageStarts.keys()) {
+        if (!load(pendingCoinKey(stage), false)) continue;
+        await wallet.rewardZombieClear(stage);
+        save(pendingCoinKey(stage), false);
+      }
+      coinStatus.hidden = true;
+    } catch {
+      coinStatus.textContent = 'ガチャコインを保存できませんでした。';
+      coinRetry.hidden = false;
+    } finally {
+      claimingCoins = false;
+    }
   }
 
   function leaveShop() {
@@ -1118,6 +1154,9 @@ function mount() {
   shootButton.onclick = event => { if (event.detail === 0) beginAttack(null); };
   grenadeButton.onclick = event => { if (event.detail === 0) beginAttack(null, true); };
   leaveShopButton.onclick = leaveShop;
+  coinRetry.onclick = () => void claimClearCoins();
+  window.addEventListener('online', claimClearCoins);
   showInterlude();
+  void claimClearCoins();
   requestAnimationFrame(update);
 }

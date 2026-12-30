@@ -99,6 +99,7 @@ export function readGacha(storage){
   if(state?.grants&&Object.values(state.grants).some(grants=>grants.workbookCoins!==undefined&&(!grants.workbookCoins||typeof grants.workbookCoins!=='object'||Array.isArray(grants.workbookCoins)||Object.values(grants.workbookCoins).some(amount=>!Number.isSafeInteger(amount)||amount<0))))throw new Error('日次報酬の保存データを読み取れません。');
   if(state?.grants&&Object.values(state.grants).some(grants=>grants.mathModes!==undefined&&(!Array.isArray(grants.mathModes)||grants.mathModes.some(mode=>typeof mode!=='string'))))throw new Error('ゲーム報酬の保存データを読み取れません。');
   if(state?.jumpClears!==undefined&&(!Array.isArray(state.jumpClears)||state.jumpClears.some(clear=>typeof clear!=='string'||!/^\d+:\d+$/.test(clear))))throw new Error('JUMP MANの初クリア報酬を読み取れません。');
+  if(state?.zombieClears!==undefined&&(!Array.isArray(state.zombieClears)||!state.zombieClears.every(validZombieStage)))throw new Error('ZOMBIE CITYの初クリア報酬を読み取れません。');
   if(state?.grants&&Object.values(state.grants).some(grants=>grants.jumpStages!==undefined&&(!Array.isArray(grants.jumpStages)||grants.jumpStages.some(stage=>!Number.isSafeInteger(stage)||stage<0))))throw new Error('JUMP MANの日次報酬を読み取れません。');
   if(state?.grants&&Object.values(state.grants).some(grants=>
     (grants.towerClear!==undefined&&typeof grants.towerClear!=='boolean')||
@@ -117,6 +118,8 @@ export function initialGacha(date=new Date()){
   return {version:1,firstDay:localDay(date),coins:2,introSeen:false,bonusLineDay:null,grants:{},owned:{},history:[]};
 }
 const validTowerRunId=id=>typeof id==='string'&&id.length>0;
+const validZombieStage=stage=>Number.isInteger(stage)&&stage>=0&&stage<4;
+export const qualifiesForZombieClear=action=>action.id==='zombie-city'&&action.completed===true&&validZombieStage(action.stage);
 const validTowerFloor=floor=>Number.isInteger(floor)&&floor>=1&&floor<=20;
 const validTowerPurchase=purchase=>validTowerRunId(purchase?.runId)&&validTowerFloor(purchase.floor);
 export const towerFirstRun=grants=>grants?.towerFirstRun??grants?.towerPurchase?.runId;
@@ -162,6 +165,14 @@ export function changeGacha(state,action,date=new Date(),random=Math.random){
     if(firstClear)clears.push(clear);
     if(dailyClear)stages.push(action.stage);
     next.coins+=amount;
+  }
+  if(action.type==='zombie-clear-reward'&&qualifiesForZombieClear(action)){
+    const clears=next.zombieClears??=[];
+    if(!clears.includes(action.stage)){
+      if(!Number.isSafeInteger(next.coins+10))throw new Error('コイン残高が上限に達しています。');
+      clears.push(action.stage);
+      next.coins+=10;
+    }
   }
   if(action.type==='tower-start'&&action.day===day&&validTowerRunId(action.runId)){
     grants.towerFirstRun??=towerFirstRun(grants)??action.runId;
@@ -218,7 +229,7 @@ export async function transactGacha(action,{storage=globalThis.localStorage,lock
     const changed=changeGacha(previous,action,date,random);
     storage.setItem(GACHA_KEY,JSON.stringify(changed.state));
     const amount=changed.state.coins-previous.coins;
-    changed.reward=['reward','chapter-reward','problem-reward','math-reward','jump-clear-reward','tower-finish'].includes(action.type)&&amount>0
+    changed.reward=['reward','chapter-reward','problem-reward','math-reward','jump-clear-reward','zombie-clear-reward','tower-finish'].includes(action.type)&&amount>0
       ?{eventId:globalThis.crypto?.randomUUID?.()??`${Date.now()}-${++receiptSequence}`,workbookId:action.id,amount,balanceAfter:changed.state.coins,kind:action.type}:null;
     return changed;
   });
@@ -244,6 +255,9 @@ export function rewardMathMode({mode,correct,value},date=new Date()){
 }
 export function rewardJumpClear({stage,character},date=new Date()){
   return transactGacha({type:'jump-clear-reward',id:'jump-man',stage,character,completed:true},{date,notify:false});
+}
+export function rewardZombieClear(stage){
+  return transactGacha({type:'zombie-clear-reward',id:'zombie-city',stage,completed:true});
 }
 export function registerTowerPlay(runId,date=new Date()){
   return transactGacha({type:'tower-start',runId,day:localDay(date)},{date,notify:false});

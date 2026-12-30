@@ -1,6 +1,6 @@
 import catalogue from '../src/data/workbooks-town-jobs-2026-v3.json' with { type: 'json' };
 import { acquireJob, readJobCollection } from '../src/scripts/job-collection.js';
-import { changeGacha, initialGacha, readGacha, PRIZES, towerFirstRun } from '../src/scripts/gacha-state.js';
+import { changeGacha, initialGacha, qualifiesForZombieClear, readGacha, PRIZES, towerFirstRun } from '../src/scripts/gacha-state.js';
 import { boards, boardById, scoreFor, withCharacterName } from './boards.js';
 import { flushNotifications, notificationsEnabled, queueCardNotifications, queueRankingNotifications, updateNotificationSettings } from './notifications.js';
 import { googleToken, randomToken, digest } from './google.js';
@@ -12,7 +12,7 @@ const prizeIds = new Set(PRIZES.map(prize => prize.id));
 const runId = /^[a-zA-Z0-9_-]{16,80}$/;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const walletActions = new Set(['visit', 'open', 'draw', 'reward', 'chapter-reward', 'problem-reward',
-  'math-reward', 'jump-clear-reward', 'tower-start', 'tower-purchase', 'tower-finish']);
+  'math-reward', 'jump-clear-reward', 'zombie-clear-reward', 'tower-start', 'tower-purchase', 'tower-finish']);
 const JST_OFFSET = 9 * 3600_000;
 
 function fail(status, message) {
@@ -150,6 +150,7 @@ function mergeWallet(left, right, coins) {
     history: (left.history.length ? left.history : right.history).slice(0, 50),
     thinkLabRewards: union(left.thinkLabRewards, right.thinkLabRewards),
     jumpClears: union(left.jumpClears, right.jumpClears),
+    zombieClears: union(left.zombieClears, right.zombieClears),
   };
 }
 
@@ -183,7 +184,7 @@ function legacyWallet(value) {
       .map(({ id, at, rarity }) => ({ id, at, rarity })),
     chapterRewards: Object.fromEntries(Object.entries(wallet.chapterRewards ?? {}).filter(([key]) => safe(key))
       .map(([key, chapters]) => [key, strings(chapters)])),
-    jumpClears: wallet.jumpClears ?? [], thinkLabRewards: strings(wallet.thinkLabRewards),
+    jumpClears: wallet.jumpClears ?? [], zombieClears: wallet.zombieClears ?? [], thinkLabRewards: strings(wallet.thinkLabRewards),
   };
 }
 
@@ -485,6 +486,7 @@ async function route(env, path, request) {
     const action = path.endsWith('/draws') ? { type: 'draw' } : body.action;
     if (!action || !walletActions.has(action.type) || (action.type === 'draw' && !path.endsWith('/draws')) ||
         (action.type === 'jump-clear-reward' && (action.stage > 6 || action.character > 23)) ||
+        (action.type === 'zombie-clear-reward' && !qualifiesForZombieClear(action)) ||
         (['tower-start', 'tower-purchase'].includes(action.type) &&
           (typeof action.runId !== 'string' || !action.runId.length || action.runId.length > 80 || !dayPattern.test(action.day))) ||
         (action.type === 'tower-finish' && (!Array.isArray(action.purchaseDays) ||

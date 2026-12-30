@@ -37,6 +37,34 @@ test('only the first tower play can buy coins, even if it ends without buying an
   assert.equal(readGacha(storage).coins,24);
 });
 
+test('Zombie City pays ten coins once per chapter across days and concurrent claims',async()=>{
+  const storage=memory(),locks=serialLock();
+  const claim=(stage,date=first,completed=true)=>transactGacha({
+    type:'zombie-clear-reward',id:'zombie-city',stage,completed,
+  },{storage,locks,date,notify:false});
+  assert.equal((await claim(0,first,false)).reward,null);
+  for(const stage of [-1,4,1.5,'1'])assert.equal((await claim(stage)).reward,null);
+  const results=await Promise.all([claim(0),claim(0),claim(1),claim(2),claim(3)]);
+  assert.deepEqual(results.map(({reward})=>reward?.amount??0),[10,0,10,10,10]);
+  assert.equal((await claim(0,tomorrow)).reward,null);
+  assert.deepEqual(readGacha(storage).zombieClears,[0,1,2,3]);
+  assert.equal(readGacha(storage).coins,42);
+});
+
+test('Zombie City pays ten coins once per chapter across days and concurrent claims',async()=>{
+  const storage=memory(),locks=serialLock();
+  const claim=(stage,date=first,completed=true)=>transactGacha({
+    type:'zombie-clear-reward',id:'zombie-city',stage,completed,
+  },{storage,locks,date,notify:false});
+  assert.equal((await claim(0,first,false)).reward,null);
+  for(const stage of [-1,4,1.5,'1'])assert.equal((await claim(stage)).reward,null);
+  const results=await Promise.all([claim(0),claim(0),claim(1),claim(2),claim(3)]);
+  assert.deepEqual(results.map(({reward})=>reward?.amount??0),[10,0,10,10,10]);
+  assert.equal((await claim(0,tomorrow)).reward,null);
+  assert.deepEqual(readGacha(storage).zombieClears,[0,1,2,3]);
+  assert.equal(readGacha(storage).coins,42);
+});
+
 test('Jump Man rewards the first clear per character and stage, and one daily clear per stage',async()=>{
   const storage=memory();
   storage.setItem(GACHA_KEY,JSON.stringify(initialGacha(first)));
