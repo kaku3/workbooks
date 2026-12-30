@@ -1,7 +1,7 @@
-import * as THREE from '../../game-center/common/three.module.min.js?v=226985020ec6';
+import * as THREE from '../../game-center/common/three.module.min.js?v=f91e24e613b1';
 import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isDock, isLab, isShip, labStart, launcherTargets, monsters,
   labFloor, labLiftHeight, labLiftStage, labLiftZ, labWalk, playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance,
-  sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=226985020ec6';
+  sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js?v=f91e24e613b1';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -862,6 +862,7 @@ export function createScene(canvas, overlay, reducedMotion) {
   const enemyActors = new THREE.Group();
   scene.add(player.body, enemyActors);
   const handgunMuzzle = new THREE.Vector3();
+  const flameAnchor = new THREE.Vector3();
   const handgunTracerOffsets = new WeakMap();
   const enemies = new Map();
   const closeEye = new THREE.Vector3();
@@ -1417,19 +1418,31 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
   }
 
-  function drawBurningEnemy(body, head, enemy) {
+  function drawBurningEnemy(enemy, monster) {
+    const { body } = enemies.get(enemy.id);
+    const projectAnchor = y => {
+      const anchor = body.localToWorld(flameAnchor.set(0, y / body.scale.y, .12));
+      return projectWorld(anchor.x, anchor.y, anchor.z);
+    };
+    const center = projectAnchor(monster.aim ?? 1.03);
+    if (!center.visible) return;
+    const top = projectAnchor(monster.top ?? 1.94 * monster.scale);
+    const dx = top.x - center.x;
+    const dy = center.y - top.y;
+    const scale = THREE.MathUtils.clamp(Math.hypot(dx, dy), 9, 46);
     const reduced = reducedMotion.matches;
     const time = (reduced ? 0 : statusTime) + enemy.id * .43;
-    const scale = THREE.MathUtils.clamp(Math.abs(head.y - body.y), 9, 46);
     const fade = Math.min(1, enemy.burnRemaining / .24);
     flameTexture ??= makeFlameTexture();
     context.save();
+    context.translate(center.x, center.y);
+    context.rotate(Math.atan2(dx, dy));
     context.globalAlpha = .42 * fade;
-    context.drawImage(flameTexture, body.x - scale, body.y - scale * 1.12, scale * 2, scale * 1.72);
+    context.drawImage(flameTexture, -scale, -scale * 1.12, scale * 2, scale * 1.72);
     for (let i = -1; i <= 1; i++) {
       const beat = Math.sin(time * 18 + i * 2.4);
-      const x = body.x + scale * i * .32;
-      const base = body.y + scale * (.28 + Math.abs(i) * .18);
+      const x = scale * i * .32;
+      const base = scale * (.28 + Math.abs(i) * .18);
       const height = scale * (i === 0 ? 1.22 + beat * .17 : .81 + beat * .16);
       const lean = beat * scale * .23;
       const gradient = context.createLinearGradient(x, base - height, x, base);
@@ -1449,8 +1462,8 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.fillStyle = '#ffdf90';
     for (let i = 0; i < (reduced ? 2 : 6); i++) {
       const rise = (time * .94 + i * .177) % 1;
-      const x = body.x + Math.sin(time * 5 + i * 2.1) * scale * (.24 + rise * .5);
-      const y = body.y - scale * (rise * 1.85 + .12);
+      const x = Math.sin(time * 5 + i * 2.1) * scale * (.24 + rise * .5);
+      const y = -scale * (rise * 1.85 + .12);
       const size = Math.max(1, scale * .077 * (1 - rise * .63));
       context.globalAlpha = fade * (1 - rise);
       context.fillRect(x, y, size, size);
@@ -1522,10 +1535,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       const monster = monsters[enemy.type];
       const head = project(run, enemy.x, elevation[enemy.row] + (enemy.tableLift ?? 0) + enemyBlastHeight(enemy)
         + (monster.top ?? 1.94 * monster.scale), enemy.z, enemy.view);
-      if (burning) {
-        const body = project(run, enemy.x, enemyAimHeight(enemy), enemy.z, enemy.view);
-        if (body.visible) drawBurningEnemy(body, head, enemy);
-      }
+      if (burning) drawBurningEnemy(enemy, monster);
       if (dazed && head.visible) drawDaze(head, enemy);
       if (enemy.breached && !burning && !dazed) {
         context.font = 'bold 15px monospace';
