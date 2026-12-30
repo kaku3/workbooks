@@ -77,6 +77,21 @@ button:disabled { opacity: .45; cursor: default; }
 .stage-heading h2 span { margin-right: .45rem; color: var(--amber); }
 .time-state { flex: none; padding: .16rem .42rem; border: 1px solid #7c9d89; color: var(--mint); font: 700 .7rem monospace; letter-spacing: .08em; text-align: center; }
 .time-state[data-running="true"] { border-color: #98804a; color: var(--amber); }
+.story-line {
+  position: absolute;
+  inset-block-end: 16%;
+  inset-inline-start: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  margin: 0;
+  padding: .4rem .65rem;
+  border-inline-start: 2px solid var(--amber);
+  background: #101b18ed;
+  color: var(--paper);
+  font-size: clamp(.72rem, 2.8vw, .9rem);
+  pointer-events: none;
+}
 .radar {
   position: relative;
   inline-size: min(100%, clamp(4rem, 23vw, 6.25rem));
@@ -269,6 +284,7 @@ button:disabled { opacity: .45; cursor: default; }
 .loot-log li:nth-child(8) { grid-row: 4; }
 .loot-log li:nth-child(9) { grid-row: 5; }
 .loot-log li:nth-child(10) { grid-row: 6; }
+.loot-log li[data-loot-type="flame"] { grid-row: 2; }
 .loot-log-entry {
   display: flex;
   align-items: center;

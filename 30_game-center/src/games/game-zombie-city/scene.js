@@ -1,6 +1,7 @@
 import * as THREE from '../../common/three.module.min.js';
-import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isDock, isShip, launcherTargets, monsters,
-  playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance, sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js';
+import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isDock, isLab, isShip, labStart, launcherTargets, monsters,
+  labFloor, labLiftHeight, labLiftStage, labLiftZ, labWalk, playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance,
+  sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js';
 
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -313,7 +314,7 @@ function buildNightDock(dock) {
         const side = x - Math.sign(x) * 1.445;
         for (let rib = 0; rib < 12; rib++) block(dock, shade, side, y, z - 2.51 + rib * .455, .13, 2.15, .095);
         block(dock, 0x364756, x, y + 1.15, z, 2.96, .13, 5.5);
-        label(dock, 'CARGO', x, y + .38, z + 2.74, 1.25, .36, '#d4e3e5', '#3a4d56');
+        label(dock, x > 0 && stack === 0 ? '◆ LAB CARGO' : 'CARGO', x, y + .38, z + 2.74, 1.95, .36, '#d4e3e5', '#3a4d56');
       }
     }
   }
@@ -434,6 +435,127 @@ function buildSinkingShip(ship) {
   flood.scale.set(25.7, .02, 13.3);
   hull.add(flood);
   return { hull, boat, flood };
+}
+
+function buildResearchLab(lab) {
+  lab.add(new THREE.HemisphereLight(0xb8b4d5, 0x595048, 2.2));
+  const key = new THREE.DirectionalLight(0xffdfc1, 1.15);
+  key.position.set(-6, 9, -6);
+  lab.add(key);
+  const amber = new THREE.MeshBasicMaterial({ color: 0xffbd73 });
+  const teal = new THREE.MeshBasicMaterial({ color: 0x89e0ce });
+  const red = new THREE.MeshBasicMaterial({ color: 0xfa6d67 });
+  block(lab, 0x274051, -15.5, -.95, 7, 18, .12, 42);
+  const floor = (near, far, y) => block(lab, 0x4b515a, .7, y - .19, (near + far) / 2, 27, .38, near - far);
+  floor(16, labLiftZ - 15, 0);
+  floor(labLiftZ - 1.65, -89, labLiftHeight);
+  block(lab, 0x785d48, -5.5, -.33, 9, 4.3, .65, 5.7);
+  for (const x of [-7.38, -3.62]) block(lab, 0xa45c42, x, .25, 9, .45, .55, 5.9);
+
+  for (const x of [-6.45, 6.75]) {
+    for (const [i, z] of [2, -8.8, -12.5].entries()) {
+      const color = [0x6e5c51, 0x425e67, 0x6c494a][i];
+      block(lab, color, x, .96, z, 2.7, 1.92, 3.45);
+      for (const rib of [-.9, -.3, .3, .9]) block(lab, 0x94928b, x + rib, .96, z + 1.74, .075, 1.7, .06);
+      label(lab, '◆ LAB CARGO', x, 1.53, z + 1.75, 1.8, .38, '#f2dfba', '#394857');
+    }
+    block(lab, 0x78828a, x * .26, .045, -5, .07, .06, 20);
+  }
+  for (let z = 5; z > -15; z -= 1.35) block(lab, 0x51483e, 0, .022, z, 4.3, .026, .18);
+
+  for (const [index, name] of stages.slice(labStart).entries()) {
+    const stage = index + labStart;
+    const z = -stageOffset(stage) - 4.6;
+    const y = labFloor(stage);
+    const light = [amber, teal, teal, red][index];
+    for (const x of [-4.9, 4.9]) {
+      block(lab, 0x4a535b, x, y + 2.12, z, .22, 4.24, .26);
+      block(lab, light, x, y + 3.8, z + .15, .27, .22, .08);
+    }
+    block(lab, 0x4a535b, 0, y + 4.24, z, 10, .22, .28);
+    label(lab, name, 0, y + 4.18, z + .17, 4.6, .49, '#f0e5cc', '#27323a');
+  }
+  for (let z = -14; z > -84; z -= 3.8) {
+    if (Math.abs(z - labLiftZ) < 2) continue;
+    const y = z < labLiftZ ? labLiftHeight : 0;
+    const wing = z < labLiftZ && z > -62;
+    for (const x of [-6.7, 6.7]) {
+      block(lab, wing ? 0x7e8d86 : 0x515d68, x, y + .64, z, .38, 1.28, 2.45);
+      block(lab, wing ? teal : z < -62 ? red : amber, x, y + 1.33, z, .42, .08, 2.15);
+      if (wing) {
+        block(lab, 0x50656a, x * 1.28, y + 1.9, z, 1.25, 3.8, .76);
+        block(lab, 0x88aea7, x * 1.28, y + 2.21, z + .4, .88, 1.35, .08);
+      }
+    }
+    block(lab, 0x485661, 0, y + 5.28, z, 12.9, .17, .24);
+  }
+
+  for (let stage = labStart; stage < stages.length; stage++) {
+    for (const traversing of [false, true]) {
+      if (traversing && (stage === labLiftStage || stage === stages.length - 1)) continue;
+      const { points, y } = labWalk(stage, traversing);
+      for (let i = 1; i < points.length; i++) {
+        const [x, z] = points[i - 1];
+        const [nextX, nextZ] = points[i];
+        const strip = block(lab, 0xbaa573, (x + nextX) / 2, y + .017, (z + nextZ) / 2,
+          .093, .025, Math.hypot(nextX - x, nextZ - z));
+        strip.rotation.y = Math.atan2(nextX - x, nextZ - z);
+      }
+      const [x, z] = points[2];
+      block(lab, 0x535e63, -x * .68, y + .48, z, 4.2, .96, .54);
+      block(lab, amber, -x * .68, y + .98, z, 4.24, .07, .57);
+    }
+  }
+
+  for (const x of [-2.33, 2.33]) {
+    block(lab, 0x596671, x, 4.25, labLiftZ, .21, 8.5, 3.65);
+    block(lab, amber, x * .94, 4.25, labLiftZ + .15, .06, 8.5, .065);
+  }
+  const lift = new THREE.Group();
+  lift.position.z = labLiftZ;
+  lab.add(lift);
+  block(lift, 0x58646d, 0, -.09, 0, 4.55, .18, 3.35);
+  block(lift, 0x3a4a54, 0, 2.98, 0, 4.55, .14, 3.35);
+  block(lift, teal, 0, 2.887, .1, 1.85, .038, .19);
+  label(lift, 'LIFT', 0, 2.78, -1.52, 1.5, .29, '#e3f6ed', '#33434b');
+  const gates = [-1, 1].map(sign => block(lift, 0x7a8990, sign, 1.26, -1.58, 1.98, 2.52, .12));
+
+  const lastStage = stages.length - 1;
+  const doorZ = -stageOffset(lastStage) - routeDistance(lastStage) - 2;
+  for (const x of [-4.7, 4.7]) block(lab, 0x3d4b54, x, labLiftHeight + 2, doorZ, 4.55, 4, .74);
+  const door = new THREE.Group();
+  door.position.set(0, labLiftHeight + 3.75, doorZ);
+  lab.add(door);
+  block(door, 0x596268, 0, 1.85, 0, 4.8, 3.7, .32);
+  block(door, red, 0, 1.85, .17, 2.6, .075, .035);
+  label(door, '◆', 0, 2.45, .18, .62, .62, '#ffbd73', '#39444b');
+  block(lab, 0x2f3b43, 0, labLiftHeight + 2, doorZ - 3, 12.7, 4, .4);
+  return { door, lift, gates };
+}
+
+function buildLabEnding(ending) {
+  const flat = color => new THREE.MeshBasicMaterial({ color });
+  block(ending, flat(0x4c6576), 0, -.7, -14, 105, .15, 89);
+  block(ending, flat(0x2f3e46), 0, -.38, -15, 26, .76, 10);
+  block(ending, flat(0x27343b), 1.9, 2.05, -16, 17, 4.1, 6.5);
+  block(ending, flat(0x344550), -6.9, 3.2, -16.7, 4.1, 6.4, 5.6);
+  block(ending, flat(0x566976), -6.9, 6.43, -16.7, 4.5, .16, 5.8);
+  const lights = new THREE.Group();
+  ending.add(lights);
+  for (const x of [-5, -2, 1, 4, 7]) block(lights, flat(0xffb16d), x, 2.9, -12.73, 1.2, .18, .03);
+  for (let i = 0; i < 15; i++) block(ending, flat(0x879098), -17 + i * 2.8, -.61, 4 - i % 4 * 2.3, 1.65, .012, .07);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({
+    color: 0xffc17b, transparent: true, depthWrite: false,
+  }));
+  glow.position.set(0, 4.2, -14);
+  ending.add(glow);
+  const smokeGeometry = new THREE.IcosahedronGeometry(1, 0);
+  const smoke = Array.from({length: 7}, (_, index) => {
+    const cloud = new THREE.Mesh(smokeGeometry, flat(index % 2 ? 0x545262 : 0x423f4a));
+    ending.add(cloud);
+    return cloud;
+  });
+  return { lights, glow, smoke };
 }
 
 function person(player, type) {
@@ -590,16 +712,34 @@ const weaponPoses = {
   flame: { right: 1.05, left: 1.04, elbow: .64, recoil: .05, lean: .13 },
 };
 
+function poseAffectedEnemy(model, burning, time, id, reduced) {
+  const { body, feet, arms, jaw } = model;
+  const beat = reduced ? 0 : Math.sin(time * (burning ? 13 : 8) + id);
+  const twitch = reduced ? 0 : Math.cos(time * 17 + id);
+  body.rotation.x = burning ? .21 + .09 * twitch : .14;
+  body.rotation.z = beat * (burning ? .17 : .21);
+  if (jaw) {
+    body.position.y -= burning ? .12 - Math.abs(beat) * .045 : .13;
+    jaw.rotation.x = burning ? .28 + Math.abs(twitch) * .14 : .16;
+  }
+  feet.forEach((leg, index) => { leg.rotation.x = .12 + (index ? 1 : -1) * beat * (jaw ? .18 : .08); });
+  arms.forEach((arm, index) => {
+    const side = index ? 1 : -1;
+    arm.rotation.x = burning ? (jaw ? -.3 : -1.38) + side * beat * .48 : -.58 + side * twitch * .14;
+    arm.rotation.z = side * (burning ? .31 + .13 * twitch : .2);
+  });
+}
+
 function posePlayer(player, run, motion, reduced, moveDirection, aiming, target) {
   const runDirection = aiming ? 0 : moveDirection;
   const route = motion?.travel !== undefined;
   const leaving = motion?.exit !== undefined;
   const traversing = motion?.traverse !== undefined;
   const afloat = leaving && isShip(run.stage) && motion.exit >= .68;
-  const phase = route ? motion.travel * 6 : run.stride;
-  const routeGait = leaving ? motion.exit > (isShip(run.stage) ? .12 : .22) && motion.exit < 1 && !afloat ? .9 : 0
+  const phase = motion?.labPose?.stride ?? (route ? motion.travel * 6 : run.stride);
+  const routeGait = motion?.labPose?.gait ?? (leaving ? motion.exit > (isShip(run.stage) ? .12 : .22) && motion.exit < 1 && !afloat ? .9 : 0
     : traversing ? Math.sin(motion.traverse * Math.PI) * .9
-    : route ? Math.sin(Math.PI * motion.travel / routeDistance(run.stage)) * .86 : 0;
+    : route ? Math.sin(Math.PI * motion.travel / routeDistance(run.stage)) * .86 : 0);
   const gait = reduced ? 0 : route ? routeGait : moveDirection ? run.gait : 0;
   const sway = Math.sin(phase);
   const { right, left, elbow, recoil: weight, lean } = weaponPoses[run.weapon];
@@ -609,7 +749,7 @@ function posePlayer(player, run, motion, reduced, moveDirection, aiming, target)
   const swing = run.melee ? reduced ? .4 : Math.sin(run.melee * Math.PI / punchDuration) : 0;
   const elevationPitch = target?.row === 'upper' ? .24 : target?.type === 'runner' ? -.28 : 0;
   player.body.position.y += Math.abs(sway) * gait * .075;
-  player.body.rotation.y = angleOf(motion?.view ?? run.view) - runDirection * Math.PI / 2;
+  player.body.rotation.y = motion?.labPose?.yaw ?? (angleOf(motion?.view ?? run.view) - runDirection * Math.PI / 2);
   player.body.rotation.x = (runDirection ? -.17 : lean) * gait - recoil * .32;
   player.body.rotation.z = reduced ? 0 : sway * gait * .055 - swing * .15;
   player.feet.forEach((leg, index) => {
@@ -677,29 +817,50 @@ export function createScene(canvas, overlay, reducedMotion) {
   const marketFog = new THREE.Fog(0x263b34, 12, 30);
   const dockFog = new THREE.Fog(0x192b42, 27, 64);
   const shipFog = new THREE.Fog(0x213847, 22, 65);
+  const labSky = new THREE.Color(0x222b3a);
+  const labFog = new THREE.Fog(labSky, 20, 60);
+  const dawnSky = new THREE.Color(0xb8a09a);
   const camera = new THREE.PerspectiveCamera(45, 1, .1, 100);
   const market = new THREE.Group();
   const dock = new THREE.Group();
   const ship = new THREE.Group();
-  scene.add(market, dock, ship);
+  const lab = new THREE.Group();
+  const ending = new THREE.Group();
+  scene.add(market, dock, ship, lab, ending);
   buildShop(market);
   createDisplayTables(market);
   const { sections, shutter } = buildSections(market);
   buildNightDock(dock);
   const { hull, boat, flood } = buildSinkingShip(ship);
+  const { door: labDoor, lift, gates } = buildResearchLab(lab);
+  const { lights: yardLights, glow: labGlow, smoke: labSmoke } = buildLabEnding(ending);
   batchStaticBlocks(market);
   batchStaticBlocks(dock);
   batchStaticBlocks(ship);
+  batchStaticBlocks(lab);
+  batchStaticBlocks(ending);
   const occluders = [
     ...backgroundOccluders(market, sections, shutter),
     ...backgroundOccluders(dock, [], null),
     ...backgroundOccluders(ship, [], null),
+    ...backgroundOccluders(lab, [], null),
   ];
   let zoneOffset = 0;
-  const world = (view, x, y, z, travel = 0) => worldPosition(view, x, y, z, travel + zoneOffset);
+  let zoneFloor = 0;
+  const world = (view, x, y, z, travel = 0) => worldPosition(view, x, y + zoneFloor, z, travel + zoneOffset);
+  const curve = (points, y) => new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, y, z)));
+  const labRoutes = stages.slice(labStart).map((_, index) => [false, true].map(traversing => {
+    const { points, y } = labWalk(index + labStart, traversing);
+    return curve(points, y);
+  }));
+  const liftEntry = curve([[0, labLiftZ + 6], [0, labLiftZ + 5.3], [-2.35, labLiftZ + 4.5],
+    [-2.05, labLiftZ + 2.35], [0, labLiftZ + 1.1], [0, labLiftZ]], 0);
+  const liftExit = curve([[0, labLiftZ], [0, labLiftZ - 2.2], [0, labLiftZ - 6]], labLiftHeight);
 
   const player = person(true);
-  scene.add(player.body);
+  const infection = block(player.elbows[1], 0x596952, .078, -.273, .02, .022, .106, .103);
+  const enemyActors = new THREE.Group();
+  scene.add(player.body, enemyActors);
   const handgunMuzzle = new THREE.Vector3();
   const handgunTracerOffsets = new WeakMap();
   const enemies = new Map();
@@ -720,8 +881,37 @@ export function createScene(canvas, overlay, reducedMotion) {
   let flameRun;
   let flamePuffs = [];
   let flameEmission = 1;
+  let statusTime = 0;
   let width = 0;
   let height = 0;
+
+  function labPose(run, motion) {
+    const { progress, lift: riding } = motion.labWalk;
+    const smooth = (from, to) => THREE.MathUtils.smoothstep(progress, from, to);
+    let path = labRoutes[run.stage - labStart][Number(motion.traverse !== undefined)];
+    let position = path.getPointAt(smooth(0, 1));
+    let tangent = path.getTangentAt(smooth(0, 1));
+    let gait = .84 * Math.sin(Math.PI * progress) ** .35;
+    let stride = smooth(0, 1) * path.getLength() * 5.2;
+    let cameraNear = .55 * Math.sin(Math.PI * progress);
+    if (riding) {
+      const steppingIn = progress < .39;
+      const steppingOut = progress > .8;
+      path = steppingIn ? liftEntry : liftExit;
+      const step = steppingIn ? smooth(0, .39) : smooth(.8, 1);
+      position = path.getPointAt(step);
+      tangent = path.getTangentAt(step);
+      gait = steppingIn || steppingOut ? .8 * Math.sin(Math.PI * step) ** .32 : 0;
+      stride = step * path.getLength() * 5.2;
+      cameraNear = smooth(0, .39) * (1 - smooth(.8, 1));
+      if (!steppingOut) position.y = labLiftHeight * smooth(.46, .72);
+    }
+    const yaw = Math.atan2(-tangent.x, -tangent.z);
+    const align = 1 - smooth(0, .17);
+    const start = world(run.view, run.x, 0, playerDepth + run.depth, run.travel);
+    position.lerp(start, align);
+    return { position, yaw: yaw + angleOf(motion.view) * align, gait, stride, cameraNear };
+  }
 
   function resize(nextWidth, nextHeight) {
     width = nextWidth;
@@ -737,6 +927,16 @@ export function createScene(canvas, overlay, reducedMotion) {
   }
 
   function updateCamera(run, entry, motion, bout, closeup, reloadCloseup) {
+    if (motion?.labPose) {
+      const { position, yaw, cameraNear } = motion.labPose;
+      const distance = THREE.MathUtils.lerp(7.6, 2.65, cameraNear);
+      camera.position.set(position.x + Math.sin(yaw) * distance, position.y + THREE.MathUtils.lerp(4.7, 2.58, cameraNear),
+        position.z + Math.cos(yaw) * distance);
+      const look = THREE.MathUtils.lerp(7.4, 2.35, cameraNear);
+      camera.lookAt(position.x - Math.sin(yaw) * look, position.y + 1.05, position.z - Math.cos(yaw) * look);
+      camera.updateMatrixWorld();
+      return;
+    }
     const x = reducedMotion.matches ? 0 : run.cameraX;
     const approach = (1 - entry) ** 2;
     const travel = motion?.travel ?? run.travel;
@@ -831,25 +1031,26 @@ export function createScene(canvas, overlay, reducedMotion) {
     const leaving = motion?.exit !== undefined;
     const traversing = motion?.traverse !== undefined;
     const distance = routeDistance(run.stage);
-    const playerPosition = world(run.view, run.x, 0, playerDepth + run.depth, run.travel);
-    if (leaving || traversing) {
+    const playerPosition = motion?.labPose?.position ?? world(run.view, run.x, 0, playerDepth + run.depth, run.travel);
+    if (!motion?.labPose && (leaving || traversing)) {
       const center = Math.min(1, leaving ? motion.exit / (isShip(run.stage) ? .12 : .22) : motion.traverse * 4);
       playerPosition.x *= 1 - center;
       playerPosition.z += (playerDepth - run.travel - zoneOffset - playerPosition.z) * center - (motion.travel - run.travel);
       if (leaving && isShip(run.stage) && motion.exit >= .68) playerPosition.y += .115;
-    } else if (traveling) {
+    } else if (!motion?.labPose && traveling) {
       const progress = motion.travel / distance;
       playerPosition.x *= 1 - progress;
       playerPosition.z += (playerDepth - distance - zoneOffset - playerPosition.z) * progress;
     }
     const arriving = traversing || motion?.arrival !== undefined ? run.incoming : [];
-    const waveEntrance = traversing ? THREE.MathUtils.clamp((motion.traverse - .16) / .84, 0, 1) : motion?.arrival;
+    const labArrival = motion?.labWalk ? THREE.MathUtils.smoothstep(motion.labWalk.progress, motion.labWalk.lift ? .8 : .74, 1) : null;
+    const waveEntrance = labArrival ?? (traversing ? THREE.MathUtils.clamp((motion.traverse - .16) / .84, 0, 1) : motion?.arrival);
     const visible = [...run.enemies, ...arriving, ...run.fallen];
     const current = new Set(visible.map(enemy => enemy.id));
     for (const [id, model] of enemies) {
       if (current.has(id)) continue;
-      scene.remove(model.body);
-      if (model.perch) scene.remove(model.perch);
+      enemyActors.remove(model.body);
+      if (model.perch) enemyActors.remove(model.perch);
       for (const material of model.fadeMaterials ?? []) material.dispose();
       enemies.delete(id);
     }
@@ -862,12 +1063,12 @@ export function createScene(canvas, overlay, reducedMotion) {
           model.perch = new THREE.Group();
           block(model.perch, 0x556760, 0, -.12, 0, 1.52, .2, 1.2);
           for (const x of [-.54, .54]) block(model.perch, 0x354742, x, -1.15, .38, .15, 2.19, .16);
-          scene.add(model.perch);
+          enemyActors.add(model.perch);
           block(model.arms[1], 0x273b3c, 0, -.49, .15, .15, .29, .54);
           block(model.arms[1], 0xd6b771, 0, -.36, .24, .06, .06, .17);
         }
         enemies.set(enemy.id, model);
-        scene.add(model.body);
+        enemyActors.add(model.body);
       }
       const model = enemies.get(enemy.id);
       const { body, feet, arms } = model;
@@ -893,9 +1094,11 @@ export function createScene(canvas, overlay, reducedMotion) {
       const jump = blast ? (reducedMotion.matches && fallen ? 0 : enemyBlastHeight(enemy)) : Math.sin(land * Math.PI) * .56;
       const blastX = fallen && blast ? blast.dx * travelFraction : 0;
       const push = fallen ? blast ? -blast.dz * travelFraction : .24 + 1.05 * travelFraction : 0;
-      const travel = fallen ? enemy.travel : incoming ? traversing ? sectionSpacing : distance : run.travel;
+      const nextStage = run.stage + 1;
+      const travel = fallen ? enemy.travel : incoming ? traversing ? stageOffset(nextStage) - zoneOffset : distance : run.travel;
+      const floorChange = incoming && traversing && isLab(run.stage) ? labFloor(nextStage) - zoneFloor : 0;
       const position = world(enemy.view, enemy.x + blastX + across * remaining,
-        elevation[enemy.row] + (enemy.tableLift ?? 0) * (1 - land) + jump + land * .18 - (elevated ? .8 * remaining : 0),
+        floorChange + elevation[enemy.row] + (enemy.tableLift ?? 0) * (1 - land) + jump + land * .18 - (elevated ? .8 * remaining : 0),
         enemy.z - push + back * remaining, travel);
       let yaw = model.facing ?? angleOf(enemy.view);
       if (!fallen) {
@@ -914,7 +1117,7 @@ export function createScene(canvas, overlay, reducedMotion) {
         position.z = THREE.MathUtils.lerp(position.z, behind.z, pass);
       }
       if (model.perch) {
-        const base = world(enemy.view, enemy.lane, elevation[enemy.row], enemy.z, travel);
+        const base = world(enemy.view, enemy.lane, elevation[enemy.row] + floorChange, enemy.z, travel);
         model.perch.position.set(base.x, base.y, base.z);
         model.perch.rotation.y = angleOf(enemy.view);
       }
@@ -926,6 +1129,12 @@ export function createScene(canvas, overlay, reducedMotion) {
       if (fallen) {
         fadeModel(model, 1 - THREE.MathUtils.smoothstep(enemy.fall, fallTime + .12, defeatedLifetime));
       } else if (model.fadeMaterials) fadeModel(model, 1);
+      const burning = enemy.burnRemaining > 0;
+      const dazed = enemy.dizzyRemaining > 0;
+      if (!fallen && !blast && (burning || dazed)) {
+        poseAffectedEnemy(model, burning, statusTime, enemy.id, reducedMotion.matches);
+        continue;
+      }
       if (model.jaw) {
         const pounce = enemy.attack || enemy === grappler || enemy.tableAction?.vault;
         const gait = reducedMotion.matches || fallen ? 0 : Math.sin(enemy.age * 13 + enemy.id) * (entrance < 1 ? Math.abs(stride) : .78);
@@ -936,7 +1145,10 @@ export function createScene(canvas, overlay, reducedMotion) {
         body.rotation.z = fallen ? land * 1.42 + roll : roll * .4;
         model.jaw.rotation.x = pounce ? .42 : .09 + Math.abs(gait) * .13;
         feet.forEach((leg, i) => { leg.rotation.x = .12 - gait * (i ? .64 : 1); });
-        arms.forEach((leg, i) => { leg.rotation.x = (pounce ? -.56 : -.09) + gait * (i ? 1 : .61); });
+        arms.forEach((leg, i) => {
+          leg.rotation.x = (pounce ? -.56 : -.09) + gait * (i ? 1 : .61);
+          leg.rotation.z = 0;
+        });
         continue;
       }
       feet.forEach((leg, i) => { leg.rotation.x = stride * (i ? 1 : -1); });
@@ -1151,7 +1363,8 @@ export function createScene(canvas, overlay, reducedMotion) {
     context.restore();
   }
 
-  function updateFlame(run, dt, emitting) {
+  function updateEffects(run, dt, emitting) {
+    statusTime += dt;
     const hadPuffs = flamePuffs.length > 0;
     if (run !== flameRun || run.phase !== 'play') {
       flamePuffs = [];
@@ -1204,6 +1417,73 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
   }
 
+  function drawBurningEnemy(body, head, enemy) {
+    const reduced = reducedMotion.matches;
+    const time = (reduced ? 0 : statusTime) + enemy.id * .43;
+    const scale = THREE.MathUtils.clamp(Math.abs(head.y - body.y), 9, 46);
+    const fade = Math.min(1, enemy.burnRemaining / .24);
+    flameTexture ??= makeFlameTexture();
+    context.save();
+    context.globalAlpha = .42 * fade;
+    context.drawImage(flameTexture, body.x - scale, body.y - scale * 1.12, scale * 2, scale * 1.72);
+    for (let i = -1; i <= 1; i++) {
+      const beat = Math.sin(time * 18 + i * 2.4);
+      const x = body.x + scale * i * .32;
+      const base = body.y + scale * (.28 + Math.abs(i) * .18);
+      const height = scale * (i === 0 ? 1.22 + beat * .17 : .81 + beat * .16);
+      const lean = beat * scale * .23;
+      const gradient = context.createLinearGradient(x, base - height, x, base);
+      gradient.addColorStop(0, '#ff764000');
+      gradient.addColorStop(.36, '#ff743c');
+      gradient.addColorStop(.75, '#ffb545');
+      gradient.addColorStop(1, '#fff0b000');
+      context.globalAlpha = fade * .89;
+      context.fillStyle = gradient;
+      context.beginPath();
+      context.moveTo(x - scale * .27, base);
+      context.bezierCurveTo(x - scale * .49, base - height * .4, x + lean, base - height * .62, x + lean, base - height);
+      context.bezierCurveTo(x + lean + scale * .3, base - height * .62, x + scale * .36, base - height * .29, x + scale * .24, base);
+      context.closePath();
+      context.fill();
+    }
+    context.fillStyle = '#ffdf90';
+    for (let i = 0; i < (reduced ? 2 : 6); i++) {
+      const rise = (time * .94 + i * .177) % 1;
+      const x = body.x + Math.sin(time * 5 + i * 2.1) * scale * (.24 + rise * .5);
+      const y = body.y - scale * (rise * 1.85 + .12);
+      const size = Math.max(1, scale * .077 * (1 - rise * .63));
+      context.globalAlpha = fade * (1 - rise);
+      context.fillRect(x, y, size, size);
+    }
+    context.restore();
+  }
+
+  function drawDaze(head, enemy) {
+    const time = reducedMotion.matches ? 0 : statusTime * 8 + enemy.id;
+    context.save();
+    context.globalAlpha = Math.min(1, enemy.dizzyRemaining / .15);
+    context.lineWidth = 1;
+    context.strokeStyle = '#713f24';
+    for (let i = 0; i < 3; i++) {
+      const angle = time + i * Math.PI * 2 / 3;
+      const depth = Math.sin(angle);
+      const x = head.x + Math.cos(angle) * 16;
+      const y = head.y - 13 + depth * 4;
+      const size = 3.8 + depth * 1.15;
+      context.fillStyle = i === 1 ? '#fff4cd' : '#ffd469';
+      context.beginPath();
+      for (let j = 0; j < 10; j++) {
+        const pointAngle = j * Math.PI / 5 - Math.PI / 2;
+        const radius = size * (j % 2 ? .45 : 1);
+        context.lineTo(x + Math.cos(pointAngle) * radius, y + Math.sin(pointAngle) * radius);
+      }
+      context.closePath();
+      context.fill();
+      context.stroke();
+    }
+    context.restore();
+  }
+
   function drawHandgunShot(run, shot) {
     if (shot.age === 0 && !handgunTracerOffsets.has(shot)) {
       const origin = world(shot.view, shot.x, shot.y, shot.z, run.travel);
@@ -1237,19 +1517,17 @@ export function createScene(canvas, overlay, reducedMotion) {
     drawFlame(run);
     for (const enemy of run.enemies) {
       const burning = enemy.burnRemaining > 0;
-      if (enemy.view !== run.view && enemy !== target && !burning) continue;
+      const dazed = enemy.dizzyRemaining > 0;
+      if (enemy.view !== run.view && enemy !== target && !burning && !dazed) continue;
       const monster = monsters[enemy.type];
       const head = project(run, enemy.x, elevation[enemy.row] + (enemy.tableLift ?? 0) + enemyBlastHeight(enemy)
         + (monster.top ?? 1.94 * monster.scale), enemy.z, enemy.view);
       if (burning) {
         const body = project(run, enemy.x, enemyAimHeight(enemy), enemy.z, enemy.view);
-        if (body.visible) {
-          flameTexture ??= makeFlameTexture();
-          const size = Math.max(14, Math.abs(body.y - head.y) * 1.7);
-          context.drawImage(flameTexture, body.x - size / 2, body.y - size * .72, size, size);
-        }
+        if (body.visible) drawBurningEnemy(body, head, enemy);
       }
-      if (enemy.breached) {
+      if (dazed && head.visible) drawDaze(head, enemy);
+      if (enemy.breached && !burning && !dazed) {
         context.font = 'bold 15px monospace';
         context.textAlign = 'center';
         context.fillStyle = '#ffab82';
@@ -1269,10 +1547,10 @@ export function createScene(canvas, overlay, reducedMotion) {
         context.fillStyle = '#ffab82';
         context.fillText('!', head.x, head.y - 4);
       }
-      if (burning || enemy.breached || enemy === target || enemy.hit > 0) {
+      if (burning || dazed || enemy.breached || enemy === target || enemy.hit > 0) {
         context.fillStyle = '#101f1c';
         context.fillRect(head.x - 13, head.y + 2, 26, 3);
-        context.fillStyle = burning ? weapons.flame.color : enemy.hit > hitDuration / 2 ? '#fdf9cc' : ink;
+        context.fillStyle = burning ? weapons.flame.color : dazed ? '#ffe29b' : enemy.hit > hitDuration / 2 ? '#fdf9cc' : ink;
         context.fillRect(head.x - 13, head.y + 2, 26 * enemy.health / enemy.maxHealth, 3);
       }
     }
@@ -1430,7 +1708,7 @@ export function createScene(canvas, overlay, reducedMotion) {
 
   return {
     resize,
-    updateFlame,
+    updateEffects,
     visibleTargets,
     effectOrigin(run, entity, soul = false) {
       const y = soul ? enemyAimHeight(entity) : .04;
@@ -1444,26 +1722,62 @@ export function createScene(canvas, overlay, reducedMotion) {
     },
     render(run, active, entry, motion, moveDirection, aiming, grappler, closeup, reloadCloseup, grenadeAim) {
       zoneOffset = stageOffset(run.stage);
+      zoneFloor = isLab(run.stage) ? labFloor(run.stage) : 0;
       const night = isDock(run.stage);
       const sailing = isShip(run.stage);
-      market.visible = !night && !sailing;
-      dock.visible = night;
-      ship.visible = sailing;
-      scene.background = sailing ? shipSky : night ? dockSky : marketSky;
-      scene.fog = sailing ? shipFog : night ? dockFog : marketFog;
+      const research = isLab(run.stage);
       if (run.phase === 'clear' || run.phase === 'checkpoint') {
         motion = { view: 0, travel: run.travel + exitDistance(run.stage), exit: 1 };
+      }
+      const departure = motion?.exit ?? 0;
+      const exterior = research && departure >= .58;
+      market.visible = !night && !sailing && !research;
+      dock.visible = night;
+      ship.visible = sailing;
+      lab.visible = research && !exterior;
+      ending.visible = exterior;
+      player.body.visible = !exterior;
+      enemyActors.visible = !exterior;
+      infection.visible = research;
+      if (exterior) {
+        scene.background = dawnSky;
+        scene.fog = null;
+        const aftermath = THREE.MathUtils.smoothstep(departure, .65, .9);
+        yardLights.visible = departure < .7;
+        labGlow.visible = !reducedMotion.matches && departure >= .67 && departure < .81;
+        labGlow.scale.setScalar(.8 + aftermath * 5.4);
+        labGlow.material.opacity = Math.max(0, .72 - aftermath);
+        labSmoke.forEach((cloud, index) => {
+          cloud.visible = aftermath > index * .045;
+          cloud.position.set((index - 3) * aftermath * .95, 4.2 + index * aftermath * .81, -15);
+          cloud.scale.set(1 + aftermath * 2, .6 + aftermath, 1 + aftermath);
+        });
+        camera.position.set(4.8, 4.1, 17);
+        camera.lookAt(0, 3.4, -14);
+        renderer.render(scene, camera);
+        context.clearRect(0, 0, width, height);
+        return;
+      }
+      scene.background = research ? labSky : sailing ? shipSky : night ? dockSky : marketSky;
+      scene.fog = research ? labFog : sailing ? shipFog : night ? dockFog : marketFog;
+      labDoor.position.y = labLiftHeight + 3.75 * (1 - THREE.MathUtils.smoothstep(departure, .36, .55));
+      if (research) {
+        const liftProgress = motion?.labWalk?.lift ? motion.labWalk.progress : Number(run.stage > labLiftStage);
+        lift.position.y = labLiftHeight * THREE.MathUtils.smoothstep(liftProgress, .46, .72);
+        const closed = THREE.MathUtils.smoothstep(liftProgress, .39, .46) * (1 - THREE.MathUtils.smoothstep(liftProgress, .72, .8));
+        gates.forEach((gate, index) => { gate.position.x = (index ? 1 : -1) * (2.2 - 1.2 * closed); });
+        if (motion?.labWalk) motion.labPose = labPose(run, motion);
       }
       sections.forEach((section, index) => { section.visible = index === run.stage; });
       const opening = THREE.MathUtils.smoothstep(motion?.exit ?? 0, 0, .32);
       shutter.position.y = opening * 3.45;
-      const departure = sailing ? THREE.MathUtils.clamp(((motion?.exit ?? 0) - .68) / .32, 0, 1) : 0;
+      const sinkingProgress = sailing ? THREE.MathUtils.clamp((departure - .68) / .32, 0, 1) : 0;
       if (sailing) {
-        const sinking = THREE.MathUtils.smoothstep(departure, .25, 1);
-        boat.position.z = -48.6 - exitDistance(run.stage) * .22 * departure;
+        const sinking = THREE.MathUtils.smoothstep(sinkingProgress, .25, 1);
+        boat.position.z = -48.6 - exitDistance(run.stage) * .22 * sinkingProgress;
         hull.position.y = -5.4 * sinking;
         hull.rotation.x = -.13 * sinking;
-        flood.visible = run.stage === stages.length - 1;
+        flood.visible = run.stage === labStart - 1;
         flood.material.opacity = .2 + Math.min(.23, run.time * .016 + (motion?.exit ?? 0) * .2);
       }
       let bout = null;
@@ -1476,7 +1790,7 @@ export function createScene(canvas, overlay, reducedMotion) {
       updateCamera(run, entry, motion, bout, closeup, reloadCloseup);
       const target = active && !run.reload ? targetAt(run, run.weapon, run.weapon === 'beam' ? visibleTargets(run) : null) : null;
       drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target);
-      clearPlayerSightline(departure > 0);
+      clearPlayerSightline(sinkingProgress > 0);
       renderer.render(scene, camera);
       drawHud(run, active && (closeup === 0 || target || grenadeAim), target, grenadeAim);
       if (active) {

@@ -1,8 +1,8 @@
-import { load, save } from '../../game-center/common/storage.js?v=a909847b7ea8';
-import { advancedUnlockLevel, advanceVisuals, advanceRun, approachingSides, branchLevel, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, dockStart, grenadeLanding, initialCredits, shipStart,
-  exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  sectionSpacing, shotAmmo, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=a909847b7ea8';
-import { createScene } from './scene.js?v=a909847b7ea8';
+import { load, save } from '../../game-center/common/storage.js?v=226985020ec6';
+import { advancedUnlockLevel, advanceVisuals, advanceRun, approachingSides, branchLevel, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits, labLiftStage, labStart, labWalk,
+  exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isLab, isShip, priceOf, radarPosition, requestReload, routeDistance,
+  shotAmmo, stageOffset, stageStarts, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=226985020ec6';
+import { createScene } from './scene.js?v=226985020ec6';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -23,6 +23,14 @@ const enemyCount = find('enemies-left');
 const lifeCounter = find('life');
 const healthFill = find('health-fill');
 const leaveShopButton = find('leave-shop');
+const storyLine = find('story-line');
+const shoreBrief = '岸に着いた。銃を握る手が震え、皮膚が変色している。';
+const labBriefs = [
+  '無線「街の感染は研究所から。兵器がまだ中にある」',
+  '港で見たマークだ。この通路は研究所につながっている。',
+  '構内放送「搬出準備完了。搬出口を開放します」',
+  'この先が隔離区画だ。搬出される前に止める。',
+];
 const soulLayer = find('enemy-souls');
 const lootLayer = find('loot-flights');
 const lootGainLayer = find('loot-gains');
@@ -64,6 +72,7 @@ function mount() {
   let wasRunning = false;
   let previousTime = 0;
   let entry = 1;
+  let storyRemaining = 0;
   let motion = null;
   let closeup = 0;
   let reloadCloseup = 0;
@@ -81,7 +90,7 @@ function mount() {
   const savedCredits = saved?.credits ?? load('zombie:last-earned-credits', initialCredits);
   const startingCredits = Number.isSafeInteger(savedCredits) && savedCredits >= 0 ? savedCredits : initialCredits;
   const checkpoint = saved?.checkpoint;
-  const savedStage = [0, dockStart, shipStart].includes(checkpoint?.stage) ? checkpoint.stage : null;
+  const savedStage = stageStarts.includes(checkpoint?.stage) ? checkpoint.stage : null;
   let run = createRun(startingCredits, saved?.levels, saved?.weapons, savedStage ?? 0);
   if (savedStage !== null) {
     for (const [key, upgrade] of Object.entries(upgrades)) {
@@ -114,7 +123,7 @@ function mount() {
   const lootIcons = [
     ['upgrade:move', 'move'], ['upgrade:speed', 'speed'], ['upgrade:sidearm', 'sidearm'],
     ['upgrade:shotgun', 'shotgun'], ['upgrade:beam', 'beam'], ['upgrade:grenade', 'grenade'],
-    ['credits', 'credits'], ['shotgun', 'ammo'], ['beam', 'energy'], ['grenade', 'grenade'],
+    ['credits', 'credits'], ['shotgun', 'ammo'], ['beam', 'energy'], ['grenade', 'grenade'], ['flame', 'flame'],
   ];
   for (const [id, icon] of lootIcons) {
     const slot = document.createElement('li');
@@ -285,6 +294,7 @@ function mount() {
     find('combat-footer').hidden = !active;
     find('scene-turns').hidden = !active;
     find('time-state').hidden = !active;
+    if (!active) storyLine.hidden = true;
     for (const button of controls) button.disabled = !active;
     reloadButton.disabled = !active;
     find('view-left').disabled = find('view-right').disabled = !active;
@@ -336,17 +346,18 @@ function mount() {
     updateStageHeading();
     find('loadout').hidden = true;
     find('shop').hidden = false;
-    find('brief-title').textContent = 'UPGRADES';
-    find('brief-text').hidden = true;
+    find('brief-title').textContent = isLab(run.stage) ? 'LAST EXIT' : 'UPGRADES';
+    find('brief-text').hidden = !isLab(run.stage);
+    if (isLab(run.stage)) find('brief-text').textContent = shoreBrief;
     updateShop();
     showBranch(null);
     savePreparation();
   }
 
   function updateStageHeading() {
-    find('stage-number').textContent = String(run.stage + 1).padStart(2, '0');
+    find('stage-number').textContent = isLab(run.stage) ? '04' : String(run.stage + 1).padStart(2, '0');
     find('stage-label').textContent = stages[run.stage];
-    find('scene').setAttribute('aria-label', isShip(run.stage) ? '浸水する避難船' : isDock(run.stage) ? '夜の港' : 'スーパーマーケットの売り場');
+    find('scene').setAttribute('aria-label', isLab(run.stage) ? '貨物ヤードから研究所へのルート' : isShip(run.stage) ? '浸水する避難船' : isDock(run.stage) ? '夜の港' : 'スーパーマーケットの売り場');
   }
 
   function enterStage(seamless = false) {
@@ -364,6 +375,11 @@ function mount() {
     updateStageHeading();
     find('shop').hidden = true;
     showRun(true);
+    if (isLab(run.stage)) {
+      storyLine.textContent = labBriefs[run.stage - labStart];
+      storyLine.hidden = false;
+      storyRemaining = 4.5;
+    }
     previousTime = 0;
   }
 
@@ -433,19 +449,19 @@ function mount() {
     if (run.phase === 'checkpoint') {
       const next = { ...run };
       if (startNextStage(next)) savePreparation(next);
-      const dockCleared = isDock(run.stage);
-      find('brief-title').textContent = dockCleared ? 'NIGHT DOCK CLEAR' : 'SUPERMARKET CLEAR';
-      find('brief-text').textContent = dockCleared
-        ? '最終便が暗礁に乗り上げた。救命艇へ急げ。'
-        : '搬入口から脱出。港の最終便に向かう。';
-      find('start').firstChild.textContent = dockCleared ? 'SINKING SHIP ' : 'NIGHT DOCK ';
+      const [title, text, nextTitle] = isShip(run.stage) ? ['SINKING SHIP CLEAR', shoreBrief, 'LAST EXIT']
+        : isDock(run.stage) ? ['NIGHT DOCK CLEAR', '最終便が暗礁に乗り上げた。救命艇へ急げ。', 'SINKING SHIP']
+        : ['SUPERMARKET CLEAR', '搬入口から脱出。港の最終便に向かう。', 'NIGHT DOCK'];
+      find('brief-title').textContent = title;
+      find('brief-text').textContent = text;
+      find('start').firstChild.textContent = `${nextTitle} `;
       find('start').focus({ preventScroll: true });
       return;
     }
     saveProgress(run);
     const cleared = run.phase === 'clear';
-    find('brief-title').textContent = cleared ? 'SINKING SHIP CLEAR' : 'GAME OVER';
-    find('brief-text').textContent = cleared ? '救命艇で脱出。対岸の貨物ヤードへ向かう。' : '';
+    find('brief-title').textContent = cleared ? 'ZOMBIE CITY CLEAR' : 'GAME OVER';
+    find('brief-text').textContent = cleared ? '主人公は隔離区画に残った。夜明けの岸に無線が響く。「搬出は停止。街の外への拡散は確認されていません」' : '';
     find('brief-text').hidden = !cleared;
     find('start').firstChild.textContent = 'RETRY ';
     find('start').focus({ preventScroll: true });
@@ -496,7 +512,7 @@ function mount() {
 
   function updateHud(running) {
     const indicator = find('time-state');
-    indicator.textContent = run.phase === 'exit' ? 'EVACUATING' : run.phase === 'route' || run.phase === 'traverse' ? 'MOVING' : motion ? 'TURNING'
+    indicator.textContent = motion?.frame?.lift ? 'ELEVATOR' : run.phase === 'exit' ? isLab(run.stage) ? 'CONTAINING' : 'EVACUATING' : run.phase === 'route' || run.phase === 'traverse' ? 'MOVING' : motion ? 'TURNING'
       : entry < 1 ? 'ENTERING' : running ? 'TIME RUN' : 'TIME STOP';
     indicator.dataset.running = String(running);
     field.dataset.turning = String(motion?.kind === 'turn' && !reducedMotion.matches);
@@ -788,11 +804,17 @@ function mount() {
   function advanceMotion(dt) {
     if (run.phase === 'exit' && !motion) {
       clearInputs();
+      if (isLab(run.stage)) {
+        storyLine.textContent = '俺はここに残る。搬出はさせない。';
+        storyLine.hidden = false;
+        storyRemaining = 3;
+      }
       motion = { kind: 'exit', elapsed: 0, view: run.view > 2 ? run.view - 4 : run.view };
     }
     if (run.phase === 'traverse' && !motion) {
       clearInputs();
       motion = { kind: 'traverse', elapsed: 0, view: run.view > 2 ? run.view - 4 : run.view };
+      if (isLab(run.stage)) motion.lab = labWalk(run.stage, true);
     }
     if (run.phase === 'route' && !motion) {
       clearInputs();
@@ -801,6 +823,7 @@ function mount() {
         return;
       }
       motion = { kind: 'route', elapsed: 0, view: run.view > 2 ? run.view - 4 : run.view, travel: 0 };
+      if (isLab(run.stage)) motion.lab = labWalk(run.stage, false);
     }
     if (!motion) return;
     if (motion.kind === 'switch') {
@@ -815,15 +838,16 @@ function mount() {
       }
       return;
     }
-    const duration = motion.kind === 'exit' ? isShip(run.stage) ? 5.3 : 3.25 : motion.kind === 'traverse' ? 1.9
-      : motion.kind === 'route' ? run.stage === 0 && !run.enemies.length ? .8 : 1.4 : .28;
+    const lift = motion.kind === 'traverse' && run.stage === labLiftStage;
+    const duration = lift ? 7.8 : motion.lab?.duration ?? (motion.kind === 'exit' ? isShip(run.stage) || isLab(run.stage) ? 5.3 : 3.25
+      : motion.kind === 'traverse' ? 1.9 : motion.kind === 'route' ? run.stage === 0 && !run.enemies.length ? .8 : 1.4 : .28);
     motion.elapsed += dt;
     const progress = reducedMotion.matches ? 1 : Math.min(1, motion.elapsed / duration);
     const smooth = progress * progress * (3 - 2 * progress);
     if (motion.kind === 'exit') {
       const walk = isShip(run.stage)
         ? Math.min(1, Math.max(0, (progress - .12) / .56)) * .78 + Math.max(0, (progress - .68) / .32) * .22
-        : Math.max(0, (progress - .22) / .78);
+        : isLab(run.stage) ? Math.min(1, progress / .43) : Math.max(0, (progress - .22) / .78);
       motion.frame = { view: motion.view * (1 - Math.min(1, progress * 5)),
         travel: run.travel + exitDistance(run.stage) * walk, exit: progress };
       if (progress === 1) {
@@ -832,8 +856,10 @@ function mount() {
         motion = null;
       }
     } else if (motion.kind === 'traverse') {
+      const distance = stageOffset(run.stage + 1) - stageOffset(run.stage);
       motion.frame = { view: motion.view * (1 - Math.min(1, progress * 4)),
-        travel: run.travel + (sectionSpacing - run.travel) * smooth, traverse: progress };
+        travel: run.travel + (distance - run.travel) * smooth, traverse: progress,
+        labWalk: motion.lab && { progress, lift }, lift: lift && progress >= .39 && progress < .8 };
       if (progress === 1 && startNextStage(run)) enterStage(true);
     } else if (progress === 1) {
       if (motion.kind === 'route') finishRoute(run);
@@ -842,7 +868,7 @@ function mount() {
       dirty = true;
     } else if (motion.kind === 'route') {
       motion.frame = { view: motion.view * (1 - Math.min(1, smooth * 2.5)), travel: routeDistance(run.stage) * smooth,
-        arrival: progress };
+        arrival: progress, labWalk: motion.lab && { progress } };
     } else {
       motion.frame = { view: motion.view + motion.direction * smooth };
     }
@@ -878,8 +904,12 @@ function mount() {
   function update(now) {
     const dt = previousTime ? Math.min((now - previousTime) / 1000, .04) : 0;
     previousTime = now;
+    if (!storyLine.hidden) {
+      storyRemaining -= dt;
+      if (storyRemaining <= 0) storyLine.hidden = true;
+    }
     const visualEffects = run.fallen.length > 0 || run.bursts.length > 0 || run.impacts.length > 0
-      || run.enemies.some(enemy => enemy.blastFlight);
+      || run.enemies.some(enemy => enemy.blastFlight || enemy.burnRemaining > 0 || enemy.dizzyRemaining > 0);
     if (visualEffects) advanceVisuals(run, dt);
     advanceSouls(dt);
     advanceWaiting(dt);
@@ -924,7 +954,7 @@ function mount() {
     const reloadTarget = playing && !transitioning && run.reload > 0 ? 1 : 0;
     reloadCloseup = reducedMotion.matches ? reloadTarget
       : reloadCloseup + Math.sign(reloadTarget - reloadCloseup) * Math.min(Math.abs(reloadTarget - reloadCloseup), dt / .13);
-    const flameVisuals = scene.updateFlame(run, dt, playing && running && !transitioning && fire && dt > 0);
+    const flameVisuals = scene.updateEffects(run, dt, playing && running && !transitioning && fire && dt > 0);
     if (dirty || entering || transitioning || running || visualEffects || flameVisuals || running !== wasRunning
       || closeup !== previousCloseup || reloadCloseup !== previousReloadCloseup) {
       const moveDirection = playing && run.moving && !entering ? direction : 0;

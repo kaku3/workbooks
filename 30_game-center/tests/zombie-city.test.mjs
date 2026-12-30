@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  advanceRun, advanceVisuals, collectWaveLoot, completeStage, createRun, finishRoute, grenadeDazeDuration, isLab, isShip, labFloor, labLiftHeight, labLiftStage, labLiftZ,
+  labStart, labWalk, playerDepth, routeDistance, stageOffset, stages, startNextStage,
+} from '../src/games/game-zombie-city/rules.js';
+
+test('the ship ends at a checkpoint and equipment carries into the lab', () => {
+  const run = createRun(240, { shotgun: 3 }, ['shotgun'], labStart - 1);
+  run.phase = 'collect';
+  run.moved = true;
+  run.enemies = [];
+  run.weapon = 'shotgun';
+  run.arsenal.shotgun.ammo = 1;
+  run.reserves.shotgun = 4;
+  run.levels.shotgun = 4;
+  assert.equal(isShip(run.stage), true);
+  assert.ok(completeStage(run));
+  assert.equal(run.phase, 'exit');
+  run.phase = 'checkpoint';
+  assert.ok(startNextStage(run));
+  assert.equal(run.stage, labStart);
+  assert.equal(isShip(run.stage), false);
+  assert.equal(isLab(run.stage), true);
+  assert.equal(run.weapon, 'shotgun');
+  assert.equal(run.arsenal.shotgun.ammo, 1);
+  assert.equal(run.reserves.shotgun, 4);
+  assert.equal(run.credits, 240);
+  assert.equal(run.levels.shotgun, 4);
+});
+
+test('eight lab waves alternate with movement and only the final wave starts the ending', () => {
+  const run = createRun(0, {}, [], labStart);
+  const waveSizes = [3, 4, 3, 4, 3, 4, 4, 6];
+  for (const [index, count] of waveSizes.entries()) {
+    assert.equal(run.enemies.length, count);
+    run.enemies = [];
+    advanceRun(run, .01, { active: true });
+    if (index === waveSizes.length - 1) {
+      assert.equal(run.stage, stages.length - 1);
+      assert.equal(run.phase, 'exit');
+      assert.equal(startNextStage(run), false);
+    } else if (index % 2 === 0) {
+      assert.equal(run.phase, 'route');
+      assert.ok(finishRoute(run));
+    } else {
+      assert.equal(run.phase, 'traverse');
+      assert.ok(startNextStage(run));
+    }
+    const time = run.time;
+    advanceRun(run, 1, { active: false });
+    assert.equal(run.time, time);
+  }
+});
+
+test('the last lab enemy must be defeated and fuel pickups can be collected', () => {
+  const run = createRun(0, {}, ['flame'], labStart);
+  run.enemies = [run.enemies[1]];
+  advanceRun(run, .01, { active: true });
+  assert.equal(run.phase, 'play');
+  assert.equal(run.enemies.length, 1);
+
+  run.phase = 'collect';
+  run.pickups = [{ credits: 6, supply: 'flame' }];
+  const reserve = run.reserves.flame;
+  assert.ok(collectWaveLoot(run));
+  assert.equal(run.reserves.flame, reserve + 2);
+  assert.equal(run.credits, 6);
+});
+
+test('winding paths meet the combat positions and the lift joins two floors', () => {
+  for (let stage = labStart; stage < stages.length; stage++) {
+    for (const traversing of [false, true]) {
+      if (traversing && stage === stages.length - 1) continue;
+      const { duration, points, y } = labWalk(stage, traversing);
+      const start = playerDepth - stageOffset(stage);
+      const secondWave = start - routeDistance(stage);
+      assert.deepEqual(points[0], [0, traversing ? secondWave : start]);
+      assert.deepEqual(points.at(-1), [0, traversing ? playerDepth - stageOffset(stage + 1) : secondWave]);
+      assert.ok(points.some(([x]) => Math.abs(x) >= 3));
+      assert.ok(duration >= 3);
+      assert.equal(y, labFloor(stage));
+    }
+  }
+  const { points } = labWalk(labLiftStage, true);
+  assert.ok(points[0][1] > labLiftZ && points.at(-1)[1] < labLiftZ);
+  assert.equal(labFloor(labLiftStage + 1) - labFloor(labLiftStage), labLiftHeight);
+});
+
+test('a grenade survivor is dazed after landing and resumes movement after the daze', () => {
+  const run = createRun(0, {}, ['grenade'], labStart);
+  const [survivor, defeated] = run.enemies;
+  const z = playerDepth - 3;
+  Object.assign(survivor, { x: -.6, lane: -.6, z, view: 0, health: 120 });
+  Object.assign(defeated, { x: .6, lane: .6, z, view: 0, health: 50 });
+  run.enemies = [survivor, defeated];
+  advanceRun(run, .01, { active: true, grenadeLanding: { x: 0, z, row: 'lower', view: 0, radius: 2 } });
+  assert.ok(survivor.blastFlight);
+  assert.equal(survivor.dizzyRemaining, 0);
+  assert.deepEqual(run.enemies, [survivor]);
+  advanceVisuals(run, .72);
+  assert.equal(survivor.blastFlight, null);
+  assert.equal(survivor.dizzyRemaining, grenadeDazeDuration);
+  assert.equal(defeated.dizzyRemaining, 0);
+  const landedZ = survivor.z;
+  advanceVisuals(run, .1);
+  assert.equal(survivor.dizzyRemaining, grenadeDazeDuration);
+  advanceRun(run, grenadeDazeDuration, { active: true });
+  assert.equal(survivor.z, landedZ);
+  assert.equal(survivor.dizzyRemaining, 0);
+  advanceRun(run, .05, { active: true });
+  assert.ok(survivor.z > landedZ);
+});
+
+test('burning effects can animate without spending combat time or dealing paused damage', () => {
+  const run = createRun(0, {}, ['flame'], labStart);
+  run.weapon = 'flame';
+  const [enemy] = run.enemies;
+  Object.assign(enemy, { x: 0, lane: 0, z: playerDepth - 2, view: 0 });
+  advanceRun(run, .02, { active: true, fire: true });
+  const { health, burnRemaining, z } = enemy;
+  assert.ok(burnRemaining > 0);
+  advanceVisuals(run, .25);
+  assert.equal(enemy.burnRemaining, burnRemaining);
+  assert.equal(enemy.health, health);
+  advanceRun(run, .25, { active: true });
+  assert.equal(enemy.health, health - 6);
+  assert.equal(enemy.z, z);
+});

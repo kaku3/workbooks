@@ -1,12 +1,12 @@
 import {
   advancedUnlockLevel, buyUpgrade, buyWeapon, canBuyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, enemySupply, finishRoute, initialCredits,
-  monsters, priceOf, startNextStage, upgradeBranches, upgradeValue, upgrades, weapons,
+  isLab, monsters, priceOf, stages, startNextStage, upgradeBranches, upgradeValue, upgrades, weapons,
 } from '../src/games/game-zombie-city/rules.js';
 
 function playWaves(run, waveLimit, random, leaveOneBehind = true) {
   for (let wave = 1; wave <= waveLimit; wave++) {
     const defeated = [...run.enemies];
-    if (!run.moved && leaveOneBehind) {
+    if (!run.moved && !isLab(run.stage) && leaveOneBehind) {
       const survivor = defeated.findIndex(enemy => !enemy.drop && !enemy.supplyDrop && enemy.type === 'walker');
       if (survivor >= 0) defeated.splice(survivor, 1);
     }
@@ -28,7 +28,7 @@ function playWaves(run, waveLimit, random, leaveOneBehind = true) {
 }
 
 const routes = [
-  ['Two waves', 2], ['Supermarket', 6], ['Through the port', 12], ['Through the ship', 18],
+  ['Two waves', 2], ['Supermarket', 6], ['Through the port', 12], ['Through the ship', 18], ['Full clear', stages.length * 2],
 ];
 const trials = 128;
 function sample(measure) {
