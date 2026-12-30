@@ -623,7 +623,24 @@ button:disabled { opacity: .45; cursor: default; }
 
 @media (max-width: 629px) {
   .field { aspect-ratio: 1.03; }
-  .cabinet:has(#shop:not([hidden])) > .field { min-block-size: min(calc(100vw + 4rem), calc(100svh - 8rem)); }
+  .shell:has(.field[data-interlude="true"], #shop:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100svh;
+    min-block-size: 100dvh;
+    padding-block: max(.85rem, env(safe-area-inset-top)) max(.85rem, env(safe-area-inset-bottom));
+  }
+  .cabinet:has(.field[data-interlude="true"], #shop:not([hidden])) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .cabinet:has(.field[data-interlude="true"], #shop:not([hidden])) > .field {
+    flex: 1 0 auto;
+    min-block-size: 18rem;
+    aspect-ratio: auto;
+  }
+  .field[data-interlude="true"] .screen-overlay { align-items: safe end; }
   .screen-overlay { background: linear-gradient(0deg, #111b18f0, #111b184a 70%, #111b180e); }
   .scene-turns { display: none; }
   .shell:has(.field.playing) { padding-block-end: max(1rem, env(safe-area-inset-bottom)); }
