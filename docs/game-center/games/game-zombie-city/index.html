@@ -68,7 +68,12 @@
     <section class="cabinet" aria-labelledby="stage-name">
       <header class="stage-heading">
         <h2 id="stage-name" lang="en"><span id="stage-number">01</span> <strong id="stage-label">CHECKOUT</strong></h2>
-        <span id="time-state" class="time-state" lang="en" hidden>TIME STOP</span>
+        <div class="stage-tools">
+          <span id="time-state" class="time-state" lang="en" hidden>TIME STOP</span>
+          <button class="masthead-icon sound-toggle" id="sound" type="button" aria-label="サウンド" aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-on" d="M15 8a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14"/><path class="sound-off" d="m16 10 4 4m0-4-4 4"/></svg>
+          </button>
+        </div>
       </header>
       <div class="field" id="field">
         <canvas id="scene" aria-label="スーパーマーケットの売り場"></canvas>

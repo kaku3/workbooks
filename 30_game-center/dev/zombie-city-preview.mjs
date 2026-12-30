@@ -4,8 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 const source = new URL('../src/games/game-zombie-city/', import.meta.url);
 const output = new URL('../../docs/work/game-zombie-city/', import.meta.url);
 const publishedCommon = new URL('../../docs/game-center/common/', import.meta.url);
-const names = ['index.html', 'game.js', 'rules.js', 'scene.js', 'style.css'];
-const dependencyNames = ['LilitaOne-Regular.ttf', 'storage.js', 'three.module.min.js'];
+const names = ['index.html', 'game.js', 'audio.js', 'rules.js', 'scene.js', 'style.css'];
+const dependencyNames = ['LilitaOne-Regular.ttf', 'arcade-room-backdrop.webp', 'audio.js', 'storage.js', 'three.module.min.js'];
 const check = process.argv.includes('--check');
 
 async function readText(url) {

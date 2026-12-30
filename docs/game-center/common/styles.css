@@ -638,7 +638,11 @@ fieldset { min-inline-size: 0; }
   box-shadow: 0 0 0 1px var(--cabinet-edge), inset 0 0 0 1px #000;
 }
 .arcade-game-screen img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.arcade-game-link[data-arcade-cabinet="zombie"] .arcade-game-screen img { object-fit: contain; }
+.arcade-game-link[data-arcade-cabinet="zombie"] .arcade-game-screen img {
+  object-position: right center;
+  transform: scale(1.4);
+  transform-origin: right center;
+}
 .arcade-game-screen::after {
   content: "";
   position: absolute;

@@ -116,7 +116,7 @@ function mountArcadeRoom() {
   const teal = [0x477c85, 0x9af2d8, 1];
   const amber = [0xb07f50, 0xffd496, 2];
   const math = cabinet(-5.8, 2.4, .65, ...teal);
-  cabinet(5.8, 2.4, -.65, ...coral);
+  const zombie = cabinet(5.8, 2.4, -.65, ...coral);
   cabinet(-5.1, -.2, .52, ...coral);
   const tower = cabinet(5.1, -.2, -.52, ...amber);
   cabinet(-4.3, -2.8, .4, ...amber);
@@ -126,7 +126,7 @@ function mountArcadeRoom() {
   cabinet(2.2, -6.3, -.16, ...amber);
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const views = new Map([['math', [math, 1.4]], ['jump', [jump, 1.6]], ['tower', [tower, -1.4]]]);
+  const views = new Map([['math', [math, 1.4]], ['jump', [jump, 1.6]], ['tower', [tower, -1.4]], ['zombie', [zombie, -1.4]]]);
   const selectedView = document.body.dataset.arcadeCabinet;
   const destination = new T.Vector3(), destinationLook = new T.Vector3(), look = new T.Vector3();
   let frame, travel, renderWidth, renderHeight;

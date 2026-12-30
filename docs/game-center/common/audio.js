@@ -70,7 +70,7 @@ function impactSound(context, noise, impact, pitch) {
   tone.stop(end);
 }
 
-export function gameAudio(button, { iconOnly = false, music } = {}) {
+export function gameAudio(button, { iconOnly = false, music, effects } = {}) {
   let enabled = load('sound', false) === true;
   let context;
   let noise;
@@ -147,6 +147,7 @@ export function gameAudio(button, { iconOnly = false, music } = {}) {
     if (!enabled || !pageActive || document.hidden || typeof AudioContext === 'undefined') return;
     try {
       openAudio();
+      if (effects?.(context, name, pitch)) return;
       if (Object.hasOwn(jingles, name)) {
         const now = context.currentTime;
         for (const [frequency, offset, duration] of jingles[name]) {
@@ -168,7 +169,7 @@ export function gameAudio(button, { iconOnly = false, music } = {}) {
         if (!Object.hasOwn(notes, name)) return;
       }
       const now = context.currentTime + (name === 'register' ? .035 : 0);
-      notes[name].forEach((frequency, index) => {
+      (notes[name] ?? []).forEach((frequency, index) => {
         playNote(context, frequency * pitch, now + index * .065);
       });
     } catch {

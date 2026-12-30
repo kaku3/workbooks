@@ -1,6 +1,6 @@
 @font-face {
   font-family: Lilita;
-  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=3b4ec68fc4bb) format("truetype");
+  src: url(../../game-center/common/LilitaOne-Regular.ttf?v=34309c18ce87) format("truetype");
   font-display: swap;
 }
 
@@ -19,7 +19,15 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: radial-gradient(ellipse at 50% 10%, #243930, #101b18 70%); }
+body { margin: 0; isolation: isolate; background: radial-gradient(ellipse at 50% 10%, #243930, #101b18 70%); }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url(../../game-center/common/arcade-room-backdrop.webp) center / cover no-repeat;
+}
 button, select { font: inherit; }
 button { color: inherit; cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
@@ -75,6 +83,10 @@ button:disabled { opacity: .45; cursor: default; }
 .stage-heading { min-height: 2.5rem; padding: .35rem .7rem; border-bottom: 1px solid var(--line); }
 .stage-heading h2 { margin: 0; font: 700 .82rem monospace; letter-spacing: .11em; }
 .stage-heading h2 span { margin-right: .45rem; color: var(--amber); }
+.stage-tools { display: flex; flex: none; align-items: center; gap: .45rem; }
+.sound-toggle { width: 1.95rem; height: 1.95rem; }
+.sound-toggle[aria-pressed="false"] .sound-on,
+.sound-toggle[aria-pressed="true"] .sound-off { display: none; }
 .time-state { flex: none; padding: .16rem .42rem; border: 1px solid #7c9d89; color: var(--mint); font: 700 .7rem monospace; letter-spacing: .08em; text-align: center; }
 .time-state[data-running="true"] { border-color: #98804a; color: var(--amber); }
 .story-line {
@@ -614,6 +626,7 @@ button:disabled { opacity: .45; cursor: default; }
   .screen-overlay { background: linear-gradient(0deg, #111b18f0, #111b184a 70%, #111b180e); }
 }
 @media (pointer: coarse) {
+  body:has(.field.playing)::before { display: none; }
   .instructions { display: none; }
   .cabinet:has(.field.playing) ~ .touch-instructions { display: block; margin: .52rem 0 0; color: var(--muted); font-size: .73rem; }
   .shell:has(.field.playing) { padding-bottom: calc(5.65rem + env(safe-area-inset-bottom, 0px)); }

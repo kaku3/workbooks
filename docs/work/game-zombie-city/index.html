@@ -20,7 +20,7 @@
   <meta property="og:image:alt" content="ZOMBIE CITYのロゴと、夜の港で避難船とゾンビの群れを見つめる主人公。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image:alt" content="ZOMBIE CITYのロゴと、夜の港で避難船とゾンビの群れを見つめる主人公。">
-  <link rel="stylesheet" href="style.css?v=3b4ec68fc4bb">
+  <link rel="stylesheet" href="style.css?v=34309c18ce87">
   <script data-goatcounter="https://kaku3.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
@@ -68,7 +68,12 @@
     <section class="cabinet" aria-labelledby="stage-name">
       <header class="stage-heading">
         <h2 id="stage-name" lang="en"><span id="stage-number">01</span> <strong id="stage-label">CHECKOUT</strong></h2>
-        <span id="time-state" class="time-state" lang="en" hidden>TIME STOP</span>
+        <div class="stage-tools">
+          <span id="time-state" class="time-state" lang="en" hidden>TIME STOP</span>
+          <button class="masthead-icon sound-toggle" id="sound" type="button" aria-label="サウンド" aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-on" d="M15 8a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14"/><path class="sound-off" d="m16 10 4 4m0-4-4 4"/></svg>
+          </button>
+        </div>
       </header>
       <div class="field" id="field">
         <canvas id="scene" aria-label="スーパーマーケットの売り場"></canvas>
@@ -208,6 +213,6 @@
     <p class="touch-instructions">シーンを左右にスワイプして旋回</p>
     <noscript><p>プレイするには JavaScript を有効にしてください。</p></noscript>
   </main>
-  <script type="module" src="game.js?v=3b4ec68fc4bb"></script>
+  <script type="module" src="game.js?v=34309c18ce87"></script>
 </body>
 </html>

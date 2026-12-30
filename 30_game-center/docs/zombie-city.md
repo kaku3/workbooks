@@ -264,3 +264,5 @@
 ## スマホ確認用の公開フォルダ
 
 `node 30_game-center/dev/zombie-city-preview.mjs` で `docs/work/game-zombie-city/` に反映する。CSSとJavaScriptの参照には同じ版番号を付け、更新時に古いファイルが混ざるのを防ぐ。`--check` を付けると作業用公開フォルダと編集元の一致を確認できる。
+
+音声素材は `src/games/game-zombie-city/assets/` に置く。タイトル、UPGRADE、各面はBGMをループし、全面クリア曲は一度だけ流す。`se-arcade-effects.wav` から武器別の発砲、爆発、命中、組み付きと格闘、リロード、足音を再生する。レーザーと火炎放射器は照射中に音を持続させる。試遊版はゲームセンター公開フォルダの音声素材を参照する。

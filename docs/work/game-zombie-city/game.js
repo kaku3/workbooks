@@ -1,8 +1,9 @@
-import { load, save } from '../../game-center/common/storage.js?v=3b4ec68fc4bb';
+import { load, save } from '../../game-center/common/storage.js?v=34309c18ce87';
 import { advancedUnlockLevel, advanceVisuals, advanceRun, approachingSides, branchLevel, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits, labLiftStage, labStart, labWalk,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isLab, isShip, priceOf, radarPosition, requestReload, routeDistance,
-  shotAmmo, stageOffset, stageStarts, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=3b4ec68fc4bb';
-import { createScene } from './scene.js?v=3b4ec68fc4bb';
+  shotAmmo, stageOffset, stageStarts, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js?v=34309c18ce87';
+import { createScene } from './scene.js?v=34309c18ce87';
+import { zombieAudio } from './audio.js?v=34309c18ce87';
 
 const find = id => document.getElementById(id);
 const field = find('field');
@@ -74,6 +75,9 @@ try {
 if (scene) mount();
 
 function mount() {
+  const soundButton = find('sound');
+  soundButton.hidden = false;
+  const sound = zombieAudio(soundButton);
   const heldKeys = new Set();
   const heldButtons = new Map();
   let swipe = null;
@@ -90,6 +94,8 @@ function mount() {
   let motion = null;
   let closeup = 0;
   let reloadCloseup = 0;
+  let lastHitAt = -Infinity;
+  let lastGrappler;
   let lootProgress = 0;
   let lootFlights = [];
   let displayedLoot = null;
@@ -358,6 +364,7 @@ function mount() {
     entry = 0;
     motion = null;
     run.phase = 'prep';
+    sound.setMusic('upgrade');
     showRun(false);
     updateStageHeading();
     find('loadout').hidden = true;
@@ -374,6 +381,7 @@ function mount() {
     motion = null;
     interludeElapsed = 0;
     entry = 1;
+    sound.setMusic('title');
     showRun(false);
     field.dataset.interlude = 'true';
     updateStageHeading();
@@ -401,6 +409,9 @@ function mount() {
     motion = null;
     closeup = 0;
     reloadCloseup = 0;
+    lastGrappler = null;
+    const chapter = stageStarts.findLastIndex(start => start <= run.stage);
+    sound.setMusic(`stage-${chapter + 1}`);
     lootProgress = 0;
     lootFlights = [];
     lootLayer.replaceChildren();
@@ -493,6 +504,7 @@ function mount() {
     }
     saveProgress(run);
     const cleared = run.phase === 'clear';
+    sound.setMusic(cleared ? 'clear' : null);
     find('brief-title').textContent = cleared ? 'ZOMBIE CITY CLEAR' : 'GAME OVER';
     find('brief-text').textContent = cleared ? '主人公は隔離区画に残った。夜明けの岸に無線が響く。「搬出は停止。街の外への拡散は確認されていません」' : '';
     find('brief-text').hidden = !cleared;
@@ -661,7 +673,10 @@ function mount() {
   }
 
   function reload() {
-    if (playing && weaponPicker.hidden && !motion && entry === 1 && requestReload(run)) cancelGrenade();
+    if (playing && weaponPicker.hidden && !motion && entry === 1 && requestReload(run)) {
+      cancelGrenade();
+      sound.effect('reload');
+    }
   }
 
   function ammoCount(key) {
@@ -977,7 +992,13 @@ function mount() {
     const entering = playing && entry < 1;
     if (entering) entry = reducedMotion.matches ? 1 : Math.min(1, entry + dt / (run.stage === 0 ? .32 : 1.35));
     const transitioning = playing && (motion !== null || run.phase === 'route' || run.phase === 'traverse' || run.phase === 'exit');
-    if (transitioning) advanceMotion(dt);
+    if (transitioning) {
+      const previous = motion?.frame;
+      const elapsed = motion?.elapsed ?? 0;
+      advanceMotion(dt);
+      if (motion?.frame?.travel !== undefined && motion.frame.travel !== previous?.travel && !motion.frame.lift
+        && Math.floor(motion.elapsed / .36) > Math.floor(elapsed / .36)) sound.effect('step');
+    }
     if ((grenadeHold || grenadeQueued) && !grenadeAvailable()) cancelGrenade();
     const readyToThrow = grenadeQueued && run.arsenal.grenade.cooldown <= dt ? grenadeQueued : null;
     const holdingWeapon = [...heldButtons.values()].includes(shootButton);
@@ -990,20 +1011,42 @@ function mount() {
     const grabbed = playing && run.phase === 'play' && Boolean(grapplerAt(run));
     const running = playing && !entering && weaponPicker.hidden && motion?.kind !== 'switch'
       && (run.reload > 0 || run.phase === 'play' && (fire || !transitioning && (actionClock || grabbed)));
+    let weaponLoop = null;
     if (running && dt > 0) {
       const weapon = run.weapon;
+      const { ammo } = run.arsenal[weapon];
+      const { grenade } = run.reserves;
+      const { stride, moving, melee, life } = run;
       advanceRun(run, dt, {
         active: true, direction,
         fight: !transitioning && fight, fire: !transitioning && fire, grenadeLanding: readyToThrow,
         attackPressed: attackQueued,
         visibleIds: (run.weapon === 'launcher' || run.weapon === 'beam') && fire ? scene.visibleTargets(run) : null,
       });
+      if (run.reserves.grenade < grenade) {
+        sound.effect('grenade');
+        sound.effect('explosion');
+      }
+      if (run.phase === 'play') {
+        if (run.beam) weaponLoop = 'beam';
+        if (run.flame) weaponLoop = 'flame';
+      }
+      if (['sidearm', 'shotgun', 'launcher'].includes(weapon) && run.arsenal[weapon].ammo < ammo) sound.effect(weapon);
+      if (run.melee > melee) sound.effect('punch', 1.2);
+      if (run.moving && (!moving || Math.floor(run.stride / Math.PI) > Math.floor(stride / Math.PI))) sound.effect('step');
+      if (now - lastHitAt > 115 && (run.impacts.some(impact => impact.age === 0) || run.life < life && !grabbed)) {
+        sound.effect('hit');
+        lastHitAt = now;
+      }
       if (weapon === 'grenade' && run.weapon === 'sidearm') heldKeys.delete('KeyV');
       attackQueued = false;
       if (readyToThrow) grenadeQueued = null;
       advanceAfterCombat();
     }
+    sound.weaponLoop(weaponLoop);
     const grappler = playing && !transitioning ? grapplerAt(run, true) : null;
+    if (grappler && grappler.id !== lastGrappler) sound.effect('grapple', .78);
+    lastGrappler = grappler?.id;
     const previousCloseup = closeup;
     const closeupTarget = grappler ? 1 : 0;
     closeup = reducedMotion.matches ? closeupTarget
