@@ -530,6 +530,7 @@ button:disabled { opacity: .45; cursor: default; }
 .controls { display: grid; gap: .6rem; }
 .icon-definitions { position: absolute; pointer-events: none; }
 .move-pad { display: flex; justify-content: flex-end; gap: .38rem; }
+.mobile-turn-pad { display: none; }
 .control-pad {
   --key-size: clamp(2.45rem, 13vw, 3.6rem);
   display: grid;
@@ -624,11 +625,40 @@ button:disabled { opacity: .45; cursor: default; }
   .field { aspect-ratio: 1.03; }
   .cabinet:has(#shop:not([hidden])) > .field { min-block-size: min(calc(100vw + 4rem), calc(100svh - 8rem)); }
   .screen-overlay { background: linear-gradient(0deg, #111b18f0, #111b184a 70%, #111b180e); }
+  .scene-turns { display: none; }
+  .shell:has(.field.playing) { padding-block-end: max(1rem, env(safe-area-inset-bottom)); }
+  .console[data-active="true"] {
+    --move-key-size: 3rem;
+    --turn-row-space: 0rem;
+    position: relative;
+    margin-block-end: calc(.85rem + var(--move-key-size) + var(--turn-row-space));
+  }
+  .console:not([data-active="true"]) .steering-pad { display: none; }
+  .steering-pad {
+    position: absolute;
+    inset-block-start: calc(100% + .4rem);
+    inset-inline-end: max(.65rem, env(safe-area-inset-right));
+    display: grid;
+    gap: .35rem;
+  }
+  .steering-pad button { width: var(--move-key-size); }
+  .move-pad button { height: var(--move-key-size); }
+  .move-pad button span { font-size: clamp(1.35rem, 5vw, 1.8rem); }
 }
 @media (pointer: coarse) {
   body:has(.field.playing)::before { display: none; }
   .instructions { display: none; }
   .cabinet:has(.field.playing) ~ .touch-instructions { display: block; margin: .52rem 0 0; color: var(--muted); font-size: .73rem; }
+}
+@media (max-width: 629px) and (min-height: calc(100vw + 275px)) {
+  .console[data-active="true"] { --move-key-size: clamp(3.65rem, 16vw, 4.4rem); }
+}
+@media (max-width: 629px) and (min-height: calc(100vw + 340px)) {
+  .console[data-active="true"] { --turn-row-space: 3.35rem; }
+  .mobile-turn-pad { display: flex; gap: .38rem; }
+  .mobile-turn-pad button { height: 3rem; border-radius: .55rem; --key-ring: #87b7a1; }
+}
+@media (pointer: coarse) and (min-width: 630px) {
   .shell:has(.field.playing) { padding-bottom: calc(5.65rem + env(safe-area-inset-bottom, 0px)); }
   .console:not([data-active="true"]) .move-pad { display: none; }
   .move-pad {

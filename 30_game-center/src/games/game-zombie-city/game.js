@@ -10,6 +10,7 @@ const field = find('field');
 const helpDialog = find('game-help');
 find('open-help').onclick = () => helpDialog.showModal();
 const controls = [...document.querySelectorAll('[data-control]')];
+const turnButtons = [...document.querySelectorAll('[data-turn]')];
 const shootButton = find('shoot');
 const grenadeButton = find('grenade-control');
 const weaponSwitch = find('weapon-switch');
@@ -318,7 +319,7 @@ function mount() {
     if (!active) storyLine.hidden = true;
     for (const button of controls) button.disabled = !active;
     reloadButton.disabled = !active;
-    find('view-left').disabled = find('view-right').disabled = !active;
+    for (const button of turnButtons) button.disabled = !active;
     dirty = true;
   }
 
@@ -644,8 +645,9 @@ function mount() {
     reloadButton.disabled = !reloadAvailable;
     reloadButton.toggleAttribute('data-reload-needed', reloadNeeded);
     reloadPrompt.hidden = !reloadNeeded;
-    find('view-left').disabled = find('view-right').disabled = !playing || run.phase !== 'play'
+    const turnDisabled = !playing || run.phase !== 'play'
       || entry !== 1 || Boolean(motion) || Boolean(grabbed) || run.reload > 0;
+    for (const button of turnButtons) button.disabled = turnDisabled;
     let defense = '';
     if (grabbed && breach) defense = 'GRABBED · PUNCH';
     else if (breach) defense = 'BREACH · PUNCH';
@@ -1180,8 +1182,7 @@ function mount() {
   }).observe(field);
 
   find('loadout').addEventListener('submit', start);
-  find('view-left').onclick = () => requestTurn(-1);
-  find('view-right').onclick = () => requestTurn(1);
+  for (const button of turnButtons) button.onclick = () => requestTurn(Number(button.dataset.turn));
   reloadButton.onpointerdown = event => {
     if (event.button === 0) reload();
   };

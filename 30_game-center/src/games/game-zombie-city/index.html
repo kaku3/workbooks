@@ -53,8 +53,8 @@
         <table>
           <thead><tr><th scope="col">操作</th><th scope="col">キーボード</th><th scope="col">スマホ</th></tr></thead>
           <tbody>
-            <tr><th scope="row">左右に移動</th><td><kbd>←</kbd> <kbd>→</kbd></td><td>右下の左右ボタン</td></tr>
-            <tr><th scope="row">90°旋回</th><td><kbd>Z</kbd> <kbd>X</kbd></td><td>画面を左右にスワイプ、または <span aria-label="左右の三角ボタン">◀ ▶</span></td></tr>
+            <tr><th scope="row">左右に移動</th><td><kbd>←</kbd> <kbd>→</kbd></td><td>コンソール下の左右ボタン</td></tr>
+            <tr><th scope="row">90°旋回</th><td><kbd>Z</kbd> <kbd>X</kbd></td><td>画面を左右にスワイプ。表示されている場合は LT / RT でも旋回</td></tr>
             <tr><th scope="row">発砲・格闘</th><td><kbd>V</kbd></td><td>武器・パンチボタン</td></tr>
             <tr><th scope="row">グレネード</th><td><kbd>G</kbd></td><td>グレネードボタン</td></tr>
             <tr><th scope="row">リロード</th><td><kbd>C</kbd></td><td>マガジンアイコン</td></tr>
@@ -80,8 +80,8 @@
         <canvas id="reticle" aria-hidden="true"></canvas>
         <div class="edge-warning" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="scene-turns" id="scene-turns" role="group" aria-label="視点旋回" hidden>
-          <button type="button" id="view-left" aria-label="左に90度旋回" aria-keyshortcuts="Z">◀</button>
-          <button type="button" id="view-right" aria-label="右に90度旋回" aria-keyshortcuts="X">▶</button>
+          <button type="button" id="view-left" data-turn="-1" aria-label="左に90度旋回" aria-keyshortcuts="Z">◀</button>
+          <button type="button" id="view-right" data-turn="1" aria-label="右に90度旋回" aria-keyshortcuts="X">▶</button>
         </div>
         <dl class="hud" id="hud" lang="en" hidden>
           <div class="hud-enemy"><dt>ENEMY</dt><dd id="enemies-left">5</dd></div>
@@ -199,9 +199,15 @@
                 <svg class="punch-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#punch-art"/></svg>
               </button>
             </div>
-            <div class="move-pad" role="group" aria-label="左右移動">
-              <button type="button" data-control="left" aria-label="左へ移動" aria-keyshortcuts="ArrowLeft"><span aria-hidden="true">←</span></button>
-              <button type="button" data-control="right" aria-label="右へ移動" aria-keyshortcuts="ArrowRight"><span aria-hidden="true">→</span></button>
+            <div class="steering-pad">
+              <div class="mobile-turn-pad" role="group" aria-label="視点旋回">
+                <button type="button" data-turn="-1" aria-label="左に90度旋回" aria-keyshortcuts="Z">LT</button>
+                <button type="button" data-turn="1" aria-label="右に90度旋回" aria-keyshortcuts="X">RT</button>
+              </div>
+              <div class="move-pad" role="group" aria-label="左右移動">
+                <button type="button" data-control="left" aria-label="左へ移動" aria-keyshortcuts="ArrowLeft"><span aria-hidden="true">←</span></button>
+                <button type="button" data-control="right" aria-label="右へ移動" aria-keyshortcuts="ArrowRight"><span aria-hidden="true">→</span></button>
+              </div>
             </div>
           </div>
         </div>
