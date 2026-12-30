@@ -19,6 +19,7 @@ lampFuel.prepend(itemIcon(LANTERN));
 const checkpointKey = 'maze:checkpoint';
 const bestKey = 'maze:best';
 const pendingRewardKey = 'maze:pending-gacha-reward';
+const firstPlayKey = 'maze:first-play';
 const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_game-center/src/');
 const townURL = new URL(sourceLayout ? '../../../../27_town/src/' : '../../../town/', import.meta.url);
 const loadWallet = () => import(new URL('scripts/gacha-state.js', townURL).href);
@@ -83,7 +84,7 @@ const shopHelp = {
   key1: '宝箱のマスに立ってZキーかOPENで使います。',
   sword: '敵にぶつかると自動で使い、受けるダメージを減らします。',
   trapKit: 'トゲのマスに入ると自動で1個使い、ダメージを受けずに解除します。',
-  gachaCoin: '1日1冒険、所持コインの範囲で何枚でも購入できます。購入分は冒険終了時に受け取れます。',
+  gachaCoin: 'その日の最初の冒険で、所持コインの範囲で何枚でも購入できます。購入分は冒険終了時に受け取れます。',
 };
 
 function fillHelp(id, entries) {
@@ -166,6 +167,7 @@ const lanternGuideText = '矢印キーか方向ボタンで移動。ランタン
 let coinChain;
 let shopBusy = false;
 let shopDay;
+let shopPlay;
 let wallet;
 let coinNotice;
 let walletState;
@@ -420,7 +422,7 @@ for (const key of ['mattock', 'sword', 'portion', 'key1', 'gachaCoin']) {
   discount.lang = 'en';
   const soldLabel = document.createElement('small');
   soldLabel.className = 'maze-good-sold';
-  soldLabel.textContent = '本日購入済み';
+  soldLabel.textContent = '今日の初回プレイ限定';
   soldLabel.hidden = true;
   const details = document.createElement('small');
   details.className = 'maze-good-details';
@@ -467,14 +469,21 @@ function showShopToast(message) {
   shopNoteTimer = setTimeout(() => { shopNote.textContent = ''; }, 4500);
 }
 
+function canShopForGacha(day) {
+  if (!wallet || !shopPlay || wallet.localDay(shopPlay.date) !== day) return false;
+  const grants = walletState?.grants?.[day];
+  const runId = towerRunId(run);
+  const purchase = grants?.towerPurchase;
+  return wallet.towerFirstRun(grants) === runId && (!purchase || purchase.runId === runId && !purchase.claimed);
+}
+
 function updateShop() {
   find('shop-title').textContent = `${run.floor}F SHOP`;
   updateHealth();
   updateStock();
   find('enter').disabled = find('shop-back').disabled = shopBusy;
   shopDay = wallet?.localDay();
-  const reservation = walletState?.grants?.[shopDay]?.towerPurchase;
-  const soldToday = Boolean(reservation && (reservation.claimed || reservation.runId !== towerRunId(run)));
+  const canShop = canShopForGacha(shopDay);
   for (const [key, { product, button, owned, priceTag, amount, soldLabel, discount }] of goods) {
     const gacha = key === 'gachaCoin';
     product.hidden = gacha && run.floor < GACHA_FIRST_FLOOR;
@@ -484,11 +493,11 @@ function updateShop() {
       discount.hidden = cost >= GACHA_LIST_PRICE;
       discount.textContent = `${100 - cost * 100 / GACHA_LIST_PRICE}% OFF`;
     }
-    soldLabel.hidden = !gacha || !soldToday;
+    soldLabel.hidden = !gacha || shopBusy || !wallet || canShop;
     owned.textContent = gacha ? `受取待ち ${run.gachaPurchaseDays?.length ?? 0}枚` : `所持 ${run[key]}`;
     amount.textContent = cost;
     priceTag.setAttribute('aria-label', `価格 ${cost} コイン`);
-    button.disabled = shopBusy || !canBuy(run, key) || gacha && (!wallet || soldToday);
+    button.disabled = shopBusy || !canBuy(run, key) || gacha && !canShop;
     button.setAttribute('aria-label', `${items[key].label}を ${cost} コインで買う`);
   }
 }
@@ -500,13 +509,19 @@ function shop() {
   else updateShop();
 }
 
+function purchasedOn(day) {
+  return run.gachaPurchaseDays?.filter(purchaseDay => purchaseDay === day).length ?? 0;
+}
+
 function recoverGachaPurchases() {
   const runId = towerRunId(run);
   let purchased = false;
   for (const [day, { towerPurchase }] of Object.entries(walletState?.grants ?? {})) {
-    if (towerPurchase?.runId === runId && !towerPurchase.claimed && towerPurchase.floor === run.floor
-      && !run.gachaPurchaseDays?.includes(day)) {
-      if (buy(run, 'gachaCoin', day)) purchased = true;
+    if (towerPurchase?.runId !== runId || towerPurchase.claimed) continue;
+    const floors = wallet.towerPurchaseFloors(towerPurchase);
+    for (let index = purchasedOn(day); floors[index] === run.floor; index++) {
+      if (!buy(run, 'gachaCoin', day)) break;
+      purchased = true;
     }
   }
   if (purchased) saveCheckpoint();
@@ -517,6 +532,10 @@ async function refreshShopWallet() {
   updateShop();
   try {
     wallet ??= await loadWallet();
+    if (!(await shopPlay.promise) && wallet.localDay(shopPlay.date) === wallet.localDay()) {
+      shopPlay.promise = registerShopPlay(shopPlay);
+      await shopPlay.promise;
+    }
     await wallet.refreshCloudWallet();
     walletState = wallet.readGacha(localStorage);
     recoverGachaPurchases();
@@ -531,25 +550,24 @@ async function refreshShopWallet() {
 }
 
 async function buyGachaCoin() {
-  if (!wallet || !canBuy(run, 'gachaCoin')) return;
+  const date = new Date();
+  const day = wallet?.localDay(date);
+  if (!canShopForGacha(day) || !canBuy(run, 'gachaCoin')) return;
   shopBusy = true;
   updateShop();
   try {
-    const date = new Date();
-    const day = wallet.localDay(date);
     const runId = towerRunId(run);
-    const { state } = await wallet.reserveTowerCoin({ runId, floor: run.floor }, date);
+    const index = purchasedOn(day);
+    const { state } = await wallet.reserveTowerCoin({ runId, floor: run.floor, index }, date);
     walletState = state;
-    const reservationDay = [day, wallet.localDay()].find(dateKey => {
-      const reserved = state.grants[dateKey]?.towerPurchase;
-      return reserved?.runId === runId && !reserved.claimed;
-    });
-    if (reservationDay && !run.gachaPurchaseDays?.includes(reservationDay) && buy(run, 'gachaCoin', reservationDay)) {
-      saveCheckpoint();
+    recoverGachaPurchases();
+    if (purchasedOn(day) > index) {
       audio('item');
       showShopToast('ガチャコインを1枚購入しました。冒険終了時に受け取れます。');
+    } else if (!canShopForGacha(wallet.localDay())) {
+      showShopToast('ガチャコインはその日の最初のプレイで購入できます。');
     } else {
-      showShopToast('ガチャコインは本日購入済みです。');
+      showShopToast('ガチャコインを購入できませんでした。もう一度お試しください。');
     }
   } catch {
     showShopToast('ガチャコインを購入できませんでした。もう一度お試しください。');
@@ -1720,9 +1738,33 @@ async function showGachaReward(reward, status) {
   status.textContent = `ガチャコイン ＋${reward.amount}枚（所持 ${reward.balanceAfter}枚）`;
 }
 
+async function registerShopPlay({ runId, date }) {
+  try {
+    const gacha = await loadWallet();
+    const day = gacha.localDay(date);
+    let first = load(firstPlayKey, null);
+    if (first?.day !== day) {
+      first = { day, runId };
+      save(firstPlayKey, first);
+    }
+    await gacha.registerTowerPlay(first.runId, date);
+    const pending = load(firstPlayKey, null);
+    if (pending?.day === day && pending.runId === first.runId) save(firstPlayKey, null);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function beginShopPlay() {
+  shopPlay = { runId: towerRunId(run), date: new Date() };
+  shopPlay.promise = registerShopPlay(shopPlay);
+}
+
 function start() {
   run = newSave();
   run.gachaRunId = globalThis.crypto?.randomUUID?.() ?? `${run.seed}-${Math.random()}`;
+  beginShopPlay();
   const localId = towerRunId(run);
   rankingRun = ranking.start('main').then(ticket => {
     if (ticket && run && towerRunId(run) === localId) save(rankingRunKey, { localId, ticket });
@@ -1797,7 +1839,10 @@ restartDialog.addEventListener('close', () => {
 find('resume').onclick = () => {
   void launchFromTitle(() => {
     run = checkpoint();
-    if (run) shop();
+    if (run) {
+      beginShopPlay();
+      shop();
+    }
   });
 };
 find('enter').onclick = () => {

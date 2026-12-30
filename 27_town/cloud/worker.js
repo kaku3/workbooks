@@ -1,6 +1,6 @@
 import catalogue from '../src/data/workbooks-town-jobs-2026-v3.json' with { type: 'json' };
 import { acquireJob, readJobCollection } from '../src/scripts/job-collection.js';
-import { changeGacha, initialGacha, readGacha, PRIZES } from '../src/scripts/gacha-state.js';
+import { changeGacha, initialGacha, readGacha, PRIZES, towerFirstRun } from '../src/scripts/gacha-state.js';
 import { boards, boardById, scoreFor, withCharacterName } from './boards.js';
 import { flushNotifications, notificationsEnabled, queueCardNotifications, queueRankingNotifications, updateNotificationSettings } from './notifications.js';
 import { googleToken, randomToken, digest } from './google.js';
@@ -10,8 +10,9 @@ const emptyCards = readJobCollection({ getItem: () => null });
 const jobIds = new Set(catalogue.JOBS.map(job => job.id));
 const prizeIds = new Set(PRIZES.map(prize => prize.id));
 const runId = /^[a-zA-Z0-9_-]{16,80}$/;
+const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const walletActions = new Set(['visit', 'open', 'draw', 'reward', 'chapter-reward', 'problem-reward',
-  'math-reward', 'jump-clear-reward', 'tower-purchase', 'tower-finish']);
+  'math-reward', 'jump-clear-reward', 'tower-start', 'tower-purchase', 'tower-finish']);
 const JST_OFFSET = 9 * 3600_000;
 
 function fail(status, message) {
@@ -132,9 +133,11 @@ function mergeWallet(left, right, coins) {
       jumpStages: union(old.jumpStages, incoming.jumpStages),
       login: Boolean(old.login || incoming.login), towerClear: Boolean(old.towerClear || incoming.towerClear),
     };
+    const firstRun = towerFirstRun(old) ?? towerFirstRun(incoming);
+    if (firstRun) grants[day].towerFirstRun = firstRun;
     const purchase = old.towerPurchase ?? incoming.towerPurchase;
     if (purchase) grants[day].towerPurchase = {
-      ...purchase, claimed: Boolean(old.towerPurchase?.claimed || incoming.towerPurchase?.claimed),
+      ...purchase, claimed: purchase.claimed || (incoming.towerPurchase?.runId === purchase.runId && incoming.towerPurchase.claimed),
     };
   }
   const chapterRewards = { ...left.chapterRewards };
@@ -166,7 +169,6 @@ function legacyWallet(value) {
   if (!wallet || !wallet.owned || !wallet.grants || Object.entries(wallet.owned)
     .some(([id, count]) => !prizeIds.has(id) || count > 10_000)) fail(400, 'invalid_legacy_save');
   const safe = key => /^[\w-]{1,64}$/.test(key) && !Object.hasOwn(Object.prototype, key) && key !== 'prototype';
-  const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
   const strings = value => Array.isArray(value) ? value.filter(key => typeof key === 'string' && safe(key)) : [];
   const grants = Object.fromEntries(Object.entries(wallet.grants).filter(([key]) => dayPattern.test(key)).map(([day, data]) => [day, {
     workbooks: strings(data?.workbooks),
@@ -483,9 +485,11 @@ async function route(env, path, request) {
     const action = path.endsWith('/draws') ? { type: 'draw' } : body.action;
     if (!action || !walletActions.has(action.type) || (action.type === 'draw' && !path.endsWith('/draws')) ||
         (action.type === 'jump-clear-reward' && (action.stage > 6 || action.character > 23)) ||
-        (action.type === 'tower-finish' && (!Array.isArray(action.purchaseDays) || action.purchaseDays.length > 366 ||
-          action.purchaseDays.some(day => !/^\d{4}-\d{2}-\d{2}$/.test(day)) ||
-          new Set(action.purchaseDays).size !== action.purchaseDays.length))) fail(400, 'invalid_reward');
+        (['tower-start', 'tower-purchase'].includes(action.type) &&
+          (typeof action.runId !== 'string' || !action.runId.length || action.runId.length > 80 || !dayPattern.test(action.day))) ||
+        (action.type === 'tower-finish' && (!Array.isArray(action.purchaseDays) ||
+          action.purchaseDays.some(day => typeof day !== 'string' || !dayPattern.test(day)) ||
+          new Set(action.purchaseDays).size > 366))) fail(400, 'invalid_reward');
     if (action.type === 'draw' && save.wallet.coins < 3) fail(409, 'insufficient_coins');
     const before = save.wallet.coins;
     const changed = changeGacha(save.wallet, action, jstClock(now), Math.random);
@@ -493,7 +497,7 @@ async function route(env, path, request) {
     changed.state.history = changed.state.history.slice(0, 50);
     save.wallet = changed.state;
     const amount = save.wallet.coins - before;
-    const eligible = !['visit', 'open', 'draw', 'tower-purchase'].includes(action.type);
+    const eligible = !['visit', 'open', 'draw', 'tower-start', 'tower-purchase'].includes(action.type);
     return { result: { ...changed, reward: eligible && amount > 0 ? {
       eventId: body.operationId, workbookId: action.id, amount, balanceAfter: save.wallet.coins, kind: action.type,
     } : null }, statements: amount ? [walletEvent(env, player.id, body.operationId, action.type, before, save.wallet.coins, now)] : [] };

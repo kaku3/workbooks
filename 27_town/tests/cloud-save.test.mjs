@@ -94,6 +94,28 @@ test('card claims and drawings commit exactly once even with concurrent submits 
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM wallet_events').get().total, 2);
 });
 
+test('tower wallet limits purchases to the first play and settles multiple confirmed purchases', async () => {
+  const { call, guest } = setup();
+  const { token } = await guest();
+  const day = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  const claim = async action => {
+    const response = await call('/rewards/claims', { token, body: { operationId: crypto.randomUUID(), action } });
+    assert.equal(response.status, 200);
+    return response.data;
+  };
+  await claim({ type: 'tower-start', runId: 'first-play', day });
+  await claim({ type: 'tower-start', runId: 'second-play', day });
+  const purchase = { type: 'tower-purchase', runId: 'first-play', day, floor: 1, index: 0 };
+  const denied = await claim({ ...purchase, runId: 'second-play' });
+  assert.equal(denied.state.grants[day].towerPurchase, undefined);
+  await claim(purchase);
+  const second = await claim({ ...purchase, floor: 2, index: 1 });
+  assert.deepEqual(second.state.grants[day].towerPurchase.floors, [1, 2]);
+  const finish = { type: 'tower-finish', id: 'tower-of-20', runId: 'first-play', purchaseDays: [day, day] };
+  assert.equal((await claim(finish)).reward.amount, 2);
+  assert.equal((await claim(finish)).reward, null);
+});
+
 test('math times are ascending, imported records are private, and the owner can withdraw publication', async () => {
   const { call, guest, sqlite } = setup();
   const boardId = 'math:modeSprint-10:1';

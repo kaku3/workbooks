@@ -8,24 +8,33 @@ const step=(state,type,date=first,extra={},random=()=>0)=>changeGacha(state,{typ
 function memory(){const map=new Map();return {getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value)};}
 function serialLock(){let pending=Promise.resolve();return {request(key,fn){const result=pending.then(fn);pending=result.catch(()=>{});return result;}};}
 
-test('one tower adventure per day can buy multiple coins that settle once when it ends',async()=>{
+test('only the first tower play can buy coins, even if it ends without buying any',async()=>{
   const storage=memory(),locks=serialLock();
   const act=(type,action,date=first)=>transactGacha({type,...action},{storage,locks,date,notify:false});
-  const buy=(runId,floor,date)=>act('tower-purchase',{runId,floor},date);
-  const finish=(runId,purchaseDays,cleared,date)=>act('tower-finish',{runId,purchaseDays,cleared},date);
-  await buy('practice',0);
-  await Promise.all([buy('first-run',1),buy('second-run',2)]);
   const purchaseDay='2026-12-08',nextDay='2026-12-09';
-  assert.equal(readGacha(storage).grants[purchaseDay].towerPurchase.runId,'first-run');
-  assert.equal(readGacha(storage).coins,2);
-  assert.equal((await finish('second-run',[purchaseDay,purchaseDay],false)).reward,null);
-  assert.equal((await finish('first-run',[purchaseDay,purchaseDay],false)).reward.amount,2);
-  assert.equal((await finish('first-run',[purchaseDay,purchaseDay],false)).reward,null);
+  const start=(runId,day=purchaseDay,date)=>act('tower-start',{runId,day},date);
+  const buy=(runId,floor,index,day=purchaseDay,date)=>act('tower-purchase',{runId,floor,index,day},date);
+  const finish=(runId,purchaseDays,cleared,date)=>act('tower-finish',{runId,purchaseDays,cleared},date);
+  await Promise.all([start('first-run'),start('second-run')]);
+  await buy('first-run',0,0);
+  await buy('second-run',2,0);
+  assert.equal(readGacha(storage).grants[purchaseDay].towerFirstRun,'first-run');
+  assert.equal(readGacha(storage).grants[purchaseDay].towerPurchase,undefined);
   assert.equal((await finish('second-run',[],true)).reward.amount,10);
   assert.equal((await finish('second-run',[],true)).reward,null);
-  await buy('third-run',20,tomorrow);
-  assert.equal((await finish('third-run',[nextDay],true,tomorrow)).reward.amount,11);
-  assert.equal(readGacha(storage).coins,25);
+  await buy('third-run',1,0,nextDay,tomorrow);
+  assert.equal(readGacha(storage).grants[nextDay].towerPurchase,undefined);
+  await start('third-run',nextDay,tomorrow);
+  await buy('third-run',1,0,nextDay,tomorrow);
+  await buy('third-run',1,0,nextDay,tomorrow);
+  await buy('third-run',2,1,nextDay,tomorrow);
+  assert.deepEqual(readGacha(storage).grants[nextDay].towerPurchase.floors,[1,2]);
+  assert.equal((await finish('second-run',[nextDay],false,tomorrow)).reward,null);
+  assert.equal((await finish('third-run',[nextDay,nextDay,nextDay],true,tomorrow)).reward.amount,12);
+  assert.equal((await finish('third-run',[nextDay,nextDay],false,tomorrow)).reward,null);
+  await buy('third-run',2,2,nextDay,tomorrow);
+  assert.deepEqual(readGacha(storage).grants[nextDay].towerPurchase.floors,[1,2]);
+  assert.equal(readGacha(storage).coins,24);
 });
 
 test('Jump Man rewards the first clear per character and stage, and one daily clear per stage',async()=>{
