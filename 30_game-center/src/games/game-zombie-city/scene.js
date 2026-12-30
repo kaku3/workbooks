@@ -1709,11 +1709,11 @@ export function createScene(canvas, overlay, reducedMotion) {
       if (burst.view !== run.view) continue;
       const color = weapons[burst.weapon].color;
       const spread = burst.spread;
-      const far = shotgunCrossSection(spread, spread.range);
       context.globalAlpha = (1 - progress) * .86;
       const start = project(run, spread.x + .36, 1.24, spread.z);
-      for (const fraction of [-1, -.5, 0, .5, 1]) {
-        line(start, project(run, far.x + fraction * far.halfWidth, spread.aimHeight, far.z),
+      for (const { fraction, distance } of burst.pellets) {
+        const end = shotgunCrossSection(spread, distance);
+        line(start, project(run, end.x + fraction * end.halfWidth, spread.aimHeight, end.z),
           color, fraction === 0 ? 2.6 : 1.55);
       }
     }

@@ -193,7 +193,7 @@ export const upgrades = {
   handgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 16, step: 1, max: 10 },
   speed: { name: 'BULLET SPEED', description: '弾速', icon: 'speed', base: 7.5, step: 4.3, laterStep: 1, max: 10, precision: 1 },
   handgunReload: reloadUpgrade(.9, -.04),
-  shotgun: power('shotgun', 54, 2, 3),
+  shotgun: power('shotgun', 60, 2, 3),
   shotgunRange: { name: 'RANGE', description: '射程', icon: 'range', base: 3.2, step: .2, max: 10, precision: 1 },
   shotgunSpread: { name: 'SPREAD', description: '散弾の横幅', icon: 'spread', base: 100, step: 5, max: 10, suffix: '%' },
   shotgunReload: reloadUpgrade(.8, -.03),
@@ -824,36 +824,62 @@ function beamFire(run, firing, enemy, dt) {
   if (run.heat === 1) run.overheated = true;
 }
 
-function fireEmergencyWeapon(run, target, landing) {
-  const { view, x } = run;
-  const weapon = landing ? 'grenade' : 'shotgun';
-  const row = landing?.row ?? target?.row ?? 'lower';
-  const depth = depthPosition(run, view);
-  const grenade = weapon === 'grenade';
-  const spread = grenade ? null : shotgunSpread(run, target);
-  const range = weaponRange(run, weapon);
-  const radius = landing?.radius ?? 0;
-  const burstX = landing?.x ?? x;
-  const burstZ = landing?.z ?? depth - range;
-  run.bursts.push({ weapon, view, row, x: burstX, z: burstZ, radius, age: 0, spread });
-  if (grenade) run.reserves.grenade--;
-  else run.arsenal.shotgun.ammo--;
-  run.arsenal[weapon].cooldown = grenade ? .95 : shotgunFireInterval;
+function fireShotgun(run, target) {
+  const spread = shotgunSpread(run, target);
+  const candidates = [];
+  for (const enemy of run.enemies) {
+    if (enemy.health <= 0 || enemy.row !== spread.row) continue;
+    const position = positionInView(enemy, spread.view);
+    const distance = spread.z - position.z;
+    if (distance <= 0 || distance > spread.range) continue;
+    const section = shotgunCrossSection(spread, distance);
+    const monster = monsters[enemy.type];
+    candidates.push({
+      enemy, distance,
+      offset: (position.x - section.x) / section.halfWidth,
+      halfWidth: (monster.hitWidth ?? .7 * monster.scale) / section.halfWidth,
+    });
+  }
+  candidates.sort((a, b) => a.distance - b.distance || a.enemy.id - b.enemy.id);
+
+  const pelletCount = 9;
+  const hits = new Map();
+  const pellets = Array.from({ length: pelletCount }, (_, index) => {
+    const center = 2 * index / (pelletCount - 1) - 1;
+    const fraction = center === 0 ? 0 : clamp(center + (Math.random() - .5) * .16, -1, 1);
+    const hit = candidates.find(candidate => Math.abs(fraction - candidate.offset) <= candidate.halfWidth);
+    if (hit) hits.set(hit, (hits.get(hit) ?? 0) + 1);
+    return { fraction, distance: hit?.distance ?? spread.range };
+  });
+  const powerPerPellet = 2 * stat(run, 'shotgun') / pelletCount;
+  for (const [{ enemy, distance }, count] of hits) {
+    enemy.attack = null;
+    enemy.stagger = .62;
+    damage(run, enemy, powerPerPellet * count * (1 - distance * .07), 1.15);
+  }
+
+  run.bursts.push({ weapon: 'shotgun', view: spread.view, age: 0, spread, pellets });
+  run.arsenal.shotgun.ammo--;
+  run.arsenal.shotgun.cooldown = shotgunFireInterval;
   run.recoil = .18;
+}
+
+function throwGrenade(run, landing) {
+  const { view } = run;
+  const { row, x, z, radius } = landing;
+  run.bursts.push({ weapon: 'grenade', view, row, x, z, radius, age: 0 });
+  run.reserves.grenade--;
+  run.arsenal.grenade.cooldown = .95;
+  run.recoil = .18;
+  const power = stat(run, 'grenade');
   for (const enemy of run.enemies) {
     if (enemy.health <= 0 || enemy.row !== row) continue;
     const position = positionInView(enemy, view);
-    const gap = depth - position.z;
-    const section = spread && shotgunCrossSection(spread, gap);
-    const reached = grenade ? Math.hypot(position.x - burstX, position.z - burstZ) <= radius
-      : gap > 0 && gap <= range && Math.abs(position.x - section.x) <= section.halfWidth;
-    if (!reached) continue;
+    if (Math.hypot(position.x - x, position.z - z) > radius) continue;
     enemy.attack = null;
-    if (!grenade) enemy.stagger = .62;
-    const damageFactor = grenade ? 1 : 1 - gap * .07;
-    damage(run, enemy, stat(run, weapon) * damageFactor, grenade ? 0 : 1.15, null, grenade ? landing : null);
+    damage(run, enemy, power, 0, null, landing);
   }
-  if (grenade && run.reserves.grenade === 0) run.weapon = 'sidearm';
+  if (run.reserves.grenade === 0) run.weapon = 'sidearm';
 }
 
 export function launcherTargets(run, visibleIds) {
@@ -1108,13 +1134,13 @@ export function advanceRun(run, dt, input) {
     fireProjectile(run, enemy);
     stock.cooldown = .31;
   } else if (firing && !stock.cooldown && run.weapon === 'shotgun') {
-    fireEmergencyWeapon(run, enemy);
+    fireShotgun(run, enemy);
   } else if (firing && !stock.cooldown && run.weapon === 'launcher' && input.attackPressed) {
     fireLauncher(run, input.visibleIds);
   }
   flameFire(run, firing && run.weapon === 'flame', dt);
   if (input.grenadeLanding && run.reserves.grenade > 0 && !run.arsenal.grenade.cooldown && !reloading && !run.melee && !canPunch(run)) {
-    fireEmergencyWeapon(run, null, input.grenadeLanding);
+    throwGrenade(run, input.grenadeLanding);
   }
 
   run.enemies = run.enemies.filter(enemy => enemy.health > 0);

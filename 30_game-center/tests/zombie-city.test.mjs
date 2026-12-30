@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   advanceRun, advanceVisuals, collectWaveLoot, completeStage, createRun, finishRoute, grenadeDazeDuration, isLab, isShip, labFloor, labLiftHeight, labLiftStage, labLiftZ,
-  labStart, labWalk, playerDepth, routeDistance, stageOffset, stages, startNextStage, targetAt,
+  labStart, labWalk, playerDepth, routeDistance, stageOffset, stages, startNextStage, targetAt, upgradeValue,
 } from '../src/games/game-zombie-city/rules.js';
 
 test('the ship ends at a checkpoint and equipment carries into the lab', () => {
@@ -106,6 +106,29 @@ test('the containment sniper can be targeted from a perch in front of the partit
   assert.ok(sniper.z < playerDepth);
   run.x = sniper.x;
   assert.equal(targetAt(run), sniper);
+});
+
+test('shotgun damage increases with pellet hits and reaches twice its base at point blank', () => {
+  function fire(distance) {
+    const run = createRun(0, {}, ['shotgun'], labStart);
+    run.weapon = 'shotgun';
+    const [enemy] = run.enemies;
+    Object.assign(enemy, { type: 'sniper', row: 'lower', x: 0, view: 0, z: playerDepth - distance, health: 300 });
+    run.enemies = [enemy];
+    advanceRun(run, .01, { active: true, fire: true });
+    assert.equal(run.arsenal.shotgun.ammo, 1);
+    const [{ pellets }] = run.bursts;
+    assert.equal(pellets.length, 9);
+    return { damage: 300 - enemy.health, hits: pellets.filter(pellet => pellet.distance < 3.2).length };
+  }
+
+  const close = fire(.05);
+  const far = fire(3.1);
+  assert.equal(close.hits, 9);
+  assert.ok(Math.abs(close.damage - 2 * upgradeValue('shotgun', 0) * (1 - .05 * .07)) < 1e-9);
+  assert.ok(far.hits > 0 && far.hits < close.hits);
+  assert.ok(far.damage > 0 && far.damage < close.damage);
+  assert.deepEqual(fire(3.3), { damage: 0, hits: 0 });
 });
 
 test('a grenade survivor is dazed after landing and resumes movement after the daze', () => {
