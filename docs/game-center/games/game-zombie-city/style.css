@@ -145,8 +145,10 @@ button:disabled { opacity: .45; cursor: default; }
   border-radius: .35rem;
   background: #10221df2;
 }
-.weapon-picker button {
+.weapon-card {
+  position: relative;
   display: grid;
+  align-content: center;
   justify-items: center;
   gap: .16rem;
   min-width: 0;
@@ -154,10 +156,32 @@ button:disabled { opacity: .45; cursor: default; }
   border: 1px solid var(--line);
   background: #203c30;
   font: 700 .68rem/1.2 monospace;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
-.weapon-picker button[aria-pressed="true"] { border-color: var(--mint); color: var(--mint); }
+.weapon-card[data-equipped="true"] { border-color: var(--mint); color: var(--mint); }
 .weapon-picker svg { width: 1.5rem; height: 1.5rem; }
 .weapon-picker span { color: var(--amber); }
+.loot-weapons { pointer-events: none; }
+.loot-weapons:has(.loot-weapon-gain) { row-gap: clamp(1.85rem, 7vw, 2.3rem); }
+.loot-weapon-gain {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: calc(100% - .15rem);
+  inset-inline-end: .2rem;
+  color: var(--weapon-loot-color);
+  font: 900 clamp(1.65rem, 7vw, 2.3rem)/1 monospace;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 2px #08130e, 0 0 5px #08130e, 0 0 8px #08130e;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loot-weapon-gain { animation: float-weapon-gain .32s ease-out both; }
+}
+@keyframes float-weapon-gain {
+  from { opacity: 0; transform: translateY(.35rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .field[data-turning="true"] #scene { filter: blur(1.5px); }
 #reticle { pointer-events: none; }
 .scene-turns { position: absolute; inset: 0; pointer-events: none; }
@@ -223,8 +247,51 @@ button:disabled { opacity: .45; cursor: default; }
 .hud > div { min-width: 2.75rem; padding: .26rem clamp(.28rem, 1vw, .55rem); border-left: 1px solid var(--mint); background: #13221de8; }
 .hud-enemy { grid-area: 1 / 1; }
 .hud-credits { grid-area: 1 / 3; }
+.hud > .hud-boosts {
+  grid-area: 1 / 2;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.hud-boosts .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hud-boosts dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .23rem;
+}
+.boost-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .16rem;
+  padding: .21rem .23rem;
+  border: 1px solid #527461;
+  border-radius: .25rem;
+  background: #13221de8;
+  color: var(--mint);
+  font: 800 .74rem/1 monospace;
+  white-space: nowrap;
+}
+.boost-badge svg { width: clamp(1.25rem, 5.5vw, 1.6rem); height: clamp(1.25rem, 5.5vw, 1.6rem); }
+.boost-badge .boost-weapon { width: .85rem; height: .85rem; color: var(--paper); }
+.boost-value {
+  padding: .21rem .17rem;
+  border-radius: .15rem;
+  background: #352b18;
+  color: #ffda90;
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+}
 .hud > .hud-hp {
   --hp-color: var(--mint);
+  position: relative;
   grid-area: 3 / 1;
   min-width: 3.7rem;
   background: color-mix(in srgb, var(--hp-color) 15%, #13221de8);
@@ -240,9 +307,22 @@ button:disabled { opacity: .45; cursor: default; }
   font-variant-numeric: tabular-nums;
 }
 #enemies-left { transform-origin: left center; }
-#life { transform-origin: left bottom; }
+#life { font-variant-numeric: tabular-nums; }
+#hp-damage {
+  position: absolute;
+  z-index: 1;
+  inset: auto auto calc(100% + .26rem) -.06rem;
+  color: #ff5959;
+  font: 900 clamp(2rem, 8vw, 3.2rem)/1 monospace;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 1px #160203, 0 0 6px #160203, 0 0 9px #160203;
+  white-space: nowrap;
+}
 .health-track { block-size: 3px; margin-top: 2px; background: #263e35; }
 .health-track i { display: block; block-size: 100%; inline-size: 100%; background: var(--hp-color); }
+@media (prefers-reduced-motion: no-preference) {
+  .health-track i[data-draining] { transition: inline-size .18s ease-out; }
+}
 .weapon-gauge {
   position: absolute;
   inset: 44% .48rem auto auto;
@@ -623,6 +703,7 @@ button:disabled { opacity: .45; cursor: default; }
 
 @media (max-width: 629px) {
   .field { aspect-ratio: 1.03; }
+  .weapon-picker { grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr)); }
   .shell:has(.field[data-interlude="true"], #shop:not([hidden])) {
     display: flex;
     flex-direction: column;

@@ -1,5 +1,5 @@
 import {
-  advancedUnlockLevel, buyUpgrade, buyWeapon, canBuyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, enemySupply, finishRoute, initialCredits,
+  advancedUnlockLevel, advanceVisuals, buyUpgrade, buyWeapon, canBuyUpgrade, collectWaveLoot, completeStage, createRun, enemyCredits, enemySupply, finishRoute, initialCredits,
   isLab, monsters, priceOf, stages, startNextStage, upgradeBranches, upgradeValue, upgrades, weapons,
 } from '../src/games/game-zombie-city/rules.js';
 
@@ -19,6 +19,7 @@ function playWaves(run, waveLimit, random, leaveOneBehind = true) {
     run.phase = 'collect';
     collectWaveLoot(run);
     if (wave === waveLimit) break;
+    if (run.collected) advanceVisuals(run, run.collected.remaining);
     if (!completeStage(run)) throw new Error(`Unable to finish wave ${wave}`);
     if (finishRoute(run)) continue;
     if (run.phase === 'exit') run.phase = 'checkpoint';
@@ -85,6 +86,21 @@ function unlockLevels(weapon) {
   }
   return Object.fromEntries(keys.map(key => [key, run.purchasedLevels[key]]));
 }
+
+console.table(Object.entries(weapons).map(([key, weapon]) => {
+  const upgradesTotal = upgradeBranches[key].keys.reduce((sum, stat) => sum + totalPrice(stat, upgrades[stat].max), 0);
+  const purchasePrice = weapon.price ?? 0;
+  const requirements = weapon.requires ? unlockLevels(weapon.requires) : {};
+  const unlockCost = Object.entries(requirements).reduce((sum, [stat, level]) => sum + totalPrice(stat, level), 0)
+    + (weapon.requires ? weapons[weapon.requires].price ?? 0 : 0);
+  return {
+    weapon: weapon.name,
+    'Upgrade CR': upgradesTotal,
+    'Purchase CR': purchasePrice,
+    'Prerequisite CR': unlockCost,
+    'Max from new game CR': upgradesTotal + purchasePrice + unlockCost,
+  };
+}));
 
 const laserUnlock = unlockLevels('flame');
 const goals = [

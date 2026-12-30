@@ -1,6 +1,6 @@
 import * as THREE from '../../common/three.module.min.js';
 import { burstDuration, canPunch, defeatedLifetime, displayTables, elevation, enemyAimHeight, enemyBlastHeight, enemyFallDuration, exitDistance, hitDuration, impactDuration, isBurnStunned, isDock, isLab, isShip, labStart, launcherTargets, monsters,
-  labFloor, labLiftHeight, labLiftStage, labLiftZ, labWalk, playerDepth, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance,
+  grappleShakeDuration, labFloor, labLiftHeight, labLiftStage, labLiftZ, labWalk, playerDepth, playerHitDuration, punchDuration, punchStagger, radarPosition, reloadTime, routeDistance,
   sectionSpacing, shotgunCrossSection, shotgunSpread, stages, stageOffset, targetAt, upgrades, weapons } from './rules.js';
 
 const cube = new THREE.BoxGeometry();
@@ -1008,6 +1008,16 @@ export function createScene(canvas, overlay, reducedMotion) {
 
   function updateCamera(run, entry, motion, bout, closeup, reloadCloseup, dt) {
     if (closeup === 0) firstGrappleYaw = undefined;
+    if (motion?.defeat !== undefined) {
+      const progress = THREE.MathUtils.smoothstep(motion.defeat, 0, .55);
+      const z = playerDepth + run.depth;
+      const position = world(run.view, run.x + 3.65, 4.15, z + 3.55, run.travel);
+      const target = world(run.view, run.x - .7, .86 - progress * .48, z, run.travel);
+      camera.position.copy(position);
+      camera.lookAt(target.x, target.y, target.z);
+      camera.updateMatrixWorld();
+      return;
+    }
     if (motion?.labPose) {
       const { position, yaw, cameraNear } = motion.labPose;
       const distance = THREE.MathUtils.lerp(7.6, 2.65, cameraNear);
@@ -1070,6 +1080,12 @@ export function createScene(canvas, overlay, reducedMotion) {
     const easing = closeup ** 2 * (3 - 2 * closeup);
     camera.position.copy(eye.lerp(closeEye, easing));
     camera.lookAt(focus.lerp(closeFocus, easing));
+    if (run.grappleShake > 0 && !reducedMotion.matches) {
+      const remaining = run.grappleShake / grappleShakeDuration;
+      const phase = (1 - remaining) * Math.PI * 4;
+      camera.translateX(Math.cos(phase) * remaining ** 2 * .11);
+      camera.translateY(Math.sin(phase + .4) * remaining ** 2 * .07);
+    }
     camera.updateMatrixWorld();
   }
 
@@ -1118,6 +1134,8 @@ export function createScene(canvas, overlay, reducedMotion) {
   }
 
   function drawActors(run, entry, motion, moveDirection, aiming, grappler, bout, target) {
+    const defeat = motion?.defeat;
+    const reduced = reducedMotion.matches;
     const traveling = motion?.travel !== undefined;
     const leaving = motion?.exit !== undefined;
     const traversing = motion?.traverse !== undefined;
@@ -1134,6 +1152,11 @@ export function createScene(canvas, overlay, reducedMotion) {
       playerPosition.z += (playerDepth - distance - zoneOffset - playerPosition.z) * progress;
     }
     const arriving = traversing || motion?.arrival !== undefined ? run.incoming : [];
+    const crowd = defeat === undefined ? null : [...run.enemies].sort((a, b) => {
+      const first = radarPosition(run, a);
+      const second = radarPosition(run, b);
+      return Math.hypot(first.x, first.depth) - Math.hypot(second.x, second.depth) || a.id - b.id;
+    });
     const labArrival = motion?.labWalk ? THREE.MathUtils.smoothstep(motion.labWalk.progress, motion.labWalk.lift ? .8 : .74, 1) : null;
     const waveEntrance = labArrival ?? (traversing ? THREE.MathUtils.clamp((motion.traverse - .16) / .84, 0, 1) : motion?.arrival);
     const visible = [...run.enemies, ...arriving, ...run.fallen];
@@ -1212,6 +1235,34 @@ export function createScene(canvas, overlay, reducedMotion) {
         model.perch.position.set(base.x, base.y, base.z);
         model.perch.rotation.y = angleOf(enemy.view);
       }
+      const crowdIndex = !fallen && crowd ? crowd.indexOf(enemy) : -1;
+      if (crowdIndex >= 0) {
+        const front = Math.min(crowd.length, 5);
+        const inside = crowdIndex < front;
+        const angle = inside ? .43 + crowdIndex * 2 * Math.PI / front : crowdIndex * 2.4;
+        const radius = inside ? 1.22 : 2.25 + .33 * Math.floor((crowdIndex - front) / 5);
+        const start = .1 + Math.min(crowdIndex, 7) * .034;
+        const gather = reduced ? 1 : THREE.MathUtils.smoothstep(defeat, start, start + .43);
+        const lean = reduced ? 1 : THREE.MathUtils.smoothstep(gather, .66, 1);
+        const around = world(run.view, run.x - .72 + Math.cos(angle) * radius, 0,
+          playerDepth + run.depth + Math.sin(angle) * radius, run.travel);
+        const center = world(run.view, run.x - .72, 0, playerDepth + run.depth, run.travel);
+        body.position.set(THREE.MathUtils.lerp(position.x, around.x, gather), THREE.MathUtils.lerp(position.y, around.y, gather),
+          THREE.MathUtils.lerp(position.z, around.z, gather));
+        const pace = reduced ? 0 : Math.sin(defeat * 33 - crowdIndex) * Math.sin(Math.PI * gather);
+        const dip = reduced ? 0 : Math.sin(defeat * 29 + crowdIndex * 1.7) * lean;
+        body.rotation.set(0, Math.atan2(center.x - body.position.x, center.z - body.position.z), 0);
+        body.rotateX((inside ? model.jaw ? .35 : .9 : .25) * lean + dip * .14);
+        body.rotateZ(pace * .07);
+        body.position.y += Math.abs(pace) * .08 - lean * (inside && !model.jaw ? .38 : .08);
+        feet.forEach((leg, index) => { leg.rotation.x = (index ? 1 : -1) * pace * .75 - lean * .22; });
+        arms.forEach((arm, index) => {
+          arm.rotation.x = model.jaw ? -.5 * lean : -.48 - lean * (inside ? .72 : .34) + (index ? 1 : -1) * dip * .2;
+          arm.rotation.z = 0;
+        });
+        if (model.jaw) model.jaw.rotation.x = .12 + lean * .25 + .12 * dip;
+        continue;
+      }
       model.facing = yaw;
       body.position.set(position.x, position.y, position.z);
       body.rotation.y = yaw;
@@ -1280,6 +1331,20 @@ export function createScene(canvas, overlay, reducedMotion) {
     }
     player.body.position.set(playerPosition.x, playerPosition.y, playerPosition.z);
     posePlayer(player, run, motion, reducedMotion.matches, moveDirection, aiming, target);
+    if (defeat !== undefined) {
+      const fall = reduced ? 1 : THREE.MathUtils.smoothstep(defeat, .01, .26);
+      player.body.rotation.set(0, angleOf(run.view), 0);
+      player.body.rotateZ(fall * Math.PI * .49);
+      player.body.position.y += fall * .22;
+      player.arms.forEach((arm, index) => {
+        arm.rotation.x = .22 - fall * .48;
+        arm.rotation.z = (index ? -1 : 1) * (.22 + fall * .24);
+      });
+      player.feet[0].rotation.x = -.18 * fall;
+      player.knees[0].rotation.x = .28 * fall;
+      for (const gear of Object.values(player.gear)) gear.visible = false;
+      return;
+    }
     if (bout) {
       player.body.rotation.y = bout.yaw;
       player.body.rotation.x = .12;
@@ -1295,6 +1360,16 @@ export function createScene(canvas, overlay, reducedMotion) {
       player.elbows[0].rotation.x = .95;
       player.elbows[1].rotation.x = .95 - punch * .83;
       for (const gear of Object.values(player.gear)) gear.visible = false;
+    }
+    if (run.playerHit && !reducedMotion.matches) {
+      const strength = (run.playerHit.remaining / playerHitDuration) ** 2;
+      const direction = angleOf(run.playerHit.view);
+      const localDirection = direction - player.body.rotation.y;
+      player.body.rotateX(Math.cos(localDirection) * strength * .38);
+      player.body.rotateZ(-Math.sin(localDirection) * strength * .42);
+      player.body.position.x += Math.sin(direction) * strength * .19;
+      player.body.position.z += Math.cos(direction) * strength * .19;
+      player.body.position.y -= strength * .08;
     }
   }
 

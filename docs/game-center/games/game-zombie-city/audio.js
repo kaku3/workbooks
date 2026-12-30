@@ -10,7 +10,8 @@ const music = {
   clear: ['bgm-clear.wav', .19],
 };
 
-// Start and end points in seconds within se-arcade-effects.wav.
+// Start and end points in seconds. Standalone cues play the full file.
+const effectsFile = 'se-arcade-effects.wav';
 const cues = {
   sidearm: [4.671, 4.895, .61],
   shotgun: [1.565, 2.32, .64],
@@ -20,18 +21,25 @@ const cues = {
   grenade: [7.94, 8.36, .29],
   explosion: [9.41, 10.51, .68],
   hit: [11.26, 11.65, .46],
+  playerHit: [13.36, 13.7, 1.25],
+  defeat: [11.3, 11.55, 1.65],
   grapple: [13.24, 13.88, .57],
   punch: [13.34, 13.75, .57],
   reload: [14.43, 14.96, .47],
-  step: [16.09, 16.57, .29],
+  stepA: [0, null, .22, 'se-footstep-a.wav'],
+  stepB: [0, null, .22, 'se-footstep-b.wav'],
+  pickup: [0, null, .58, 'se-item-pickup.wav'],
 };
+const effectFiles = new Set(Object.values(cues).map(cue => cue[3] ?? effectsFile));
+const effectsVolume = .4;
 // Use the launcher's short initial crack for the handgun. Its original cue is a pitched beep.
-const gunshotMix = {
+const cueMix = {
   sidearm: { rate: 1.42, treble: 8, attack: .0015 },
   shotgun: { rate: .89, treble: 5, attack: .002 },
+  playerHit: { rate: .82, treble: -4 },
+  defeat: { rate: .74, treble: -3 },
 };
 const weaponLoops = { beam: .14, flame: .12 };
-const effectsFile = 'se-arcade-effects.wav';
 const preview = new URL('../', import.meta.url).pathname.endsWith('/work/');
 const audioDirectory = new URL(preview ? '../../game-center/games/game-zombie-city/assets/' : './assets/', import.meta.url);
 
@@ -106,6 +114,7 @@ export function zombieAudio(button) {
   let musicClip;
   let weaponRequest;
   let weaponClip;
+  let nextStep = 'stepA';
 
   function load(context, file) {
     if (!cache.has(file)) {
@@ -139,7 +148,7 @@ export function zombieAudio(button) {
     const [file, level] = music[track];
     const pending = { context, track };
     musicRequest = pending;
-    void load(context, effectsFile).catch(() => {});
+    for (const file of effectFiles) void load(context, file).catch(() => {});
     try {
       const buffer = await load(context, file);
       if (musicRequest !== pending || context.state === 'closed') return;
@@ -165,25 +174,30 @@ export function zombieAudio(button) {
   }
 
   function playEffect(context, effect, pitch) {
+    if (effect === 'step') {
+      effect = nextStep;
+      nextStep = nextStep === 'stepA' ? 'stepB' : 'stepA';
+    }
     if (!Object.hasOwn(cues, effect)) return false;
-    const [start, end, level] = cues[effect];
+    const [start, end, gain, file = effectsFile] = cues[effect];
+    const level = gain * effectsVolume;
     if (Object.hasOwn(weaponLoops, effect)) {
       if (weaponRequest?.effect === effect && weaponRequest.context === context) return true;
       stopWeapon();
       const pending = { context, effect };
       weaponRequest = pending;
-      void load(context, effectsFile).then(bank => {
+      void load(context, file).then(bank => {
         if (weaponRequest !== pending || context.state === 'closed') return;
         const { buffer, loopStart } = weaponLoop(context, bank, effect);
         weaponClip = startClip(context, buffer, { level, loopStart, attack: .028 });
       }).catch(() => {});
     } else {
       const requestedAt = performance.now();
-      void load(context, effectsFile).then(bank => {
+      void load(context, file).then(bank => {
         if (context.state !== 'running' || performance.now() - requestedAt > 220) return;
-        const mix = gunshotMix[effect];
+        const mix = cueMix[effect];
         startClip(context, bank, {
-          level, offset: start, duration: end - start, pitch: pitch * (mix?.rate ?? 1),
+          level, offset: start, duration: (end ?? bank.duration) - start, pitch: pitch * (mix?.rate ?? 1),
           attack: mix?.attack ?? .004, treble: mix?.treble,
         });
       }).catch(() => {});

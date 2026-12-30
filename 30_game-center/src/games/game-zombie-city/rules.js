@@ -135,6 +135,8 @@ export const hitDuration = .22;
 export const impactDuration = .29;
 export const punchDuration = .44;
 export const punchStagger = .15;
+export const playerHitDuration = .34;
+export const grappleShakeDuration = .19;
 export const grenadeDazeDuration = .8;
 export const weapons = {
   sidearm: { name: 'HANDGUN', color: '#ffd068', capacity: 6 },
@@ -310,6 +312,7 @@ export function createRun(credits = 0, savedLevels = {}, savedWeapons = [], stag
     x: 0, depth: 0, view: 0, cameraX: 0, travel: 0, moved: false, incoming: [],
     moving: false, melee: 0, stride: 0, gait: 0, recoil: 0,
     life: upgradeValue('health', purchasedLevels.health), hurt: 0, combo: 0, comboTime: 0,
+    playerHit: null, grabSource: null, grappleShake: 0,
     reload: 0, heat: 0, overheated: false, shots: [], sniperShots: [], beam: null, missiles: [], flame: null,
   };
 }
@@ -366,7 +369,8 @@ export function buyAmmo(run, key) {
 }
 
 export function completeStage(run) {
-  if (run.phase !== 'collect' || run.pickups.length || run.reload || run.fallen.some(enemy => enemy.fall < enemyFallDuration(enemy))) return false;
+  if (run.phase !== 'collect' || run.pickups.length || run.collected || run.reload
+    || run.fallen.some(enemy => enemy.fall < enemyFallDuration(enemy))) return false;
   if (!run.moved) {
     beginRoute(run);
     return true;
@@ -382,6 +386,15 @@ export function completeStage(run) {
 }
 
 export function advanceVisuals(run, dt) {
+  if (run.playerHit) {
+    run.playerHit.remaining -= dt;
+    if (run.playerHit.remaining <= 0) run.playerHit = null;
+  }
+  run.grappleShake = Math.max(0, run.grappleShake - dt);
+  if (run.collected) {
+    run.collected.remaining -= dt;
+    if (run.collected.remaining <= 0) run.collected = null;
+  }
   for (const enemy of run.enemies) {
     const blast = enemy.blastFlight;
     if (!blast) continue;
@@ -635,6 +648,12 @@ export function enemyCredits(enemy, random = Math.random) {
 
 export const enemySupply = enemy => enemy.supplyDrop
   ?? ({ runner: 'shotgun', brute: 'grenade' }[enemy.type] ?? 'beam');
+const convertedDropCredits = 2;
+
+export function canCollectUpgrade(run, key) {
+  const upgrade = upgrades[key];
+  return Boolean(upgrade && canBuyUpgrade(run, key) && run.levels[key] < (upgrade.fieldLimit ?? upgrade.max));
+}
 
 function damage(run, enemy, amount, push = 0, point = null, blast = null) {
   if (!enemy || enemy.health <= 0) return;
@@ -702,14 +721,15 @@ export function collectWaveLoot(run) {
   let totalCredits = 0;
   const add = (id, label, amount) => gains.set(id, { id, label, amount: (gains.get(id)?.amount ?? 0) + amount });
   for (const pickup of run.pickups) {
-    const supply = weapons[pickup.supply];
-    run.reserves[pickup.supply] += supply.drop;
-    add(pickup.supply, supply.supply, supply.drop);
     let credits = pickup.credits;
+    if (run.ownedWeapons.has(pickup.supply)) {
+      const supply = weapons[pickup.supply];
+      run.reserves[pickup.supply] += supply.drop;
+      add(pickup.supply, supply.supply, supply.drop);
+    } else credits += convertedDropCredits;
     if (pickup.upgrade) {
       const upgrade = upgrades[pickup.upgrade];
-      const fieldLimit = upgrade.fieldLimit ?? upgrade.max;
-      if (run.levels[pickup.upgrade] >= fieldLimit) credits += 2;
+      if (!canCollectUpgrade(run, pickup.upgrade)) credits += convertedDropCredits;
       else {
         run.levels[pickup.upgrade]++;
         const weapon = weapons[pickup.upgrade];
@@ -726,7 +746,7 @@ export function collectWaveLoot(run) {
   const amounts = Array.from(gains.values());
   run.collected = {
     gains: amounts,
-    remaining: 2.6,
+    remaining: 2.2,
   };
   return true;
 }
@@ -803,6 +823,7 @@ function closeFight(run) {
     if (enemy !== grappler && !isInPunchRange(run, enemy)) continue;
     enemy.stagger = punchStagger;
     damage(run, enemy, damagePerPunch);
+    if (enemy === grappler) run.grappleShake = grappleShakeDuration;
   }
 }
 
@@ -960,15 +981,18 @@ function advanceSniperShots(run, dt) {
     const x = lateralPosition(run, shot.view);
     const z = depthPosition(run, shot.view);
     if (shot.y < 1.7 && Math.hypot(shot.x - x, shot.z - z) < .64) {
-      if (!run.hurt) {
-        run.life -= 18;
-        run.hurt = .85;
-        run.combo = 0;
-      }
+      if (!run.hurt) hurtPlayer(run, 18, shot.view);
       return false;
     }
     return shot.remaining > 0;
   });
+}
+
+function hurtPlayer(run, amount, view, grab = false) {
+  run.life -= amount;
+  run.hurt = Math.max(run.hurt, grab ? .68 : .85);
+  run.combo = 0;
+  if (view !== undefined) run.playerHit = { view, remaining: playerHitDuration };
 }
 
 function navigateTable(run, enemy, goalX, nextZ, reach, dt) {
@@ -1016,6 +1040,7 @@ function navigateTable(run, enemy, goalX, nextZ, reach, dt) {
 function updateEnemies(run, dt) {
   let warnings = run.enemies.filter(enemy => enemy.attack).length;
   let grabPressure = 0;
+  let grabber = null;
   for (const enemy of run.enemies) {
     const type = monsters[enemy.type];
     enemy.previousX = enemy.x;
@@ -1047,7 +1072,10 @@ function updateEnemies(run, dt) {
       } else enemy.z -= dt * 1.05;
       if (!enemy.stagger && withinGrapple(enemy, playerX - enemy.x, gap)) {
         const pressure = enemy.type === 'brute' ? 19 : 13;
-        grabPressure = Math.max(grabPressure, pressure);
+        if (pressure > grabPressure) {
+          grabPressure = pressure;
+          grabber = enemy;
+        }
       }
       continue;
     }
@@ -1058,9 +1086,7 @@ function updateEnemies(run, dt) {
       const sniper = enemy.type === 'sniper';
       if (sniper) launchSniperShot(run, enemy);
       else if (Math.abs(lateralPosition(run, enemy.view) - enemy.attack.x) < .8 && !run.hurt) {
-        run.life -= 25;
-        run.hurt = .85;
-        run.combo = 0;
+        hurtPlayer(run, 25, enemy.view);
       }
       enemy.attack = null;
       enemy.recovery = sniper ? .95 : 1.25;
@@ -1083,11 +1109,8 @@ function updateEnemies(run, dt) {
       warnings++;
     }
   }
-  if (grabPressure) {
-    run.life -= dt * grabPressure;
-    run.hurt = Math.max(run.hurt, .68);
-    run.combo = 0;
-  }
+  if (grabber) hurtPlayer(run, dt * grabPressure, run.grabSource === grabber.id ? undefined : grabber.view, true);
+  run.grabSource = grabber?.id ?? null;
 }
 
 export function advanceRun(run, dt, input) {

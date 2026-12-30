@@ -85,8 +85,16 @@
         </div>
         <dl class="hud" id="hud" lang="en" hidden>
           <div class="hud-enemy"><dt>ENEMY</dt><dd id="enemies-left">5</dd></div>
+          <div class="hud-boosts" id="temporary-upgrades" hidden>
+            <dt class="visually-hidden" lang="ja">一時強化</dt>
+            <dd></dd>
+          </div>
           <div class="hud-credits"><dt>CR</dt><dd id="credits">0</dd></div>
-          <div class="hud-hp"><dt>HP</dt><dd id="life">100</dd><div class="health-track" aria-hidden="true"><i id="health-fill"></i></div></div>
+          <div class="hud-hp">
+            <dt>HP</dt>
+            <dd><span id="life">100</span><span id="hp-damage" aria-hidden="true" hidden></span></dd>
+            <div class="health-track" aria-hidden="true"><i id="health-fill"></i></div>
+          </div>
         </dl>
         <div class="weapon-gauge" id="weapon-gauge" role="meter" aria-labelledby="weapon-gauge-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" hidden>
           <span id="weapon-gauge-label" lang="en">FUEL</span>
@@ -95,6 +103,7 @@
         <div class="reload-prompt" id="reload-prompt" role="status" lang="en" hidden>RELOAD</div>
         <p class="story-line" id="story-line" role="status" hidden></p>
         <div id="weapon-picker" class="weapon-picker" role="group" aria-label="武器選択" hidden></div>
+        <div id="loot-weapons" class="weapon-picker loot-weapons" role="group" aria-label="武器と回収した弾薬" hidden></div>
         <div class="combat-footer" id="combat-footer" hidden>
           <span id="defense" lang="en"></span>
           <div class="combat-right">
@@ -105,7 +114,7 @@
         <div class="screen-overlay" id="overlay">
           <div class="briefing">
             <h3 id="brief-title">SUPERMARKET</h3>
-            <p id="brief-text">原因不明の疫病で街にゾンビがあふれていた。俺はマーケットで物資を補給して最後の脱出船を目指すことにした。</p>
+            <p id="brief-text">原因不明の疫病で街にゾンビがあふれていた。<br>俺はマーケットで物資を補給して最後の脱出船を目指すことにした。</p>
             <form id="loadout">
               <button id="start" class="start" type="submit" lang="en">START <span aria-hidden="true">→</span></button>
               <p id="coin-status" role="status" hidden></p>

@@ -1,5 +1,5 @@
 import { load, save } from '../../common/storage.js';
-import { advancedUnlockLevel, advanceVisuals, advanceRun, approachingSides, branchLevel, buyAmmo, buyUpgrade, buyWeapon, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits, labLiftStage, labStart, labWalk,
+import { advancedUnlockLevel, advanceVisuals, advanceRun, approachingSides, branchLevel, buyAmmo, buyUpgrade, buyWeapon, canCollectUpgrade, canPunch, canReload, collectWaveLoot, completeStage, createRun, grenadeLanding, initialCredits, labLiftStage, labStart, labWalk,
   exitDistance, finishRoute, grapplerAt, hasWeapon, headings, isDock, isLab, isShip, priceOf, radarPosition, requestReload, routeDistance,
   shotAmmo, stageOffset, stageStarts, stages, startNextStage, switchWeapon, turnView, upgradeBranches, upgradeValue, upgrades, weapons } from './rules.js';
 import { createScene } from './scene.js';
@@ -15,6 +15,9 @@ const shootButton = find('shoot');
 const grenadeButton = find('grenade-control');
 const weaponSwitch = find('weapon-switch');
 const weaponPicker = find('weapon-picker');
+const lootWeapons = find('loot-weapons');
+const temporaryUpgrades = find('temporary-upgrades');
+const temporaryUpgradeEntries = temporaryUpgrades.querySelector('dd');
 const currentAmmo = find('current-ammo');
 const weaponGauge = find('weapon-gauge');
 const weaponGaugeLabel = find('weapon-gauge-label');
@@ -23,6 +26,7 @@ const magazineIcon = reloadButton.querySelector('use');
 const reloadPrompt = find('reload-prompt');
 const enemyCount = find('enemies-left');
 const lifeCounter = find('life');
+const hpDamage = find('hp-damage');
 const healthFill = find('health-fill');
 const leaveShopButton = find('leave-shop');
 const coinStatus = find('coin-status');
@@ -34,7 +38,7 @@ const coinWallet = new URL('scripts/gacha-state.js', townURL);
 const pendingCoinKey = stage => `zombie:pending-clear-coins:${stage}`;
 const storyLine = find('story-line');
 const interludes = [
-  ['SUPERMARKET', '原因不明の疫病で街にゾンビがあふれていた。俺はマーケットで物資を補給して最後の脱出船を目指すことにした。'],
+  ['SUPERMARKET', '原因不明の疫病で街にゾンビがあふれていた。\n俺はマーケットで物資を補給して最後の脱出船を目指すことにした。'],
   ['NIGHT DOCK', 'ゾンビに制圧されたマーケットをなんとか抜け出した時には夜になっていた。船はまだ出ていないようだ。'],
   ['SINKING SHIP', '冷静に考えれば分かったのだろうが、誰がこの状況で冷静になれるだろうか。船は既にゾンビに占拠されていた。\n\nそれにしても喉がかわく。'],
   ['LAST EXIT', '手足が変色している…この状況で自分だけがゾンビにならないというのも虫のいい話だとは思ったんだ。\n\n街の外にでられなかったのは幸いだ。最後の仕事は研究所の破壊としよう。'],
@@ -104,8 +108,10 @@ function mount() {
   let soulFlights = [];
   let soulArrived = false;
   let enemyCountAnimation;
-  let displayedHealth = 100;
-  let healthAnimation;
+  let observedHealth;
+  let hpBarDelay = 0;
+  let damageNoticeTime = 0;
+  let damageAmount = 0;
   let claimingCoins = false;
   const progressKey = 'zombie:upgrade-progress';
   const saved = load(progressKey, null);
@@ -312,6 +318,14 @@ function mount() {
     field.classList.toggle('playing', active);
     find('overlay').hidden = active;
     find('hud').hidden = !active;
+    if (active) {
+      updateTemporaryUpgrades();
+      observedHealth = Math.max(0, Math.ceil(run.life));
+      setHealthDisplay(observedHealth);
+    } else lootWeapons.hidden = true;
+    hpBarDelay = 0;
+    damageNoticeTime = 0;
+    hpDamage.hidden = true;
     find('console').dataset.active = String(active);
     find('combat-footer').hidden = !active;
     find('scene-turns').hidden = !active;
@@ -332,8 +346,6 @@ function mount() {
     }
     run = createRun(run.credits, run.purchasedLevels, [...run.ownedWeapons]);
     enemyCountAnimation?.cancel();
-    displayedHealth = run.life;
-    healthAnimation?.cancel();
     displayedLoot = null;
     lootGainLayer.replaceChildren();
     for (const { slot } of lootSlots.values()) {
@@ -581,6 +593,7 @@ function mount() {
 
   function updateHud(running) {
     const indicator = find('time-state');
+    if (playing) indicator.hidden = run.phase === 'over';
     indicator.textContent = motion?.frame?.lift ? 'ELEVATOR' : run.phase === 'exit' ? isLab(run.stage) ? 'CONTAINING' : 'EVACUATING' : run.phase === 'route' || run.phase === 'traverse' ? 'MOVING' : motion ? 'TURNING'
       : entry < 1 ? 'ENTERING' : running ? 'TIME RUN' : 'TIME STOP';
     indicator.dataset.running = String(running);
@@ -588,15 +601,6 @@ function mount() {
     find('console').dataset.reloading = String(run.reload > 0);
     field.dataset.stopped = String(playing && entry === 1 && !running && !motion && run.phase !== 'exit');
     find('view-heading').textContent = headings[run.view];
-    const health = Math.max(0, Math.ceil(run.life));
-    lifeCounter.textContent = String(health);
-    if (health < displayedHealth && healthAnimation?.playState !== 'running') {
-      healthAnimation = pulseCounter(lifeCounter, '#ff625e', 1.75, 430);
-    }
-    displayedHealth = health;
-    const healthPercent = Math.max(0, Math.min(100, 100 * run.life / upgradeValue('health', run.levels.health)));
-    healthFill.style.inlineSize = `${healthPercent}%`;
-    healthFill.dataset.level = healthPercent <= 25 ? 'critical' : healthPercent <= 50 ? 'warning' : 'normal';
     const breach = playing && run.phase === 'play' && canPunch(run);
     const grabbed = playing && grapplerAt(run, true);
     const combatReady = playing && run.phase === 'play' && entry === 1 && !motion && !run.reload;
@@ -615,7 +619,7 @@ function mount() {
     grenadeButton.querySelector('.ammo-count').textContent = String(run.reserves.grenade);
     weaponSwitch.hidden = selectableWeapons().length < 2;
     weaponSwitch.disabled = weaponSwitch.hidden || !combatReady || breach;
-    const threats = playing ? approachingSides(run) : new Set();
+    const threats = playing && run.phase !== 'over' ? approachingSides(run) : new Set();
     if (playing) updateRadar(threats);
     field.dataset.threatRight = String(threats.has(1));
     field.dataset.threatRear = String(threats.has(2));
@@ -660,10 +664,71 @@ function mount() {
     else if (run.weapon === 'beam' && run.heat > 0) status = `HEAT ${Math.round(run.heat * 100)}%`;
     const combo = run.combo > 1 ? `×${run.combo}` : '';
     find('combat-status').textContent = [status, combo].filter(Boolean).join(' · ');
-    if (run.collected && run.collected !== displayedLoot) {
+    if (run.collected !== displayedLoot) {
       displayedLoot = run.collected;
-      showLootGains(run.collected.gains);
+      if (displayedLoot) {
+        showLootGains(displayedLoot.gains);
+        showLootWeapons(displayedLoot.gains);
+      } else lootWeapons.hidden = true;
     }
+  }
+
+  function setHealthDisplay(health, draining = false) {
+    lifeCounter.textContent = String(health);
+    const percent = 100 * health / upgradeValue('health', run.levels.health);
+    healthFill.toggleAttribute('data-draining', draining);
+    healthFill.style.inlineSize = `${percent}%`;
+    healthFill.dataset.level = percent <= 25 ? 'critical' : percent <= 50 ? 'warning' : 'normal';
+  }
+
+  function updateHealthDisplay(dt) {
+    if (hpBarDelay > 0) {
+      hpBarDelay = Math.max(0, hpBarDelay - dt);
+      if (hpBarDelay === 0) setHealthDisplay(observedHealth, true);
+    }
+    if (damageNoticeTime > 0) {
+      damageNoticeTime = Math.max(0, damageNoticeTime - dt);
+      if (damageNoticeTime === 0) hpDamage.hidden = true;
+    }
+    const health = Math.max(0, Math.ceil(run.life));
+    if (health < observedHealth) {
+      const loss = observedHealth - health;
+      damageAmount = hpBarDelay > 0 ? damageAmount + loss : loss;
+      if (hpBarDelay === 0) hpBarDelay = .25;
+      damageNoticeTime = .75;
+      hpDamage.textContent = `−${damageAmount}`;
+      hpDamage.hidden = false;
+    }
+    observedHealth = health;
+  }
+
+  function updateTemporaryUpgrades() {
+    const badges = [];
+    for (const key of ['move', 'speed', ...Object.keys(weapons)]) {
+      const bonus = run.levels[key] - run.purchasedLevels[key];
+      if (bonus < 1) continue;
+      const weapon = weapons[key];
+      const { description, icon } = upgrades[key];
+      const badge = document.createElement('span');
+      const label = `${weapon ? `${weapon.name} ` : ''}${description} +${bonus}`;
+      badge.title = label;
+      badge.setAttribute('role', 'img');
+      badge.setAttribute('aria-label', label);
+      badge.className = 'boost-badge';
+      badge.append(upgradeIcon(icon));
+      if (weapon) {
+        const weaponIcon = upgradeIcon(key);
+        weaponIcon.classList.add('boost-weapon');
+        badge.append(weaponIcon);
+      }
+      const value = document.createElement('strong');
+      value.className = 'boost-value';
+      value.textContent = `+${bonus}`;
+      badge.append(value);
+      badges.push(badge);
+    }
+    temporaryUpgradeEntries.replaceChildren(...badges);
+    temporaryUpgrades.hidden = badges.length === 0;
   }
 
   function requestTurn(direction) {
@@ -696,6 +761,37 @@ function mount() {
     return Object.keys(weapons).filter(key => key !== 'grenade' && hasWeapon(run, key));
   }
 
+  function fillWeaponCard(card, key) {
+    const name = document.createElement('strong');
+    name.textContent = weapons[key].name;
+    const ammo = document.createElement('span');
+    ammo.textContent = key === 'grenade' ? String(Math.ceil(run.reserves[key])) : ammoCount(key);
+    card.classList.add('weapon-card');
+    card.dataset.equipped = String(key === run.weapon);
+    card.append(upgradeIcon(key), name, ammo);
+  }
+
+  function showLootWeapons(gains) {
+    const ammoGains = new Map(gains.filter(({ id }) => Object.hasOwn(weapons, id)).map(({ id, amount }) => [id, amount]));
+    const available = selectableWeapons();
+    if (ammoGains.has('grenade')) available.push('grenade');
+    const cards = available.map(key => {
+      const card = document.createElement('div');
+      fillWeaponCard(card, key);
+      const amount = ammoGains.get(key);
+      if (amount > 0) {
+        const gain = document.createElement('strong');
+        gain.className = 'loot-weapon-gain';
+        gain.textContent = `+${amount}`;
+        card.style.setProperty('--weapon-loot-color', weapons[key].color);
+        card.append(gain);
+      }
+      return card;
+    });
+    lootWeapons.replaceChildren(...cards);
+    lootWeapons.hidden = false;
+  }
+
   function changeWeapon() {
     if (!weaponPicker.hidden) {
       closeWeaponPicker();
@@ -710,11 +806,7 @@ function mount() {
       button.type = 'button';
       button.dataset.equipWeapon = key;
       button.setAttribute('aria-pressed', String(key === run.weapon));
-      const name = document.createElement('strong');
-      name.textContent = weapons[key].name;
-      const ammo = document.createElement('span');
-      ammo.textContent = ammoCount(key);
-      button.append(upgradeIcon(key), name, ammo);
+      fillWeaponCard(button, key);
       button.onclick = () => {
         closeWeaponPicker();
         if (key === run.weapon) return;
@@ -770,8 +862,10 @@ function mount() {
       const position = scene.effectOrigin(run, pickup);
       const from = { x: sceneBounds.left - layer.left + position.x, y: sceneBounds.top - layer.top + position.y };
       const targets = new Map([[credits, '#ffd068']]);
-      targets.set(destinations.get(pickup.supply) ?? summary, weapons[pickup.supply].color);
-      if (pickup.upgrade) targets.set(summary, upgrades[pickup.upgrade].color);
+      if (run.ownedWeapons.has(pickup.supply)) {
+        targets.set(destinations.get(pickup.supply) ?? summary, weapons[pickup.supply].color);
+      }
+      if (canCollectUpgrade(run, pickup.upgrade)) targets.set(summary, upgrades[pickup.upgrade].color);
       for (const [to, color] of targets) {
         const mark = document.createElement('i');
         mark.style.color = color;
@@ -875,6 +969,13 @@ function mount() {
   }
 
   function advanceMotion(dt) {
+    if (motion?.kind === 'defeat') {
+      motion.elapsed += dt;
+      const duration = reducedMotion.matches ? 1.25 : 2.65;
+      motion.frame = { defeat: Math.min(1, motion.elapsed / duration) };
+      if (motion.elapsed >= duration) finish();
+      return;
+    }
     if (run.phase === 'exit' && !motion) {
       clearInputs();
       if (isLab(run.stage)) {
@@ -948,20 +1049,16 @@ function mount() {
   }
 
   function advanceWaiting(dt) {
-    if (run.collected) {
-      run.collected.remaining = Math.max(0, run.collected.remaining - dt);
-      if (run.collected.remaining === 0) {
-        run.collected = null;
-        dirty = true;
-      }
-    }
     if (run.phase === 'collect') {
       if (run.pickups.length && !motion) {
         if (!reducedMotion.matches && lootFlights.length === 0) beginLootFlights();
         lootProgress = reducedMotion.matches ? 1 : Math.min(1, lootProgress + dt / lootTransferDuration);
         dirty = true;
         if (lootProgress === 1) {
-          collectWaveLoot(run);
+          if (collectWaveLoot(run)) {
+            sound.effect('pickup');
+            updateTemporaryUpgrades();
+          }
           lootLayer.replaceChildren();
           lootFlights = [];
         } else drawLootFlights();
@@ -983,9 +1080,11 @@ function mount() {
       storyRemaining -= dt;
       if (storyRemaining <= 0) storyLine.hidden = true;
     }
-    const visualEffects = run.fallen.length > 0 || run.bursts.length > 0 || run.impacts.length > 0
+    const showingLoot = Boolean(run.collected);
+    const visualEffects = run.playerHit || run.grappleShake > 0 || run.fallen.length > 0 || run.bursts.length > 0 || run.impacts.length > 0
       || run.enemies.some(enemy => enemy.blastFlight || enemy.burnRemaining > 0 || enemy.dizzyRemaining > 0);
-    if (visualEffects) advanceVisuals(run, dt);
+    if (visualEffects || showingLoot) advanceVisuals(run, dt);
+    if (showingLoot && !run.collected) dirty = true;
     advanceSouls(dt);
     advanceWaiting(dt);
     const pressed = [...heldButtons.values()].map(button => button.dataset.control);
@@ -1011,14 +1110,15 @@ function mount() {
     const direction = transitioning ? 0 : Number(right) - Number(left);
     const actionClock = left || right || fight || finishingShot || Boolean(grenadeHold || grenadeQueued) || run.melee > 0 || run.missiles.length > 0;
     const grabbed = playing && run.phase === 'play' && Boolean(grapplerAt(run));
-    const running = playing && !entering && weaponPicker.hidden && motion?.kind !== 'switch'
+    const running = playing && !entering && run.phase !== 'over' && weaponPicker.hidden && motion?.kind !== 'switch'
       && (run.reload > 0 || run.phase === 'play' && (fire || !transitioning && (actionClock || grabbed)));
     let weaponLoop = null;
     if (running && dt > 0) {
       const weapon = run.weapon;
       const { ammo } = run.arsenal[weapon];
       const { grenade } = run.reserves;
-      const { stride, moving, melee, life } = run;
+      const { stride, moving, melee, playerHit } = run;
+      const fallenCount = run.fallen.length;
       advanceRun(run, dt, {
         active: true, direction,
         fight: !transitioning && fight, fire: !transitioning && fire, grenadeLanding: readyToThrow,
@@ -1035,8 +1135,12 @@ function mount() {
       }
       if (['sidearm', 'shotgun', 'launcher'].includes(weapon) && run.arsenal[weapon].ammo < ammo) sound.effect(weapon);
       if (run.melee > melee) sound.effect('punch', 1.2);
+      if (run.playerHit && run.playerHit !== playerHit) sound.effect('playerHit');
       if (run.moving && (!moving || Math.floor(run.stride / Math.PI) > Math.floor(stride / Math.PI))) sound.effect('step');
-      if (now - lastHitAt > 115 && (run.impacts.some(impact => impact.age === 0) || run.life < life && !grabbed)) {
+      if (run.fallen.length > fallenCount) {
+        sound.effect('defeat');
+        lastHitAt = now;
+      } else if (now - lastHitAt > 115 && run.impacts.some(impact => impact.age === 0)) {
         sound.effect('hit');
         lastHitAt = now;
       }
@@ -1045,8 +1149,14 @@ function mount() {
       if (readyToThrow) grenadeQueued = null;
       advanceAfterCombat();
     }
+    if (playing) updateHealthDisplay(dt);
+    if (playing && run.phase === 'over' && motion?.kind !== 'defeat') {
+      clearInputs();
+      motion = { kind: 'defeat', elapsed: 0, frame: { defeat: 0 } };
+    }
     sound.weaponLoop(weaponLoop);
-    const grappler = playing && !transitioning ? grapplerAt(run, true) : null;
+    const defeated = playing && motion?.kind === 'defeat';
+    const grappler = playing && !transitioning && !defeated ? grapplerAt(run, true) : null;
     if (grappler && grappler.id !== lastGrappler) sound.effect('grapple', .78);
     lastGrappler = grappler?.id;
     const previousCloseup = closeup;
@@ -1058,19 +1168,18 @@ function mount() {
     reloadCloseup = reducedMotion.matches ? reloadTarget
       : reloadCloseup + Math.sign(reloadTarget - reloadCloseup) * Math.min(Math.abs(reloadTarget - reloadCloseup), dt / .13);
     const flameVisuals = scene.updateEffects(run, dt, playing && running && !transitioning && fire && dt > 0);
-    if (dirty || animatingInterlude || entering || transitioning || running || visualEffects || flameVisuals || running !== wasRunning
+    if (dirty || animatingInterlude || entering || transitioning || defeated || running || visualEffects || flameVisuals || running !== wasRunning
       || closeup !== previousCloseup || reloadCloseup !== previousReloadCloseup) {
       const moveDirection = playing && run.moving && !entering ? direction : 0;
       const grenadeAim = grenadeHold ? grenadeLanding(run, (now - grenadeHold.started) / 1000) : grenadeQueued;
       if (!fire) run.flame = null;
       const frame = interludeElapsed === null ? motion?.frame : { interlude: reducedMotion.matches ? 1 : interludeElapsed / interludeDuration };
-      scene.render(run, playing && entry === 1 && !transitioning, entry, frame,
+      scene.render(run, playing && entry === 1 && !transitioning && !defeated, entry, frame,
         moveDirection, fire || Boolean(grenadeAim) || run.melee > 0, grappler, closeup, reloadCloseup, grenadeAim, dt);
       if (playing) launchSouls();
       updateHud(running && playing);
       dirty = transitioning && !motion && run.phase === 'play';
     }
-    if (playing && run.phase === 'over' && !soulFlights.length) finish();
     wasRunning = running;
     requestAnimationFrame(update);
   }

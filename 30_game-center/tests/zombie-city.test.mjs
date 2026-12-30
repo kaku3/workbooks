@@ -71,6 +71,33 @@ test('the last lab enemy must be defeated and fuel pickups can be collected', ()
   assert.ok(collectWaveLoot(run));
   assert.equal(run.reserves.flame, reserve + 2);
   assert.equal(run.credits, 6);
+  assert.equal(completeStage(run), false);
+  advanceVisuals(run, run.collected.remaining / 2);
+  assert.equal(completeStage(run), false);
+  advanceVisuals(run, run.collected.remaining);
+  assert.equal(completeStage(run), true);
+});
+
+test('loot converts each unowned weapon drop into two credits', () => {
+  const run = createRun(30, { sidearm: 3 }, ['grenade']);
+  run.phase = 'collect';
+  run.pickups = [
+    { credits: 6, supply: 'beam', upgrade: 'shotgun' },
+    { credits: 7, supply: 'grenade', upgrade: 'grenade' },
+    { credits: 8, supply: 'beam', upgrade: 'speed' },
+    { credits: 9, supply: 'grenade', upgrade: 'sidearm' },
+  ];
+  const grenadeReserve = run.reserves.grenade;
+  assert.ok(collectWaveLoot(run));
+  assert.equal(run.earnedCredits, 38);
+  assert.equal(run.credits, 68);
+  assert.equal(run.reserves.beam, 0);
+  assert.equal(run.reserves.grenade, grenadeReserve + 2);
+  assert.equal(run.levels.shotgun, 0);
+  assert.equal(run.levels.grenade, 1);
+  assert.equal(run.levels.speed, 1);
+  assert.equal(run.levels.sidearm, 3);
+  assert.deepEqual(run.collected.gains.map(gain => gain.id), ['grenade', 'upgrade:grenade', 'upgrade:speed', 'credits']);
 });
 
 test('winding paths meet the combat positions and the lift joins two floors', () => {
@@ -90,6 +117,36 @@ test('winding paths meet the combat positions and the lift joins two floors', ()
   const { points } = labWalk(labLiftStage, true);
   assert.ok(points[0][1] > labLiftZ && points.at(-1)[1] < labLiftZ);
   assert.equal(labFloor(labLiftStage + 1) - labFloor(labLiftStage), labLiftHeight);
+});
+
+test('incoming shots record their direction and the reaction ends in visual time', () => {
+  const run = createRun();
+  run.view = 2;
+  run.sniperShots = [{ view: 3, x: 0, y: 1, z: playerDepth - .4, vx: 0, vy: 0, vz: 4, remaining: 1 }];
+  advanceRun(run, .02, { active: true });
+  assert.equal(run.life, 82);
+  assert.equal(run.playerHit.view, 3);
+  advanceVisuals(run, .4);
+  assert.equal(run.playerHit, null);
+  assert.equal(run.life, 82);
+});
+
+test('a confirmed punch to a grappler starts a short shake', () => {
+  const run = createRun();
+  const [enemy] = run.enemies;
+  Object.assign(enemy, { view: 0, x: 0, z: playerDepth - .5, breached: true });
+  run.enemies = [enemy];
+  advanceRun(run, .02, { active: true });
+  const grabbed = run.playerHit;
+  assert.equal(grabbed.view, 0);
+  advanceRun(run, .02, { active: true });
+  assert.equal(run.playerHit, grabbed);
+  const health = enemy.health;
+  advanceRun(run, .02, { active: true, fight: true });
+  assert.equal(enemy.health, health - 24);
+  assert.ok(run.grappleShake > 0);
+  advanceVisuals(run, .2);
+  assert.equal(run.grappleShake, 0);
 });
 
 test('the containment sniper can be targeted from a perch in front of the partition', () => {
