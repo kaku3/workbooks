@@ -39,7 +39,7 @@ const newButton = byId('new');
 const duplicateButton = byId('duplicate');
 const deleteButton = byId('delete');
 const applyButton = byId('apply');
-const selectedName = byId('selected-name');
+const selectedWork = byId('selected-work');
 const selectedPreview = byId('selected-preview').getContext('2d');
 const applicationDialog = byId('application-dialog');
 const applicationName = byId('application-name');
@@ -180,7 +180,6 @@ function updateCard(item) {
 }
 
 function updateSelectedWork() {
-  selectedName.textContent = label(work.title);
   draw(selectedPreview, work.pixels);
   applicationStatus.textContent = receipts.get(work.id) ?? '';
   applicationStatus.hidden = !applicationStatus.textContent;
@@ -273,20 +272,21 @@ function updateTitle(event) {
   if (clipped !== title.value) title.value = clipped;
   work.title = title.value;
   updateTitleCount();
-  selectedName.textContent = label(work.title);
   dirty = true;
   if (!saving && saveFeedback.hidden) message('未保存');
 }
 title.oninput = title.oncompositionend = updateTitle;
 title.onchange = flushChanges;
+function focusTitle() {
+  if (mobileEditor.matches && !selectedWork.matches(':popover-open')) selectedWork.showPopover();
+  title.focus();
+}
+
 newButton.onclick = () => changeWork(async () => {
   await addAndSelect(createWork());
   closeSheet('library');
-}, () => title.focus());
-duplicateButton.onclick = () => changeWork(async () => {
-  await addAndSelect(createWork(work));
-  closeSheet('selected-work');
-}, () => title.focus());
+}, focusTitle);
+duplicateButton.onclick = () => changeWork(() => addAndSelect(createWork(work)), focusTitle);
 deleteButton.onclick = () => {
   if (!window.confirm(`「${label(work.title)}」を削除しますか？`)) return;
   changeWork(async () => {
@@ -342,7 +342,7 @@ consent.onchange = syncApplicationControls;
 closeApplication.onclick = () => applicationDialog.close();
 applicationDialog.oncancel = event => { if (sending) event.preventDefault(); };
 applicationDialog.onclose = () => {
-  if (mobileEditor.matches && !byId('selected-work').matches(':popover-open')) byId('open-selected-work').focus();
+  if (mobileEditor.matches && !selectedWork.matches(':popover-open')) byId('open-selected-work').focus();
 };
 byId('application-form').onsubmit = async event => {
   event.preventDefault();

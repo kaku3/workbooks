@@ -29,16 +29,27 @@ try {
 
 function workCard(work) {
   const item = document.createElement('li');
-  const picture = document.createElement('canvas');
+  const picture = document.createElement(work.image ? 'img' : 'canvas');
   const frame = document.createElement('div');
   const name = document.createElement('span');
   const like = document.createElement('button');
   frame.className = 'exhibit-frame';
   picture.width = picture.height = 32;
-  picture.setAttribute('aria-hidden', 'true');
-  paintExhibit(picture.getContext('2d'), work);
+  if (work.image) {
+    picture.src = work.image;
+    picture.alt = '';
+    picture.loading = 'lazy';
+  } else {
+    picture.setAttribute('aria-hidden', 'true');
+    paintExhibit(picture.getContext('2d'), work);
+  }
   frame.append(picture);
   name.textContent = work.title;
+  if (work.displayName) {
+    const author = document.createElement('small');
+    author.textContent = work.displayName;
+    name.append(author);
+  }
   like.type = 'button';
   like.className = 'like';
   like.setAttribute('aria-label', `${work.title}にいいね`);
@@ -66,9 +77,22 @@ function workCard(work) {
   return item;
 }
 
-find('on-display').append(...exhibition.map(workCard));
-pastWorks.append(...archive.map(workCard));
-find('open-archive').parentElement.hidden = false;
+function renderExhibition(published = []) {
+  const featured = [...published, ...exhibition].slice(0, 10);
+  find('on-display').replaceChildren(...featured.map(workCard));
+  pastWorks.replaceChildren(...[...published.slice(10), ...archive].map(workCard));
+  find('open-archive').parentElement.hidden = false;
+}
+
+renderExhibition();
+void fetch(new URL('published.json', import.meta.url)).then(response => {
+  if (!response.ok) throw new Error('catalog_unavailable');
+  return response.json();
+}).then(catalog => {
+  if (catalog.version === 1 && Array.isArray(catalog.works) && catalog.works.length) renderExhibition(catalog.works);
+}).catch(() => {
+  // The sample exhibition remains available if the published catalog is unavailable.
+});
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function aimCurrentRoom(animate = false) {

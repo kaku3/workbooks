@@ -146,7 +146,7 @@ main {
   background: #f8f4e8;
   box-shadow: 0 .25rem .45rem #3847354d, inset 0 0 .12rem #726e58;
 }
-.exhibit canvas { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
+.exhibit :is(canvas,img) { display: block; width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; }
 .exhibit-caption {
   display: flex;
   justify-content: space-between;
@@ -159,6 +159,8 @@ main {
   border: 1px solid #d0d6c9;
   font-size: .83rem;
 }
+.exhibit-caption span { min-width: 0; overflow-wrap: anywhere; }
+.exhibit-caption small { display: block; color: #526157; }
 .like { min-height: 1.9rem; padding: .2rem .4rem; white-space: nowrap; }
 .like[aria-pressed="true"] { color: #a42f43; border-color: #a42f43; background: #fff3f2; }
 .archive-door { flex: none; width: 9.5rem; display: grid; place-items: center; }
@@ -187,9 +189,7 @@ main {
   border-radius: 6px;
   padding: clamp(.75rem, 2.4vw, 1.5rem);
 }
-.editor-head, .panel-head, .tool-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-.editor-head label { font-weight: 650; }
-.editor-head input { flex: 1; min-width: 7rem; }
+.panel-head, .tool-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .title-count, .save-status { font-size: .84rem; color: #525b63; white-space: nowrap; }
 .title-count { font-variant-numeric: tabular-nums; }
 .save-status[data-error], .save-feedback { color: #9d352a; }
@@ -269,6 +269,9 @@ button:disabled { cursor: default; opacity: .55; }
 .panel-head { justify-content: space-between; }
 .selected-preview { display: flex; align-items: center; gap: .7rem; margin-block: .65rem; overflow-wrap: anywhere; }
 .selected-preview .thumbnail { width: 3.5rem; height: 3.5rem; }
+.work-name { display: grid; flex: 1; min-width: 0; gap: .25rem; }
+.work-name label { font-size: .88rem; font-weight: 650; }
+.work-name input { width: 100%; min-width: 0; }
 .work-actions .drill-button { min-height: 38px; padding-block: .45rem; }
 .application-status { color: var(--accent); margin: .65rem 0 0; overflow-wrap: anywhere; font-size: .84rem; }
 .mobile-only { display: none; }

@@ -46,11 +46,6 @@
   </main>
   <main id="editor" hidden>
     <section class="studio" id="editor-title" tabindex="-1" aria-label="ドット絵エディタ" aria-busy="true">
-      <div class="editor-head">
-        <label for="title">作品名</label>
-        <input id="title" autocomplete="off" placeholder="無題" aria-describedby="title-count" disabled>
-        <span id="title-count" class="title-count">0 / 全角20文字</span>
-      </div>
       <fieldset id="canvas-actions" class="actions" aria-label="キャンバス操作" disabled>
         <label class="grid-option"><input id="show-grid" type="checkbox" checked> グリッド</label>
         <div class="history-actions" role="group" aria-label="編集履歴">
@@ -136,7 +131,11 @@
         </div>
         <div class="selected-preview">
           <canvas class="thumbnail" id="selected-preview" width="32" height="32" aria-hidden="true"></canvas>
-          <strong id="selected-name">無題</strong>
+          <div class="work-name">
+            <label for="title">作品名</label>
+            <input id="title" autocomplete="off" placeholder="無題" aria-describedby="title-count" disabled>
+            <span id="title-count" class="title-count">0 / 全角20文字</span>
+          </div>
         </div>
         <div class="tool-row work-actions">
           <button id="duplicate" type="button" disabled>複製</button>

@@ -9,7 +9,8 @@ const output=path.resolve(project,'../docs/town');
 const check=process.argv.includes('--check');
 const excluded=new Set(['data/README.md','scripts/diagnostics.js','scripts/dev.css','scripts/audio/audio-debug.js']);
 const sharedStyles=new Set(['scripts/rewards/coin-notice.css','assets/sounds/drills/credits.json']);
-const galleryFiles=new Set(['index.html','gallery.css','gallery.js','storage.js','exhibits.js','exhibition.js','showroom.js','drill-controls.css','application-format.js'].map(name=>'shops/gallery/'+name));
+const galleryCatalog='shops/gallery/published.json';
+const galleryFiles=new Set(['index.html','gallery.css','gallery.js','storage.js','exhibits.js','exhibition.js','showroom.js','drill-controls.css','application-format.js','published.json'].map(name=>'shops/gallery/'+name));
 
 async function files(root,prefix='') {
   const result=[];
@@ -48,6 +49,14 @@ if(localGalleryControls.replace(/\r\n/g,'\n')!==designControls){
 }
 
 // Explicit publication types keep notes, tests and helper scripts out of Pages.
+const galleryManifest=JSON.parse(await readFile(path.join(source,galleryCatalog),'utf8'));
+if(galleryManifest.version!==1||!Array.isArray(galleryManifest.works))throw new Error('Invalid gallery publication catalog');
+for(const work of galleryManifest.works){
+  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(work.id)||work.image!==`published/${work.id}.png`)throw new Error('Invalid gallery artwork path');
+  const name='shops/gallery/'+work.image;
+  await readFile(path.join(source,name));
+  galleryFiles.add(name);
+}
 const names=(await files(source)).filter(name=>!excluded.has(name)&&(galleryFiles.has(name)||
   sharedStyles.has(name)||['index.html','town.css','job-collection.css','manifest.webmanifest','sw.js','assets/ogp.png','assets/catalog-rooms.webp','assets/office-room.webp','assets/sounds/CREDITS.md'].includes(name)||/^icons\/[^/]+\.(svg|png)$/.test(name)||/^data\/[^/]+\.json$/.test(name)||/^help\/[^/]+\.(html|css|js|svg|png|webp)$/.test(name)||/^scripts\/.*\.js$/.test(name)||/^assets\/sounds\/.*\.(ogg|wav|mp3|m4a)$/.test(name)));
 const expected=new Map();

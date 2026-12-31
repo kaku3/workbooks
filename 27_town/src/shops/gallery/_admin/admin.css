@@ -1,0 +1,54 @@
+:root {
+  color-scheme: light;
+  background: #f5f1e7;
+  color: #253a31;
+  font-family: system-ui, "Yu Gothic", sans-serif;
+  --card: #fffdf6;
+  --accent: #355948;
+  --line: #cbd3c3;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.masthead, main { max-width: 66rem; margin: auto; padding: 1.25rem clamp(.8rem, 4vw, 2.5rem); }
+.masthead { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid var(--line); }
+.target { margin: 0 0 .25rem; color: #4d6658; font-size: .85rem; }
+h1, h2 { margin: 0; }
+h1 { font: 700 clamp(1.5rem, 4vw, 2rem)/1.4 "Yu Mincho", serif; }
+h2 { font-size: 1.2rem; }
+button, select, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: .35rem; }
+button, select { min-height: 2.5rem; padding: .3rem .8rem; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .55; }
+:focus-visible { outline: 2px solid #93692b; outline-offset: 3px; }
+.primary { background: var(--accent); color: white; border-color: var(--accent); }
+.toolbar, .actions, .pagination { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.feedback { color: #4d6658; min-height: 1.4em; margin-block: .75rem; }
+.feedback[data-error] { color: #9f3530; }
+#applications { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.application {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-top: 3px solid #8b9e89;
+  border-radius: .5rem;
+  padding: clamp(.75rem, 2.2vw, 1.3rem);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+}
+.application canvas {
+  width: 8rem;
+  height: 8rem;
+  border: 1px solid var(--line);
+  image-rendering: pixelated;
+  background: repeating-conic-gradient(#faf8f1 0% 25%, #e1ded3 0% 50%) 0 0 / 16px 16px;
+}
+.application p { margin: .25rem 0 .55rem; overflow-wrap: anywhere; }
+.application h2 { overflow-wrap: anywhere; }
+.details { color: #4d6658; font-size: .85rem; }
+.note { display: grid; gap: .3rem; margin-bottom: .6rem; }
+.note textarea { width: 100%; padding: .4rem; min-height: 3rem; resize: vertical; }
+.pagination { margin-top: 1rem; }
+@media (max-width: 36rem) {
+  .application { grid-template-columns: 1fr; }
+}

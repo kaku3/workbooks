@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="admin-token" content="__ADMIN_TOKEN__">
+  <title>ドット堂の作品管理</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div>
+      <p class="target">接続先　__ADMIN_TARGET__</p>
+      <h1>ドット堂の作品管理</h1>
+    </div>
+    <button id="export" class="primary" type="button">公開データを書き出す</button>
+  </header>
+  <main>
+    <div class="toolbar">
+      <label for="status">応募の状態</label>
+      <select id="status">
+        <option value="pending">審査待ち</option>
+        <option value="approved">承認済み</option>
+        <option value="published">掲載中</option>
+        <option value="rejected">却下</option>
+        <option value="withdrawn">掲載終了</option>
+      </select>
+      <button id="refresh" type="button">再読み込み</button>
+    </div>
+    <p role="status" id="feedback" class="feedback"></p>
+    <ul id="applications"></ul>
+    <nav class="pagination" aria-label="応募一覧のページ">
+      <button id="previous" type="button">前のページ</button>
+      <span id="page"></span>
+      <button id="next" type="button">次のページ</button>
+    </nav>
+  </main>
+</body>
+</html>
