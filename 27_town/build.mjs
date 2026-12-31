@@ -10,7 +10,7 @@ const check=process.argv.includes('--check');
 const excluded=new Set(['data/README.md','scripts/diagnostics.js','scripts/dev.css','scripts/audio/audio-debug.js']);
 const sharedStyles=new Set(['scripts/rewards/coin-notice.css','assets/sounds/drills/credits.json']);
 const galleryCatalog='shops/gallery/published.json';
-const galleryFiles=new Set(['index.html','gallery.css','gallery.js','storage.js','exhibits.js','exhibition.js','showroom.js','drill-controls.css','application-format.js','published.json'].map(name=>'shops/gallery/'+name));
+const galleryFiles=new Set(['index.html','gallery.css','gallery.js','storage.js','exhibits.js','exhibition.js','showroom.js','drill-controls.css','application-format.js','indexed-palette.js','published.json'].map(name=>'shops/gallery/'+name));
 
 async function files(root,prefix='') {
   const result=[];

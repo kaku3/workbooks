@@ -1,15 +1,9 @@
 import {addWork, deleteWork, listWorks, updateWork} from './storage.js';
 import {applicationTerms, measureTitle, pixelBytes, titleLimit} from './application-format.js';
+import {copyPalettePixels, defaultPalette, paintSlot, pickedSlot, preparePalette, replaceColor, samePaint} from './indexed-palette.js';
 
 const size = 32;
 const historyLimit = 100;
-const palette = [
-  ['#25324a', '濃紺'], ['#f7efda', 'アイボリー'], ['#ffffff', '白'],
-  ['#cf514b', '赤'], ['#e58949', '橙'], ['#f1c65b', '黄'],
-  ['#50835e', '緑'], ['#4b91a4', '青緑'], ['#526eb9', '青'], ['#805c99', '紫'],
-  ['#17171c', '黒'], ['#959599', '灰'], ['#82543c', '茶'],
-  ['#e889a4', '桃'], ['#a8c65a', '黄緑'], ['#8ac6e8', '水色'],
-];
 const byId = id => document.getElementById(id);
 const canvas = byId('canvas');
 const context = canvas.getContext('2d');
@@ -23,7 +17,7 @@ const brushSelect = byId('brush-size');
 const brushSmaller = byId('brush-smaller');
 const brushLarger = byId('brush-larger');
 const brushSizes = {pen: 1, pen2: 1, erase: 1};
-const penColors = {pen: '#25324a', pen2: '#cf514b'};
+const penSlots = {pen: 1, pen2: 4};
 const title = byId('title');
 const titleCount = byId('title-count');
 const color = byId('color');
@@ -88,7 +82,11 @@ function createWork(source) {
   return {
     id: crypto.randomUUID(),
     title: source ? original + suffix : '',
-    pixels: source ? source.pixels.slice() : new Uint8ClampedArray(pixelBytes),
+    ...(source ? copyPalettePixels(source) : {
+      pixels: new Uint8ClampedArray(pixelBytes),
+      slots: new Uint8Array(pixelBytes / 4),
+      palette: defaultPalette.map(([value]) => value),
+    }),
     createdAt: now,
     updatedAt: now,
   };
@@ -195,6 +193,7 @@ function selectWork(id) {
   past.length = 0;
   future.length = 0;
   setCursor({x: 0, y: 0});
+  syncColor();
   draw(context, work.pixels);
   updateSelectedWork();
   renderList();
@@ -205,7 +204,10 @@ async function setup() {
   busy = true;
   syncControls();
   try {
-    for (const item of await listWorks()) works.set(item.id, item);
+    for (const item of await listWorks()) {
+      preparePalette(item);
+      works.set(item.id, item);
+    }
     if (!works.size) {
       const first = createWork();
       await addWork(first);
@@ -226,7 +228,7 @@ async function flushChanges() {
   const save = async () => {
     while (dirty) {
       dirty = false;
-      const snapshot = {...work, pixels: work.pixels.slice(), updatedAt: Date.now()};
+      const snapshot = {...work, ...copyPalettePixels(work), updatedAt: Date.now()};
       message('保存中…');
       try {
         await updateWork(snapshot);
@@ -414,7 +416,7 @@ window.addEventListener('beforeunload', event => {
 
 function setTool(value) {
   tool = value;
-  if (penColors[tool]) activePen = tool;
+  if (penSlots[tool]) activePen = tool;
   for (const button of tools) button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
   brushControl.hidden = brushSizes[tool] === undefined;
   if (!brushControl.hidden) brushSelect.value = brushSizes[tool];
@@ -440,37 +442,53 @@ function stepBrushSize(step) {
   updateBrushSize();
 }
 
-const swatches = palette.map(([value, name]) => {
+const swatches = defaultPalette.map((_, index) => {
   const button = document.createElement('button');
   button.type = 'button';
-  button.style.setProperty('--swatch', value);
-  button.title = name;
-  button.setAttribute('aria-label', name);
-  button.onclick = () => selectColor(value);
+  button.onclick = () => selectSlot(index + 1);
   byId('palette').append(button);
-  return {button, value};
+  return button;
 });
 
-function selectColor(value) {
-  penColors[activePen] = value;
+function selectSlot(slot) {
+  penSlots[activePen] = slot;
   if (tool === 'erase' || tool === 'pick') setTool(activePen);
   else syncColor();
 }
 
+function colorName(value) {
+  return defaultPalette.find(([entry]) => entry === value)?.[1] ?? value;
+}
+
 function syncColor() {
-  const value = penColors[activePen];
-  color.value = value;
-  for (const swatch of swatches) swatch.button.setAttribute('aria-pressed', String(swatch.value === value));
+  if (!work) return;
+  const selected = penSlots[activePen];
+  color.value = work.palette[selected - 1];
+  for (const [index, button] of swatches.entries()) {
+    const value = work.palette[index];
+    const label = `色 ${index + 1} · ${colorName(value)}`;
+    button.style.setProperty('--swatch', value);
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-pressed', String(index + 1 === selected));
+  }
   for (const button of tools.filter(item => item.classList.contains('pen-tool'))) {
-    const penColor = penColors[button.dataset.tool];
+    const slot = penSlots[button.dataset.tool];
+    const penColor = work.palette[slot - 1];
     button.style.setProperty('--pen-color', penColor);
     button.title = `${button.getAttribute('aria-label')} · ${penColor} · ${button.getAttribute('aria-keyshortcuts')}`;
-    button.setAttribute('aria-description', `選択色 ${palette.find(([value]) => value === penColor)?.[1] ?? penColor}`);
+    button.setAttribute('aria-description', `選択色 ${slot} · ${colorName(penColor)}`);
   }
 }
 
-syncColor();
-color.oninput = () => selectColor(color.value);
+color.onchange = () => {
+  if (!work || busy || stroke) return;
+  const before = copyPalettePixels(work);
+  const slot = penSlots[activePen];
+  if (!replaceColor(work, slot, color.value)) return;
+  selectSlot(slot);
+  commit(before);
+};
 for (const button of tools) button.onclick = () => setTool(button.dataset.tool);
 document.addEventListener('keydown', event => {
   if (byId('editor').hidden || busy || !work || stroke || event.isComposing ||
@@ -493,53 +511,39 @@ brushControl.onkeydown = event => {
 };
 byId('show-grid').onchange = event => { board.querySelector('.grid').hidden = !event.target.checked; };
 
-function rgba() {
-  if (tool === 'erase') return [0, 0, 0, 0];
-  const rgb = Number.parseInt(color.value.slice(1), 16);
-  return [rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255];
+function activeSlot() {
+  return tool === 'erase' ? 0 : penSlots[activePen];
 }
 
-function offset(x, y) {
-  return (y * size + x) * 4;
-}
-
-function matches(index, value) {
-  return value.every((channel, i) => work.pixels[index + i] === channel);
-}
-
-function paint(x, y, value) {
-  const index = offset(x, y);
-  if (matches(index, value)) return false;
-  work.pixels.set(value, index);
-  return true;
-}
-
-function paintBrush(point, value, width) {
+function paintBrush(point, slot, width) {
   const {left, top, right, bottom} = brushArea(point, width);
   let changed = false;
   for (let y = top; y <= bottom; y++) {
     for (let x = left; x <= right; x++) {
-      if (paint(x, y, value)) changed = true;
+      if (paintSlot(work, y * size + x, slot)) changed = true;
     }
   }
   return changed;
 }
 
-function fill(point, value) {
-  const start = offset(point.x, point.y);
-  const target = work.pixels.slice(start, start + 4);
-  if (matches(start, value)) return false;
-  const stack = [point];
-  paint(point.x, point.y, value);
-  while (stack.length) {
-    const {x, y} = stack.pop();
+function fill(point, slot) {
+  const start = point.y * size + point.x;
+  if (work.slots[start] === slot) return false;
+  const region = [start];
+  const visited = new Uint8Array(size * size);
+  visited[start] = 1;
+  for (let i = 0; i < region.length; i++) {
+    const y = Math.floor(region[i] / size);
+    const x = region[i] % size;
     for (const [nextX, nextY] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
       if (nextX < 0 || nextX >= size || nextY < 0 || nextY >= size) continue;
-      if (!matches(offset(nextX, nextY), target)) continue;
-      paint(nextX, nextY, value);
-      stack.push({x: nextX, y: nextY});
+      const next = nextY * size + nextX;
+      if (visited[next] || !samePaint(work, start, next)) continue;
+      visited[next] = 1;
+      region.push(next);
     }
   }
+  for (const index of region) paintSlot(work, index, slot);
   return true;
 }
 
@@ -563,8 +567,8 @@ function paintLine(from, to, value, width) {
 function applyAt(point, value) {
   if (tool === 'fill') return fill(point, value);
   if (tool === 'pick') {
-    const pixel = work.pixels.slice(offset(point.x, point.y), offset(point.x, point.y) + 4);
-    if (pixel[3]) selectColor('#' + [...pixel.slice(0, 3)].map(channel => channel.toString(16).padStart(2, '0')).join(''));
+    const slot = pickedSlot(work, point.y * size + point.x);
+    if (slot) selectSlot(slot);
     return false;
   }
   return paintBrush(point, value, brushSizes[tool]);
@@ -587,8 +591,9 @@ function commitPixels() {
 
 function swapPixels(from, to) {
   if (busy || stroke || !from.length) return;
-  to.push(work.pixels);
-  work.pixels = from.pop();
+  to.push(copyPalettePixels(work));
+  Object.assign(work, from.pop());
+  syncColor();
   commitPixels();
 }
 
@@ -609,8 +614,8 @@ canvas.onpointerdown = event => {
   canvas.focus({preventScroll: true});
   const point = pointAt(event);
   setCursor(point);
-  const before = work.pixels.slice();
-  const value = rgba();
+  const before = copyPalettePixels(work);
+  const value = activeSlot();
   const width = brushSizes[tool];
   const changed = applyAt(point, value);
   if (!width) {
@@ -674,8 +679,8 @@ canvas.onkeydown = event => {
     setCursor({x: clamp(position.x + dx), y: clamp(position.y + dy)});
   } else if (event.key === ' ' && !event.ctrlKey && !event.metaKey) {
     event.preventDefault();
-    const before = work.pixels.slice();
-    if (applyAt(position, rgba())) commit(before);
+    const before = copyPalettePixels(work);
+    if (applyAt(position, activeSlot())) commit(before);
   }
 };
 
