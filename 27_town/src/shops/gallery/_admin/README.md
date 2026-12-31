@@ -3,7 +3,8 @@
 リポジトリのルートで起動し、ブラウザで `http://127.0.0.1:4174/` を開く。
 
 ```powershell
-node 27_town/src/shops/gallery/_admin/server.mjs --remote
+cd 27_town/src/shops/gallery/_admin/
+node server.mjs --remote
 ```
 
 本番 D1 を操作する場合は、デプロイ時と同じ Wrangler のログインを使用する。Wrangler はインストール済みか npm のキャッシュにあるものを使う。別の Wrangler を使う場合は、環境変数 `WRANGLER_JS` に `wrangler/bin/wrangler.js` のパスを設定する。ローカル D1 を試す場合は `--local` で起動する。

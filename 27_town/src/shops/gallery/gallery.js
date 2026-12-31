@@ -16,6 +16,7 @@ const context = canvas.getContext('2d');
 const board = canvas.parentElement;
 const cursor = board.querySelector('.cursor');
 const editor = document.querySelector('.studio');
+const editorRoot = byId('editor');
 const tools = [...document.querySelectorAll('[data-tool]')];
 const brushControl = byId('brush-size-control');
 const brushSelect = byId('brush-size');
@@ -49,6 +50,7 @@ const closeApplication = byId('close-application');
 const applicationFeedback = byId('application-feedback');
 const applicationStatus = byId('application-status');
 const mobileEditor = matchMedia('(max-width: 48rem)');
+const supportsPopover = typeof selectedWork.showPopover === 'function';
 const sheets = document.querySelectorAll('.editor-sheet');
 const receipts = new Map();
 const works = new Map();
@@ -278,7 +280,7 @@ function updateTitle(event) {
 title.oninput = title.oncompositionend = updateTitle;
 title.onchange = flushChanges;
 function focusTitle() {
-  if (mobileEditor.matches && !selectedWork.matches(':popover-open')) selectedWork.showPopover();
+  if (mobileEditor.matches && supportsPopover && !sheetIsOpen(selectedWork)) selectedWork.showPopover();
   title.focus();
 }
 
@@ -298,26 +300,55 @@ deleteButton.onclick = () => {
   }, () => (mobileEditor.matches ? deleteButton : newButton).focus());
 };
 
+function sheetIsOpen(sheet) {
+  return supportsPopover && sheet.matches(':popover-open');
+}
+
 function closeSheet(id) {
   const sheet = byId(id);
-  if (sheet.matches(':popover-open')) sheet.hidePopover();
+  if (sheetIsOpen(sheet)) sheet.hidePopover();
 }
 
 function syncSheets() {
+  const usePopovers = mobileEditor.matches && supportsPopover;
+  editorRoot.classList.toggle('has-sheet-popovers', usePopovers);
   for (const sheet of sheets) {
-    if (mobileEditor.matches) {
+    if (usePopovers) {
       sheet.setAttribute('popover', 'auto');
       sheet.setAttribute('role', 'dialog');
     } else {
-      if (sheet.matches(':popover-open')) sheet.hidePopover();
+      if (sheetIsOpen(sheet)) sheet.hidePopover();
       sheet.removeAttribute('popover');
       sheet.removeAttribute('role');
     }
   }
 }
 
+function syncVisibleEditorArea() {
+  const viewport = window.visualViewport;
+  if (!viewport || !mobileEditor.matches) return;
+  const keyboardInset = Math.max(0, document.documentElement.clientHeight - viewport.height - viewport.offsetTop);
+  editorRoot.style.setProperty('--keyboard-inset', `${Math.round(keyboardInset)}px`);
+  editorRoot.style.setProperty('--editor-visible-height', `${Math.floor(viewport.height)}px`);
+}
+
 syncSheets();
-mobileEditor.addEventListener('change', syncSheets);
+syncVisibleEditorArea();
+mobileEditor.addEventListener('change', () => {
+  syncSheets();
+  syncVisibleEditorArea();
+});
+window.visualViewport?.addEventListener('resize', syncVisibleEditorArea);
+window.visualViewport?.addEventListener('scroll', syncVisibleEditorArea);
+if (!supportsPopover) {
+  for (const button of editorRoot.querySelectorAll('.editor-footer [popovertarget]')) {
+    button.onclick = () => {
+      const sheet = byId(button.getAttribute('popovertarget'));
+      if (sheet === selectedWork && !title.disabled) title.focus();
+      else sheet.scrollIntoView({block: 'nearest'});
+    };
+  }
+}
 
 function syncApplicationControls() {
   submitButton.disabled = sending || applicationComplete || !consent.checked;
@@ -342,7 +373,7 @@ consent.onchange = syncApplicationControls;
 closeApplication.onclick = () => applicationDialog.close();
 applicationDialog.oncancel = event => { if (sending) event.preventDefault(); };
 applicationDialog.onclose = () => {
-  if (mobileEditor.matches && !selectedWork.matches(':popover-open')) byId('open-selected-work').focus();
+  if (mobileEditor.matches && !sheetIsOpen(selectedWork)) byId('open-selected-work').focus();
 };
 byId('application-form').onsubmit = async event => {
   event.preventDefault();
@@ -444,7 +475,7 @@ for (const button of tools) button.onclick = () => setTool(button.dataset.tool);
 document.addEventListener('keydown', event => {
   if (byId('editor').hidden || busy || !work || stroke || event.isComposing ||
       event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
-      applicationDialog.open || document.querySelector('.editor-sheet:popover-open') ||
+      applicationDialog.open || [...sheets].some(sheetIsOpen) ||
       event.target.closest('input, select, textarea, [contenteditable="true"]')) return;
   const button = tools.find(item => item.getAttribute('aria-keyshortcuts') === event.key);
   if (!button) return;

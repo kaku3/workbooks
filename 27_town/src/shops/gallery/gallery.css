@@ -271,7 +271,7 @@ button:disabled { cursor: default; opacity: .55; }
 .selected-preview .thumbnail { width: 3.5rem; height: 3.5rem; }
 .work-name { display: grid; flex: 1; min-width: 0; gap: .25rem; }
 .work-name label { font-size: .88rem; font-weight: 650; }
-.work-name input { width: 100%; min-width: 0; }
+.work-name input { width: 100%; min-width: 0; min-height: 48px; font-size: 16px; touch-action: manipulation; }
 .work-actions .drill-button { min-height: 38px; padding-block: .45rem; }
 .application-status { color: var(--accent); margin: .65rem 0 0; overflow-wrap: anywhere; font-size: .84rem; }
 .mobile-only { display: none; }
@@ -299,12 +299,12 @@ button:disabled { cursor: default; opacity: .55; }
   #editor { --editor-footer: calc(3.5rem + env(safe-area-inset-bottom)); padding-bottom: calc(var(--editor-footer) + 1rem); }
   .editor-side { display: contents; }
   .desktop-exit { display: none; }
-  .editor-sheet:not(:popover-open) { display: none; }
+  .has-sheet-popovers .editor-sheet:not(:popover-open) { display: none; }
   .editor-sheet:popover-open {
-    inset: auto 0 var(--editor-footer);
+    inset: auto 0 max(var(--editor-footer), var(--keyboard-inset, 0px));
     width: min(100%, 42rem);
     max-width: none;
-    max-height: calc(100dvh - var(--editor-footer) - 1rem);
+    max-height: min(calc(100dvh - var(--editor-footer) - 1rem), calc(var(--editor-visible-height, 100dvh) - 1rem));
     margin: 0 auto;
     overflow: auto;
     border-radius: .7rem .7rem 0 0;
@@ -326,6 +326,10 @@ button:disabled { cursor: default; opacity: .55; }
   }
   .icon-button.mobile-only { display: inline-grid; }
   .editor-footer .icon-button { width: 44px; height: 44px; }
+}
+
+@media (pointer: coarse) and (min-width: 48.01rem) {
+  #selected-work .selected-preview { display: grid; }
 }
 
 @media (max-width: 24rem) {
