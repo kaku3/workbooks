@@ -175,7 +175,7 @@ function renderList() {
 function updateCard(item) {
   const card = cards.get(item.id);
   if (!card) return;
-  card.name.textContent = label(item.title);
+  card.name.textContent = label(works.get(item.id).title);
   draw(card.preview.getContext('2d'), item.pixels);
 }
 
@@ -249,6 +249,7 @@ async function flushChanges() {
 
 async function changeWork(change, restoreFocus) {
   if (busy) return;
+  finishTitleEdit();
   busy = true;
   finishStroke();
   syncControls();
@@ -269,18 +270,47 @@ async function addAndSelect(item) {
   selectWork(item.id);
 }
 
-retry.onclick = () => work ? flushChanges() : setup();
-function updateTitle(event) {
-  if (event.isComposing) return;
+retry.onclick = () => work ? saveTitle() : setup();
+function syncTitleFromField() {
+  if (!work) return;
   const clipped = measureTitle(title.value, titleLimit).text;
   if (clipped !== title.value) title.value = clipped;
-  work.title = title.value;
+  if (work.title === clipped) return;
+  work.title = clipped;
   updateTitleCount();
+  const card = cards.get(work.id);
+  if (card) card.name.textContent = label(clipped);
   dirty = true;
   if (!saving && saveFeedback.hidden) message('未保存');
 }
-title.oninput = title.oncompositionend = updateTitle;
-title.onchange = flushChanges;
+
+function saveTitle() {
+  syncTitleFromField();
+  return flushChanges();
+}
+
+function finishTitleEdit() {
+  if (document.activeElement === title) title.blur();
+  syncTitleFromField();
+}
+
+title.oninput = event => {
+  if (!event.isComposing) saveTitle();
+};
+title.oncompositionend = title.onchange = title.onblur = saveTitle;
+selectedWork.addEventListener('beforetoggle', event => {
+  if (event.newState === 'closed') {
+    finishTitleEdit();
+    flushChanges();
+  }
+});
+byId('library').addEventListener('beforetoggle', event => {
+  if (event.newState === 'open') {
+    finishTitleEdit();
+    flushChanges();
+  }
+});
+
 function focusTitle() {
   if (mobileEditor.matches && supportsPopover && !sheetIsOpen(selectedWork)) selectedWork.showPopover();
   title.focus();
@@ -292,6 +322,7 @@ newButton.onclick = () => changeWork(async () => {
 }, focusTitle);
 duplicateButton.onclick = () => changeWork(() => addAndSelect(createWork(work)), focusTitle);
 deleteButton.onclick = () => {
+  finishTitleEdit();
   if (!window.confirm(`「${label(work.title)}」を削除しますか？`)) return;
   changeWork(async () => {
     const replacement = works.size === 1 ? createWork() : undefined;
@@ -360,9 +391,11 @@ function syncApplicationControls() {
 }
 
 applyButton.onclick = () => {
-  const title = measureTitle(label(work.title), titleLimit).text;
-  application = {workId: work.id, title, pixels: btoa(String.fromCharCode(...work.pixels)), termsVersion: applicationTerms};
-  byId('application-work-name').textContent = title;
+  finishTitleEdit();
+  flushChanges();
+  const workTitle = measureTitle(label(work.title), titleLimit).text;
+  application = {workId: work.id, title: workTitle, pixels: btoa(String.fromCharCode(...work.pixels)), termsVersion: applicationTerms};
+  byId('application-work-name').textContent = workTitle;
   draw(byId('application-preview').getContext('2d'), work.pixels);
   byId('application-form').reset();
   applicationComplete = false;
@@ -702,6 +735,7 @@ byId('export').onclick = () => {
 
 export async function saveEditor() {
   if (busy) return false;
+  finishTitleEdit();
   finishStroke();
   return flushChanges();
 }
