@@ -3,6 +3,11 @@ export const titleLimit = 40;
 export const pixelBytes = 32 * 32 * 4;
 const titleSegments = new Intl.Segmenter('ja', {granularity: 'grapheme'});
 
+// Keep this day number in sync with the D1 gallery_application_claim_after_insert trigger.
+export function galleryJstDay(now = Date.now()) {
+  return Math.floor((now + 9 * 3600_000) / 86400_000);
+}
+
 export function measureTitle(value, limit = Infinity) {
   let text = '';
   let width = 0;

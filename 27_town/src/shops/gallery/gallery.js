@@ -62,6 +62,8 @@ let position = {x: 0, y: 0};
 let application;
 let sending = false;
 let applicationComplete = false;
+let composingTitle = false;
+let titleRefreshFrame;
 
 function message(text, error = false, recover = false) {
   status.textContent = error ? 'エラー' : text;
@@ -187,6 +189,7 @@ function updateSelectedWork() {
 
 function selectWork(id) {
   work = works.get(id);
+  composingTitle = false;
   dirty = false;
   title.value = work.title;
   updateTitleCount();
@@ -275,9 +278,9 @@ function syncTitleFromField() {
   if (!work) return;
   const clipped = measureTitle(title.value, titleLimit).text;
   if (clipped !== title.value) title.value = clipped;
+  updateTitleCount();
   if (work.title === clipped) return;
   work.title = clipped;
-  updateTitleCount();
   const card = cards.get(work.id);
   if (card) card.name.textContent = label(clipped);
   dirty = true;
@@ -291,13 +294,43 @@ function saveTitle() {
 
 function finishTitleEdit() {
   if (document.activeElement === title) title.blur();
+  composingTitle = false;
   syncTitleFromField();
 }
 
+// Some IMEs put the final text in the input after compositionend or blur.
+function refreshTitleAfterEvent() {
+  cancelAnimationFrame(titleRefreshFrame);
+  const editedWork = work;
+  titleRefreshFrame = requestAnimationFrame(() => {
+    if (!work || work !== editedWork) return;
+    if (composingTitle) updateTitleCount();
+    else saveTitle();
+  });
+}
+
+title.oncompositionstart = () => { composingTitle = true; };
+title.oncompositionupdate = refreshTitleAfterEvent;
 title.oninput = event => {
-  if (!event.isComposing) saveTitle();
+  composingTitle = event.isComposing;
+  if (composingTitle) updateTitleCount();
+  else saveTitle();
 };
-title.oncompositionend = title.onchange = title.onblur = saveTitle;
+title.oncompositionend = () => {
+  composingTitle = false;
+  updateTitleCount();
+  refreshTitleAfterEvent();
+};
+title.onchange = title.onblur = () => {
+  composingTitle = false;
+  saveTitle();
+  refreshTitleAfterEvent();
+};
+title.onkeydown = event => {
+  if (event.key !== 'Enter' || event.isComposing || composingTitle || event.keyCode === 229) return;
+  event.preventDefault();
+  title.blur();
+};
 selectedWork.addEventListener('beforetoggle', event => {
   if (event.newState === 'closed') {
     finishTitleEdit();

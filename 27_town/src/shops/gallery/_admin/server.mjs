@@ -4,6 +4,7 @@ import {createServer} from 'node:http';
 import {pathToFileURL} from 'node:url';
 import {makeD1Executor} from './d1.mjs';
 import {exportCatalog, readCatalog, validId, writeAtomically} from './publication.mjs';
+import {galleryJstDay} from '../application-format.js';
 
 const statuses = new Set(['pending', 'approved', 'rejected', 'published', 'withdrawn']);
 const transitions = {
@@ -72,8 +73,10 @@ export function createAdminServer({
     const status = url.searchParams.get('status') ?? 'pending';
     const page = Number(url.searchParams.get('page') || 0);
     if (!statuses.has(status) || !Number.isSafeInteger(page) || page < 0 || page > 10000) fail(400, '一覧の指定が不正です。');
-    const rows = await execute(`SELECT id, title, display_name, rgba_base64, terms_version, submitted_at, status
-      FROM gallery_applications WHERE status = '${status}'
+    const rows = await execute(`SELECT id, title, display_name, rgba_base64, terms_version, submitted_at, status,
+      EXISTS (SELECT 1 FROM gallery_daily_claims
+        WHERE application_id = a.id AND jst_day = ${galleryJstDay()}) AS can_reset_today
+      FROM gallery_applications a WHERE status = '${status}'
       ORDER BY submitted_at ${status === 'pending' ? 'ASC' : 'DESC'}, id LIMIT ${pageSize + 1} OFFSET ${page * pageSize};`);
     const [notes, exported] = await Promise.all([readNotes(), readCatalog(galleryRoot)]);
     const exportedIds = new Set(exported.map(row => row.id));
@@ -102,6 +105,23 @@ export function createAdminServer({
     await mkdir(localRoot, {recursive: true});
     await writeAtomically(notesPath, JSON.stringify(notes, null, 2) + '\n');
     return {saved: true};
+  }
+
+  async function resetToday({id}) {
+    if (!validId(id)) fail(400, '受付番号が不正です。');
+    const day = galleryJstDay();
+    const rows = await execute(`WITH owner AS MATERIALIZED (
+      SELECT COALESCE(p.merged_into, p.id) AS id FROM gallery_daily_claims c
+      JOIN players p ON p.id = c.player_id
+      WHERE c.application_id = '${id}' AND c.jst_day = ${day}
+    )
+    DELETE FROM gallery_daily_claims
+    WHERE jst_day = ${day} AND player_id IN (
+      SELECT p.id FROM players p JOIN owner o ON p.id = o.id OR p.merged_into = o.id
+    )
+    RETURNING application_id;`);
+    if (!rows.length) fail(409, 'この応募は今日の応募枠を使用していません。一覧を再読み込みしてください。');
+    return {reset: true};
   }
 
   async function exportWorks() {
@@ -146,6 +166,10 @@ export function createAdminServer({
         }
         if (url.pathname === '/api/notes') {
           json(response, 200, await mutate(() => saveNote(body)));
+          return;
+        }
+        if (url.pathname === '/api/reset-today') {
+          json(response, 200, await mutate(() => resetToday(body)));
           return;
         }
         if (url.pathname === '/api/export') {

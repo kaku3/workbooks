@@ -10,7 +10,7 @@ import { mathGames } from '../../30_game-center/src/common/math-games.js';
 import { rankingGameURL } from '../src/scripts/ranking-boards.js';
 import { flushNotifications, queueCardNotifications } from '../cloud/notifications.js';
 import { PICKUP_INTERVAL } from '../src/scripts/job-collection.js';
-import { applicationTerms, pixelBytes } from '../src/shops/gallery/application-format.js';
+import { applicationTerms, galleryJstDay, pixelBytes } from '../src/shops/gallery/application-format.js';
 
 const site = 'https://kaku3.github.io';
 const migrationDir = new URL('../cloud/migrations/', import.meta.url);
@@ -104,13 +104,20 @@ test('gallery applications are private, require consent, and accept one new entr
   const onSameDay = await send({ title: '夜明け' });
   assert.equal(onSameDay.status, 429);
   assert.equal(onSameDay.data.error, 'gallery_daily_limit');
+  assert.equal(sqlite.prepare('DELETE FROM gallery_daily_claims WHERE application_id = ? AND jst_day = ?')
+    .run(first.data.id, galleryJstDay(now)).changes, 1);
+  assert.deepEqual((await send()).data, first.data, 'retrying the original works without consuming the restored slot');
+  const restoredDay = await Promise.all([send({ title: '夜明け' }), send({ workId: crypto.randomUUID() })]);
+  assert.deepEqual(restoredDay.map(entry => entry.status).sort(), [200, 429]);
+  assert.equal(sqlite.prepare('SELECT status FROM gallery_applications WHERE id = ?').get(first.data.id).status, 'pending');
+
   now += 1_000;
   assert.deepEqual((await send()).data, first.data, 'retrying across midnight does not use the new day');
-  const nextDay = await Promise.all([send({ title: '夜明け' }), send({ workId: crypto.randomUUID() })]);
+  const nextDay = await Promise.all([send({ title: '星空' }), send({ workId: crypto.randomUUID() })]);
   assert.deepEqual(nextDay.map(entry => entry.status).sort(), [200, 429]);
   assert.notEqual(nextDay.find(entry => entry.status === 200).data.id, first.data.id);
   assert.equal((await call('/gallery/applications', { token })).status, 404);
-  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM gallery_applications').get().count, 2);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM gallery_applications').get().count, 3);
 });
 
 test('card claims and drawings commit exactly once even with concurrent submits and repeat requests', async () => {

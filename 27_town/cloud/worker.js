@@ -4,7 +4,7 @@ import { changeGacha, initialGacha, qualifiesForZombieClear, readGacha, PRIZES, 
 import { boards, boardById, scoreFor, withCharacterName } from './boards.js';
 import { flushNotifications, notificationsEnabled, queueCardNotifications, queueRankingNotifications, updateNotificationSettings } from './notifications.js';
 import { googleToken, randomToken, digest } from './google.js';
-import { applicationTerms, measureTitle, pixelBytes, titleLimit } from '../src/shops/gallery/application-format.js';
+import { applicationTerms, galleryJstDay, measureTitle, pixelBytes, titleLimit } from '../src/shops/gallery/application-format.js';
 
 const DAY = 86400_000;
 const emptyCards = readJobCollection({ getItem: () => null });
@@ -404,18 +404,20 @@ async function submitGalleryApplication(env, player, body) {
   await rateLimit(env, `gallery:${player.id}`, 12, 60_000);
   const fingerprint = await digest(JSON.stringify([title, name, pixels, applicationTerms]));
   const now = Date.now();
-  const dayStart = Math.floor((now + JST_OFFSET) / DAY) * DAY - JST_OFFSET;
+  const day = galleryJstDay(now);
   const applicantIds = 'SELECT ? UNION ALL SELECT id FROM players WHERE merged_into = ?';
-  // Check the daily limit and insert in one statement so simultaneous requests cannot both claim the day.
+  // The insert trigger claims the day in the same statement as the new application.
   await sql(env, `INSERT INTO gallery_applications
       (id, player_id, work_id, fingerprint, title, display_name, rgba_base64, terms_version, submitted_at)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
+      SELECT 1 FROM gallery_daily_claims
+      WHERE player_id IN (${applicantIds}) AND jst_day = ?
+    ) AND NOT EXISTS (
       SELECT 1 FROM gallery_applications
-      WHERE player_id IN (${applicantIds})
-        AND ((submitted_at >= ? AND submitted_at < ?) OR (work_id = ? AND fingerprint = ?))
+      WHERE player_id IN (${applicantIds}) AND work_id = ? AND fingerprint = ?
     ) ON CONFLICT(player_id, work_id, fingerprint) DO NOTHING`,
     crypto.randomUUID(), player.id, workId, fingerprint, title, name || '匿名', pixels, applicationTerms, now,
-    player.id, player.id, dayStart, dayStart + DAY, workId, fingerprint).run();
+    player.id, player.id, day, player.id, player.id, workId, fingerprint).run();
   const receipt = await sql(env, `SELECT id, status FROM gallery_applications
     WHERE player_id IN (${applicantIds}) AND work_id = ? AND fingerprint = ?
     ORDER BY submitted_at, id LIMIT 1`, player.id, player.id, workId, fingerprint).first();

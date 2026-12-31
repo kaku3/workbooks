@@ -84,6 +84,16 @@ function rowCard(row) {
     await api('/api/notes', {id: row.id, note: editor.value});
     announce('このPCに審査メモを保存しました。');
   })));
+  if (row.can_reset_today) {
+    buttons.append(button('本日の応募枠を解除', () => {
+      if (!confirm(`受付番号 ${row.id} の応募者が、今日もう一度応募できるようにしますか？作品と審査状態はそのまま残ります。`)) return;
+      update(async () => {
+        await api('/api/reset-today', {id: row.id});
+        await load();
+        announce('この応募者の本日分の応募枠を解除しました。');
+      });
+    }));
+  }
   info.append(title, details, note, buttons);
   item.append(preview, info);
   return item;
