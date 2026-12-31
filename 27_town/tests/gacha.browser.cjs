@@ -144,10 +144,12 @@ async function run(){
     return results;
   });
   for(const scenario of appearance){assert.equal(scenario.max,6);assert(scenario.normalBus);assert(!scenario.popped);for(const id of ['yellow-bus','blue-truck','red-sports'])assert(scenario.seen[id]>=0&&scenario.seen[id]<25,JSON.stringify(scenario));}
-  const blocks=await page.$$eval('#nav [data-destination]',nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y};}));
+  const blocks=await page.$$eval('#nav [data-destination]:not([data-destination="GALLERY"])',nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y};}));
   assert(blocks.slice(4).every(block=>block.y===blocks[4].y));
   assert(blocks.slice(0,4).every(block=>block.x===blocks[4].x));
   assert(blocks[0].y>blocks[1].y&&blocks[1].y>blocks[2].y&&blocks[2].y>blocks[3].y&&blocks[3].y>blocks[4].y);
+  const galleryBlock=await page.$eval('#nav [data-destination="GALLERY"]',node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y};});
+  assert(galleryBlock.x===blocks[0].x&&galleryBlock.y>blocks[0].y);
   await page.screenshot({path:path.join(require('os').tmpdir(),'town-gacha-desktop.png')});
   const machine=await page.evaluate(()=>window.workbooksTownDebug.projectGacha());
   await page.mouse.click(machine.x,machine.y);await page.waitForSelector('#gacha[open]');assert(await page.$eval('#gacha',d=>d.open));

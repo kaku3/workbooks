@@ -1,12 +1,11 @@
-export const LEFT_EDGE = -6;
+export const LEFT_EDGE = -12;
 
-export function createMovement(count, canvas, board, onPick) {
+export function createMovement(max, canvas, board, onPick) {
   let position = 0;
   let goal = 0;
   let drag = null;
   let suppressClick = false;
   let lastInput = -Infinity;
-  const max = (count - 1) * 12;
   const clamp = value => Math.max(LEFT_EDGE, Math.min(max, value));
   const blocked = () => document.body.classList.contains('is-entering') || !!document.querySelector('dialog[open],#town-arrival:not(.is-running)');
 
@@ -14,8 +13,6 @@ export function createMovement(count, canvas, board, onPick) {
     goal = clamp(value);
     lastInput = performance.now();
   }
-
-  function goTo(index) { setGoal(index * 12); }
 
   function down(event) {
     if (event.button !== 0 || blocked()) return;
@@ -75,13 +72,13 @@ export function createMovement(count, canvas, board, onPick) {
     if (blocked() || event.target.matches('input,textarea,select,[contenteditable="true"]')) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    if (event.key === 'ArrowRight' && goal < 0) goTo(0);
-    else goTo(Math.round(goal / 12) + (event.key === 'ArrowRight' ? 1 : -1));
+    const right = event.key === 'ArrowRight';
+    setGoal(right && goal < 0 ? 0 : (Math.round(goal / 12) + (right ? 1 : -1)) * 12);
   });
 
   return {
-    goTo,
-    jumpTo(index) { position=goal=clamp(index*12); },
+    goTo: setGoal,
+    jumpTo(value) { position=goal=clamp(value); },
     get position() { return position; },
     get goal() { return goal; },
     update(dt, now) {

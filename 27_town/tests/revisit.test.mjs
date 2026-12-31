@@ -35,23 +35,25 @@ test('existing visit timestamps migrate without relying on 3D or mutating speech
   assert.doesNotThrow(()=>beginVisit({getItem(){throw Error('denied');},setItem(){throw Error('denied');}},date(7)));
 });
 test('same-tab departure matches the returning workbook, ignores age and is consumed once',()=>{
-  const storage=store(),ids=['a','b'];
+  const storage=store(),ids=['a','b'],eastEdge=84;
   const view={version:1,screen:'catalog',position:26.5,catalogOpen:true,query:'設計',scroll:573,focusId:'a',day:'2026-12-06'};
-  saveDeparture(storage,view,'a',ids,8);
-  assert.equal(takeDeparture(storage,'b',false,ids,8),null);
-  assert.deepEqual(takeDeparture(storage,'a',false,ids,8),{...view,id:'a'});
-  assert.equal(takeDeparture(storage,'a',false,ids,8),null);
-  saveDeparture(storage,view,'a',ids,8);
-  assert.equal(takeDeparture(storage,null,false,ids,8),null);
-  assert.equal(takeDeparture(storage,null,true,ids,8).scroll,573);
+  saveDeparture(storage,view,'a',ids,eastEdge);
+  assert.equal(takeDeparture(storage,'b',false,ids,eastEdge),null);
+  assert.deepEqual(takeDeparture(storage,'a',false,ids,eastEdge),{...view,id:'a'});
+  assert.equal(takeDeparture(storage,'a',false,ids,eastEdge),null);
+  saveDeparture(storage,view,'a',ids,eastEdge);
+  assert.equal(takeDeparture(storage,null,false,ids,eastEdge),null);
+  assert.equal(takeDeparture(storage,null,true,ids,eastEdge).scroll,573);
   saveView(storage,VIEW_KEY,{...view,position:Infinity});
-  assert.equal(readView(storage,VIEW_KEY,ids,8),null);
+  assert.equal(readView(storage,VIEW_KEY,ids,eastEdge),null);
   saveView(storage,VIEW_KEY,{...view,position:LEFT_EDGE});
-  assert.equal(readView(storage,VIEW_KEY,ids,8).position,LEFT_EDGE);
+  assert.equal(readView(storage,VIEW_KEY,ids,eastEdge).position,LEFT_EDGE);
   saveView(storage,VIEW_KEY,{...view,position:LEFT_EDGE-1});
-  assert.equal(readView(storage,VIEW_KEY,ids,8),null);
+  assert.equal(readView(storage,VIEW_KEY,ids,eastEdge),null);
+  saveView(storage,VIEW_KEY,{...view,position:eastEdge+1});
+  assert.equal(readView(storage,VIEW_KEY,ids,eastEdge),null);
   storage.setItem(DEPARTURE_KEY,'{"screen":"catalog"}');
-  assert.equal(takeDeparture(storage,null,true,ids,8),null);
+  assert.equal(takeDeparture(storage,null,true,ids,eastEdge),null);
 });
 test('a single old opening migrates and merges by workbook ID without inventing play times',()=>{
   const storage=store(),ids=['a','b','c','d'];

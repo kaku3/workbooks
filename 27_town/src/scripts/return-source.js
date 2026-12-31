@@ -17,5 +17,5 @@ export function returningWorkbook() {
 }
 
 export function returningShop(shops,source=returningWorkbook()) {
-  return source?shops.findIndex(shop=>shop.items.some(item=>item.kind!=='book'&&workbookId(item.href)===source)):-1;
+  return source?shops.findIndex(shop=>shop.returnId===source||shop.items.some(item=>item.kind!=='book'&&workbookId(item.href)===source)):-1;
 }

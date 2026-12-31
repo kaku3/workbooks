@@ -22,19 +22,20 @@ createSettings();
 setupCloudSettings();
 const local=browserStorage('localStorage'),session=browserStorage('sessionStorage');
 const knownIds=shops.flatMap(shop=>shop.items.filter(item=>item.kind!=='book').map(item=>workbookId(item.href)));
+const eastEdge=Math.max(...shops.map(shop=>shop.x));
 const explicitReturn=new URL(location.href).searchParams.has('from');
 const navigationType=performance.getEntriesByType('navigation')[0]?.type;
 const source=returningWorkbook(),returnIndex=!explicitReturn&&navigationType==='reload'?-1:returningShop(shops,source);
 const back=navigationType==='back_forward';
-const departure=takeDeparture(session,explicitReturn?(source||'unknown'):returnIndex>=0?source:null,back,knownIds,shops.length);
+const departure=takeDeparture(session,explicitReturn?(source||'unknown'):returnIndex>=0?source:null,back,knownIds,eastEdge);
 const returning=!!departure||returnIndex>=0||back;
 const visit=beginVisit(local,new Date(),returning);
-const previousView=readView(session,VIEW_KEY,knownIds,shops.length);
+const previousView=readView(session,VIEW_KEY,knownIds,eastEdge);
 const restored=departure||(!explicitReturn&&returnIndex<0&&back&&previousView?.day===visit.today?previousView:null);
 let engine=null,leavingView=null;
 const ui = createUI(content, contentURL, shops, index => navigate(index), () => prepareParkBoard(), (index,open) => enter(index,open));
 ui.update(restored?.position??(returnIndex>=0?shops[returnIndex].x:0), false);
-const gacha=createGacha(ui,shops,(index,position)=>engine&&Number.isFinite(position)?engine.goTo(position/12):navigate(index),contentURL);
+const gacha=createGacha(ui,shops,(index,position)=>engine&&Number.isFinite(position)?engine.goToPosition(position):navigate(index),contentURL);
 ui.openGacha=gacha.open;
 const progress=createProgressPortal(content, contentURL, ui.makeHelpButton);
 // Ordinary entries play the station arrival before opening the revisit's gacha.
@@ -52,7 +53,7 @@ function openWorkbook(event){
   event.preventDefault();
   const href=link.href,id=link.dataset.workbookId,state=snapshot(id);
   const open=()=>{
-    leavingView=state;saveDeparture(session,state,id,knownIds,shops.length);
+    leavingView=state;saveDeparture(session,state,id,knownIds,eastEdge);
     rememberOpen(local,knownIds,id);audioManager.pause();location.assign(href);
   };
   // The board opens workbooks directly, without a shop entrance animation.
@@ -64,7 +65,7 @@ addEventListener('pagehide',()=>saveView(session,VIEW_KEY,leavingView||snapshot(
 addEventListener('pageshow',event=>{
   if(!event.persisted)return;
   leavingView=null;
-  const state=takeDeparture(session,null,true,knownIds,shops.length);
+  const state=takeDeparture(session,null,true,knownIds,eastEdge);
   progress.refresh();
   if(state){engine?.restorePosition(state.position);ui.update(state.position,false);ui.restore(state);}
 });
@@ -98,7 +99,7 @@ try {
 } catch (error) {
   status.textContent = '街の3D表示を読み込めませんでした。教材一覧、または通常版からご利用ください。';
   document.body.classList.add('town-unavailable');
-  navigate=index=>{ui.update(shops[index].x,false);if(shops[index].kind==='station')gacha.open();else if(shops[index].kind==='park')ui.openParkBoard();else if(shops[index].kind!=='arcade'){ui.openCatalog();document.querySelector(`#catalog-stop-${index}`)?.scrollIntoView({block:'start'});}};
+  navigate=index=>{ui.update(shops[index].x,false);if(shops[index].kind==='station')gacha.open();else if(shops[index].kind==='park')ui.openParkBoard();else if(shops[index].href)location.assign(shops[index].href);else if(shops[index].kind!=='arcade'){ui.openCatalog();document.querySelector(`#catalog-stop-${index}`)?.scrollIntoView({block:'start'});}};
   document.querySelector('#park-tools').hidden = false;
   console.error('WORKBOOKS TOWN:', error);
 } finally {

@@ -77,9 +77,9 @@ function makeBookshopEntry(index) {
   const entry=document.createElement('div');entry.className='bookshop-entrance';hint.className='bookshop-entry-caption';entry.append(entrance,hint);
   return entry;
 }
-function makeArcadeEntry(index) {
+function makeExternalEntry(index,href) {
   const entrance=makeEntrance('a',shops[index].name+'に入る');
-  entrance.href=directSource?'../../30_game-center/src/':'../game-center/';
+  entrance.href=href;
   entrance.onclick=event=>{
     if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
     event.preventDefault();
@@ -108,7 +108,7 @@ const mapLabels={STATION:['駅'],WORKSHOP:['学びの','アトリエ'],CAFE:['�
 shops.forEach((shop,index)=>{
   const button=document.createElement('button');button.type='button';
   const lines=mapLabels[shop.en]||[shop.name];
-  const caption=shopCaption(shop);
+  const caption=shop.kind==='gallery'?'ギャラリー':shopCaption(shop);
   for(const text of [...(caption?[caption]:[]),...lines]){const line=document.createElement('span');line.className=text===caption?'map-label-line shop-company':'map-label-line';line.textContent=text;line.setAttribute('aria-hidden','true');button.append(line);}
   button.title=caption?caption+' '+shop.name:shop.name;
   button.style.setProperty('--label-length',Math.max(...lines.map(line=>line.length)));
@@ -127,22 +127,26 @@ const fixedPlate=document.createElement('div');fixedPlate.id='fixedPlate';docume
   setShopTitle(panel.querySelector('h2'),s);
   const products=panel.querySelector('.products');
   if(s.kind==='books'){panel.classList.add('is-shop-entry');products.append(makeBookshopEntry(i));}
-  else if(s.kind==='arcade'){panel.classList.add('is-shop-entry');products.append(makeArcadeEntry(i));}
+  else if(s.href||s.kind==='arcade'){
+    panel.classList.add('is-shop-entry');
+    products.append(makeExternalEntry(i,s.href||(directSource?'../../30_game-center/src/':'../game-center/')));
+  }
   else s.items.forEach((_,j)=>products.append(makeProduct(i,j)));
-  ribbon.append(panel);
   if(s.items.length||s.kind==='arcade')addRoomArtwork(panel,s);
-  else{panel.classList.add('is-scenic','is-'+s.kind);panel.inert=true;}
-  return panel;
-});let ribbonCenters=[],ribbonViewportWidth=0,lastRibbon=-1;
+  else if(!s.href){panel.classList.add('is-scenic','is-'+s.kind);panel.inert=true;}
+  return {panel,x:s.x};
+}).sort((a,b)=>a.x-b.x);
+ribbon.append(...panels.map(({panel})=>panel));
+let ribbonCenters=[],ribbonViewportWidth=0,lastRibbon=-1;
 function measureRibbon(){
-  ribbonCenters=panels.map(panel=>panel.offsetLeft+panel.getBoundingClientRect().width/2);
+  ribbonCenters=panels.map(({panel})=>panel.offsetLeft+panel.getBoundingClientRect().width/2);
   ribbonViewportWidth=document.documentElement.clientWidth;
   lastRibbon=-1;
 }
 function moveRibbon(p){
   if(p===lastRibbon)return;
   lastRibbon=p;
-  const position=Math.max(0,Math.min(p/12,panels.length-1));
+  const position=Math.max(0,Math.min((p-panels[0].x)/12,panels.length-1));
   const index=Math.floor(position),next=Math.min(index+1,panels.length-1);
   const center=ribbonCenters[index]+(ribbonCenters[next]-ribbonCenters[index])*(position-index);
   ribbon.style.transform=`translate3d(${ribbonViewportWidth/2-center}px,0,0)`;
@@ -211,17 +215,17 @@ document.querySelector('#all').onclick=openCatalog;catalogClose.onclick=()=>cata
  update(position,moving){
   moveRibbon(position);
   if(moving!==lastMoving){fixedPlate.classList.toggle('is-travelling',moving);lastMoving=moving;}
-  const atStation=position<5;
+  const atStation=Math.abs(position)<5;
   if(atStation!==lastStation){fixedPlate.classList.toggle('is-at-station',atStation);lastStation=atStation;}
   const atPark=!!park&&Math.abs(position-park.x)<5;
   if(atPark!==lastPark){fixedPlate.classList.toggle('is-at-park',atPark);lastPark=atPark;}
   const showPark=atPark&&!moving;
   if(showPark!==lastParkTools){parkTools.hidden=!showPark;lastParkTools=showPark;}
-  const category=Math.round(position/12);
+  const category=Math.round(position/12)*12;
   if(category===lastCategory)return;
   lastCategory=category;
   document.querySelectorAll('#nav [data-destination]').forEach((button,index)=>{
-   const current=index===category;
+   const current=shops[index].x===category;
    button.classList.toggle('active',current);
    if(current)button.setAttribute('aria-current','location');else button.removeAttribute('aria-current');
   });

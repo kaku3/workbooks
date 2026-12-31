@@ -489,9 +489,9 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #park-board #calendar-status:not([hidden]){margin:0 0 18px;padding:12px;background:#f8edcc;border:1px solid #e8d7ae;color:#685c3e}#park-board #calendar-retry{margin-bottom:18px;background:#f8edcc;border-color:#c6b58d}
 @media(max-width:650px){#park-board{border-width:7px}.park-board-head{padding:10px 12px}.park-board-head h2{font-size:20px;padding:6px 22px;letter-spacing:.1em}.park-notices{padding:22px 13px 16px}.notice-layout{grid-template-columns:minmax(0,1fr);gap:24px}.notice-paper{padding:23px 15px 17px}#park-board .calendar-toolbar h3{font-size:22px}#park-board .calendar-overview{gap:24px}.notice-news{margin-top:24px}}
 
-/* Facility footprint map: main street across the top, station down the left. */
+/* Facility footprint map: main street across the top, gallery below the station. */
 #town-hud{display:block}
-#town-hud>#nav{--map-backdrop:rgb(20 36 58 / 45%);position:relative;inset:auto;isolation:isolate;display:grid;grid-template-columns:repeat(5,max-content);grid-template-rows:repeat(5,auto);gap:6px;width:max-content;margin-top:22px;align-items:start;filter:drop-shadow(0 2px 3px #08101d33)}
+#town-hud>#nav{--map-backdrop:rgb(20 36 58 / 45%);position:relative;inset:auto;isolation:isolate;display:grid;grid-template-columns:repeat(5,max-content);grid-template-rows:repeat(6,auto);gap:6px;width:max-content;margin-top:22px;align-items:start;filter:drop-shadow(0 2px 3px #08101d33)}
 #town-hud>#nav::before,#town-hud>#nav::after{content:'';position:relative;z-index:-1;align-self:stretch;min-width:0;min-height:0;margin:-8px;background:var(--map-backdrop);border-radius:6px;pointer-events:none}
 #town-hud>#nav::before{grid-area:1 / 1 / 2 / -1;border-bottom-left-radius:0}
 #town-hud>#nav::after{grid-area:2 / 1 / -1 / 2;margin-top:2px;border-top-left-radius:0;border-top-right-radius:0}
@@ -500,19 +500,20 @@ body.is-entering #town-coins{opacity:.15;pointer-events:none}
 #town-hud>#nav button:focus-visible{outline:3px solid #ffe18c;outline-offset:3px}
 .map-label-line{display:block;white-space:nowrap}
 #town-hud>#nav .shop-company{font-size:7px}
-#town-hud>#nav [data-destination="ARCADE"]{padding-inline:1px;font-size:10px}
-#town-hud>#nav [data-destination="ARCADE"] .map-label-line{white-space:nowrap}
-#town-hud>#nav [data-destination="ARCADE"] .shop-company{letter-spacing:-.1em}
-#town-hud>#nav button:nth-child(1){grid-area:5 / 1;min-height:48px;border-left:5px solid #587b8980}
+#town-hud>#nav :is([data-destination="ARCADE"],[data-destination="GALLERY"]){padding-inline:1px;font-size:10px}
+#town-hud>#nav :is([data-destination="ARCADE"],[data-destination="GALLERY"]) .map-label-line{white-space:nowrap}
+#town-hud>#nav :is([data-destination="ARCADE"],[data-destination="GALLERY"]) .shop-company{letter-spacing:-.1em}
+#town-hud>#nav [data-destination="GALLERY"]{grid-area:6 / 1;min-height:48px;border-color:#a7baa0;background:#dde8d7}
+#town-hud>#nav [data-destination="STATION"]{grid-area:5 / 1;min-height:48px;border-left:5px solid #587b8980}
 #town-hud>#nav button.map-gacha{grid-area:5 / 2;align-self:end;justify-self:start;width:max-content;min-width:44px;min-height:28px;padding:4px 8px;font-size:9px;font-weight:500;line-height:1.3;white-space:nowrap}
-#town-hud>#nav button:nth-child(2){grid-area:4 / 1}
-#town-hud>#nav button:nth-child(3){grid-area:3 / 1}
-#town-hud>#nav button:nth-child(4){grid-area:2 / 1}
-#town-hud>#nav button:nth-child(5){grid-area:1 / 1}
-#town-hud>#nav button:nth-child(6){grid-area:1 / 2}
-#town-hud>#nav button:nth-child(7){grid-area:1 / 3}
-#town-hud>#nav button:nth-child(8){grid-area:1 / 4}
-#town-hud>#nav button:nth-child(9){grid-area:1 / 5}
+#town-hud>#nav [data-destination="WORKSHOP"]{grid-area:4 / 1}
+#town-hud>#nav [data-destination="CAFE"]{grid-area:3 / 1}
+#town-hud>#nav [data-destination="LAB"]{grid-area:2 / 1}
+#town-hud>#nav [data-destination="PARK"]{grid-area:1 / 1}
+#town-hud>#nav [data-destination="HALL"]{grid-area:1 / 2}
+#town-hud>#nav [data-destination="OFFICE"]{grid-area:1 / 3}
+#town-hud>#nav [data-destination="BOOKS"]{grid-area:1 / 4}
+#town-hud>#nav [data-destination="ARCADE"]{grid-area:1 / 5}
 #town-hud>#nav button:nth-child(5){min-height:44px;border-color:#a7baa080;background:rgb(220 232 210 / 78%)}
 #town-hud>#nav button:nth-child(6){min-height:54px}
 #town-hud>#nav button.active{background:rgb(221 199 143 / 82%);color:#23334d;border-color:#e7dab780;border-bottom-color:#9a834c80}

@@ -4,6 +4,7 @@ import { changeGacha, initialGacha, qualifiesForZombieClear, readGacha, PRIZES, 
 import { boards, boardById, scoreFor, withCharacterName } from './boards.js';
 import { flushNotifications, notificationsEnabled, queueCardNotifications, queueRankingNotifications, updateNotificationSettings } from './notifications.js';
 import { googleToken, randomToken, digest } from './google.js';
+import { applicationTerms, measureTitle, pixelBytes, titleLimit } from '../src/shops/gallery/application-format.js';
 
 const DAY = 86400_000;
 const emptyCards = readJobCollection({ getItem: () => null });
@@ -380,6 +381,48 @@ async function scores(env, player, path, method, request) {
   return null;
 }
 
+async function submitGalleryApplication(env, player, body) {
+  const workId = body?.workId;
+  const title = typeof body?.title === 'string' ? body.title.trim() : '';
+  const name = typeof body?.displayName === 'string' ? body.displayName.trim() : '';
+  const pixels = body?.pixels;
+  if (typeof workId !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(workId) ||
+      !title || title.length > 512 || measureTitle(title, titleLimit).text !== title ||
+      (body.displayName !== undefined && typeof body.displayName !== 'string') ||
+      name.length > 24 || /\p{Cc}/u.test(title + name) ||
+      body.accepted !== true || body.termsVersion !== applicationTerms ||
+      typeof pixels !== 'string' || pixels.length !== Math.ceil(pixelBytes / 3) * 4) {
+    fail(400, 'invalid_gallery_application');
+  }
+  let rgba;
+  try {
+    rgba = atob(pixels);
+  } catch {
+    fail(400, 'invalid_gallery_application');
+  }
+  if (rgba.length !== pixelBytes || btoa(rgba) !== pixels) fail(400, 'invalid_gallery_application');
+  await rateLimit(env, `gallery:${player.id}`, 12, 60_000);
+  const fingerprint = await digest(JSON.stringify([title, name, pixels, applicationTerms]));
+  const now = Date.now();
+  const dayStart = Math.floor((now + JST_OFFSET) / DAY) * DAY - JST_OFFSET;
+  const applicantIds = 'SELECT ? UNION ALL SELECT id FROM players WHERE merged_into = ?';
+  // Check the daily limit and insert in one statement so simultaneous requests cannot both claim the day.
+  await sql(env, `INSERT INTO gallery_applications
+      (id, player_id, work_id, fingerprint, title, display_name, rgba_base64, terms_version, submitted_at)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
+      SELECT 1 FROM gallery_applications
+      WHERE player_id IN (${applicantIds})
+        AND ((submitted_at >= ? AND submitted_at < ?) OR (work_id = ? AND fingerprint = ?))
+    ) ON CONFLICT(player_id, work_id, fingerprint) DO NOTHING`,
+    crypto.randomUUID(), player.id, workId, fingerprint, title, name || '匿名', pixels, applicationTerms, now,
+    player.id, player.id, dayStart, dayStart + DAY, workId, fingerprint).run();
+  const receipt = await sql(env, `SELECT id, status FROM gallery_applications
+    WHERE player_id IN (${applicantIds}) AND work_id = ? AND fingerprint = ?
+    ORDER BY submitted_at, id LIMIT 1`, player.id, player.id, workId, fingerprint).first();
+  if (!receipt) fail(429, 'gallery_daily_limit');
+  return receipt;
+}
+
 async function route(env, path, request) {
   const method = request.method;
   const token = request.headers.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1];
@@ -403,6 +446,9 @@ async function route(env, path, request) {
     return issueSession(env, id, [newPlayer(env, id)]);
   }
   if (!player) fail(401, 'invalid_session');
+  if (path === '/gallery/applications' && method === 'POST') {
+    return submitGalleryApplication(env, player, await input(request));
+  }
   const notificationAction = /^\/me\/notifications\/(status|save|disable)$/.exec(path);
   if (notificationAction && method === 'POST') {
     return updateNotificationSettings(env, player, notificationAction[1], await input(request));

@@ -10,6 +10,7 @@ import { mathGames } from '../../30_game-center/src/common/math-games.js';
 import { rankingGameURL } from '../src/scripts/ranking-boards.js';
 import { flushNotifications, queueCardNotifications } from '../cloud/notifications.js';
 import { PICKUP_INTERVAL } from '../src/scripts/job-collection.js';
+import { applicationTerms, pixelBytes } from '../src/shops/gallery/application-format.js';
 
 const site = 'https://kaku3.github.io';
 const migrationDir = new URL('../cloud/migrations/', import.meta.url);
@@ -71,6 +72,45 @@ test('GitHub Pages can fetch the API; foreign origins and unauthenticated writes
   assert.match(preflight.headers.get('Access-Control-Allow-Headers'), /Authorization/);
   assert.equal((await call('/session/guest', { body: {}, origin: 'https://other.example' })).status, 403);
   assert.equal((await call('/collections/job-card/claims', { body: { kind: 'pickup' } })).status, 401);
+});
+
+test('gallery applications are private, require consent, and accept one new entry per JST day', async t => {
+  let now = Date.parse('2026-12-31T14:59:59.500Z');
+  t.mock.method(Date, 'now', () => now);
+  const { call, guest, sqlite } = setup();
+  const { token } = await guest();
+  const body = {
+    workId: crypto.randomUUID(),
+    title: '夕暮れ',
+    displayName: '',
+    accepted: true,
+    termsVersion: applicationTerms,
+    pixels: Buffer.alloc(pixelBytes, 255).toString('base64'),
+  };
+  const send = (overrides = {}) => call('/gallery/applications', { token, body: { ...body, ...overrides } });
+  assert.equal((await call('/gallery/applications', { body })).status, 401);
+  assert.equal((await send({ accepted: false })).status, 400);
+  assert.equal((await send({ termsVersion: 'old' })).status, 400);
+  assert.equal((await send({ title: '夕'.repeat(21) })).status, 400);
+  assert.equal((await send({ pixels: 'AX==' })).status, 400);
+  const [first, repeat] = await Promise.all([send(), send()]);
+  assert.equal(first.status, 200);
+  assert.deepEqual(repeat, first);
+  assert.equal(first.data.status, 'pending');
+  const row = sqlite.prepare('SELECT title, display_name, rgba_base64 FROM gallery_applications').get();
+  assert.equal(row.title, body.title);
+  assert.equal(row.display_name, '匿名');
+  assert.equal(row.rgba_base64, body.pixels);
+  const onSameDay = await send({ title: '夜明け' });
+  assert.equal(onSameDay.status, 429);
+  assert.equal(onSameDay.data.error, 'gallery_daily_limit');
+  now += 1_000;
+  assert.deepEqual((await send()).data, first.data, 'retrying across midnight does not use the new day');
+  const nextDay = await Promise.all([send({ title: '夜明け' }), send({ workId: crypto.randomUUID() })]);
+  assert.deepEqual(nextDay.map(entry => entry.status).sort(), [200, 429]);
+  assert.notEqual(nextDay.find(entry => entry.status === 200).data.id, first.data.id);
+  assert.equal((await call('/gallery/applications', { token })).status, 404);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM gallery_applications').get().count, 2);
 });
 
 test('card claims and drawings commit exactly once even with concurrent submits and repeat requests', async () => {

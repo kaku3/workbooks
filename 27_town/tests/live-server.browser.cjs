@@ -50,7 +50,10 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       assert.deepEqual(rooms.map(room=>room.label),['学びのアトリエ','喫茶 じっくり','町の研究所','市民会館','株式会社 コウカンゲン','うんちく書房']);
       assert.equal(new Set(rooms.map(room=>room.backgroundImage+room.backgroundPosition)).size,rooms.length);
       assert(rooms.every(room=>room.backgroundImage.includes(room.id==='office'?'/assets/office-room.webp':'/assets/catalog-rooms.webp')));
-      assert.deepEqual(await page.$$eval('#nav [data-destination]',buttons=>buttons.map(button=>button.dataset.destination).slice(-3)),['OFFICE','BOOKS','ARCADE']);
+      assert.deepEqual(await page.$$eval('#nav [data-destination]',buttons=>buttons.map(button=>button.dataset.destination).slice(-4)),['OFFICE','BOOKS','ARCADE','GALLERY']);
+      assert.deepEqual(await page.$$eval('.ribbon-panel',panels=>panels.slice(0,2).map(panel=>panel.dataset.shop)),['GALLERY','STATION']);
+      assert.deepEqual(await page.$eval('[data-shop="GALLERY"] a',link=>[link.textContent,link.href]),
+        ['ドット堂に入る',new URL('shops/gallery/index.html',origin+pathname).href]);
       assert.equal(await page.$('header .quick a[href*="game-center"]'),null);
       const arcadeCard='.ribbon-panel[data-shop="ARCADE"]';
       assert.equal(await page.$eval(arcadeCard+' h2',heading=>heading.textContent),'ゲームセンター MONACa');
@@ -58,11 +61,13 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; c
       const arcadeLabels=await page.$$eval('#nav [data-destination="ARCADE"] span',labels=>labels.map(label=>[label.textContent,parseFloat(getComputedStyle(label).fontSize)]));
       assert.deepEqual(arcadeLabels.map(([text])=>text),['ゲームセンター','MONACa']);
       assert(arcadeLabels[0][1]<arcadeLabels[1][1]);
+      const galleryLabels=await page.$$eval('#nav [data-destination="GALLERY"] span',labels=>labels.map(label=>[label.textContent,parseFloat(getComputedStyle(label).fontSize)]));
+      assert.deepEqual(galleryLabels,[['ギャラリー',arcadeLabels[0][1]],['ドット堂',arcadeLabels[1][1]]]);
       const gameCenterPage=await (await fetch(gameCenterURL)).text();
       const exit=gameCenterPage.match(/href="([^"]+)" aria-label="まちに戻る"/);
       assert.equal(new URL(exit?.[1],gameCenterURL).href,new URL('./',origin+pathname).href);
       assert.deepEqual(await page.$$eval('#catalog-groups [data-room="office"] a[data-workbook-id]',links=>links.map(link=>link.dataset.workbookId)),['clearer-explanation-drill','report-drill','design-block-drill']);
-      const ribbon=await page.$$eval('.ribbon-panel:not(.is-scenic):not([data-shop="ARCADE"])',cards=>cards.map(card=>({
+      const ribbon=await page.$$eval('.ribbon-panel[data-room]:not([data-shop="ARCADE"])',cards=>cards.map(card=>({
         location:card.querySelector('.plate-head p, .plate-head h2').textContent,
         backgroundPosition:getComputedStyle(card.querySelector('.room-art'),'::before').backgroundPosition,
       })));

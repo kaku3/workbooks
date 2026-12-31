@@ -29,22 +29,22 @@ export function acknowledgeWelcome(storage) {
   if(saved?.welcomePending===true)saveView(storage,DAILY_KEY,{...saved,welcomePending:false});
 }
 
-export function cleanView(value,knownIds,shopCount) {
+export function cleanView(value,knownIds,eastEdge) {
   if(value?.version!==1||!['street','catalog','records','park-board'].includes(value.screen)||
-    !Number.isFinite(value.position)||value.position<LEFT_EDGE||value.position>(shopCount-1)*12)return null;
+    !Number.isFinite(value.position)||value.position<LEFT_EDGE||value.position>eastEdge)return null;
   return {version:1,screen:value.screen,position:value.position,
     catalogOpen:value.catalogOpen===true,query:typeof value.query==='string'?value.query.slice(0,200):'',
     scroll:Number.isFinite(value.scroll)?Math.max(0,Math.min(value.scroll,100000)):0,
     focusId:knownIds.includes(value.focusId)?value.focusId:null,
     day:parseDay(value.day)?value.day:null};
 }
-export function readView(storage,key,knownIds,shopCount) { return cleanView(read(storage,key),knownIds,shopCount); }
-export function saveDeparture(storage,view,id,knownIds,shopCount) {
-  const state=cleanView(view,knownIds,shopCount);
+export function readView(storage,key,knownIds,eastEdge) { return cleanView(read(storage,key),knownIds,eastEdge); }
+export function saveDeparture(storage,view,id,knownIds,eastEdge) {
+  const state=cleanView(view,knownIds,eastEdge);
   if(state&&knownIds.includes(id))saveView(storage,DEPARTURE_KEY,{...state,id});
 }
-export function takeDeparture(storage,source,back,knownIds,shopCount) {
-  const value=read(storage,DEPARTURE_KEY),state=cleanView(value,knownIds,shopCount);
+export function takeDeparture(storage,source,back,knownIds,eastEdge) {
+  const value=read(storage,DEPARTURE_KEY),state=cleanView(value,knownIds,eastEdge);
   if(!state||!knownIds.includes(value.id))return null;
   // An explicit return from another workbook must never reuse this departure.
   if(source?source!==value.id:!back)return null;

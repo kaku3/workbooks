@@ -1,0 +1,4 @@
+/admin/.local/
+/admin/.env
+/admin/.env.*
+!/admin/.env.example

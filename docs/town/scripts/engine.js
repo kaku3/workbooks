@@ -58,7 +58,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   let gachaCamera=null;
   function approachGacha(){
     if(entry||(gachaCamera&&gachaCamera.phase!=='out'))return Promise.resolve(false);
-    cancelIdle();speech.hide();movement.jumpTo(movement.position/12);
+    cancelIdle();speech.hide();movement.jumpTo(movement.position);
     const machine=gachaWorld.machine;
     const to=machine.localToWorld(new T.Vector3(.6,1.55,4));
     const target=machine.localToWorld(new T.Vector3(0,1.3,0));
@@ -98,7 +98,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
         if(x<idleView.left-.1||x>idleView.right+.1)return;
         const shop=shops[idleGuide.target];
         const lines={STATION:'あのガチャ、前からありましたっけ。いつの間に置いたんでしょうね',CAFE:'ここ、メニューにドリルが載ってるんですよ。コーヒーはどこで頼むんでしょうね',PARK:'公園だより、たまに貼り替わるんですよ。わたしも通りがかりに見てます',WORKSHOP:'一問だけでも、頭の体操になりますね。わたしも寄ってみようかな',LAB:'コードのバグから考え方を学べるそうです。虫眼鏡は要りますかね',HALL:'仕事の土台って、建物の土台みたいに大事なんですね',OFFICE:'コウカンゲンでは、いろいろな仕事を体験できるそうですよ',ARCADE:'書房のとなりに、ゲームセンターがあるんですよ',BOOKS:'本をパラパラ。気づくと時間が過ぎているんですよね'};
-        let text=lines[shop.en];
+        let text=shop.kind==='gallery'?'ドット堂では、絵を眺めたり自分で描いたりできますよ':lines[shop.en];
         if(shop.en==='STATION'&&gacha?.read()?.owned.construction)text='駅の脇で工事が始まりましたね。何ができるんでしょう';
         if(gacha?.read()?.owned['yellow-bus']&&Math.random()<.3)text='あれ、黄色いバスなんて走ってましたっけ';
         speech.sayLine(text);idleGuide.spokenAt=now;dirty=true;
@@ -141,10 +141,10 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     }
     else if(hit.object.userData.action==='gacha')ui.openGacha();
     else if (hit.object.userData.action === 'park-board') ui.openParkBoard();
-    else if (hit.object.userData.shop !== undefined) movement.goTo(hit.object.userData.shop);
+    else if (hit.object.userData.shop !== undefined) movement.goTo(shops[hit.object.userData.shop].x);
     else { guide.wave(performance.now()); speech.talk(); dirty = true; }
   }
-  const movement = createMovement(shops.length, renderer.domElement, ui.fixedPlate, pick);
+  const movement = createMovement(Math.max(...shops.map(shop=>shop.x)), renderer.domElement, ui.fixedPlate, pick);
   const welcomeOptions={guide,station:{entrance:town.entrances[0],door:town.doors[0]},prepareAudio:()=>audioManager.startPlayback(),
     onArrive(){audioManager.setMusicReady(true);},
     onDone(){audioManager.setMusicReady(true);dirty=true;guide.wave(performance.now());speech.talk();}};
@@ -172,7 +172,7 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     if(!town.entrances[index]){open();return;}
     for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
     if(reduced.matches){open();return;}
-    movement.goTo(index);
+    movement.goTo(shops[index].x);
     entry={index,open,phase:'approach',elapsed:0,doorElapsed:0,fadeElapsed:0};
     handledShopEntrance=false;entranceAudio.start('enter',!!town.doors[index]);
     town.doors[index]?.setOpen(.02);fade.hidden=false;fade.style.opacity='0';
@@ -200,9 +200,9 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
   }
   addEventListener('town-quality',event=>{lowPower=event.detail;updateQuality();});
   updateQuality();
-  if(Number.isFinite(initialPosition))movement.jumpTo(initialPosition/12);
+  if(Number.isFinite(initialPosition))movement.jumpTo(initialPosition);
   if(returnIndex>=0&&town.entrances[returnIndex]) {
-    movement.jumpTo(returnIndex);
+    movement.jumpTo(shops[returnIndex].x);
     if(!reduced.matches) {
       entry={index:returnIndex,phase:'exit',elapsed:0,doorElapsed:0,fadeElapsed:0};
       town.doors[returnIndex]?.setOpen(1);entranceAudio.start('exit',!!town.doors[returnIndex]);
@@ -380,7 +380,8 @@ export function startTown(shops, ui, time, calendar, returnIndex=-1, initialPosi
     if (!document.hidden) request = requestAnimationFrame(frame);
   });
   request = requestAnimationFrame(frame);
-  return {beginArrival(){const completion=arrival.start();if(entry?.phase==='exit')audioManager.startPlayback().then(ready=>{if(ready&&entry?.phase==='exit')entranceAudio.start('exit',!!town.doors[entry.index]);});return completion;},approachGacha,leaveGacha,getGachaModel,gachaBackdrop,visitVehicle:id=>{arrival.finish();cancelIdle();traffic.requestAppearance(id);dirty=true;},goTo:index=>{arrival.finish();cancelIdle();if(!entry)movement.goTo(index);},enter,
+  function goToPosition(position){arrival.finish();cancelIdle();if(!entry)movement.goTo(position);}
+  return {beginArrival(){const completion=arrival.start();if(entry?.phase==='exit')audioManager.startPlayback().then(ready=>{if(ready&&entry?.phase==='exit')entranceAudio.start('exit',!!town.doors[entry.index]);});return completion;},approachGacha,leaveGacha,getGachaModel,gachaBackdrop,visitVehicle:id=>{arrival.finish();cancelIdle();traffic.requestAppearance(id);dirty=true;},goTo:index=>{if(shops[index])goToPosition(shops[index].x);},goToPosition,enter,
     takeShopEntranceSound(){const handled=handledShopEntrance;handledShopEntrance=false;return handled;},
-    getPosition:()=>movement.position,restorePosition:position=>{resetEntry();movement.jumpTo(position/12);}};
+    getPosition:()=>movement.position,restorePosition:position=>{resetEntry();movement.jumpTo(position);}};
 }

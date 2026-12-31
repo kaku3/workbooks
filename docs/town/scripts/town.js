@@ -7,7 +7,7 @@ export function createTown(T,scene,sun,shops,resources){
 const {mesh,box,sign}=resources;
 const gachaBackdrop=object=>object.layers.enable(GACHA_STAGE_LAYER);
 const R=49, bend=x=>{const a=(x-30)/R;return new T.Vector3(R*Math.sin(a)+30,0,R*(1-Math.cos(a)))};
-const roadStart=-48,roadEnd=shops.at(-1).x+49,roadLength=roadEnd-roadStart;
+const roadStart=-48,roadEnd=Math.max(...shops.map(shop=>shop.x))+49,roadLength=roadEnd-roadStart;
 // Keep the hall's front steps clear of the inner pedestrian lane (z=3.05).
 const hallSetback=1.6;
 const clocks=[],parks=[],entrances=[],doors=[];
@@ -31,7 +31,7 @@ function bookshopRoofGeometry(width){
   return geometry;
 }
 let targets=[],groups=[];shops.forEach((s,shopIndex)=>{if(s.kind==='park'){const park=createPark(T,resources,{x:s.x,width:s.width,id:'town-square'});scene.add(park.group);groups.push(park.group);parks.push(park);clocks.push(park.clock);return;}const i=s.model,w=s.width;let x=s.x,g=new T.Group();g.position.x=x;scene.add(g);groups.push(g);let shell=new T.Group();g.add(shell);
-const ink=0x23334d, trim=0xf3eee2, glass=resources.windowMaterial, accent=[0xe3b45c,0xe38e75,0x77b6b2,0xc7b8e2,0xf0a951,0x9dbb86,0xe3b45c,null,0x759cae][i];
+const ink=0x23334d, trim=0xf3eee2, glass=resources.windowMaterial, accent=[0xe3b45c,0xe38e75,0x77b6b2,0xc7b8e2,0xf0a951,0x9dbb86,0xe3b45c,null,0x759cae,0x799278][i];
 if(i===3)shell.position.z=-hallSetback;
 const B=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,shell);
 const window=(x,y,w,h,z=2.06)=>{B(w+.16,h+.16,.12,x,y,z,trim);B(w,h,.14,x,y,z+.08,glass);B(.07,h,.18,x,y,z+.15,ink)};
@@ -96,6 +96,23 @@ if(i===8){
   B(5.7,1.17,.14,0,3.64,2.12,steel);
   sign(s.name,0,3.64,2.205,5.54,1.11,shell,{caption:s.company,background:'#edf1eb',border:'#7295a4',color:'#243d50'});
 }
+if(i===9){
+  g.name='dotdo-gallery';
+  B(w,3.9,5,0,2.13,-.5,0xded9c3);
+  B(w+.48,.24,5.45,0,4.14,-.5,accent);
+  B(w-.38,.5,4.83,0,4.45,-.55,0xa0ac8b);
+  B(w,.24,.14,0,.35,2.08,accent);
+  for(const [side,colors] of [[-1,[0x526eb9,0xf1c65b,0x50835e]],[1,[0x805c99,0xe889a4,0xe58949]]]){
+    const x=side*2.18;
+    window(x,1.82,1.6,1.68);
+    B(1.25,1.21,.07,x,1.82,2.27,ink);
+    B(1.05,1.01,.04,x,1.82,2.32,trim);
+    for(const [index,color] of colors.entries()){
+      B(.26,.26,.045,x+(index-1)*.26,1.82+(index%2)*.26,2.36,color);
+    }
+  }
+  sign(s.name,0,3.62,2.09,4.6,.75,shell,{caption:'ギャラリー',background:'#f8f4e8',border:'#799278',color:'#3f564b'});
+}
 // A recessed glass door, contrasting jambs and a threshold read as an entrance.
 const doorX=i===1?2:0, doorWidth=i===0||i===3?2.15:i===5?1.3:1.6;
 const entry=new T.Group();entry.name='entrance-'+s.en.toLowerCase();
@@ -140,7 +157,7 @@ for(const x of [-6,6,18,30,42,54,66]){
   streetFixtures.push([seat,...legs]);
 }
 for(let x=-10;x<96;x+=5){let h=2+Math.sin(x)*.6;gachaBackdrop(box(4,h,3,x,h/2,-15,0xc9cbd0));}
-const leftPark=createPark(T,resources,{x:-14,width:16,showNoticeBoard:false});
+const leftPark=createPark(T,resources,{x:-24,width:16,showNoticeBoard:false});
 const park=leftPark.group;scene.add(park);parks.push(leftPark);clocks.push(leftPark.clock);
 for(const park of parks)park.ground.forEach(gachaBackdrop);
 // Street details: utility poles, flower boxes, vending machine and distant hills.
@@ -177,7 +194,7 @@ targets.length=0;
 for(const [index,group] of groups.entries()){
   if(shops[index].kind==='park'){targets.push(...parks.find(park=>park.group===group).targets);continue;}
   const model=shops[index].model;
-  const height=[7.2,4,5.8,5.5,4.6,6.1,4.6,null,8.12][model];
+  const height=[7.2,4,5.8,5.5,4.6,6.1,4.6,null,8.12,4.75][model];
   const width=shops[index].width;
   const hit=new T.Mesh(new T.BoxGeometry(width+.6,height,6),new T.MeshBasicMaterial({visible:false}));
   hit.position.set(0,height/2,-.2-(model===3?hallSetback:0));hit.userData.shop=index;

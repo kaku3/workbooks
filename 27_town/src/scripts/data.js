@@ -1,4 +1,5 @@
 import {contentBase} from './content-base.js';
+import {LEFT_EDGE} from './movement.js';
 // Wait for the shared data before constructing shops, in either source or publication layouts.
 await import(new URL('assets/content-data.js',contentBase).href);
 const content = window.workbooksContent;
@@ -12,10 +13,11 @@ const shops=[
 {model:3,width:9.6,name:'市民会館',en:'HALL',desc:'基礎・社会人力｜仕事の土台を育てる。',color:0xd0b9a4,roof:0x837e69,category:'basics'},
 {model:8,width:8.8,name:'コウカンゲン',company:'株式会社',en:'OFFICE',desc:'Pick Up｜仕事を疑似体験。',kind:'pickups'},
 {model:5,width:7,name:'うんちく書房',en:'BOOKS',desc:'気になる本を、パラパラと。',color:0xd8c8a5,roof:0x78664c,kind:'books'},
-{model:4,width:7.8,name:'MONACa',en:'ARCADE',color:0xcda08e,roof:0x755d83,kind:'arcade'}];
+{model:4,width:7.8,name:'MONACa',en:'ARCADE',color:0xcda08e,roof:0x755d83,kind:'arcade'},
+{model:9,width:6.8,x:LEFT_EDGE,name:'ドット堂',en:'GALLERY',kind:'gallery',href:'shops/gallery/index.html',returnId:'town/shops/gallery'}];
 shops.forEach((shop,index) => {
-  shop.x=index*12;
-  if(['station','park','arcade'].includes(shop.kind)){shop.items=[];return;}
+  shop.x??=index*12;
+  if(['station','park','arcade','gallery'].includes(shop.kind)){shop.items=[];return;}
   if (shop.kind === 'pickups') {
     shop.items = content.pickups.map(item => ({...item, image:item.poster, imageAlt:item.title, description:item.description.join(' ')}));
   } else if (shop.kind === 'books') {

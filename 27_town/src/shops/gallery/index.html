@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f1e8">
+  <title>ギャラリー ドット堂 | WORKBOOKS TOWN</title>
+  <link rel="icon" href="../../icons/town.svg">
+  <link rel="stylesheet" href="drill-controls.css">
+  <link rel="stylesheet" href="gallery.css">
+  <script type="module" src="exhibition.js"></script>
+</head>
+<body data-venue="atelier">
+  <div class="showroom-model" id="showroom-model" aria-hidden="true"></div>
+  <header class="masthead" id="gallery-heading">
+    <div class="heading">
+      <h1>ギャラリー ドット堂</h1>
+      <a class="town-exit" href="../../index.html?from=town/shops/gallery" aria-label="街へ戻る" title="街へ戻る">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M10 12h10m-4-4 4 4-4 4"/></svg>
+      </a>
+    </div>
+  </header>
+  <main id="exhibition">
+    <section class="showroom" aria-labelledby="exhibition-title">
+      <div class="exhibition-head">
+        <h2 id="exhibition-title" tabindex="-1">展示中の作品</h2>
+        <div id="exhibition-controls">
+          <button id="hall-left" type="button" aria-label="左の作品へ">◀</button>
+          <button id="hall-right" type="button" aria-label="右の作品へ">▶</button>
+        </div>
+        <button id="back-to-exhibition" class="drill-button drill-button-secondary" type="button" hidden>展示へ戻る</button>
+      </div>
+      <div class="hall-track" id="hall-track" tabindex="0" aria-label="展示中の作品。横にスクロールできます">
+        <ul id="on-display" class="exhibition-list"></ul>
+        <div class="archive-door" hidden><button id="open-archive" class="drill-button drill-button-secondary" type="button">過去の作品 →</button></div>
+      </div>
+      <div class="hall-scrollbar" id="hall-scrollbar" hidden>
+        <input id="hall-position" type="range" min="0" max="100" value="0" aria-label="展示のスクロール位置" aria-controls="hall-track">
+      </div>
+      <ul id="past-works" class="archive-list" hidden></ul>
+    </section>
+    <div class="exhibition-footer">
+      <p id="editor-loading-error" role="alert" hidden>エディタを開けませんでした。もう一度お試しください。</p>
+      <button id="start-drawing" class="drill-button drill-button-start atelier-ticket" type="button">作品を描く <span class="atelier-ticket-stub" aria-hidden="true"></span></button>
+    </div>
+  </main>
+  <main id="editor" hidden>
+    <section class="studio" id="editor-title" tabindex="-1" aria-label="ドット絵エディタ" aria-busy="true">
+      <div class="editor-head">
+        <label for="title">作品名</label>
+        <input id="title" autocomplete="off" placeholder="無題" aria-describedby="title-count" disabled>
+        <span id="title-count" class="title-count">0 / 全角20文字</span>
+      </div>
+      <fieldset id="canvas-actions" class="actions" aria-label="キャンバス操作" disabled>
+        <label class="grid-option"><input id="show-grid" type="checkbox" checked> グリッド</label>
+        <div class="history-actions" role="group" aria-label="編集履歴">
+          <button class="icon-button" id="undo" type="button" aria-label="元に戻す" title="元に戻す" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5m-5-5h10a5 5 0 0 1 0 10"/></svg>
+          </button>
+          <button class="icon-button" id="redo" type="button" aria-label="やり直す" title="やり直す" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10"/></svg>
+          </button>
+        </div>
+        <div class="save-actions">
+          <span class="save-status" id="status" role="status">読込中…</span>
+          <button id="export" type="button">PNG 保存</button>
+        </div>
+      </fieldset>
+      <div class="save-feedback" id="save-feedback" hidden>
+        <p id="save-error" role="alert"></p>
+        <button id="retry" type="button" hidden>再試行</button>
+      </div>
+      <div class="board">
+        <canvas id="canvas" width="32" height="32" tabindex="-1"
+          aria-label="32×32 ドットの描画面" aria-describedby="canvas-help"></canvas>
+        <div class="grid" aria-hidden="true"></div>
+        <div class="cursor" aria-hidden="true"></div>
+      </div>
+      <p id="canvas-help" class="canvas-help">32 × 32 <span>矢印キーで移動、スペースで描画</span></p>
+      <fieldset id="controls" aria-label="描画ツール" disabled>
+        <div class="tool-row tool-settings">
+          <div class="brush-size" id="brush-size-control" role="group" aria-label="太さ">
+            <button id="brush-smaller" type="button" aria-label="細くする" title="細くする" aria-disabled="true">
+              <span aria-hidden="true">◀</span>
+            </button>
+            <select id="brush-size" aria-label="太さ">
+              <option value="1">1px</option>
+              <option value="2">2px</option>
+              <option value="3">3px</option>
+              <option value="4">4px</option>
+              <option value="8">8px</option>
+            </select>
+            <button id="brush-larger" type="button" aria-label="太くする" title="太くする" aria-disabled="false">
+              <span aria-hidden="true">▶</span>
+            </button>
+          </div>
+          <div class="tool-buttons" role="group" aria-label="描画ツール">
+            <button class="icon-button pen-tool" type="button" data-tool="pen" aria-label="ペン1" title="1 ペン1" aria-keyshortcuts="1" aria-pressed="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M4 20l4.5-1L20 7.5a2.8 2.8 0 0 0-4-4L4.5 15Z"/></svg>
+              <span class="tool-key" aria-hidden="true">1</span><span class="pen-color" aria-hidden="true"></span>
+            </button>
+            <button class="icon-button pen-tool" type="button" data-tool="pen2" aria-label="ペン2" title="2 ペン2" aria-keyshortcuts="2" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M4 20l4.5-1L20 7.5a2.8 2.8 0 0 0-4-4L4.5 15Z"/></svg>
+              <span class="tool-key" aria-hidden="true">2</span><span class="pen-color" aria-hidden="true"></span>
+            </button>
+            <button class="icon-button" type="button" data-tool="erase" aria-label="消しゴム" title="3 消しゴム" aria-keyshortcuts="3" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 7 7M8 20l-4-4a2 2 0 0 1 0-2.8l8-8a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L13 20Zm0 0h12"/></svg>
+              <span class="tool-key" aria-hidden="true">3</span>
+            </button>
+            <button class="icon-button" type="button" data-tool="fill" aria-label="塗りつぶし" title="4 塗りつぶし" aria-keyshortcuts="4" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 8 8M3 12h15m-7-7 7 7-6.6 6.6a2 2 0 0 1-2.8 0L3 13a.7.7 0 0 1 0-1Zm8 15a2 2 0 0 0 2-2c0-1-2-3-2-3s-2 2-2 3a2 2 0 0 0 2 2Z"/></svg>
+              <span class="tool-key" aria-hidden="true">4</span>
+            </button>
+            <button class="icon-button" type="button" data-tool="pick" aria-label="スポイト" title="5 スポイト" aria-keyshortcuts="5" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 6 5 5m-5-5 2.5-2.5a2.8 2.8 0 0 1 4 4L17 10m-4-4-2 2 5 5 2-2M12 9l-7 7-1 4 4-1 7-7"/></svg>
+              <span class="tool-key" aria-hidden="true">5</span>
+            </button>
+          </div>
+        </div>
+        <div class="tool-row colors">
+          <div id="palette" class="palette" role="group" aria-label="パレット"></div>
+          <label class="color-choice">色を変更 <input id="color" type="color" value="#25324a"></label>
+        </div>
+      </fieldset>
+    </section>
+    <aside class="editor-side">
+      <section class="work-panel editor-sheet" id="selected-work" aria-labelledby="selected-work-title">
+        <div class="panel-head">
+          <h2 id="selected-work-title">選択中の作品</h2>
+          <button class="icon-button desktop-exit" type="button" data-exit-editor aria-label="ギャラリーに戻る" title="ギャラリーに戻る">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+          <button class="icon-button mobile-only" type="button" popovertarget="selected-work" popovertargetaction="hide" aria-label="閉じる">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div class="selected-preview">
+          <canvas class="thumbnail" id="selected-preview" width="32" height="32" aria-hidden="true"></canvas>
+          <strong id="selected-name">無題</strong>
+        </div>
+        <div class="tool-row work-actions">
+          <button id="duplicate" type="button" disabled>複製</button>
+          <button id="delete" type="button" disabled>削除</button>
+          <button id="apply" class="drill-button drill-button-primary" type="button" aria-haspopup="dialog" disabled>ギャラリーに応募</button>
+        </div>
+        <p class="application-status" id="application-status" role="status" hidden></p>
+      </section>
+      <section class="library editor-sheet" id="library" aria-labelledby="library-title">
+        <div class="panel-head">
+          <h2 id="library-title">自分の作品</h2>
+          <div class="tool-row">
+            <button id="new" type="button" disabled>＋ 新規</button>
+            <button class="icon-button mobile-only" type="button" popovertarget="library" popovertargetaction="hide" aria-label="閉じる">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+        </div>
+        <ul id="works"></ul>
+      </section>
+    </aside>
+    <nav class="editor-footer mobile-only" aria-label="作画メニュー">
+      <button class="icon-button" id="leave-editor" type="button" data-exit-editor aria-label="ギャラリーに戻る" title="ギャラリーに戻る">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <button class="icon-button" id="open-selected-work" type="button" popovertarget="selected-work" aria-label="選択中の作品" title="選択中の作品">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="m4 16 5-5 4 4 2-2 5 5m-3-9h.01"/></svg>
+      </button>
+      <button class="icon-button" type="button" popovertarget="library" aria-label="自分の作品履歴" title="自分の作品履歴">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2 5.3M4 8v4h4m4-5v5l3 2"/></svg>
+      </button>
+    </nav>
+  </main>
+  <dialog id="application-dialog" aria-labelledby="application-title">
+    <form id="application-form">
+      <div class="panel-head">
+        <h2 id="application-title">ギャラリーに応募</h2>
+        <button class="icon-button" id="close-application" type="button" aria-label="閉じる">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="selected-preview">
+        <canvas class="thumbnail" id="application-preview" width="32" height="32" aria-hidden="true"></canvas>
+        <strong id="application-work-name"></strong>
+      </div>
+      <label class="display-name">公開時の表示名 <input id="application-name" maxlength="24" autocomplete="off" placeholder="匿名"></label>
+      <section class="application-terms" aria-labelledby="terms-title">
+        <h3 id="terms-title">応募利用規約</h3>
+        <ul>
+          <li>応募は日本時間で1日1回です。</li>
+          <li>自分で制作した作品、または展示に必要な許可を得た作品を応募してください。</li>
+          <li>作品・作品名・表示名に、個人を特定できる情報や、他の人の権利を侵害する内容を含めないでください。</li>
+          <li>承認された場合、送信時点の作品・作品名・表示名を、ドット堂の展示、街の看板、公園だよりで掲載することに同意します。</li>
+          <li>作品は運営が確認します。審査結果により、展示されない場合や掲載を終了する場合があります。</li>
+        </ul>
+      </section>
+      <label class="terms-consent"><input id="application-consent" type="checkbox" required> 利用規約に同意する</label>
+      <div class="tool-row application-actions">
+        <button id="submit-application" class="drill-button drill-button-primary" type="submit" disabled>同意して応募</button>
+        <p id="application-feedback" role="status"></p>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
