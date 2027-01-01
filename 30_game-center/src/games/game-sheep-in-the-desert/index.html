@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111d15">
+  <meta name="description" content="空気入れっぽいツノ砲で、砂漠を歩く動物を狙おう。ツノや首、鼻をくっつけて得点を稼ぐ、30秒のローポリ・スコアアタック。">
+  <title>砂漠のひつじ | MONACa</title>
+  <link rel="canonical" href="https://kaku3.github.io/workbooks/game-center/games/game-sheep-in-the-desert/">
+  <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:site_name" content="MONACa">
+  <meta property="og:title" content="砂漠のひつじ | MONACa">
+  <meta property="og:description" content="ツノ砲で ひつじにツノをつけろ">
+  <meta property="og:url" content="https://kaku3.github.io/workbooks/game-center/games/game-sheep-in-the-desert/">
+  <meta property="og:image" content="https://kaku3.github.io/workbooks/game-center/games/game-sheep-in-the-desert/ogp.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="『砂漠のひつじ』。ツノ砲のそばを角の付いたヒツジ、首の長いキリン、鼻の付いたゾウが走る。">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image:alt" content="『砂漠のひつじ』。ツノ砲のそばを角の付いたヒツジ、首の長いキリン、鼻の付いたゾウが走る。">
+  <link rel="stylesheet" href="../../common/styles.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="arcade-page crt-page arcade-play-page sheep-page" data-arcade-cabinet="sheep">
+  <main class="wrap game">
+    <header class="crt-page-header masthead">
+      <a class="button" href="../../" lang="en" aria-label="ゲームセンターへ戻る">EXIT</a>
+      <button id="settings-open" type="button" aria-haspopup="dialog">操作設定</button>
+    </header>
+    <div class="panel game-panel">
+      <div class="heading">
+        <h1>砂漠のひつじ</h1>
+      </div>
+      <div class="cabinet">
+        <div id="range" class="range" tabindex="0" aria-label="射撃エリア。矢印キーで照準、スペースキーを押してため、離して発射">
+          <div id="arena" class="arena">
+            <div id="scene" class="scene"></div>
+            <canvas id="effects" width="720" height="480" aria-hidden="true"></canvas>
+            <div class="hud" aria-label="プレイ状況">
+              <div class="hud-left">
+                <div id="score-stat" class="hud-stat" aria-label="スコア"><span lang="en">SCORE</span><strong id="score">0</strong></div>
+                <output id="combo" class="hud-stat" hidden lang="en" aria-live="off"><span>COMBO</span> <strong id="combo-count">0</strong></output>
+              </div>
+              <div class="hud-stat hud-time" aria-label="残り時間"><span lang="en">TIME</span><strong id="time">30.0</strong></div>
+              <div class="hud-stat hud-level" aria-label="レベル">
+                <span lang="en">LV</span><strong id="level">1</strong>
+                <div id="level-meter" class="level-meter">
+                  <span id="level-points" aria-hidden="true">0/300</span>
+                  <progress id="level-progress" value="0" max="300" aria-label="次のレベルまでの得点"></progress>
+                </div>
+              </div>
+            </div>
+            <div id="sight" class="sight" hidden aria-hidden="true"></div>
+            <div id="power-meter" class="power-meter" hidden>
+              <span>飛距離</span>
+              <div class="power-track">
+                <div id="charge" class="power-fill" role="meter" aria-label="飛距離の強さ" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+                <i id="aim-mark" class="aim-mark" hidden aria-hidden="true"></i>
+              </div>
+              <output id="charge-state" aria-hidden="true">0%</output>
+            </div>
+            <div id="countdown" class="countdown" hidden aria-live="polite"></div>
+            <div id="pause" class="pause" hidden><button id="resume" type="button" class="primary" lang="en" aria-label="プレイを再開">RESUME</button></div>
+            <section id="result" class="result" aria-labelledby="result-title" hidden>
+              <div class="arcade-result-display">
+                <h2 id="result-title" lang="en">GAME OVER</h2>
+                <dl class="result-stats">
+                  <div><dt>得点</dt><dd id="final-score">0</dd></div>
+                  <div><dt lang="en">PERFECT</dt><dd id="final-perfect">0</dd></div>
+                  <div><dt lang="en">MAX COMBO</dt><dd id="final-max-combo">0</dd></div>
+                </dl>
+                <p id="unlock-details" hidden></p>
+              </div>
+              <div class="actions arcade-play-actions">
+                <button id="home" type="button" lang="en">TITLE</button>
+                <button id="retry" class="primary" type="button" lang="en" aria-label="もういちど">RETRY</button>
+              </div>
+            </section>
+          </div>
+          <div class="aim-strip" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+        <div id="console" class="console" hidden>
+          <div id="ammo" class="ammo" aria-label="弾を選択"></div>
+        </div>
+      </div>
+      <section id="intro" class="control-panel" aria-label="プレイ開始">
+        <div class="actions arcade-play-actions">
+          <button id="collection-open" type="button" aria-haspopup="dialog">図鑑</button>
+          <button id="start" class="primary" type="button" lang="en" aria-label="あそぶ">START</button>
+        </div>
+        <p class="hint">長押しで飛距離をため、黄の着弾印が動物に重なったら離そう。</p>
+      </section>
+      <div id="play-footer" class="play-footer" hidden><button id="quit" type="button" lang="en" aria-label="やめる">QUIT</button></div>
+    </div>
+  </main>
+  <dialog class="panel stack" id="collection" aria-labelledby="collection-title">
+    <div class="dialog-head"><h2 id="collection-title">図鑑</h2><form method="dialog"><button type="submit" aria-label="閉じる">×</button></form></div>
+    <p id="collection-total"></p>
+    <ul id="collection-list"></ul>
+  </dialog>
+  <dialog class="panel stack" id="settings" aria-labelledby="settings-title">
+    <div class="dialog-head"><h2 id="settings-title">操作設定</h2><form method="dialog"><button type="submit" aria-label="閉じる">×</button></form></div>
+    <label class="slider" for="touch-offset">タッチの照準補正 <output id="touch-value"></output></label><input id="touch-offset" type="range" min="0" max="96" step="2">
+    <label class="slider" for="mouse-offset">マウスの照準補正 <output id="mouse-value"></output></label><input id="mouse-offset" type="range" min="0" max="80" step="2">
+    <label class="check"><input id="less-motion" type="checkbox"> 演出を控えめにする</label>
+    <button id="reset-aim" type="button">補正を初期値に戻す</button>
+    <button id="sound" type="button" aria-pressed="false">音を出す</button>
+  </dialog>
+  <script type="module" src="game.js"></script>
+  <script type="module" src="../../common/arcade-room.js"></script>
+</body>
+</html>

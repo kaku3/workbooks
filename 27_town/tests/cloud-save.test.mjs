@@ -235,7 +235,7 @@ test('math times are ascending, imported records are private, and the owner can 
   await publish(second, '二人目', false);
   assert.deepEqual((await call(boardPath)).data.entries.map(row => row.nickname), ['初回']);
   const supported = (await call('/leaderboards')).data.boards;
-  assert.deepEqual([...new Set(supported.map(board => board.game))], ['math', 'jump-man', 'tower-20']);
+  assert.deepEqual([...new Set(supported.map(board => board.game))], ['math', 'jump-man', 'tower-20', 'sheep-in-the-desert']);
   assert.deepEqual([...new Set(supported.filter(board => board.game === 'math').map(board => board.categoryLabel))],
     Object.values(mathGames).map(game => game.title));
   assert.deepEqual(supported.filter(board => board.game === 'jump-man').map(({ mode, label }) => [mode, label]),
@@ -252,7 +252,7 @@ test('math times are ascending, imported records are private, and the owner can 
       assert.equal(destination.pathname, gamesURL.pathname + 'game-jump-man/');
       assert.equal(destination.searchParams.get('stage'), board.mode);
     } else {
-      assert.equal(destination.href, new URL('game-tower-20/', gamesURL).href);
+      assert.equal(destination.href, new URL(`game-${board.game}/`, gamesURL).href);
     }
   }
 });
@@ -298,6 +298,29 @@ test('TOWER 20 keeps the most coins and breaks ties by highest floor', async () 
   const path = `/leaderboards/${encodeURIComponent(boardId)}`;
   assert.deepEqual((await call(path)).data.entries, [
     { rank: 1, nickname: 'Tower player', value: 12, secondary: 5 },
+  ]);
+});
+
+test('The Sheep in the Desert ranks the best score from a completed round', async () => {
+  const { call, guest, sqlite } = setup();
+  const game = 'sheep-in-the-desert';
+  const boardId = `${game}:main:1`;
+  const path = `/leaderboards/${encodeURIComponent(boardId)}`;
+  for (const [nickname, scores] of [['羊飼い', [500, 450]], ['ツノ使い', [650]]]) {
+    const { id, token } = await guest();
+    sqlite.prepare('INSERT INTO identities VALUES (?, ?)').run(nickname, id);
+    const profile = await call('/me/profile', { token, method: 'PATCH', body: { nickname, listed: true } });
+    assert.equal(profile.status, 200);
+    for (const value of scores) {
+      const start = await call(`/games/${game}/runs`, { token, body: { boardId } });
+      assert.equal(start.status, 200);
+      const result = await call(`/games/${game}/runs/${start.data.id}/result`, { token, body: { value } });
+      assert.equal(result.status, 200);
+    }
+  }
+  assert.deepEqual((await call(path)).data.entries, [
+    { rank: 1, nickname: 'ツノ使い', value: 650, secondary: 0 },
+    { rank: 2, nickname: '羊飼い', value: 500, secondary: 0 },
   ]);
 });
 

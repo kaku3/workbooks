@@ -1,0 +1,404 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { advance, aimPower, animalPose, animalView, beginCharge, chargePower, comboCount, createRun, displayedScore, herdFor, isOverSand, levelProgress, MUZZLE, PATROL_LEFT, ROUND_TIME, SCORE_ARRIVAL, selectWeapon, shoot, WIDTH } from '../src/games/game-sheep-in-the-desert/rules.js';
+
+function fireAt(kind, dx, dy, { dir = 1, missing = false, weapon = 'horn' } = {}) {
+  const run = createRun({ total: 4000, weapon });
+  const target = { kind, x: 410, y: 215, dir, scale: 1, gait: 0, speed: 0, stop: 0, missing };
+  const aim = { x: target.x + dir * dx, y: target.y + dy };
+  run.targets = [target];
+  const sounds = [];
+  run.onSound = name => sounds.push(name);
+  run.reduced = true;
+  beginCharge(run, 0);
+  shoot(run, aim, aimPower(aim) * run.chargeTime * 1000);
+  advance(run, .43);
+  return { run, target, sounds };
+}
+
+test('horns hit visible extremities in either direction and miss empty gaps', () => {
+  assert.equal(fireAt('sheep', -36, -2).target.contact.anchor, 'body');
+  assert.equal(fireAt('sheep', -17, 31).target.contact.anchor, 0);
+  assert.equal(fireAt('sheep', 18, 31, { dir: -1 }).target.contact.anchor, 3);
+  assert.equal(fireAt('giraffe', 16, -68).target.contact.anchor, 'head');
+  assert.equal(fireAt('giraffe', 19, -39).target.contact.anchor, 'body');
+  assert.equal(fireAt('elephant', 57, 7).target.contact.anchor, 'head');
+  assert.equal(fireAt('elephant', 57, 7, { missing: true }).run.score, 0);
+  assert.equal(fireAt('sheep', 0, 31).run.score, 0);
+  assert.equal(fireAt('sheep', 23, -11).run.score, 100);
+});
+
+test('a horn on a leg retains its local position as the happy animal runs', () => {
+  const { run, target } = fireAt('elephant', 21, 29, { missing: true });
+  assert.equal(target.part, 'horn');
+  assert.equal(target.happy, true);
+  assert.equal(target.contact.anchor, 3);
+  const contact = { ...target.contact };
+  const x = target.x;
+  run.reduced = false;
+  target.speed = 32;
+  advance(run, .04);
+  assert.equal(target.x, x);
+  advance(run, .17);
+  assert(target.x > x + 7);
+  assert.notEqual(animalPose(target).legs[3].angle, 0);
+  assert.deepEqual(target.contact, contact);
+});
+
+test('only a precise hit on the sheep head fits the horn naturally', () => {
+  const precise = fireAt('sheep', 23, -11);
+  assert.equal(precise.target.fittedHorn, true);
+  assert(!precise.run.effects.some(effect => effect.type === 'ground'));
+  assert.equal(fireAt('sheep', -17, 31).target.fittedHorn, false);
+  assert.equal(fireAt('elephant', 23, -11).target.fittedHorn, false);
+});
+
+test('restoring a neck or trunk leaves later arrivals without those parts', () => {
+  const herd = herdFor(7000);
+  const giraffe = fireAt('giraffe', 23, -11, { missing: true, weapon: 'neck' });
+  const elephant = fireAt('elephant', 23, -11, { missing: true, weapon: 'trunk' });
+  assert.equal(giraffe.target.part, 'neck');
+  assert.equal(animalPose(giraffe.target, true).restoredNeck, true);
+  assert.equal(elephant.target.part, 'trunk');
+  for (const { run, target } of [giraffe, elephant]) {
+    const arrivals = [];
+    let departing = target;
+    for (let step = 0; step < herd.length; step++) {
+      departing.hit = departing.happy = true;
+      departing.entering = false;
+      departing.x = WIDTH + 70;
+      advance(run, .01);
+      assert(!run.targets.includes(departing));
+      departing = run.targets[0];
+      arrivals.push(departing);
+    }
+    for (const kind of ['giraffe', 'elephant']) assert(arrivals.some(entry => entry.kind === kind));
+    assert(arrivals.filter(entry => entry.kind !== 'sheep').every(entry => entry.missing && entry.part === null));
+  }
+});
+
+test('a miss finishes its descent and leaves a temporary grounded horn', () => {
+  const { run, sounds } = fireAt('sheep', 0, 31);
+  assert.equal(run.shots.length, 0);
+  const ground = run.effects.find(effect => effect.type === 'ground');
+  assert(ground.groundY > ground.y);
+  assert.equal(ground.landsOnSand, true);
+  assert.equal(ground.age, 0);
+  assert.deepEqual(sounds, []);
+  advance(run, .6);
+  assert(run.effects.includes(ground));
+  advance(run, .4);
+  assert(!run.effects.includes(ground));
+  assert.deepEqual(sounds, ['sand']);
+});
+
+test('shots beyond the visible ridge fade quickly without a sand landing', () => {
+  assert.equal(isOverSand(115, 146), false);
+  assert.equal(isOverSand(115, 147), true);
+  assert.equal(isOverSand(0, 170), false);
+  assert.equal(isOverSand(360, 290), true);
+
+  const run = createRun();
+  run.targets = [];
+  const sounds = [];
+  run.onSound = name => sounds.push(name);
+  const aim = { x: 430, y: 55 };
+  beginCharge(run, 0);
+  shoot(run, aim, aimPower(aim) * run.chargeTime * 1000);
+  advance(run, .5);
+  const fallout = run.effects.find(effect => effect.type === 'ground');
+  assert.equal(fallout.landsOnSand, false);
+  assert(fallout.duration < .4);
+  advance(run, .4);
+  assert.deepEqual(sounds, []);
+});
+
+test('the round can end while a shot is visible, but it can no longer score', () => {
+  const run = createRun();
+  run.elapsed = ROUND_TIME - .02;
+  const aim = { x: 410, y: 215 };
+  beginCharge(run, 0);
+  shoot(run, aim, aimPower(aim) * run.chargeTime * 1000);
+  advance(run, .03);
+  assert.equal(run.done, true);
+  assert.equal(run.shots.length, 1);
+  advance(run, .4);
+  assert.equal(run.shots.length, 0);
+  assert.equal(run.score, 0);
+  assert(run.effects.some(effect => effect.type === 'ground'));
+});
+
+test('impact quality changes the effect at the contact point and the perfect hit stop', () => {
+  const perfect = fireAt('sheep', 23, -11);
+  const hoof = fireAt('sheep', -17, 31);
+  assert.deepEqual(perfect.sounds, ['perfect']);
+  assert.deepEqual(hoof.sounds, ['hoof']);
+  assert.deepEqual(fireAt('sheep', -36, -2).sounds, ['body']);
+  const perfectImpact = perfect.run.effects.find(effect => effect.type === 'impact');
+  const hoofImpact = hoof.run.effects.find(effect => effect.type === 'impact');
+  assert.equal(perfectImpact.quality, 'perfect');
+  assert.equal(perfectImpact.anchor, 'head');
+  assert(perfect.target.stop > hoof.target.stop);
+  assert.equal(hoofImpact.quality, 'graze');
+  assert.equal(hoofImpact.anchor, 0);
+  assert(Math.abs(hoofImpact.y - 246) < 1);
+});
+
+test('three unhit animals patrol and each departing hit animal makes room for one entrant', () => {
+  const run = createRun({ random: () => .5 });
+  const original = run.targets.map(target => target.id);
+  for (let frame = 0; frame < 870; frame++) advance(run, 1 / 30);
+  assert.deepEqual(run.targets.map(target => target.id), original);
+  const target = run.targets[0];
+  target.hit = target.happy = true;
+  target.dir = 1;
+  target.x = WIDTH + 60;
+  advance(run, .01);
+  assert.deepEqual(run.targets.map(animal => animal.id), original);
+  advance(run, .12);
+  assert.equal(run.targets.length, 3);
+  assert(run.targets[2].entering);
+  assert.notEqual(run.targets[2].id, original[0]);
+});
+
+test('only the three animal parts are selectable and legacy removed weapons fall back to horns', () => {
+  const run = createRun({ total: 4000, weapon: 'laser' });
+  assert.equal(run.weapon, 'horn');
+  assert.equal(selectWeapon(run, 'neck'), true);
+  assert.equal(selectWeapon(run, 'trunk'), true);
+  assert.equal(selectWeapon(run, 'shotgun'), false);
+  assert.equal(selectWeapon(run, 'laser'), false);
+  assert.equal(run.weapon, 'trunk');
+});
+
+test('a horn near the temple corrects to a perfect hit while an eye or hoof outside the radius stays a normal hit', () => {
+  const corrected = fireAt('sheep', 32, -17);
+  assert.equal(corrected.run.score, 100);
+  assert.equal(corrected.target.fittedHorn, true);
+  assert.equal(corrected.target.contact.anchor, 'head');
+  assert(fireAt('sheep', 34, -14).run.score < 97);
+  assert.equal(fireAt('sheep', 18, 31).target.contact.anchor, 3);
+});
+
+test('a perfect hit only stops the target while the rest of the round and the next charge continue', () => {
+  const { run, target } = fireAt('sheep', 23, -11);
+  const other = createRun().targets[0];
+  run.targets.push(other);
+  const origin = target.x;
+  const otherOrigin = other.x;
+  const elapsed = run.elapsed;
+  beginCharge(run, 1000);
+  advance(run, .1);
+  assert.equal(target.x, origin);
+  assert.notEqual(other.x, otherOrigin);
+  assert(run.elapsed > elapsed);
+  assert(chargePower(run, 1100) > 0);
+  advance(run, .16);
+  assert(target.x - origin >= 37);
+});
+
+test('a replacement dashes into view before resuming its ordinary walk', () => {
+  const run = createRun();
+  const exiting = run.targets[0];
+  exiting.hit = exiting.happy = true;
+  exiting.x = WIDTH + 65;
+  advance(run, .02);
+  const entrant = run.targets.at(-1);
+  const start = entrant.x;
+  assert(entrant.entering);
+  assert(start > WIDTH);
+  advance(run, .15);
+  assert(start - entrant.x > 55);
+  advance(run, .1);
+  assert.equal(entrant.entering, false);
+  const walkingStart = entrant.x;
+  advance(run, .1);
+  assert(walkingStart - entrant.x < 6);
+});
+
+test('targets turn before passing the launcher and hit animals all exit on the right', () => {
+  const run = createRun();
+  assert(run.targets.every(target => target.x >= PATROL_LEFT));
+  const [first, second] = run.targets;
+  first.x = PATROL_LEFT + 1;
+  first.dir = -1;
+  second.x = PATROL_LEFT + 1;
+  second.dir = -1;
+  second.hit = second.happy = true;
+  second.stop = .08;
+  advance(run, .05);
+  assert.equal(first.x, PATROL_LEFT);
+  assert.equal(first.dir, 1);
+  assert.equal(second.x, PATROL_LEFT + 1);
+  assert.equal(second.dir, -1);
+  advance(run, .05);
+  assert.equal(second.dir, 1);
+  assert(second.x > PATROL_LEFT + 1);
+});
+
+test('points enter the visible counter only when their effects arrive', () => {
+  const { run } = fireAt('sheep', 23, -11);
+  assert.equal(run.score, 100);
+  assert.equal(displayedScore(run), 0);
+  advance(run, SCORE_ARRIVAL - .01);
+  assert.equal(displayedScore(run), 0);
+  advance(run, .02);
+  assert.equal(displayedScore(run), 100);
+  advance(run, .2);
+  assert.equal(displayedScore(run), 100);
+});
+
+test('ordinary hits start at one combo on the second hit and a miss clears it', () => {
+  const { run } = fireAt('sheep', -17, 31);
+  assert.equal(comboCount(run), 0);
+  const target = { kind: 'sheep', x: 410, y: 215, dir: 1, scale: 1, gait: 0, speed: 0, stop: 0 };
+  const aim = { x: 428, y: 246 };
+  for (const [time, expected] of [[1000, 1], [2000, 2]]) {
+    run.targets = [{ ...target }];
+    beginCharge(run, time);
+    shoot(run, aim, time + aimPower(aim) * run.chargeTime * 1000);
+    advance(run, .43);
+    assert.equal(comboCount(run), expected);
+    assert.equal(run.maxCombo, expected);
+    assert.equal(run.effects.findLast(effect => effect.type === 'score').quality, 'graze');
+  }
+  beginCharge(run, 3000);
+  shoot(run, { x: 480, y: 425 }, 3400);
+  advance(run, .44);
+  assert.equal(comboCount(run), 0);
+  assert.equal(run.maxCombo, 2);
+  assert.equal(run.perfectHits, 0);
+});
+
+test('one ordinary horn hits only the front animal when two overlap', () => {
+  const run = createRun();
+  const rear = { kind: 'sheep', x: 410, y: 215, dir: 1, scale: 1, gait: 0, speed: 0, stop: 0 };
+  const front = { ...rear, y: 222 };
+  run.targets = [rear, front];
+  run.sampleTarget = target => point => Math.abs(point.x - 408) < 15 && Math.abs(point.y - 221) < 12
+    ? { anchor: 'body', depth: target.y } : null;
+  const aim = { x: 408, y: 221 };
+  beginCharge(run, 0);
+  shoot(run, aim, 850 * aimPower(aim));
+  advance(run, .42);
+  assert.equal(front.part, 'horn');
+  assert.equal(rear.hit, undefined);
+  assert.equal(run.effects.filter(effect => effect.type === 'score').length, 1);
+  assert.equal(comboCount(run), 0);
+});
+
+test('an accurate hit below the old 97-point cutoff is also PERFECT', () => {
+  const { run } = fireAt('giraffe', 23, -11, { missing: true, weapon: 'neck' });
+  assert(run.score >= 80 && run.score < 97);
+  assert.equal(run.effects.find(effect => effect.type === 'score').quality, 'perfect');
+  assert.equal(run.perfectHits, 1);
+});
+
+test('level progress reports the remaining points until the cap', () => {
+  assert.equal(levelProgress(0).remaining, 300);
+  assert.equal(levelProgress(299).remaining, 1);
+  assert.equal(levelProgress(300).remaining, 350);
+  assert.equal(levelProgress(752).remaining, 298);
+  assert.deepEqual(levelProgress(450), { value: 150, max: 350, remaining: 200, goal: 650 });
+  assert.deepEqual(levelProgress(650), { value: 0, max: 400, remaining: 400, goal: 1050 });
+  assert.deepEqual(levelProgress(1550), { value: 1, max: 1, remaining: null, goal: 1550 });
+});
+
+test('a hit enlarges only that animal around its contact point and returns it to normal after the stop', () => {
+  const { run, target } = fireAt('sheep', 18, 31);
+  const other = createRun().targets[0];
+  run.targets.push(other);
+  run.reduced = false;
+  const view = animalView(target, false);
+  const hit = run.effects.find(effect => effect.type === 'impact');
+  assert(view.zoom > 1.35);
+  assert.equal(animalView(other, false).zoom, 1);
+  assert(Math.abs(view.x + target.focus.dx * view.zoom - hit.x) < 1e-8);
+  assert(Math.abs(view.y + target.focus.dy * view.zoom - hit.y) < 1e-8);
+  assert(animalView(target, true).zoom < view.zoom);
+  const otherX = other.x;
+  advance(run, .04);
+  assert.notEqual(other.x, otherX);
+  advance(run, .09);
+  assert(animalView(target, false).zoom < view.zoom);
+  advance(run, .1);
+  assert.equal(animalView(target, false).zoom, 1);
+});
+
+test('a perfect hit applies a larger close-up than a graze', () => {
+  const perfect = fireAt('sheep', 23, -11);
+  const graze = fireAt('sheep', 18, 31);
+  assert(animalView(perfect.target, false).zoom > animalView(graze.target, false).zoom);
+});
+
+test('an exiting animal kicks up sand after the hit stop and the dust outlasts it', () => {
+  const { run, target } = fireAt('sheep', 23, -11);
+  run.reduced = false;
+  target.x = WIDTH + 60;
+  advance(run, .05);
+  assert(!run.effects.some(effect => effect.type === 'escapeDust'));
+  advance(run, .15);
+  assert(!run.targets.includes(target));
+  const dust = run.effects.find(effect => effect.type === 'escapeDust');
+  assert(dust && dust.x < target.x);
+  advance(run, .22);
+  assert(run.effects.includes(dust));
+  advance(run, .46);
+  assert(!run.effects.includes(dust));
+});
+
+test('a perfectly aimed mismatched part earns CRAZY with a lower score', () => {
+  const crazy = fireAt('elephant', 23, -11, { missing: true });
+  const perfect = fireAt('sheep', 23, -11);
+  assert.equal(crazy.run.score, 55);
+  assert.equal(crazy.run.perfectHits, 0);
+  assert.equal(crazy.target.part, 'horn');
+  assert.equal(crazy.run.effects.find(effect => effect.type === 'impact').quality, 'crazy');
+  assert.equal(crazy.run.effects.find(effect => effect.type === 'score').quality, 'crazy');
+  assert(crazy.target.stop < perfect.target.stop);
+  assert.equal(fireAt('giraffe', 19, -15, { missing: true, weapon: 'neck' }).run.effects.find(effect => effect.type === 'score').quality, 'perfect');
+});
+
+test('a descending horn can hit with its rim while its center is outside the target', () => {
+  const run = createRun();
+  const target = { kind: 'sheep', x: 410, y: 222, dir: 1, scale: 1, gait: 0, speed: 0, stop: 0 };
+  run.targets = [target];
+  run.reduced = true;
+  run.sampleTarget = () => point => Math.abs(point.x - 414) < 6 && Math.abs(point.y - 240) < 13 ? { anchor: 'body', depth: 1 } : null;
+  const aim = { x: 436, y: 241 };
+  assert.equal(run.sampleTarget()(aim), null);
+  beginCharge(run, 0);
+  shoot(run, aim, 850 * aimPower(aim));
+  for (let step = 0; step < 45; step++) advance(run, .01);
+  assert.equal(target.part, 'horn');
+  assert(run.score > 0);
+});
+
+test('the closest animals can patrol just to the right of the muzzle', () => {
+  const run = createRun({ random: () => .5 });
+  assert(PATROL_LEFT - MUZZLE.x <= 40);
+  for (let step = 0; step < 120; step++) advance(run, 1 / 60);
+  assert(run.targets[0].x < PATROL_LEFT + 35);
+});
+
+test('points from a previous round count toward leveling up and shortening the next charge', () => {
+  const run = createRun({ total: 250 });
+  const target = { kind: 'sheep', x: 410, y: 215, dir: 1, scale: 1, gait: 0, speed: 0, stop: 0 };
+  run.targets = [target];
+  run.reduced = true;
+  const aim = { x: 433, y: 204 };
+  assert.equal(run.level, 1);
+  beginCharge(run, 0);
+  assert.equal(run.chargeTime, .85);
+  shoot(run, aim, 850 * aimPower(aim));
+  advance(run, .43);
+  assert.equal(run.score, 100);
+  assert.equal(run.level, 2);
+  assert.equal(levelProgress(run.total + run.score).remaining, 300);
+  beginCharge(run, 1000);
+  assert.equal(run.chargeTime, .70);
+  const nextRun = createRun({ total: run.total + run.score });
+  assert.equal(nextRun.score, 0);
+  assert.equal(nextRun.level, 2);
+  assert.equal(nextRun.chargeTime, .70);
+});

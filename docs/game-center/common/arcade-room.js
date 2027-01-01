@@ -122,11 +122,11 @@ function mountArcadeRoom() {
   cabinet(-4.3, -2.8, .4, ...amber);
   cabinet(4.3, -2.8, -.4, ...teal);
   const jump = cabinet(-2.2, -6.3, .16, ...coral);
-  cabinet(0, -6.7, 0, ...teal);
+  const sheep = cabinet(0, -6.7, 0, ...teal);
   cabinet(2.2, -6.3, -.16, ...amber);
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const views = new Map([['math', [math, 1.4]], ['jump', [jump, 1.6]], ['tower', [tower, -1.4]], ['zombie', [zombie, -1.4]]]);
+  const views = new Map([['math', [math, 1.4]], ['jump', [jump, 1.6]], ['tower', [tower, -1.4]], ['zombie', [zombie, -1.4]], ['sheep', [sheep, 1.4]]]);
   const selectedView = document.body.dataset.arcadeCabinet;
   const destination = new T.Vector3(), destinationLook = new T.Vector3(), look = new T.Vector3();
   let frame, travel, renderWidth, renderHeight;

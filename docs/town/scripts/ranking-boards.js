@@ -5,6 +5,7 @@ const mathModes = [
   ['mul1x', 'カケ１ｘ', 'game-mul-1x'], ['mul9x', 'カケ９ｘ', 'game-mul-9x'], ['mix', 'ミックス', 'mix'],
 ];
 const mathTitle = '脳トレ数字ゲーム';
+const sheepTitle = '砂漠のひつじ';
 
 function defineBoard(game, mode, gameLabel, category, categoryLabel, unit, modeLabel, count) {
   const label = categoryLabel === gameLabel ? gameLabel
@@ -22,6 +23,7 @@ export const boards = [
     ]),
   ...jumpStages.map((name, index) => defineBoard('jump-man', String(index), 'JUMP MAN', String(index), name, '点')),
   defineBoard('tower-20', 'main', 'TOWER 20', 'main', 'TOWER 20', '枚'),
+  defineBoard('sheep-in-the-desert', 'main', sheepTitle, 'main', sheepTitle, '点'),
 ];
 
 const mathGameIds = new Map(mathModes.map(([mode, , gameId]) => [mode, gameId]));
@@ -39,5 +41,8 @@ export function rankingGameURL(board, gamesURL) {
     url.searchParams.set('stage', board.mode);
     return url;
   }
-  return board.game === 'tower-20' ? new URL('game-tower-20/', gamesURL) : null;
+  if (board.game === 'tower-20' || board.game === 'sheep-in-the-desert') {
+    return new URL(`game-${board.game}/`, gamesURL);
+  }
+  return null;
 }

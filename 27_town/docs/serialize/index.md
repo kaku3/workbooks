@@ -73,6 +73,7 @@ Worker の CORS は本番の `https://kaku3.github.io` と環境ごとの検証�
 | JUMP MAN | ステージ別の得点。大きいほど上位。キャラクター別は必要になった時点で独立した区分を追加 | [`finishRun()`](../../../30_game-center/src/games/game-jump-man/game.js) |
 | 脳トレ数字ゲーム | 現行 `modeKey` ごとに分け、固定問題数は全問正解までの時間をミリ秒で保存して小さい順、得点モードは大きい順 | [`finish()`](../../../30_game-center/src/games/math/game.js) の記録成立時 |
 | TOWER 20 | 獲得コインの多い順、同数なら到達階の高い順。現行の自己ベスト比較と同順 | [結果確定処理](../../../30_game-center/src/games/game-tower-20/game.js) |
+| 砂漠のひつじ | 30秒の1プレイで獲得した得点の多い順 | [結果確定処理](../../../30_game-center/src/games/game-sheep-in-the-desert/game.js) |
 
 ### 共通の記録ルール
 
