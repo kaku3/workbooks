@@ -643,6 +643,12 @@ fieldset { min-inline-size: 0; }
   transform: scale(1.4);
   transform-origin: right center;
 }
+.arcade-game-link[data-arcade-cabinet="sheep"] .arcade-game-screen img {
+  /* Frame the animals in the right-hand illustration of the OGP. */
+  object-position: 86% center;
+  transform: scale(1.42);
+  transform-origin: right 39%;
+}
 .arcade-game-screen::after {
   content: "";
   position: absolute;
