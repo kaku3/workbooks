@@ -27,11 +27,13 @@
 .crt-page .hud-level progress::-webkit-progress-value { background: #302820; }
 .crt-page .hud-level progress::-moz-progress-bar { background: #302820; }
 .sheep-page .cabinet canvas { image-rendering: auto; }
-.range { position: relative; touch-action: none; user-select: none; cursor: crosshair; }
+.range { position: relative; display: grid; touch-action: none; user-select: none; cursor: crosshair; }
 body[data-mode="result"] .range { touch-action: pan-y; cursor: auto; }
-.arena { aspect-ratio: 3 / 2; position: relative; overflow: hidden; isolation: isolate; background: #a3bbb0; }
+.range > :is(.arena, .result) { grid-area: 1 / 1; min-width: 0; }
+.arena { aspect-ratio: 3 / 2; align-self: start; position: relative; overflow: hidden; isolation: isolate; background: #a3bbb0; }
 .scene, .scene canvas, #effects { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 #effects, .sight { pointer-events: none; }
+.aim-guide { position: absolute; z-index: 1; width: 2px; transform: translateX(-50%); background: #fff8bc; box-shadow: 0 0 0 1px #293d32; pointer-events: none; }
 .aim-strip { height: var(--aim-strip, 24px); display: flex; align-items: center; justify-content: center; gap: 4px; background: repeating-linear-gradient(135deg, #28412c 0 1px, var(--crt-control) 1px 7px); }
 .aim-strip i { width: 14px; height: 3px; background: var(--crt-border); }
 body[data-mode="menu"] .aim-strip, body[data-mode="result"] .aim-strip { height: 8px; }
@@ -61,7 +63,7 @@ body[data-mode="menu"] .aim-strip i, body[data-mode="result"] .aim-strip i { vis
 .control-panel .actions { gap: .35rem; }
 .hint, .play-footer { color: var(--crt-muted); font-size: .79rem; }
 .play-footer { margin-top: .6rem; }
-.result { position: absolute; z-index: 3; inset: 0; display: grid; align-content: safe center; justify-items: center; gap: .35rem; padding: .45rem; overflow-y: auto; touch-action: pan-y; background: #091510cb; }
+.result { position: relative; z-index: 3; display: grid; align-content: center; justify-items: center; gap: .35rem; padding: .45rem; background: #091510cb; }
 .result > * { width: min(100%, 24rem); }
 .result .arcade-result-display { gap: .14rem; padding: .38rem .45rem; text-align: center; }
 .sheep-page .result h2 { padding-bottom: .2rem; color: var(--crt-light); font-size: clamp(.85rem, 3vw, 1.15rem); }
@@ -89,8 +91,6 @@ input[type="range"] { width: 100%; accent-color: var(--crt-light); }
 .check { display: flex; gap: 8px; align-items: center; margin-block: 12px; }
 @media (max-width: 570px) {
   .control-panel .actions button { padding-inline: .55rem; }
-}
-@media (max-width: 440px) {
 }
 @media (max-height: 840px) and (min-width: 700px) {
   .sheep-page .game { max-width: min(790px, calc((100svh - 230px) * 1.5)); }

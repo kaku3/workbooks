@@ -21,6 +21,7 @@ const record = {
 const range = byId('range');
 const arena = byId('arena');
 const sight = byId('sight');
+const aimGuide = byId('aim-guide');
 const meter = byId('power-meter');
 const fill = byId('charge');
 const mark = byId('aim-mark');
@@ -222,6 +223,7 @@ function updateOffsets() {
 
 function clearInput() {
   audio.stopCharge();
+  aimGuide.hidden = true;
   const captured = pointer;
   pointer = null;
   if (captured !== null && range.hasPointerCapture(captured)) range.releasePointerCapture(captured);
@@ -299,7 +301,16 @@ function setAim(event) {
   const touch = event.pointerType !== 'mouse';
   const offset = offsets()[touch ? 'touch' : 'mouse'];
   if (touch) range.style.setProperty('--aim-strip', `${Math.max(offset, offsets().mouse)}px`);
-  aim = aimPoint(event.clientX, event.clientY, arena.getBoundingClientRect(), offset);
+  const field = arena.getBoundingClientRect();
+  aim = aimPoint(event.clientX, event.clientY, field, offset);
+  const sightY = aim.y / HEIGHT * field.height;
+  const touchY = clamp(event.clientY - field.top, 0, range.clientHeight);
+  aimGuide.hidden = !touch || touchY <= sightY;
+  if (!aimGuide.hidden) {
+    aimGuide.style.left = `${aim.x / WIDTH * 100}%`;
+    aimGuide.style.top = `${sightY}px`;
+    aimGuide.style.height = `${touchY - sightY}px`;
+  }
   showAim = true;
 }
 
@@ -343,6 +354,7 @@ range.addEventListener('pointerup', event => {
     audio.stopCharge();
   }
   pointer = null;
+  aimGuide.hidden = true;
 });
 range.addEventListener('pointerleave', event => { if (pointer === null && event.pointerType === 'mouse') showAim = false; });
 for (const type of ['pointercancel', 'lostpointercapture']) range.addEventListener(type, event => {
@@ -354,6 +366,7 @@ range.addEventListener('keydown', event => {
   const direction = directions[event.key];
   if (direction) {
     event.preventDefault();
+    aimGuide.hidden = true;
     const step = event.shiftKey ? 19 : 9;
     aim.x = clamp(aim.x + direction[0] * step, 0, WIDTH);
     aim.y = clamp(aim.y + direction[1] * step, 0, HEIGHT);

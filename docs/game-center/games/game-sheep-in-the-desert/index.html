@@ -64,23 +64,24 @@
             </div>
             <div id="countdown" class="countdown" hidden aria-live="polite"></div>
             <div id="pause" class="pause" hidden><button id="resume" type="button" class="primary" lang="en" aria-label="プレイを再開">RESUME</button></div>
-            <section id="result" class="result" aria-labelledby="result-title" hidden>
-              <div class="arcade-result-display">
-                <h2 id="result-title" lang="en">GAME OVER</h2>
-                <dl class="result-stats">
-                  <div><dt>得点</dt><dd id="final-score">0</dd></div>
-                  <div><dt lang="en">PERFECT</dt><dd id="final-perfect">0</dd></div>
-                  <div><dt lang="en">MAX COMBO</dt><dd id="final-max-combo">0</dd></div>
-                </dl>
-                <p id="unlock-details" hidden></p>
-              </div>
-              <div class="actions arcade-play-actions">
-                <button id="home" type="button" lang="en">TITLE</button>
-                <button id="retry" class="primary" type="button" lang="en" aria-label="もういちど">RETRY</button>
-              </div>
-            </section>
           </div>
+          <section id="result" class="result" aria-labelledby="result-title" hidden>
+            <div class="arcade-result-display">
+              <h2 id="result-title" lang="en">GAME OVER</h2>
+              <dl class="result-stats">
+                <div><dt>得点</dt><dd id="final-score">0</dd></div>
+                <div><dt lang="en">PERFECT</dt><dd id="final-perfect">0</dd></div>
+                <div><dt lang="en">MAX COMBO</dt><dd id="final-max-combo">0</dd></div>
+              </dl>
+              <p id="unlock-details" hidden></p>
+            </div>
+            <div class="actions arcade-play-actions">
+              <button id="home" type="button" lang="en">TITLE</button>
+              <button id="retry" class="primary" type="button" lang="en" aria-label="もういちど">RETRY</button>
+            </div>
+          </section>
           <div class="aim-strip" aria-hidden="true"><i></i><i></i><i></i></div>
+          <span id="aim-guide" class="aim-guide" hidden aria-hidden="true"></span>
         </div>
         <div id="console" class="console" hidden>
           <div id="ammo" class="ammo" aria-label="弾を選択"></div>
