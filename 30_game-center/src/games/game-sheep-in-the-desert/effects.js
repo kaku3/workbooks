@@ -31,7 +31,6 @@ export function paintEffects(context, run, reduced, guide, scoreDock) {
   }
   for (const effect of run.effects) {
     if (effect.type === 'ground') paintLanding(context, effect, reduced);
-    if (effect.type === 'escapeDust' && !reduced) paintEscapeDust(context, effect);
   }
   if (guide) drawGuide(context, run.weapon, guide);
   for (const shot of run.shots) {
@@ -80,29 +79,6 @@ export function paintEffects(context, run, reduced, guide, scoreDock) {
     }
     context.restore();
   }
-}
-
-function paintEscapeDust(context, { x, y, age, duration, direction, scale }) {
-  const t = age / duration;
-  context.save();
-  context.translate(x - direction * t * 38 * scale, y - t * 20 * scale);
-  context.scale(scale * direction, scale);
-  for (const [index, color] of ['#bd875d', '#e4b984', '#f9d6a4'].entries()) {
-    const radius = (12 + t * 23) * (1 - index * .16);
-    const px = -index * (9 + t * 9), py = -index * (4 + t * 6);
-    context.globalAlpha = (1 - t) ** 1.15 * (.64 + index * .1);
-    context.fillStyle = color;
-    context.beginPath();
-    context.moveTo(px - radius, py + radius * .23);
-    context.lineTo(px - radius * .76, py - radius * .35);
-    context.lineTo(px - radius * .23, py - radius * .68);
-    context.lineTo(px + radius * .57, py - radius * .44);
-    context.lineTo(px + radius, py + radius * .19);
-    context.lineTo(px + radius * .43, py + radius * .48);
-    context.closePath();
-    context.fill();
-  }
-  context.restore();
 }
 
 function paintScore(context, effect, reduced, dock) {

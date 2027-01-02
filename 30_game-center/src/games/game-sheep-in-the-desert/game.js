@@ -500,6 +500,7 @@ function frame(now) {
   }));
   sceneView.draw({
     targets, total: collectionTotal(), time: ambient, reduced,
+    dust: reduced ? [] : run?.effects.filter(effect => effect.type === 'escapeDust'),
     operator: { ...ORIGIN, charge: power, recoil },
   });
   paintEffects(context, run, reduced, assisted, scoreDock);

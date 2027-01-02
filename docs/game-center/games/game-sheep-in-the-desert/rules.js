@@ -535,7 +535,7 @@ export function advance(run, dt) {
         target.dustCooldown = .055;
         run.effects.push({
           type: 'escapeDust', x: target.x - target.dir * 32 * target.scale, y: target.y + (legLength(target.kind) + 7) * target.scale,
-          direction: target.dir, scale: target.scale, age: 0, duration: .65,
+          laneY: target.y, direction: target.dir, scale: target.scale, age: 0, duration: .65,
         });
       }
     }

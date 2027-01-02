@@ -6,6 +6,18 @@ const elephantOutline = [
 ];
 const elephantCanvasOutline = elephantOutline.map((coordinate, index) => index % 2 ? -coordinate : coordinate);
 const animalShadowWidth = { sheep: 33, giraffe: 43, elephant: 52 };
+const dustColors = ['#bd875d', '#e4b984', '#f9d6a4'];
+const dustOutline = [-1, .23, -.76, -.35, -.23, -.68, .57, -.44, 1, .19, .43, .48];
+
+function dustPuff({ x, y, age, duration, direction, scale }, index) {
+  const t = age / duration;
+  return {
+    x: x - direction * scale * (t * 38 + index * (9 + t * 9)),
+    y: y - scale * (t * 20 + index * (4 + t * 6)),
+    radius: scale * (12 + t * 23) * (1 - index * .16),
+    opacity: (1 - t) ** 1.15 * (.64 + index * .1),
+  };
+}
 
 const terrain = [
   ['#98bdb0', [0, 0, 720, 0, 720, 207, 0, 207]],
@@ -168,6 +180,8 @@ function makeThreeScene(T, renderer) {
   const hornVolume = new T.ExtrudeGeometry(polygonShape(hornOutline), { depth: 5, bevelEnabled: false });
   const hornFace = new T.ShapeGeometry(polygonShape(hornOutline));
   const hornDetails = hornFacets.map(([color, vertices]) => [color, new T.ShapeGeometry(polygonShape(vertices))]);
+  const dustShape = new T.ShapeGeometry(polygonShape(dustOutline.map((value, index) => index % 2 ? -value : value)));
+  const dustMeshes = [];
   const elephantTorso = new T.BufferGeometry();
   // Inset rings give each side a shallow curve without changing the outer silhouette.
   const torsoCenter = { x: -11, y: 7 };
@@ -442,7 +456,7 @@ function makeThreeScene(T, renderer) {
   }
   renderer.compile(scene, camera);
 
-  function draw({ targets, operator: player, total, time, reduced }) {
+  function draw({ targets, dust = [], operator: player, total, time, reduced }) {
     for (const entry of desertObjects) ornaments[entry.id].visible = total >= entry.threshold;
     blades.rotation.z = reduced ? -.4 : time * .75;
     water.scale.x = 40 + (reduced ? 0 : Math.sin(time * 2) * 2);
@@ -459,6 +473,26 @@ function makeThreeScene(T, renderer) {
     for (const [kind, pool] of Object.entries(pools)) {
       for (let index = used[kind]; index < pool.length; index++) pool[index].root.visible = false;
     }
+    let usedDust = 0;
+    for (const trail of dust) {
+      // Keep the dust near the ground depth where the animal kicked it up.
+      const depth = trail.laneY * .22 - 14;
+      for (const [index, color] of dustColors.entries()) {
+        let puff = dustMeshes[usedDust++];
+        if (!puff) {
+          const material = new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false });
+          puff = new T.Mesh(dustShape, material);
+          scene.add(puff);
+          dustMeshes.push(puff);
+        }
+        const { x, y, radius, opacity } = dustPuff(trail, index);
+        puff.visible = true;
+        puff.material.opacity = opacity;
+        puff.scale.set(radius * trail.direction, radius, 1);
+        place(puff, x, y, depth + index * .1);
+      }
+    }
+    for (let i = usedDust; i < dustMeshes.length; i++) dustMeshes[i].visible = false;
     renderer.render(scene, camera);
   }
 
@@ -726,7 +760,7 @@ function createFallback(container) {
     ctx.restore();
   }
 
-  function draw({ targets, operator, total, time, reduced }) {
+  function draw({ targets, dust = [], operator, total, time, reduced }) {
     for (const [index, [color, vertices]] of terrain.entries()) {
       drawPolygon(ctx, color, vertices);
       if (index === 2) { ctx.fillStyle = '#ffdf9f'; ctx.beginPath(); ctx.arc(563, 71, 42, 0, 2 * Math.PI); ctx.fill(); }
@@ -767,9 +801,23 @@ function createFallback(container) {
       for (const [color, vertices] of art.facets) drawPolygon(ctx, color, vertices);
       ctx.restore();
     }
-    const backToFront = [...targets].sort((a, b) => a.y - b.y);
-    for (const target of backToFront) if (!target.focus) drawAnimal(ctx, target, reduced);
-    for (const target of backToFront) if (target.focus) drawAnimal(ctx, target, reduced);
+    const backToFront = [...dust, ...targets].sort((a, b) => (a.laneY ?? a.y) - (b.laneY ?? b.y));
+    for (const item of backToFront) {
+      if (item.type === 'escapeDust') {
+        for (const [index, color] of dustColors.entries()) {
+          const { x, y, radius, opacity } = dustPuff(item, index);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(radius * item.direction, radius);
+          ctx.globalAlpha = opacity;
+          drawPolygon(ctx, color, dustOutline);
+          ctx.restore();
+        }
+      } else if (!item.focus) {
+        drawAnimal(ctx, item, reduced);
+      }
+    }
+    for (const item of backToFront) if (item.focus) drawAnimal(ctx, item, reduced);
     player(operator, reduced);
   }
 

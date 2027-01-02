@@ -432,6 +432,7 @@ test('an exiting animal kicks up sand after the hit stop and the dust outlasts i
   assert(!run.targets.includes(target));
   const dust = run.effects.find(effect => effect.type === 'escapeDust');
   assert(dust && dust.x < target.x);
+  assert.equal(dust.laneY, target.y);
   advance(run, .22);
   assert(run.effects.includes(dust));
   advance(run, .46);
