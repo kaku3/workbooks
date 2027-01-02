@@ -20,8 +20,8 @@ const patrolRight = WIDTH - patrolMargin;
 const exitDash = 380;
 const entryDash = 420;
 const assistStart = .65;
-const assistRadius = 22;
-const compactAssistRadius = 30;
+const assistRadius = 17;
+const compactAssistRadius = 23;
 export const attachedPartScale = { horn: .78, neck: 1.26, trunk: 1.2 };
 const flightToAttachmentScale = 1.23;
 export const projectileScale = {
@@ -180,23 +180,26 @@ export function arcHeight(type, power) {
 export function aimAssist(run, aim, power, { compactAim = false, dragging = false } = {}) {
   const canGuide = power >= levels[run.level - 1][2];
   if (!canGuide && !dragging) return { aim, power };
-  const levelBonus = (run.level - 1) * 4;
-  const lockRadius = (compactAim ? 64 : 52) + levelBonus;
-  const dragRadius = (compactAim ? 34 : 27) + levelBonus;
+  const levelBonus = (run.level - 1) * 3;
+  const lockRadius = (compactAim ? 53 : 43) + levelBonus;
+  const dragRadius = (compactAim ? 28 : 22) + levelBonus;
   let closest = Infinity;
   let assisted = { aim, power };
   for (const animal of run.targets) {
     if (animal.hit || animal.x > WIDTH) continue;
+    const surface = Math.hypot(animal.x - aim.x, animal.y - aim.y) <= 76 * animal.scale
+      && run.sampleTarget?.(animal, run.reduced)(aim);
+    if (surface && surface.anchor !== 'head') {
+      const directPower = aimPower(aim);
+      return { aim, power: canGuide && directPower <= power + .075 ? directPower : power };
+    }
     const temple = weakPoint(animal, animalPose(animal, run.reduced));
     const distance = Math.hypot(temple.x - aim.x, temple.y - aim.y);
     const requiredPower = aimPower(temple);
     const guided = canGuide && requiredPower <= power + .075;
     if (!guided && !dragging) continue;
-    const direct = guided && Math.hypot(animal.x - aim.x, animal.y - aim.y) <= 76 * animal.scale
-      && run.sampleTarget?.(animal, run.reduced)(aim);
-    const priority = direct ? 0 : distance;
-    if (priority >= Math.min(closest, guided ? lockRadius : dragRadius)) continue;
-    closest = priority;
+    if (distance >= Math.min(closest, guided ? lockRadius : dragRadius)) continue;
+    closest = distance;
     assisted = guided
       ? { aim: temple, power: requiredPower, target: animal, guided: true }
       : { aim: temple, power, target: animal };

@@ -202,13 +202,17 @@ test('higher levels widen the lock and guide shots before full charge', () => {
     run.reduced = true;
   }
   const temple = weakPoint(target, animalPose(target, true));
-  const aim = { x: temple.x, y: temple.y - 75 };
+  const aim = { x: temple.x, y: temple.y - 62 };
   assert.equal(aimAssist(beginner, aim, 1).target, undefined);
   assert.equal(aimAssist(experienced, aim, .47).target, undefined);
   assert.equal(aimAssist(experienced, aim, .52).target, target);
   target.x = 655;
   assert.equal(aimAssist(experienced, { x: 654, y: 203 }, .52).target, undefined);
   target.x = 500;
+  const bodyAim = { x: target.x, y: target.y };
+  experienced.sampleTarget = () => () => ({ anchor: 'body' });
+  assert.deepEqual(aimAssist(experienced, bodyAim, 1), { aim: bodyAim, power: aimPower(bodyAim) });
+  experienced.sampleTarget = undefined;
   beginCharge(experienced, 0);
   shoot(experienced, aim, .52 * experienced.chargeTime * 1000);
   assert.equal(experienced.shots[0].assistTarget, target);
@@ -233,9 +237,9 @@ test('horns snap from farther away on a compact display and keep direct hits els
   assert.equal(corrected.target.contact.anchor, 'head');
   assert.equal(fireAt('sheep', 34, -14).run.score, 100);
   const sampler = target => ({ x, y }) => Math.hypot(x - target.x - 19, y - 200) <= 5 ? { anchor: 'head', depth: 1 } : null;
-  assert.equal(fireAt('sheep', 19, -34, { sampler }).run.perfectHits, 1);
-  assert.equal(fireAt('sheep', 19, -41, { sampler }).run.score, 0);
-  assert.equal(fireAt('sheep', 19, -41, { sampler, compactAim: true }).run.perfectHits, 1);
+  assert.equal(fireAt('sheep', 19, -31, { sampler }).run.perfectHits, 1);
+  assert.equal(fireAt('sheep', 19, -35, { sampler }).run.score, 0);
+  assert.equal(fireAt('sheep', 19, -35, { sampler, compactAim: true }).run.perfectHits, 1);
   assert.equal(fireAt('sheep', 19, -56, { sampler, compactAim: true }).run.score, 0);
   assert.equal(fireAt('sheep', 18, 31).target.contact.anchor, 3);
 });
