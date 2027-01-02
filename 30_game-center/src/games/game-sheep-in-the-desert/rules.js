@@ -34,21 +34,21 @@ export const weapons = {
   trunk: { label: '鼻', icon: '∿', color: '#a6b1eb', travel: .34 },
 };
 
-const unlocks = { horn: 0, neck: 1200, trunk: 4000 };
+const unlocks = { horn: 0, neck: 3200, trunk: 8500 };
 const nativePart = { sheep: 'horn', giraffe: 'neck', elephant: 'trunk' };
 const animalScoreScale = { sheep: 1, giraffe: 1.25, elephant: 1.5 };
 const precisionThreshold = 80;
 
 export const desertObjects = [
-  { id: 'cactus', label: '花サボテン', threshold: 400 },
-  { id: 'windmill', label: '風車', threshold: unlocks.neck },
-  { id: 'oasis', label: 'オアシス', threshold: 2800, previousThreshold: 2500 },
-  { id: 'arch', label: '砂岩のアーチ', threshold: unlocks.trunk },
-  { id: 'door', label: '砂に埋もれた扉', threshold: 6000, previousThreshold: 5500 },
-  { id: 'lanterns', label: 'ランタンの列', threshold: 8500, previousThreshold: 7000 },
-  { id: 'floatingRock', label: '浮かぶ岩', threshold: 12000, previousThreshold: 9000 },
-  { id: 'chair', label: '巨大な椅子', threshold: 17000, previousThreshold: 11500 },
-  { id: 'moon', label: '三日月のオブジェ', threshold: 24000, previousThreshold: 15000 },
+  { id: 'cactus', label: '花サボテン', threshold: 1000, previousThreshold: 400 },
+  { id: 'windmill', label: '風車', threshold: unlocks.neck, previousThreshold: 1200 },
+  { id: 'oasis', label: 'オアシス', threshold: 5700, previousThreshold: 2800, originalThreshold: 2500 },
+  { id: 'arch', label: '砂岩のアーチ', threshold: unlocks.trunk, previousThreshold: 4000 },
+  { id: 'door', label: '砂に埋もれた扉', threshold: 12000, previousThreshold: 6000, originalThreshold: 5500 },
+  { id: 'lanterns', label: 'ランタンの列', threshold: 16500, previousThreshold: 8500, originalThreshold: 7000 },
+  { id: 'floatingRock', label: '浮かぶ岩', threshold: 22000, previousThreshold: 12000, originalThreshold: 9000 },
+  { id: 'chair', label: '巨大な椅子', threshold: 28500, previousThreshold: 17000, originalThreshold: 11500 },
+  { id: 'moon', label: '三日月のオブジェ', threshold: 36000, previousThreshold: 24000, originalThreshold: 15000 },
 ];
 
 export const collection = [
@@ -58,23 +58,33 @@ export const collection = [
   ...desertObjects,
 ];
 
-export function priorCollectionFloor(total) {
-  return desertObjects.findLast(entry => entry.previousThreshold !== undefined && entry.previousThreshold <= total)?.threshold ?? 0;
+export function priorCollectionFloor(total, previousFloor) {
+  const unlockedScore = Math.max(total, previousFloor ?? 0);
+  return desertObjects.findLast(entry => {
+    const threshold = previousFloor === undefined ? entry.originalThreshold ?? entry.previousThreshold : entry.previousThreshold;
+    return threshold <= unlockedScore;
+  })?.threshold ?? 0;
 }
 
 // Cumulative score, full charge time, and minimum power for range assist.
 const levels = [
-  [0, .85, 1], [300, .70, 1], [650, .56, 1], [1050, .45, 1], [1550, .36, 1],
-  [2400, .34, .80], [3700, .32, .72], [5500, .30, .64], [8200, .28, .56], [12000, .26, .48],
+  [0, .85, 1], [1200, .70, 1], [3000, .56, 1], [5200, .45, 1], [8000, .36, 1],
+  [11000, .34, .80], [14500, .32, .72], [18500, .30, .64], [23500, .28, .56], [30000, .26, .48],
 ];
+const priorLevelThresholds = [0, 300, 650, 1050, 1550, 2400, 3700, 5500, 8200, 12000];
+
+export function priorLevelForScore(total) {
+  return priorLevelThresholds.findLastIndex(threshold => threshold <= total) + 1;
+}
 
 export function levelForScore(total) {
   return levels.findLastIndex(([threshold]) => threshold <= total) + 1;
 }
 
-export function levelProgress(score) {
-  const index = levelForScore(score) - 1;
-  const current = levels[index][0];
+export function levelProgress(score, levelFloor = 1) {
+  const level = Math.max(levelForScore(score), levelFloor);
+  const index = level - 1;
+  const current = level === levelFloor ? priorLevelThresholds[index] : levels[index][0];
   const next = levels[index + 1]?.[0];
   return next === undefined
     ? { value: 1, max: 1, remaining: null, goal: current }
@@ -118,13 +128,14 @@ export function herdFor(total) {
   return herd;
 }
 
-export function createRun({ total = 0, weapon = 'horn', random = Math.random } = {}) {
-  weapon = weaponUnlocked(total, weapon) ? weapon : 'horn';
-  const level = levelForScore(total);
+export function createRun({ total = 0, collectionFloor = 0, levelFloor = 1, weapon = 'horn', random = Math.random } = {}) {
+  const collectionScore = Math.max(total, collectionFloor);
+  weapon = weaponUnlocked(collectionScore, weapon) ? weapon : 'horn';
+  const level = Math.max(levelForScore(total), levelFloor);
   const run = {
-    total, random, elapsed: 0, done: false, score: 0, perfectHits: 0, level, hitStreak: 0, maxCombo: 0, reduced: false,
+    total, collectionScore, random, elapsed: 0, done: false, score: 0, perfectHits: 0, level, hitStreak: 0, maxCombo: 0, reduced: false,
     chargeStarted: null, chargeTime: levels[level - 1][1], weapon,
-    herd: herdFor(total), targets: [], replacements: [], shots: [], effects: [], serial: 0,
+    herd: herdFor(collectionScore), targets: [], replacements: [], shots: [], effects: [], serial: 0,
   };
   spawn(run, PATROL_LEFT + 35, 0, -1);
   spawn(run, 576, 2, -1);
@@ -146,7 +157,7 @@ export function aimPoint(x, y, bounds, offset) {
 }
 
 export function selectWeapon(run, name) {
-  if (run.done || !weaponUnlocked(run.total, name)) return false;
+  if (run.done || !weaponUnlocked(run.collectionScore, name)) return false;
   run.weapon = name;
   return true;
 }

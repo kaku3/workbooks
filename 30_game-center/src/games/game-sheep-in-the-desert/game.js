@@ -1,6 +1,6 @@
 import { load, save } from '../../common/storage.js';
 import { createRanking } from '../../common/ranking.js';
-import { advance, aimAssist, aimPoint, aimPower, beginCharge, chargePower, clamp, collection, comboCount, createRun, displayedScore, HEIGHT, herdFor, levelForScore, levelProgress, ORIGIN, PATROL_LEFT, priorCollectionFloor, ROUND_TIME, selectWeapon, sheepScale, shoot, weaponUnlocked, weapons, WIDTH } from './rules.js';
+import { advance, aimAssist, aimPoint, aimPower, beginCharge, chargePower, clamp, collection, comboCount, createRun, displayedScore, HEIGHT, herdFor, levelForScore, levelProgress, ORIGIN, PATROL_LEFT, priorCollectionFloor, priorLevelForScore, ROUND_TIME, selectWeapon, sheepScale, shoot, weaponUnlocked, weapons, WIDTH } from './rules.js';
 import { createCollectionIcon, createScene } from './scene.js';
 import { paintEffects } from './effects.js';
 import { sheepAudio } from './audio.js';
@@ -14,9 +14,14 @@ const timeUpDuration = 1.2;
 const stored = load(recordKey, {}) ?? {};
 const positive = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
 const offsetSetting = (value, maximum) => Number.isFinite(value) ? clamp(value, 0, maximum) : null;
+const total = positive(stored.total);
+const hasCurrentProgression = stored.progressionVersion === 1;
+const savedCollectionFloor = stored.collectionFloor === undefined ? undefined : positive(stored.collectionFloor);
 const record = {
-  total: positive(stored.total),
-  collectionFloor: stored.collectionFloor === undefined ? priorCollectionFloor(positive(stored.total)) : positive(stored.collectionFloor),
+  total,
+  progressionVersion: 1,
+  collectionFloor: hasCurrentProgression ? savedCollectionFloor ?? 0 : priorCollectionFloor(total, savedCollectionFloor),
+  levelFloor: hasCurrentProgression ? clamp(positive(stored.levelFloor), 1, 10) : priorLevelForScore(total),
   weapon: stored.weapon, touch: offsetSetting(stored.touch, 96), mouse: offsetSetting(stored.mouse, 80), reduced: stored.reduced === true,
 };
 const collectionTotal = () => Math.max(record.total, record.collectionFloor);
@@ -136,10 +141,10 @@ function updateHud() {
     }
     shownScore = points;
   }
-  updateText(byId('level'), active ? run.level : levelForScore(record.total));
+  updateText(byId('level'), active ? run.level : Math.max(levelForScore(record.total), record.levelFloor));
   const levelScore = active ? run.total + run.score : record.total;
   if (levelScore !== progressScore) {
-    const { value, max, remaining, goal } = levelProgress(levelScore);
+    const { value, max, remaining, goal } = levelProgress(levelScore, record.levelFloor);
     levelMeter.hidden = remaining === null;
     if (!levelMeter.hidden) {
       levelBar.max = max;
@@ -154,7 +159,7 @@ function updateHud() {
   if (combo) updateText(comboNumber, combo);
   hud.toggleAttribute('data-urgent', Boolean(active && seconds <= 5));
   for (const [type, { button, count }] of ammoButtons) {
-    const unlocked = weaponUnlocked(record.total, type);
+    const unlocked = weaponUnlocked(collectionTotal(), type);
     const disabled = !unlocked || paused;
     const selected = String(Boolean(active && run.weapon === type));
     if (button.disabled !== disabled) button.disabled = disabled;
@@ -263,7 +268,7 @@ function updateMode(next) {
 function start() {
   clearInput();
   paused = false;
-  run = createRun({ total: record.total, weapon: record.weapon });
+  run = createRun({ total: record.total, collectionFloor: record.collectionFloor, levelFloor: record.levelFloor, weapon: record.weapon });
   run.rankingTicket = ranking.start('main');
   run.onSound = audio.play;
   run.sampleTarget = (target, reduced) => sceneView.sampleTarget(target, reduced);
@@ -494,7 +499,7 @@ function frame(now) {
   const aiming = showAim && mode === 'play' && !paused;
   const assisted = charging ? aimAssist(run, aim, power, { compactAim: compactAim.matches, dragging }) : null;
   const sightPoint = assisted?.aim ?? aim;
-  const roster = !run && herdFor(record.total);
+  const roster = !run && herdFor(collectionTotal());
   const targets = run?.targets ?? preview.map((target, index) => ({
     ...target, ...roster[index % roster.length], x: target.x + Math.sin(ambient * .6 + index) * (reduced ? 0 : 12), gait: target.gait + ambient * 3.4,
   }));

@@ -6,6 +6,7 @@ const elephantOutline = [
 ];
 const elephantCanvasOutline = elephantOutline.map((coordinate, index) => index % 2 ? -coordinate : coordinate);
 const animalShadowWidth = { sheep: 33, giraffe: 43, elephant: 52 };
+const desertThresholds = Object.fromEntries(desertObjects.map(({ id, threshold }) => [id, threshold]));
 const dustColors = ['#bd875d', '#e4b984', '#f9d6a4'];
 const dustOutline = [-1, .23, -.76, -.35, -.23, -.68, .57, -.44, 1, .19, .43, .48];
 
@@ -769,23 +770,23 @@ function createFallback(container) {
       polygon('#96644f', x - size, y + size * .3, x - size * .5, y - size * .47, x + size * .4, y - size * .54, x + size, y + size * .37, x, y + size * .56);
       polygon('#b47c5c', x - size, y + size * .3, x - size * .5, y - size * .47, x + size * .4, y - size * .54, x, y + size * .28);
     }
-    if (total >= 400) {
+    if (total >= desertThresholds.cactus) {
       polygon('#557b60', 75, 164, 78, 132, 81, 120, 89, 123, 86, 165);
       polygon('#de7f69', 78, 125, 82, 119, 89, 119, 92, 125);
     }
-    if (total >= 1200) {
+    if (total >= desertThresholds.windmill) {
       polygon('#a76851', 463, 160, 476, 111, 489, 115, 500, 160);
       ctx.save(); ctx.translate(481, 115); ctx.rotate(reduced ? .2 : time * .75);
       for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); polygon('#f0d6a4', 0, 0, 1, -31, 9, -30, 8, -14); }
       ctx.restore();
     }
-    if (total >= 2500) {
+    if (total >= desertThresholds.oasis) {
       polygon('#79a89f', 211, 155, 238, 143, 283, 142, 299, 152, 278, 163, 236, 164);
       polygon('#81634b', 264, 151, 272, 108, 276, 109, 270, 150);
       polygon('#6e8c60', 244, 119, 266, 105, 291, 109, 304, 121, 275, 115);
     }
-    if (total >= 4000) polygon('#a96c51', 608, 158, 616, 108, 648, 94, 685, 99, 695, 146, 673, 151, 669, 119, 640, 120, 633, 154);
-    if (total >= 7000) {
+    if (total >= desertThresholds.arch) polygon('#a96c51', 608, 158, 616, 108, 648, 94, 685, 99, 695, 146, 673, 151, 669, 119, 640, 120, 633, 154);
+    if (total >= desertThresholds.lanterns) {
       for (let i = 0; i < 4; i++) {
         const x = 334 + 27 * i, y = 124 - i * 6;
         polygon('#835843', x, y, x + 2, y, x + 2, 146, x, 146);

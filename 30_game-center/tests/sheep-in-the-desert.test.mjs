@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advance, aimAssist, aimPower, animalPose, animalView, beginCharge, chargePower, comboCount, createRun, displayedScore, herdFor, isOverSand, levelProgress, MUZZLE, PATROL_LEFT, priorCollectionFloor, ROUND_TIME, SCORE_ARRIVAL, selectWeapon, shoot, weakPoint, WIDTH } from '../src/games/game-sheep-in-the-desert/rules.js';
+import { advance, aimAssist, aimPower, animalPose, animalView, beginCharge, chargePower, collection, comboCount, createRun, displayedScore, herdFor, isOverSand, levelProgress, MUZZLE, PATROL_LEFT, priorCollectionFloor, priorLevelForScore, ROUND_TIME, SCORE_ARRIVAL, selectWeapon, shoot, weakPoint, WIDTH } from '../src/games/game-sheep-in-the-desert/rules.js';
 
 function fireAt(kind, dx, dy, { dir = 1, missing = false, weapon = 'horn', compactAim = false, sampler } = {}) {
-  const run = createRun({ total: 4000, weapon });
+  const run = createRun({ total: 8500, weapon });
   const target = { kind, x: PATROL_LEFT + 35, y: 215, dir, scale: 1, gait: 0, speed: 0, stop: 0, missing };
   const aim = { x: target.x + dir * dx, y: target.y + dy };
   run.targets = [target];
@@ -57,7 +57,7 @@ test('only a precise hit on the sheep head fits the horn naturally', () => {
 });
 
 test('restoring a neck or trunk leaves later arrivals without those parts', () => {
-  const herd = herdFor(7000);
+  const herd = herdFor(8500);
   const giraffe = fireAt('giraffe', 23, -11, { missing: true, weapon: 'neck' });
   const elephant = fireAt('elephant', 23, -11, { missing: true, weapon: 'trunk' });
   assert.equal(giraffe.target.part, 'neck');
@@ -181,7 +181,7 @@ test('three animals patrol into the last seconds and each departure makes room f
 
 test('full charge stops at a nearby target and dragging snaps the aim without changing partial power', () => {
   for (const [kind, weapon] of [['sheep', 'horn'], ['giraffe', 'neck'], ['elephant', 'trunk']]) {
-    const run = createRun({ total: 4000, weapon });
+    const run = createRun({ total: 8500, weapon });
     const target = { kind, x: 500, y: 220, dir: 1, scale: 1, gait: 0, speed: 28, stop: 0, missing: true };
     run.targets = [target];
     run.reduced = true;
@@ -200,15 +200,33 @@ test('full charge stops at a nearby target and dragging snaps the aim without ch
   }
 });
 
-test('previously unlocked scenery retains its unlock after the thresholds increase', () => {
-  assert.equal(priorCollectionFloor(2499), 0);
-  assert.equal(priorCollectionFloor(2500), 2800);
-  assert.equal(priorCollectionFloor(11500), 17000);
-  assert.equal(priorCollectionFloor(15000), 24000);
+test('a 1500-point first round earns one level and one new collection entry', () => {
+  assert.equal(createRun({ total: 1500 }).level, 2);
+  assert.deepEqual(collection.filter(entry => entry.threshold <= 1500).map(entry => entry.id), ['sheep', 'cactus']);
+  assert(!herdFor(3199).some(animal => animal.kind === 'giraffe'));
+  assert(herdFor(3200).some(animal => animal.kind === 'giraffe'));
+});
+
+test('saved levels, scenery and animal weapons retain their unlocks after the thresholds increase', () => {
+  assert.equal(priorCollectionFloor(2500), 5700);
+  assert.equal(priorCollectionFloor(11500), 28500);
+  assert.equal(priorCollectionFloor(15000), 36000);
+  assert.equal(priorCollectionFloor(2500, 0), 3200);
+  assert.equal(priorCollectionFloor(11500, 17000), 28500);
+  const total = 4000;
+  const collectionFloor = priorCollectionFloor(total, 0);
+  const levelFloor = priorLevelForScore(total);
+  const run = createRun({ total, collectionFloor, levelFloor, weapon: 'trunk' });
+  assert.equal(run.level, 7);
+  assert.equal(run.weapon, 'trunk');
+  assert(run.herd.some(animal => animal.kind === 'elephant'));
+  assert(selectWeapon(run, 'neck'));
+  assert.equal(run.total, total);
+  assert.deepEqual(levelProgress(total, levelFloor), { value: 300, max: 14800, remaining: 14500, goal: 18500 });
 });
 
 test('higher levels widen the lock and guide shots before full charge', () => {
-  const experienced = createRun({ total: 12000 });
+  const experienced = createRun({ total: 30000 });
   const beginner = createRun();
   const target = { kind: 'sheep', x: 500, y: 220, dir: 1, scale: 1, gait: 0, speed: 25, stop: 0 };
   for (const run of [experienced, beginner]) {
@@ -235,7 +253,7 @@ test('higher levels widen the lock and guide shots before full charge', () => {
 });
 
 test('only the three animal parts are selectable and legacy removed weapons fall back to horns', () => {
-  const run = createRun({ total: 4000, weapon: 'laser' });
+  const run = createRun({ total: 8500, weapon: 'laser' });
   assert.equal(run.weapon, 'horn');
   assert.equal(selectWeapon(run, 'neck'), true);
   assert.equal(selectWeapon(run, 'trunk'), true);
@@ -353,7 +371,7 @@ test('each weapon hits only the front animal when two overlap', () => {
     ? { anchor: 'body', depth: target.y } : null;
   for (const sampler of [sampleTarget, undefined]) {
     for (const [kind, weapon] of [['sheep', 'horn'], ['giraffe', 'neck'], ['elephant', 'trunk']]) {
-      const run = createRun({ total: 4000, weapon });
+      const run = createRun({ total: 8500, weapon });
       const rear = { kind, x: 465, y: 215, dir: 1, scale: 1, gait: 0, speed: 0, stop: 0, missing: true };
       const front = { ...rear, y: 222 };
       run.targets = [rear, front];
@@ -382,15 +400,13 @@ test('animal bonuses multiply the points without changing the hit grade', () => 
 });
 
 test('level progress reports the remaining points until the cap', () => {
-  assert.equal(levelProgress(0).remaining, 300);
-  assert.equal(levelProgress(299).remaining, 1);
-  assert.equal(levelProgress(300).remaining, 350);
-  assert.equal(levelProgress(752).remaining, 298);
-  assert.deepEqual(levelProgress(450), { value: 150, max: 350, remaining: 200, goal: 650 });
-  assert.deepEqual(levelProgress(650), { value: 0, max: 400, remaining: 400, goal: 1050 });
-  assert.deepEqual(levelProgress(1550), { value: 0, max: 850, remaining: 850, goal: 2400 });
-  assert.equal(levelProgress(11999).remaining, 1);
-  assert.deepEqual(levelProgress(12000), { value: 1, max: 1, remaining: null, goal: 12000 });
+  assert.equal(levelProgress(0).remaining, 1200);
+  assert.equal(levelProgress(1199).remaining, 1);
+  assert.equal(levelProgress(1200).remaining, 1800);
+  assert.deepEqual(levelProgress(1500), { value: 300, max: 1800, remaining: 1500, goal: 3000 });
+  assert.deepEqual(levelProgress(3000), { value: 0, max: 2200, remaining: 2200, goal: 5200 });
+  assert.equal(levelProgress(29999).remaining, 1);
+  assert.deepEqual(levelProgress(30000), { value: 1, max: 1, remaining: null, goal: 30000 });
 });
 
 test('a hit enlarges only that animal around its contact point and returns it to normal after the stop', () => {
@@ -467,7 +483,7 @@ test('a descending horn can hit with its rim while its center is outside the tar
 });
 
 test('animals stay to the right of center throughout the round', () => {
-  const run = createRun({ total: 4000, random: () => .5 });
+  const run = createRun({ total: 8500, random: () => .5 });
   assert(PATROL_LEFT > WIDTH / 2);
   let reachedLeft = false;
   for (let step = 0; step < 1_700; step++) {
@@ -479,7 +495,7 @@ test('animals stay to the right of center throughout the round', () => {
 });
 
 test('points from a previous round count toward leveling up and shortening the next charge', () => {
-  const run = createRun({ total: 250 });
+  const run = createRun({ total: 1150 });
   const target = { kind: 'sheep', x: 410, y: 215, dir: 1, scale: 1, gait: 0, speed: 0, stop: 0 };
   run.targets = [target];
   run.reduced = true;
@@ -491,7 +507,7 @@ test('points from a previous round count toward leveling up and shortening the n
   advance(run, .43);
   assert.equal(run.score, 100);
   assert.equal(run.level, 2);
-  assert.equal(levelProgress(run.total + run.score).remaining, 300);
+  assert.equal(levelProgress(run.total + run.score).remaining, 1750);
   beginCharge(run, 1000);
   assert.equal(run.chargeTime, .70);
   const nextRun = createRun({ total: run.total + run.score });
