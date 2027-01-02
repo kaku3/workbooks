@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advance, aimPower, animalPose, animalView, beginCharge, chargePower, comboCount, createRun, displayedScore, herdFor, isOverSand, levelProgress, MUZZLE, PATROL_LEFT, ROUND_TIME, SCORE_ARRIVAL, selectWeapon, shoot, WIDTH } from '../src/games/game-sheep-in-the-desert/rules.js';
+import { advance, aimAssist, aimPower, animalPose, animalView, beginCharge, chargePower, comboCount, createRun, displayedScore, herdFor, isOverSand, levelProgress, MUZZLE, PATROL_LEFT, priorCollectionFloor, ROUND_TIME, SCORE_ARRIVAL, selectWeapon, shoot, weakPoint, WIDTH } from '../src/games/game-sheep-in-the-desert/rules.js';
 
 function fireAt(kind, dx, dy, { dir = 1, missing = false, weapon = 'horn', compactAim = false, sampler } = {}) {
   const run = createRun({ total: 4000, weapon });
@@ -148,7 +148,7 @@ test('impact quality changes the effect at the contact point and the perfect hit
 test('three unhit animals patrol and each departing hit animal makes room for one entrant', () => {
   const run = createRun({ random: () => .5 });
   const original = run.targets.map(target => target.id);
-  for (let frame = 0; frame < 870; frame++) advance(run, 1 / 30);
+  for (let frame = 0; frame < 570; frame++) advance(run, 1 / 30);
   assert.deepEqual(run.targets.map(target => target.id), original);
   const target = run.targets[0];
   target.hit = target.happy = true;
@@ -160,6 +160,45 @@ test('three unhit animals patrol and each departing hit animal makes room for on
   assert.equal(run.targets.length, 3);
   assert(run.targets[2].entering);
   assert.notEqual(run.targets[2].id, original[0]);
+});
+
+test('the herd grows gradually to seven in the last ten seconds', () => {
+  const run = createRun({ random: () => .5 });
+  advance(run, 20);
+  assert.equal(run.targets.length, 3);
+  advance(run, .01);
+  assert.equal(run.targets.length, 4);
+  for (let step = 0; step < 220; step++) advance(run, .02);
+  assert.equal(run.targets.length, 7);
+  assert(run.targets.every(target => !target.entering));
+});
+
+test('full charge stops at a nearby target and dragging snaps the aim without changing partial power', () => {
+  for (const [kind, weapon] of [['sheep', 'horn'], ['giraffe', 'neck'], ['elephant', 'trunk']]) {
+    const run = createRun({ total: 4000, weapon });
+    const target = { kind, x: 500, y: 220, dir: 1, scale: 1, gait: 0, speed: 28, stop: 0, missing: true };
+    run.targets = [target];
+    run.reduced = true;
+    const temple = weakPoint(target, animalPose(target, true));
+    const near = { x: temple.x + 10, y: temple.y + 10 };
+    const far = { x: temple.x, y: temple.y - 100 };
+    assert.equal(aimAssist(run, near, .4).aim, near);
+    assert.deepEqual(aimAssist(run, near, .4, { dragging: true }), { aim: temple, power: .4, target });
+    assert.deepEqual(aimAssist(run, far, 1), { aim: far, power: 1 });
+    beginCharge(run, 0);
+    shoot(run, near, 1000);
+    assert(run.shots[0].power < 1);
+    advance(run, .5);
+    assert.equal(target.part, weapon);
+    assert.equal(run.perfectHits, 1);
+  }
+});
+
+test('previously unlocked scenery retains its unlock after the thresholds increase', () => {
+  assert.equal(priorCollectionFloor(2499), 0);
+  assert.equal(priorCollectionFloor(2500), 2800);
+  assert.equal(priorCollectionFloor(11500), 17000);
+  assert.equal(priorCollectionFloor(15000), 24000);
 });
 
 test('only the three animal parts are selectable and legacy removed weapons fall back to horns', () => {
@@ -194,7 +233,7 @@ test('a perfect hit only stops the target while the rest of the round and the ne
   const otherOrigin = other.x;
   const elapsed = run.elapsed;
   beginCharge(run, 1000);
-  advance(run, .1);
+  advance(run, .15);
   assert.equal(target.x, origin);
   assert.notEqual(other.x, otherOrigin);
   assert(run.elapsed > elapsed);

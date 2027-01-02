@@ -33,13 +33,14 @@ body[data-mode="result"] .range { touch-action: pan-y; cursor: auto; }
 .arena { aspect-ratio: 3 / 2; align-self: start; position: relative; overflow: hidden; isolation: isolate; background: #a3bbb0; }
 .scene, .scene canvas, #effects { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 #effects, .sight { pointer-events: none; }
-.aim-guide { position: absolute; z-index: 1; width: 2px; transform: translateX(-50%); background: #fff8bc; box-shadow: 0 0 0 1px #293d32; pointer-events: none; }
+.aim-guide { position: absolute; z-index: 1; width: 2px; transform: translateX(-50%) rotate(var(--guide-angle, 0rad)); transform-origin: center top; background: #fff8bc; box-shadow: 0 0 0 1px #293d32; pointer-events: none; }
 .aim-strip { height: var(--aim-strip, 24px); background: var(--crt-control); }
 body[data-mode="menu"] .aim-strip, body[data-mode="result"] .aim-strip { height: 8px; }
 .sight { position: absolute; z-index: 1; width: 30px; aspect-ratio: 1; border: 2px solid #fff8bc; border-radius: 50%; transform: translate(-50%, -50%); color: #fff8bc; box-shadow: 0 0 0 1px #293d32, inset 0 0 0 1px #293d32; }
 .sight::before, .sight::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: 11px; height: 2px; transform: translate(-50%, -50%); background: currentColor; }
 .sight::after { transform: translate(-50%, -50%) rotate(90deg); }
 .sight[data-charging] { border-style: dashed; color: #fff7d199; }
+.sight[data-locked] { border-style: solid; border-color: #ffe18c; color: #ffe18c; }
 .power-meter { --track-height: clamp(47px, 8vmin, 74px); --meter-inset: calc(var(--track-height) / 2 + 17px); position: absolute; z-index: 2; left: var(--meter-x); top: clamp(var(--meter-inset), var(--meter-y), calc(100% - var(--meter-inset))); transform: translate(16px, -50%); width: 43px; display: grid; justify-items: center; gap: 2px; color: #fff3d2; font-size: .66rem; font-weight: 800; pointer-events: none; text-shadow: 0 1px 2px #272b22; }
 .power-meter[data-left] { transform: translate(calc(-100% - 16px), -50%); }
 .power-track { position: relative; width: 15px; height: var(--track-height); border: 2px solid #fff3d2; border-radius: 4px; background: #2d453b; box-shadow: 0 0 0 1px #674c3a; }
