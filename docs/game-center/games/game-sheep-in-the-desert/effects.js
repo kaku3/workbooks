@@ -1,4 +1,4 @@
-import { arcHeight, clamp, flightPosition, HEIGHT, impactOffsets, isOverSand, LAND_TIME, landing, MUZZLE, projectileScale, sandHorizon, SCORE_ARRIVAL, shotPoint, weapons, WIDTH } from './rules.js';
+import { arcHeight, clamp, flightPosition, HEIGHT, impactOffsets, isOverSand, LAND_TIME, landing, MUZZLE, sandHorizon, SCORE_ARRIVAL, shotPoint, weapons, WIDTH } from './rules.js';
 import { drawPart } from './scene.js';
 
 const grades = {
@@ -56,7 +56,7 @@ export function paintEffects(context, run, reduced, guide, scoreDock) {
       context.stroke();
       context.restore();
     }
-    paintProjectile(context, shot.type, position, reduced);
+    paintProjectile(context, shot.type, shot.scale, position, reduced);
   }
   for (const effect of run.effects) {
     if (effect.type === 'ground' || effect.type === 'escapeDust') continue;
@@ -261,8 +261,7 @@ function paintImpact(context, hit, reduced) {
   context.stroke();
 }
 
-function paintProjectile(context, type, { x, y, groundY, angle }, reduced) {
-  const size = projectileScale[type];
+function paintProjectile(context, type, size, { x, y, groundY, angle }, reduced) {
   const altitude = clamp((groundY - y) / 110, 0, 1);
   if (isOverSand(x, groundY)) {
     context.save();
@@ -288,7 +287,7 @@ function paintLanding(context, effect, reduced) {
     context.globalAlpha = 1 - t;
     context.translate(x + direction * t * 11, y - t * 5);
     context.rotate(reduced ? -.2 : angle);
-    drawPart(context, effect.weapon, projectileScale[effect.weapon] * (1 - t * .5));
+    drawPart(context, effect.weapon, effect.scale * (1 - t * .5));
     context.restore();
     return;
   }
@@ -299,7 +298,7 @@ function paintLanding(context, effect, reduced) {
   const fade = 1 - clamp((age - .57) / (effect.duration - .57), 0, 1);
   context.save();
   context.globalAlpha = fade;
-  paintProjectile(context, effect.weapon, {
+  paintProjectile(context, effect.weapon, effect.scale, {
     x: x + travel, y: y + (groundY - y) * descent ** 1.6 - lift, groundY,
     angle: angle + direction * (descent * .6 + settling * 1.55),
   }, reduced);

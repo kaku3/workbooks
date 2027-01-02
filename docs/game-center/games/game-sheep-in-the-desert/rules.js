@@ -23,12 +23,7 @@ const assistStart = .65;
 const assistRadius = 17;
 const compactAssistRadius = 23;
 export const attachedPartScale = { horn: .78, neck: 1.26, trunk: 1.2 };
-const flightToAttachmentScale = 1.23;
-export const projectileScale = {
-  horn: attachedPartScale.horn * flightToAttachmentScale,
-  neck: attachedPartScale.neck * flightToAttachmentScale,
-  trunk: attachedPartScale.trunk * flightToAttachmentScale,
-};
+export const restoredNeckLength = 59;
 // Sample the painted curl and rim, leaving its open center clear.
 const hornContactPixels = [[0, 0], [3, -7], [-4, -13], [-13, -15], [-21, -11], [-25, -5], [-24, 2], [-20, 6], [-13, 8], [-7, 5], [-8, -3]];
 
@@ -217,6 +212,7 @@ export function shoot(run, aim, time, { compactAim = false, dragging = false } =
   const shot = {
     type, origin: MUZZLE, aim: landing(assisted.aim, power), power, age: 0,
     duration: weapons[type].travel * (.6 + power * .85),
+    scale: attachedPartScale[type] * (assisted.target?.scale ?? sheepScale(1)),
     assistRadius: compactAim ? compactAssistRadius : assistRadius,
   };
   if (assisted.guided) {
@@ -272,8 +268,7 @@ export function isOverSand(x, y) {
   return false;
 }
 
-function hornSamples(position, type, reduced) {
-  const scale = projectileScale[type];
+function hornSamples(position, scale, reduced) {
   const angle = reduced ? -.2 : position.angle;
   return hornContactPixels.map(([x, y]) => {
     const offset = rotate(x * scale, y * scale, angle);
@@ -380,7 +375,7 @@ function findHornHit(run, shot, progress) {
   const point = shotPoint(shot);
   const position = flightPosition(shot, point, progress);
   if (progress < 1 && Math.hypot(position.x - point.x, position.y - point.y) > 34) return null;
-  const samples = hornSamples(position, 'horn', run.reduced);
+  const samples = hornSamples(position, shot.scale, run.reduced);
   let nearest = null;
   for (const target of run.targets) {
     const radius = 78 * target.scale + 34;
@@ -435,7 +430,7 @@ function dropProjectile(run, shot, point) {
   const { x, y, groundY, angle } = flightPosition(shot, point, 1);
   const landsOnSand = isOverSand(x, groundY);
   run.effects.push({
-    type: 'ground', weapon: shot.type, x, y, groundY, angle, direction: Math.sign(x - shot.origin.x),
+    type: 'ground', weapon: shot.type, scale: shot.scale, x, y, groundY, angle, direction: Math.sign(x - shot.origin.x),
     landsOnSand, age: 0, duration: landsOnSand ? .98 : .29,
   });
 }

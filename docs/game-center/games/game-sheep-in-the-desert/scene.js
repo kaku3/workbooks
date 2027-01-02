@@ -1,4 +1,4 @@
-import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, elephantBody, fittedSocket, HEIGHT, legHips, legLength, sandHorizon, temple, WIDTH } from './rules.js';
+import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, elephantBody, fittedSocket, HEIGHT, legHips, legLength, restoredNeckLength, sandHorizon, temple, WIDTH } from './rules.js';
 
 const terrain = [
   ['#98bdb0', [0, 0, 720, 0, 720, 207, 0, 207]],
@@ -216,7 +216,7 @@ function makeThreeScene(T, renderer) {
     if (giraffe) {
       originalPart = new T.Group();
       body.add(originalPart);
-      mesh(originalPart, cylinder, coat, 17, 26, 1, 8, 59, 9).rotation.z = -.16;
+      mesh(originalPart, cylinder, coat, 17, 26, 1, 8, restoredNeckLength, 9).rotation.z = -.16;
       for (const [x, y] of [[-15, 9], [2, -4], [9, 12]]) mesh(body, sphere, '#915e40', x, y, 15, 6, 5, 1.5);
       for (const [x, y] of [[15, 27], [19, 39]]) mesh(originalPart, sphere, '#915e40', x, y, 9, 5, 5, 1.5);
       for (const x of [-7, 2]) mesh(head, cylinder, '#9c6c45', x, 11, 0, 2.5, 9, 2.5);
@@ -454,6 +454,8 @@ export function drawPart(context, type, size = 1, trace) {
     trace?.(points);
   };
   if (type === 'neck') {
+    // The flying neck spans y = -28 to 10 before scaling.
+    context.scale(1, restoredNeckLength / (38 * attachedPartScale.neck));
     polygon('#d48c41', [-7, 10, -6, -17, 3, -28, 14, -27, 14, -17, 4, -14, 5, 10]);
     polygon('#ecb65c', [-3, 10, 0, -16, 6, -24, 14, -24, 14, -17, 5, -13, 6, 10]);
     context.fillStyle = '#99623f';
