@@ -190,7 +190,7 @@ function makeThreeScene(T, renderer) {
     const body = new T.Group();
     root.add(body);
     const sheep = kind === 'sheep', giraffe = kind === 'giraffe', elephant = kind === 'elephant';
-    const coat = sheep ? '#f2e3bf' : giraffe ? '#dda45b' : '#a1aac2';
+    const coat = sheep ? '#f2e3bf' : giraffe ? '#f4c456' : '#a1aac2';
     const hoof = sheep ? '#392f35' : giraffe ? '#6f493a' : '#5e6687';
     const length = legLength(kind);
     const legs = legHips.map((x, index) => {
@@ -483,7 +483,7 @@ function drawAnimal(ctx, target, reduced, trace) {
   const length = legLength(kind);
   const motion = animalPose(target, reduced);
   const { restoredNeck, cheerful } = motion;
-  const color = kind === 'giraffe' ? '#d89b54' : kind === 'elephant' ? '#aab0c9' : '#f2e3bf';
+  const color = kind === 'giraffe' ? '#efba4f' : kind === 'elephant' ? '#aab0c9' : '#f2e3bf';
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale * dir, scale);

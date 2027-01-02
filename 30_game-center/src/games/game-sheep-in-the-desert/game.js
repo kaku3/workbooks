@@ -28,6 +28,7 @@ const mark = byId('aim-mark');
 const context = byId('effects').getContext('2d');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const compact = matchMedia('(pointer: coarse)');
+const compactAim = matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 950px)');
 const hud = document.querySelector('.hud');
 const scoreStat = byId('score-stat');
 const scoreNumber = byId('score');
@@ -318,7 +319,7 @@ function fire() {
   if (mode !== 'play' || paused) return;
   audio.stopCharge();
   run.reduced = record.reduced || reduceMotion.matches;
-  const type = shoot(run, aim, performance.now());
+  const type = shoot(run, aim, performance.now(), { compactAim: compactAim.matches });
   if (type) {
     recoil = 1;
     audio.play(type);

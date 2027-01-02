@@ -2,16 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { advance, aimPower, animalPose, animalView, beginCharge, chargePower, comboCount, createRun, displayedScore, herdFor, isOverSand, levelProgress, MUZZLE, PATROL_LEFT, ROUND_TIME, SCORE_ARRIVAL, selectWeapon, shoot, WIDTH } from '../src/games/game-sheep-in-the-desert/rules.js';
 
-function fireAt(kind, dx, dy, { dir = 1, missing = false, weapon = 'horn' } = {}) {
+function fireAt(kind, dx, dy, { dir = 1, missing = false, weapon = 'horn', compactAim = false, sampler } = {}) {
   const run = createRun({ total: 4000, weapon });
   const target = { kind, x: 410, y: 215, dir, scale: 1, gait: 0, speed: 0, stop: 0, missing };
   const aim = { x: target.x + dir * dx, y: target.y + dy };
   run.targets = [target];
+  run.sampleTarget = sampler;
   const sounds = [];
   run.onSound = name => sounds.push(name);
   run.reduced = true;
   beginCharge(run, 0);
-  shoot(run, aim, aimPower(aim) * run.chargeTime * 1000);
+  shoot(run, aim, aimPower(aim) * run.chargeTime * 1000, { compactAim });
   advance(run, .43);
   return { run, target, sounds };
 }
@@ -171,12 +172,17 @@ test('only the three animal parts are selectable and legacy removed weapons fall
   assert.equal(run.weapon, 'trunk');
 });
 
-test('a horn near the temple corrects to a perfect hit while an eye or hoof outside the radius stays a normal hit', () => {
+test('horns snap from farther away on a compact display and keep direct hits elsewhere', () => {
   const corrected = fireAt('sheep', 32, -17);
   assert.equal(corrected.run.score, 100);
   assert.equal(corrected.target.fittedHorn, true);
   assert.equal(corrected.target.contact.anchor, 'head');
-  assert(fireAt('sheep', 34, -14).run.score < 97);
+  assert.equal(fireAt('sheep', 34, -14).run.score, 100);
+  const sampler = () => ({ x, y }) => Math.hypot(x - 429, y - 200) <= 5 ? { anchor: 'head', depth: 1 } : null;
+  assert.equal(fireAt('sheep', 19, -34, { sampler }).run.perfectHits, 1);
+  assert.equal(fireAt('sheep', 19, -41, { sampler }).run.score, 0);
+  assert.equal(fireAt('sheep', 19, -41, { sampler, compactAim: true }).run.perfectHits, 1);
+  assert.equal(fireAt('sheep', 19, -56, { sampler, compactAim: true }).run.score, 0);
   assert.equal(fireAt('sheep', 18, 31).target.contact.anchor, 3);
 });
 
@@ -287,11 +293,14 @@ test('one ordinary horn hits only the front animal when two overlap', () => {
   assert.equal(comboCount(run), 0);
 });
 
-test('an accurate hit below the old 97-point cutoff is also PERFECT', () => {
+test('animal bonuses multiply the points without changing the hit grade', () => {
   const { run } = fireAt('giraffe', 23, -11, { missing: true, weapon: 'neck' });
-  assert(run.score >= 80 && run.score < 97);
+  assert(run.score >= 100 && run.score < 121);
   assert.equal(run.effects.find(effect => effect.type === 'score').quality, 'perfect');
   assert.equal(run.perfectHits, 1);
+  const elephant = fireAt('elephant', 19, -15, { missing: true, weapon: 'trunk' }).run;
+  assert.equal(elephant.score, 150);
+  assert.equal(elephant.perfectHits, 1);
 });
 
 test('level progress reports the remaining points until the cap', () => {
@@ -350,7 +359,7 @@ test('an exiting animal kicks up sand after the hit stop and the dust outlasts i
 test('a perfectly aimed mismatched part earns CRAZY with a lower score', () => {
   const crazy = fireAt('elephant', 23, -11, { missing: true });
   const perfect = fireAt('sheep', 23, -11);
-  assert.equal(crazy.run.score, 55);
+  assert.equal(crazy.run.score, Math.round(150 * .55));
   assert.equal(crazy.run.perfectHits, 0);
   assert.equal(crazy.target.part, 'horn');
   assert.equal(crazy.run.effects.find(effect => effect.type === 'impact').quality, 'crazy');

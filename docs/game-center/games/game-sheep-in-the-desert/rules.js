@@ -16,7 +16,8 @@ const patrolRight = WIDTH - 44;
 const exitDash = 380;
 const entryDash = 420;
 const assistStart = .65;
-const assistRadius = 14;
+const assistRadius = 22;
+const compactAssistRadius = 30;
 export const attachedPartScale = { horn: .78, neck: 1.26, trunk: 1.2 };
 const flightToAttachmentScale = 1.23;
 export const projectileScale = {
@@ -35,6 +36,7 @@ export const weapons = {
 
 const unlocks = { horn: 0, neck: 1200, trunk: 4000 };
 const nativePart = { sheep: 'horn', giraffe: 'neck', elephant: 'trunk' };
+const animalScoreScale = { sheep: 1, giraffe: 1.25, elephant: 1.5 };
 const precisionThreshold = 80;
 
 export const desertObjects = [
@@ -163,11 +165,15 @@ export function arcHeight(type, power) {
   return arc * (.35 + .65 * power);
 }
 
-export function shoot(run, aim, time) {
+export function shoot(run, aim, time, { compactAim = false } = {}) {
   if (run.done || run.chargeStarted === null) return null;
   const type = run.weapon;
   const power = chargePower(run, time);
-  const shot = { type, origin: MUZZLE, aim: landing(aim, power), power, age: 0, duration: weapons[type].travel * (.6 + power * .85) };
+  const shot = {
+    type, origin: MUZZLE, aim: landing(aim, power), power, age: 0,
+    duration: weapons[type].travel * (.6 + power * .85),
+    assistRadius: compactAim ? compactAssistRadius : assistRadius,
+  };
   run.chargeStarted = null;
   run.effects.push({ type: 'muzzle', weapon: type, age: 0, duration: .17 });
   run.shots.push(shot);
@@ -402,9 +408,10 @@ function resolveShot(run, shot, earlyHit) {
     if (!hit) continue;
     const { score: accuracy, contact, weak, impact, anchor } = hit;
     const part = shot.type;
-    const crazy = part !== nativePart[target.kind ?? 'sheep'];
+    const kind = target.kind ?? 'sheep';
+    const crazy = part !== nativePart[kind];
     const accurate = accuracy >= precisionThreshold;
-    const score = crazy ? Math.round(accuracy * .55) : accuracy;
+    const score = Math.round(accuracy * animalScoreScale[kind] * (crazy ? .55 : 1));
     const quality = crazy ? 'crazy' : accurate ? 'perfect' : accuracy >= 45 ? 'solid' : 'graze';
     target.hit = true;
     target.stop = quality === 'perfect' ? perfectStop : HIT_STOP;
@@ -414,7 +421,7 @@ function resolveShot(run, shot, earlyHit) {
     target.happy = true;
     target.entering = false;
     const focus = contact ? projectedContact(target, attachmentPoint(target), animalPose(target, run.reduced)) : impact;
-    target.focus = { dx: focus.x - target.x, dy: focus.y - target.y, dir: target.dir, amount: quality === 'perfect' ? .58 : .4, remaining: target.stop + focusRelease };
+    target.focus = { dx: focus.x - target.x, dy: focus.y - target.y, dir: target.dir, amount: quality === 'perfect' ? .75 : .53, remaining: target.stop + focusRelease };
     run.score += score;
     if (quality === 'perfect') run.perfectHits++;
     hitCount++;
@@ -527,15 +534,21 @@ function advanceProjectiles(run, dt) {
 }
 
 function guideHorn(run, shot) {
-  if (shot.assistTarget && (shot.assistTarget.hit || !run.targets.includes(shot.assistTarget))) shot.assistTarget = null;
+  if (shot.assistTarget && (shot.assistTarget.hit || !run.targets.includes(shot.assistTarget))) {
+    shot.assistTarget = null;
+    shot.assistPoint = null;
+  }
   if (!shot.assistTarget) {
     let closest = Infinity;
     for (const target of run.targets) {
       if (target.hit) continue;
       const temple = weakPoint(target, animalPose(target, run.reduced));
       const distance = Math.hypot(temple.x - shot.aim.x, temple.y - shot.aim.y);
-      if (distance <= assistRadius * target.scale && distance < closest) {
-        if (run.sampleTarget && run.sampleTarget(target, run.reduced)(shot.aim)?.anchor !== 'head') continue;
+      if (distance <= shot.assistRadius * target.scale && distance < closest) {
+        const surface = run.sampleTarget
+          ? run.sampleTarget(target, run.reduced)(shot.aim)
+          : findHit(target, shot, shot.aim, run.reduced);
+        if (surface && surface.anchor !== 'head') continue;
         closest = distance;
         shot.assistTarget = target;
       }
