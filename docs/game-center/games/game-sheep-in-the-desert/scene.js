@@ -1,8 +1,8 @@
 import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, fittedSocket, HEIGHT, legHips, legLength, neckSocket, restoredNeckLength, sandHorizon, temple, WIDTH } from './rules.js';
 
 const elephantOutline = [
-  -58, -7, -56, 18, -47, 31, -30, 35, -5, 36, 17, 34, 32, 27,
-  41, 16, 43, -5, 36, -15, 20, -19, -8, -20, -34, -19, -50, -15,
+  -58, -7, -56, 18, -47, 31, -30, 35, -5, 36, 15, 34, 25, 27,
+  32, 16, 29, -5, 24, -15, 13, -19, -8, -20, -34, -19, -50, -15,
 ];
 const elephantCanvasOutline = elephantOutline.map((coordinate, index) => index % 2 ? -coordinate : coordinate);
 
@@ -167,9 +167,37 @@ function makeThreeScene(T, renderer) {
   const hornVolume = new T.ExtrudeGeometry(polygonShape(hornOutline), { depth: 5, bevelEnabled: false });
   const hornFace = new T.ShapeGeometry(polygonShape(hornOutline));
   const hornDetails = hornFacets.map(([color, vertices]) => [color, new T.ShapeGeometry(polygonShape(vertices))]);
-  const elephantTorso = new T.ExtrudeGeometry(polygonShape(elephantOutline), {
-    depth: 22, bevelThickness: 8, bevelSize: 9, bevelOffset: -9, bevelSegments: 1,
-  }).translate(0, 0, -11);
+  const elephantTorso = new T.BufferGeometry();
+  // Inset rings give each side a shallow curve without changing the outer silhouette.
+  const torsoCenter = { x: -11, y: 7 };
+  const rings = [[.46, -22], [.8, -19], [1, -10], [1, 10], [.8, 19], [.46, 22]];
+  const ringSize = elephantOutline.length / 2;
+  const torsoVertices = [];
+  const torsoTriangles = [];
+  for (const [scale, z] of rings) {
+    for (let i = 0; i < elephantOutline.length; i += 2) {
+      torsoVertices.push(
+        torsoCenter.x + (elephantOutline[i] - torsoCenter.x) * scale,
+        torsoCenter.y + (elephantOutline[i + 1] - torsoCenter.y) * scale,
+        z,
+      );
+    }
+  }
+  for (let ring = 0; ring < rings.length - 1; ring++) {
+    const back = ring * ringSize;
+    const front = back + ringSize;
+    for (let i = 0; i < ringSize; i++) {
+      const next = (i + 1) % ringSize;
+      torsoTriangles.push(back + i, front + i, back + next, back + next, front + i, front + next);
+    }
+  }
+  const lastRing = (rings.length - 1) * ringSize;
+  for (let i = 1; i < ringSize - 1; i++) {
+    torsoTriangles.push(0, i, i + 1, lastRing, lastRing + i + 1, lastRing + i);
+  }
+  elephantTorso.setAttribute('position', new T.Float32BufferAttribute(torsoVertices, 3));
+  elephantTorso.setIndex(torsoTriangles);
+  elephantTorso.computeVertexNormals();
 
   function component(parent, type) {
     const part = new T.Group();
@@ -526,7 +554,7 @@ function drawAnimal(ctx, target, reduced, trace) {
   if (kind === 'sheep') polygon('#f5ddb2', -39, -3, -34, -9, -26, -5, -28, 4, -35, 5);
   if (kind === 'elephant') {
     polygon(color, ...elephantCanvasOutline);
-    polygon('#8792ad', -58, 7, -38, 11, -9, 12, 20, 12, 36, 15, 20, 19, -8, 20, -34, 19, -50, 15);
+    polygon('#8792ad', -58, 7, -38, 11, -9, 12, 18, 12, 24, 15, 13, 19, -8, 20, -34, 19, -50, 15);
   } else {
     polygon(color, -30, 4, -26, -12, -14, -21, 9, -20, 24, -12, 28, 3, 19, 14, 0, 20, -24, 13);
     polygon(kind === 'sheep' ? '#dfc9a3' : '#93828b', -30, 4, -9, 8, 6, 6, 19, 14, 0, 20, -24, 13);

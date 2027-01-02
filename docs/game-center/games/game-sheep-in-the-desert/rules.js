@@ -85,7 +85,8 @@ const minRange = 20;
 const maxRange = 680;
 const lanes = [183, 226, 276, 316];
 export const legHips = [-17, -12, 12, 18];
-const elephantBody = { x: -7, y: 8, width: 52, height: 28 };
+const elephantHips = [-41, -35, 14, 21];
+const elephantBody = { x: -12, y: 8, width: 47, height: 28 };
 
 export function legLength(kind) {
   return kind === 'giraffe' ? 39 : kind === 'elephant' ? 27 : 21;
@@ -292,7 +293,9 @@ export function animalPose(target, reduced) {
     tilt: !reduced && target.stop ? .13 : swing * .055,
     swing, restoredNeck, headVisible, cheerful,
     head: { x: 23, y: restoredNeck ? 53 : headHeight(target), angle: -swing * .09 + (cheerful ? .13 : 0) },
-    legs: legHips.map((x, index) => ({ x: target.kind === 'elephant' ? x * 1.18 : x, y: -10, angle: swing * (index % 2 ? -stride : stride) })),
+    legs: (target.kind === 'elephant' ? elephantHips : legHips).map((x, index) => ({
+      x, y: -10, angle: swing * (index % 2 ? -stride : stride),
+    })),
   };
 }
 
