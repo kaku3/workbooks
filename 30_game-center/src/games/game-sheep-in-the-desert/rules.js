@@ -85,10 +85,10 @@ const minRange = 20;
 const maxRange = 680;
 const lanes = [183, 226, 276, 316];
 export const legHips = [-17, -12, 12, 18];
-export const elephantBody = { x: -7, y: 6, width: 53, height: 33, depth: 25 };
+const elephantBody = { x: -7, y: 8, width: 52, height: 28 };
 
 export function legLength(kind) {
-  return kind === 'giraffe' ? 39 : 21;
+  return kind === 'giraffe' ? 39 : kind === 'elephant' ? 27 : 21;
 }
 
 export function sheepScale(lane) {
@@ -338,6 +338,8 @@ const trunkParts = [['head', 17, -8, 10, 9], ['head', 28, -16, 10, 7], ['head', 
 const legParts = legHips.flatMap((_, index) => [[index, 0, -10, 4, 12], [index, 1, -19, 5, 4]]);
 const giraffeLeg = legLength('giraffe');
 const longLegParts = legHips.flatMap((_, index) => [[index, 0, -giraffeLeg / 2, 4, giraffeLeg / 2 + 1], [index, 1, 2 - giraffeLeg, 5, 4]]);
+const elephantLeg = legLength('elephant');
+const elephantLegParts = legHips.flatMap((_, index) => [[index, 0, -elephantLeg / 2, 5, elephantLeg / 2 + 1], [index, 1, 2 - elephantLeg, 6, 4]]);
 
 function contactAt(target, pose, anchor, point) {
   const mirror = target.dir * target.scale;
@@ -401,7 +403,8 @@ function findHornHit(run, shot, progress) {
 function findHit(target, shot, point, reduced) {
   const pose = animalPose(target, reduced);
   const weak = weakPoint(target, pose);
-  let zones = [...sharedParts, ...silhouettes[target.kind ?? 'sheep'], ...(target.kind === 'giraffe' ? longLegParts : legParts)];
+  const legs = target.kind === 'giraffe' ? longLegParts : target.kind === 'elephant' ? elephantLegParts : legParts;
+  let zones = [...sharedParts, ...silhouettes[target.kind ?? 'sheep'], ...legs];
   if (!pose.headVisible) {
     zones = zones.filter(([anchor]) => anchor !== 'head');
     zones.push(['body', neckSocket.x, neckSocket.y, 7, 5]);

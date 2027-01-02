@@ -1,4 +1,10 @@
-import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, elephantBody, fittedSocket, HEIGHT, legHips, legLength, neckSocket, restoredNeckLength, sandHorizon, temple, WIDTH } from './rules.js';
+import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, fittedSocket, HEIGHT, legHips, legLength, neckSocket, restoredNeckLength, sandHorizon, temple, WIDTH } from './rules.js';
+
+const elephantOutline = [
+  -58, -7, -56, 18, -47, 31, -30, 35, -5, 36, 17, 34, 32, 27,
+  41, 16, 43, -5, 36, -15, 20, -19, -8, -20, -34, -19, -50, -15,
+];
+const elephantCanvasOutline = elephantOutline.map((coordinate, index) => index % 2 ? -coordinate : coordinate);
 
 const terrain = [
   ['#98bdb0', [0, 0, 720, 0, 720, 207, 0, 207]],
@@ -161,6 +167,9 @@ function makeThreeScene(T, renderer) {
   const hornVolume = new T.ExtrudeGeometry(polygonShape(hornOutline), { depth: 5, bevelEnabled: false });
   const hornFace = new T.ShapeGeometry(polygonShape(hornOutline));
   const hornDetails = hornFacets.map(([color, vertices]) => [color, new T.ShapeGeometry(polygonShape(vertices))]);
+  const elephantTorso = new T.ExtrudeGeometry(polygonShape(elephantOutline), {
+    depth: 22, bevelThickness: 8, bevelSize: 9, bevelOffset: -9, bevelSegments: 1,
+  }).translate(0, 0, -11);
 
   function component(parent, type) {
     const part = new T.Group();
@@ -201,8 +210,8 @@ function makeThreeScene(T, renderer) {
       mesh(leg, box, '#5d4544', 1, 2 - length, 1, elephant ? 11 : 8, 5, 7);
       return leg;
     });
-    const torso = elephant ? elephantBody : { x: -3, y: 2, width: 29, height: 20, depth: 16 };
-    mesh(body, rounded, coat, torso.x, torso.y, 0, torso.width, torso.height, torso.depth).rotation.y = .27;
+    if (elephant) mesh(body, elephantTorso, coat, 0, 0, 0, 1, 1, 1);
+    else mesh(body, rounded, coat, -3, 2, 0, 29, 20, 16).rotation.y = .27;
     if (sheep) {
       for (const [x, y, width] of [[-16, 11, 16], [9, 12, 16]]) {
         mesh(body, rounded, coat, x, y, 3, width, 7, 9).rotation.z = x * .014;
@@ -241,7 +250,7 @@ function makeThreeScene(T, renderer) {
       mesh(head, rounded, coat, 3, 0, 2, 17, 14, 12);
     }
     if (elephant) {
-      mesh(head, rounded, '#8391b0', -12, 1, 7, 15, 17, 3.5);
+      mesh(head, rounded, '#8391b0', -12, 1, 11, 15, 18, 4.5).rotation.z = -.16;
       originalPart = component(head, 'trunk');
       originalPart.position.set(11, -4, 4);
       originalPart.rotation.z = -.67;
@@ -515,14 +524,13 @@ function drawAnimal(ctx, target, reduced, trace) {
   }
   anchor = 'body';
   if (kind === 'sheep') polygon('#f5ddb2', -39, -3, -34, -9, -26, -5, -28, 4, -35, 5);
-  ctx.save();
   if (kind === 'elephant') {
-    ctx.translate(elephantBody.x + 3, 2 - elephantBody.y);
-    ctx.scale(elephantBody.width / 30, elephantBody.height / 21);
+    polygon(color, ...elephantCanvasOutline);
+    polygon('#8792ad', -58, 7, -38, 11, -9, 12, 20, 12, 36, 15, 20, 19, -8, 20, -34, 19, -50, 15);
+  } else {
+    polygon(color, -30, 4, -26, -12, -14, -21, 9, -20, 24, -12, 28, 3, 19, 14, 0, 20, -24, 13);
+    polygon(kind === 'sheep' ? '#dfc9a3' : '#93828b', -30, 4, -9, 8, 6, 6, 19, 14, 0, 20, -24, 13);
   }
-  polygon(color, -30, 4, -26, -12, -14, -21, 9, -20, 24, -12, 28, 3, 19, 14, 0, 20, -24, 13);
-  polygon(kind === 'sheep' ? '#dfc9a3' : '#93828b', -30, 4, -9, 8, 6, 6, 19, 14, 0, 20, -24, 13);
-  ctx.restore();
   if (kind === 'sheep') polygon('#f9edce', -27, -9, -14, -21, 9, -20, 22, -13, -1, -13, -15, -7);
   if (kind === 'giraffe') {
     if (headVisible) {
