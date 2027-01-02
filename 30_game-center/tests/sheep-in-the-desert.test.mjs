@@ -80,6 +80,18 @@ test('restoring a neck or trunk leaves later arrivals without those parts', () =
   }
 });
 
+test('a neckless giraffe has no face to hit and reveals it when the neck is restored', () => {
+  const miss = fireAt('giraffe', 39, -12, { missing: true });
+  assert.equal(miss.run.score, 0);
+  assert.equal(animalPose(miss.target, true).headVisible, false);
+  const wrongPart = fireAt('giraffe', 17, -15, { missing: true });
+  assert.equal(wrongPart.target.contact.anchor, 'body');
+  assert.equal(animalPose(wrongPart.target, true).headVisible, false);
+  const restored = fireAt('giraffe', 17, -15, { missing: true, weapon: 'neck' });
+  assert.equal(restored.run.perfectHits, 1);
+  assert.equal(animalPose(restored.target, true).headVisible, true);
+});
+
 test('a miss finishes its descent and leaves a temporary grounded horn', () => {
   const { run, sounds } = fireAt('sheep', 0, 31);
   assert.equal(run.shots.length, 0);

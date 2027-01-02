@@ -24,6 +24,7 @@ const assistRadius = 17;
 const compactAssistRadius = 23;
 export const attachedPartScale = { horn: .78, neck: 1.26, trunk: 1.2 };
 export const restoredNeckLength = 59;
+export const neckSocket = { anchor: 'body', x: 17, y: 15 };
 // Sample the painted curl and rim, leaving its open center clear.
 const hornContactPixels = [[0, 0], [3, -7], [-4, -13], [-13, -15], [-21, -11], [-25, -5], [-24, 2], [-20, 6], [-13, 8], [-7, 5], [-8, -3]];
 
@@ -285,10 +286,11 @@ export function animalPose(target, reduced) {
   const cheerful = Boolean(target.happy || target.entering);
   const stride = cheerful ? .7 : .43;
   const restoredNeck = target.kind === 'giraffe' && target.missing && target.part === 'neck';
+  const headVisible = target.kind !== 'giraffe' || !target.missing || restoredNeck;
   return {
     bounce: Math.abs(swing) * (cheerful ? 11 : 2.2),
     tilt: !reduced && target.stop ? .13 : swing * .055,
-    swing, restoredNeck, cheerful,
+    swing, restoredNeck, headVisible, cheerful,
     head: { x: 23, y: restoredNeck ? 53 : headHeight(target), angle: -swing * .09 + (cheerful ? .13 : 0) },
     legs: legHips.map((x, index) => ({ x: target.kind === 'elephant' ? x * 1.18 : x, y: -10, angle: swing * (index % 2 ? -stride : stride) })),
   };
@@ -301,7 +303,7 @@ function rotate(x, y, angle) {
 }
 
 export function weakPoint(target, pose = animalPose(target)) {
-  return projectedContact(target, temple, pose);
+  return projectedContact(target, pose.headVisible ? temple : neckSocket, pose);
 }
 
 function projectedContact(target, contact, pose) {
@@ -399,8 +401,13 @@ function findHornHit(run, shot, progress) {
 function findHit(target, shot, point, reduced) {
   const pose = animalPose(target, reduced);
   const weak = weakPoint(target, pose);
-  const zones = [...sharedParts, ...silhouettes[target.kind ?? 'sheep'], ...(target.kind === 'giraffe' ? longLegParts : legParts)];
-  if (!target.missing && target.kind === 'giraffe') zones.push(...neckParts);
+  let zones = [...sharedParts, ...silhouettes[target.kind ?? 'sheep'], ...(target.kind === 'giraffe' ? longLegParts : legParts)];
+  if (!pose.headVisible) {
+    zones = zones.filter(([anchor]) => anchor !== 'head');
+    zones.push(['body', neckSocket.x, neckSocket.y, 7, 5]);
+  } else if (target.kind === 'giraffe') {
+    zones.push(...neckParts);
+  }
   if (!target.missing && target.kind === 'elephant') zones.push(...trunkParts);
   const origin = { x: 0, y: 0, angle: 0 };
   const worldScale = target.scale;

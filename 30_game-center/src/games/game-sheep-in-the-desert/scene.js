@@ -1,4 +1,4 @@
-import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, elephantBody, fittedSocket, HEIGHT, legHips, legLength, restoredNeckLength, sandHorizon, temple, WIDTH } from './rules.js';
+import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, elephantBody, fittedSocket, HEIGHT, legHips, legLength, neckSocket, restoredNeckLength, sandHorizon, temple, WIDTH } from './rules.js';
 
 const terrain = [
   ['#98bdb0', [0, 0, 720, 0, 720, 207, 0, 207]],
@@ -212,8 +212,9 @@ function makeThreeScene(T, renderer) {
     const head = new T.Group();
     body.add(head);
     head.position.set(23, 11, 10);
-    let originalPart;
+    let originalPart, collar;
     if (giraffe) {
+      collar = mesh(body, cylinder, '#bc813f', neckSocket.x, neckSocket.y, 2, 13, 8, 11);
       originalPart = new T.Group();
       body.add(originalPart);
       mesh(originalPart, cylinder, coat, 17, 26, 1, 8, restoredNeckLength, 9).rotation.z = -.16;
@@ -259,7 +260,7 @@ function makeThreeScene(T, renderer) {
     if (!fitted) mesh(head, sphere, '#ba805e', temple.x, temple.y, 11, 2, 2, 1.8);
     const parts = fitted ? {} : Object.fromEntries(['horn', 'neck', 'trunk'].map(type => [type, component(head, type)]));
     for (const part of Object.values(parts)) part.position.set(-8, 11, 9);
-    return { root, shadow, body, head, legs, parts, originalPart, mouth, smile };
+    return { root, shadow, body, head, legs, parts, originalPart, collar, mouth, smile };
   }
 
   const operator = new T.Group();
@@ -358,12 +359,12 @@ function makeThreeScene(T, renderer) {
   }
 
   function pose(model, target, reduced) {
-    const { root, shadow, body, legs, head, parts, originalPart, mouth, smile } = model;
+    const { root, shadow, body, legs, head, parts, originalPart, collar, mouth, smile } = model;
     const view = animalView(target, reduced);
     place(root, view.x, view.y, Math.min(108, target.y * .22 + (view.zoom - 1) * 100));
     root.scale.set(view.scale * target.dir, view.scale, view.scale);
     const motion = animalPose(target, reduced);
-    const { bounce, tilt, swing, restoredNeck, cheerful } = motion;
+    const { bounce, tilt, swing, restoredNeck, headVisible, cheerful } = motion;
     body.position.y = bounce;
     body.rotation.z = tilt;
     shadow.position.x = (target.x - view.x) / (view.scale * target.dir) + 5 / view.zoom;
@@ -372,6 +373,8 @@ function makeThreeScene(T, renderer) {
     shadow.scale.y = 5.5 / view.zoom;
     head.position.y = motion.head.y;
     head.rotation.z = motion.head.angle;
+    head.visible = headVisible;
+    if (collar) collar.visible = !headVisible;
     if (originalPart) originalPart.visible = !target.missing || restoredNeck;
     mouth.visible = !cheerful;
     smile.visible = cheerful;
@@ -485,7 +488,7 @@ function drawAnimal(ctx, target, reduced, trace) {
   const { x, y, scale, dir, part, kind, missing } = target;
   const length = legLength(kind);
   const motion = animalPose(target, reduced);
-  const { restoredNeck, cheerful } = motion;
+  const { restoredNeck, headVisible, cheerful } = motion;
   const color = kind === 'giraffe' ? '#efba4f' : kind === 'elephant' ? '#aab0c9' : '#f2e3bf';
   ctx.save();
   ctx.translate(x, y);
@@ -522,52 +525,61 @@ function drawAnimal(ctx, target, reduced, trace) {
   ctx.restore();
   if (kind === 'sheep') polygon('#f9edce', -27, -9, -14, -21, 9, -20, 22, -13, -1, -13, -15, -7);
   if (kind === 'giraffe') {
-    if (!missing || restoredNeck) polygon(color, 10, 3, 13, -52, 25, -61, 29, -54, 23, 2);
+    if (headVisible) {
+      polygon(color, 10, 3, 13, -52, 25, -61, 29, -54, 23, 2);
+    } else {
+      ctx.save();
+      ctx.translate(neckSocket.x, -neckSocket.y);
+      polygon('#bc813f', -7, 3, -6, -3, 4, -4, 7, -1, 6, 4, -3, 5);
+      ctx.restore();
+    }
     polygon('#915e40', -17, -11, -6, -13, -4, -7, -13, -4);
     polygon('#915e40', 0, 0, 11, -2, 14, 4, 3, 7);
   }
-  ctx.save();
-  ctx.translate(motion.head.x, -motion.head.y);
-  ctx.rotate(-motion.head.angle);
-  anchor = 'head';
-  if (target.fittedHorn) {
+  if (headVisible) {
     ctx.save();
-    ctx.translate(6, -9);
-    ctx.rotate(-.25);
-    ctx.filter = 'brightness(.76)';
-    drawPart(ctx, 'horn', attachedPartScale.horn * .77);
+    ctx.translate(motion.head.x, -motion.head.y);
+    ctx.rotate(-motion.head.angle);
+    anchor = 'head';
+    if (target.fittedHorn) {
+      ctx.save();
+      ctx.translate(6, -9);
+      ctx.rotate(-.25);
+      ctx.filter = 'brightness(.76)';
+      drawPart(ctx, 'horn', attachedPartScale.horn * .77);
+      ctx.restore();
+    }
+    polygon(kind === 'sheep' ? '#554450' : color, -14, -9, -3, -16, 11, -11, 17, -1, 12, 12, 1, 15, -11, 9);
+    if (kind === 'sheep') {
+      polygon('#f0d6a4', -15, -9, -10, -16, 3, -18, 12, -10, 2, -9);
+      polygon('#67505a', -12, -7, -24, -11, -24, -5, -14, -2);
+    }
+    if (kind === 'giraffe') {
+      polygon('#9c6c45', -9, -12, -10, -23, -5, -24, -4, -11);
+      polygon('#9c6c45', 0, -13, 0, -24, 5, -25, 5, -13);
+    }
+    if (kind === 'elephant') {
+      polygon('#8391b0', -8, -12, -20, -14, -25, -5, -24, 8, -13, 15, -7, 8);
+      if (!missing) {
+        ctx.save(); ctx.translate(16, 9); ctx.rotate(.53); drawPart(ctx, 'trunk', .8, record); ctx.restore();
+      }
+    }
+    ctx.fillStyle = '#f9e7c4';
+    ctx.fillRect(-4, -3, 6, 4); ctx.fillRect(6, -3, 6, 4);
+    ctx.fillStyle = '#30292f';
+    ctx.fillRect(-2, -2, 2, 3); ctx.fillRect(8, -2, 2, 3); ctx.fillRect(6, 6, 6, 1);
+    if (!target.fittedHorn) {
+      ctx.fillStyle = '#ba805e';
+      ctx.fillRect(temple.x - 1, -temple.y - 1, 2, 2);
+    }
+    if (cheerful) polygon('#30292f', 10, 7, 15, 3, 15, 6, 12, 8);
+    if (target.fittedHorn) {
+      ctx.translate(fittedSocket.x, -fittedSocket.y);
+      ctx.rotate(-.08);
+      drawPart(ctx, 'horn', attachedPartScale.horn);
+    }
     ctx.restore();
   }
-  polygon(kind === 'sheep' ? '#554450' : color, -14, -9, -3, -16, 11, -11, 17, -1, 12, 12, 1, 15, -11, 9);
-  if (kind === 'sheep') {
-    polygon('#f0d6a4', -15, -9, -10, -16, 3, -18, 12, -10, 2, -9);
-    polygon('#67505a', -12, -7, -24, -11, -24, -5, -14, -2);
-  }
-  if (kind === 'giraffe') {
-    polygon('#9c6c45', -9, -12, -10, -23, -5, -24, -4, -11);
-    polygon('#9c6c45', 0, -13, 0, -24, 5, -25, 5, -13);
-  }
-  if (kind === 'elephant') {
-    polygon('#8391b0', -8, -12, -20, -14, -25, -5, -24, 8, -13, 15, -7, 8);
-    if (!missing) {
-      ctx.save(); ctx.translate(16, 9); ctx.rotate(.53); drawPart(ctx, 'trunk', .8, record); ctx.restore();
-    }
-  }
-  ctx.fillStyle = '#f9e7c4';
-  ctx.fillRect(-4, -3, 6, 4); ctx.fillRect(6, -3, 6, 4);
-  ctx.fillStyle = '#30292f';
-  ctx.fillRect(-2, -2, 2, 3); ctx.fillRect(8, -2, 2, 3); ctx.fillRect(6, 6, 6, 1);
-  if (!target.fittedHorn) {
-    ctx.fillStyle = '#ba805e';
-    ctx.fillRect(temple.x - 1, -temple.y - 1, 2, 2);
-  }
-  if (cheerful) polygon('#30292f', 10, 7, 15, 3, 15, 6, 12, 8);
-  if (target.fittedHorn) {
-    ctx.translate(fittedSocket.x, -fittedSocket.y);
-    ctx.rotate(-.08);
-    drawPart(ctx, 'horn', attachedPartScale.horn);
-  }
-  ctx.restore();
   if (part && !restoredNeck && !target.fittedHorn) {
     const contact = attachmentPoint(target);
     const anchor = contact.anchor === 'head' ? motion.head : motion.legs[contact.anchor];
