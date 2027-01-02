@@ -11,7 +11,8 @@ export const temple = { anchor: 'head', x: -4, y: 4 };
 const perfectStop = .16;
 const focusRelease = .11;
 const herdLimit = 3;
-export const PATROL_LEFT = MUZZLE.x + 36;
+// Leave room for the elephant's outline on either side of its center.
+export const PATROL_LEFT = WIDTH / 2 + 70;
 const patrolRight = WIDTH - 44;
 const exitDash = 380;
 const entryDash = 420;
@@ -116,7 +117,7 @@ export function createRun({ total = 0, weapon = 'horn', random = Math.random } =
   };
   spawn(run, PATROL_LEFT + 35, 0, -1);
   spawn(run, 576, 2, -1);
-  spawn(run, 431, 1, 1);
+  spawn(run, PATROL_LEFT + 75, 1, 1);
   return run;
 }
 
@@ -392,9 +393,9 @@ function dropProjectile(run, shot, point) {
 
 function resolveShot(run, shot, earlyHit) {
   const point = shotPoint(shot);
-  let hitCount = 0;
+  let didHit = false;
   const preferred = shot.assistTarget;
-  const frontToBack = run.sampleTarget ? [...run.targets].sort((a, b) => b.y - a.y) : run.targets;
+  const frontToBack = [...run.targets].sort((a, b) => b.y - a.y);
   const targets = preferred ? [preferred, ...frontToBack.filter(target => target !== preferred)] : frontToBack;
   const renderedHorn = shot.type === 'horn' && run.sampleTarget;
   const hornHit = renderedHorn ? earlyHit ?? findHornHit(run, shot, 1) : null;
@@ -424,16 +425,16 @@ function resolveShot(run, shot, earlyHit) {
     target.focus = { dx: focus.x - target.x, dy: focus.y - target.y, dir: target.dir, amount: quality === 'perfect' ? .75 : .53, remaining: target.stop + focusRelease };
     run.score += score;
     if (quality === 'perfect') run.perfectHits++;
-    hitCount++;
+    didHit = true;
     run.effects.push({ type: 'impact', ...focus, anchor, quality, direction: target.dir, age: 0, duration: quality === 'perfect' ? .39 : crazy ? .32 : .26 });
     run.effects.push({ type: 'score', x: weak.x, y: weak.y - (target.fittedHorn ? 39 : 22), score, quality, fitted: target.fittedHorn, age: 0, duration: .81 });
     const hitSound = quality === 'perfect' ? 'perfect' : anchor === 'head' ? 'head' : anchor === 'body' ? 'body' : 'hoof';
     const pitch = quality === 'crazy' ? .83 : quality === 'graze' ? 1.13 : 1;
     run.onSound?.(hitSound, pitch);
-    if (part === 'horn') break;
+    break;
   }
-  if (hitCount) {
-    run.hitStreak += hitCount;
+  if (didHit) {
+    run.hitStreak++;
     run.maxCombo = Math.max(run.maxCombo, comboCount(run));
   } else {
     run.hitStreak = 0;

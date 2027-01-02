@@ -1,6 +1,6 @@
 import { load, save } from '../../common/storage.js';
 import { createRanking } from '../../common/ranking.js';
-import { advance, aimPoint, aimPower, beginCharge, chargePower, clamp, collection, comboCount, createRun, displayedScore, HEIGHT, herdFor, levelForScore, levelProgress, ORIGIN, ROUND_TIME, selectWeapon, sheepScale, shoot, weaponUnlocked, weapons, WIDTH } from './rules.js';
+import { advance, aimPoint, aimPower, beginCharge, chargePower, clamp, collection, comboCount, createRun, displayedScore, HEIGHT, herdFor, levelForScore, levelProgress, ORIGIN, PATROL_LEFT, ROUND_TIME, selectWeapon, sheepScale, shoot, weaponUnlocked, weapons, WIDTH } from './rules.js';
 import { createCollectionIcon, createScene } from './scene.js';
 import { paintEffects } from './effects.js';
 import { sheepAudio } from './audio.js';
@@ -42,7 +42,7 @@ const audio = sheepAudio(byId('sound'));
 const ammoButtons = new Map();
 const weaponKeys = ['horn', 'neck', 'trunk'];
 const preview = [
-  { x: 255, y: 184, dir: -1, gait: .3 }, { x: 443, y: 230, dir: 1, gait: 1.7 },
+  { x: PATROL_LEFT + 35, y: 184, dir: -1, gait: .3 }, { x: PATROL_LEFT + 75, y: 230, dir: 1, gait: 1.7 },
   { x: 570, y: 287, dir: -1, gait: 2.9 },
 ].map((target, lane) => ({ ...target, scale: sheepScale(lane) }));
 

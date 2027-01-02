@@ -4,7 +4,7 @@ import { advance, aimPower, animalPose, animalView, beginCharge, chargePower, co
 
 function fireAt(kind, dx, dy, { dir = 1, missing = false, weapon = 'horn', compactAim = false, sampler } = {}) {
   const run = createRun({ total: 4000, weapon });
-  const target = { kind, x: 410, y: 215, dir, scale: 1, gait: 0, speed: 0, stop: 0, missing };
+  const target = { kind, x: PATROL_LEFT + 35, y: 215, dir, scale: 1, gait: 0, speed: 0, stop: 0, missing };
   const aim = { x: target.x + dir * dx, y: target.y + dy };
   run.targets = [target];
   run.sampleTarget = sampler;
@@ -178,7 +178,7 @@ test('horns snap from farther away on a compact display and keep direct hits els
   assert.equal(corrected.target.fittedHorn, true);
   assert.equal(corrected.target.contact.anchor, 'head');
   assert.equal(fireAt('sheep', 34, -14).run.score, 100);
-  const sampler = () => ({ x, y }) => Math.hypot(x - 429, y - 200) <= 5 ? { anchor: 'head', depth: 1 } : null;
+  const sampler = target => ({ x, y }) => Math.hypot(x - target.x - 19, y - 200) <= 5 ? { anchor: 'head', depth: 1 } : null;
   assert.equal(fireAt('sheep', 19, -34, { sampler }).run.perfectHits, 1);
   assert.equal(fireAt('sheep', 19, -41, { sampler }).run.score, 0);
   assert.equal(fireAt('sheep', 19, -41, { sampler, compactAim: true }).run.perfectHits, 1);
@@ -276,21 +276,27 @@ test('ordinary hits start at one combo on the second hit and a miss clears it', 
   assert.equal(run.perfectHits, 0);
 });
 
-test('one ordinary horn hits only the front animal when two overlap', () => {
-  const run = createRun();
-  const rear = { kind: 'sheep', x: 410, y: 215, dir: 1, scale: 1, gait: 0, speed: 0, stop: 0 };
-  const front = { ...rear, y: 222 };
-  run.targets = [rear, front];
-  run.sampleTarget = target => point => Math.abs(point.x - 408) < 15 && Math.abs(point.y - 221) < 12
+test('each weapon hits only the front animal when two overlap', () => {
+  const sampleTarget = target => point => Math.abs(point.x - 463) < 15 && Math.abs(point.y - 221) < 12
     ? { anchor: 'body', depth: target.y } : null;
-  const aim = { x: 408, y: 221 };
-  beginCharge(run, 0);
-  shoot(run, aim, 850 * aimPower(aim));
-  advance(run, .42);
-  assert.equal(front.part, 'horn');
-  assert.equal(rear.hit, undefined);
-  assert.equal(run.effects.filter(effect => effect.type === 'score').length, 1);
-  assert.equal(comboCount(run), 0);
+  for (const sampler of [sampleTarget, undefined]) {
+    for (const [kind, weapon] of [['sheep', 'horn'], ['giraffe', 'neck'], ['elephant', 'trunk']]) {
+      const run = createRun({ total: 4000, weapon });
+      const rear = { kind, x: 465, y: 215, dir: 1, scale: 1, gait: 0, speed: 0, stop: 0, missing: true };
+      const front = { ...rear, y: 222 };
+      run.targets = [rear, front];
+      run.reduced = true;
+      run.sampleTarget = sampler;
+      const aim = { x: 463, y: 221 };
+      beginCharge(run, 0);
+      shoot(run, aim, aimPower(aim) * run.chargeTime * 1000);
+      advance(run, .5);
+      assert.equal(front.part, weapon);
+      assert.equal(rear.hit, undefined);
+      assert.equal(run.effects.filter(effect => effect.type === 'score').length, 1);
+      assert.equal(comboCount(run), 0);
+    }
+  }
 });
 
 test('animal bonuses multiply the points without changing the hit grade', () => {
@@ -383,11 +389,16 @@ test('a descending horn can hit with its rim while its center is outside the tar
   assert(run.score > 0);
 });
 
-test('the closest animals can patrol just to the right of the muzzle', () => {
-  const run = createRun({ random: () => .5 });
-  assert(PATROL_LEFT - MUZZLE.x <= 40);
-  for (let step = 0; step < 120; step++) advance(run, 1 / 60);
-  assert(run.targets[0].x < PATROL_LEFT + 35);
+test('animals stay to the right of center throughout the round', () => {
+  const run = createRun({ total: 4000, random: () => .5 });
+  assert(PATROL_LEFT > WIDTH / 2);
+  let reachedLeft = false;
+  for (let step = 0; step < 1_700; step++) {
+    advance(run, 1 / 60);
+    assert(run.targets.every(target => target.x >= PATROL_LEFT));
+    reachedLeft ||= run.targets.some(target => target.x === PATROL_LEFT);
+  }
+  assert(reachedLeft);
 });
 
 test('points from a previous round count toward leveling up and shortening the next charge', () => {
