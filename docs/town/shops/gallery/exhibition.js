@@ -1,8 +1,8 @@
 import {paintExhibit, exhibition, archive} from './exhibits.js';
 import {mountShowroom} from './showroom.js';
+import {cloudEnabled, cloudRequest, ensureCloudSession, replaceExpiredCloudSession} from '../../scripts/cloud-save.js';
 
 const find = id => document.getElementById(id);
-const storageKey = 'workbooks-town-gallery-likes';
 const hall = find('hall-track');
 const scrollbar = find('hall-scrollbar');
 const position = find('hall-position');
@@ -18,13 +18,68 @@ let hallProgress = 0;
 let archiveOpen = false;
 let drawing = false;
 let returning = false;
-let likes = new Set();
+let totals;
+let loadingLikes;
+const likeButtons = new Map();
+const pendingLikes = new Set();
+const likeStatus = find('like-status');
 
-try {
-  const stored = JSON.parse(localStorage.getItem(storageKey));
-  if (Array.isArray(stored)) likes = new Set(stored);
-} catch {
-  // The exhibition also works in browsers that disable storage.
+function showLikeStatus(message = '') {
+  likeStatus.textContent = message;
+  likeStatus.hidden = !message;
+}
+
+function renderLike(id) {
+  const button = likeButtons.get(id);
+  if (!button) return;
+  const record = totals?.get(id);
+  button.disabled = !cloudEnabled || pendingLikes.has(id);
+  button.setAttribute('aria-pressed', String(record?.liked ?? false));
+  button.textContent = totals ? `${record?.liked ? '♥' : '♡'} ${record?.count ?? 0}` : '♡ —';
+}
+
+function refreshLikes() {
+  if (!cloudEnabled || pendingLikes.size) return;
+  loadingLikes ??= (async () => {
+    try {
+      const result = await cloudRequest('/gallery/likes').catch(error => {
+        if (error.status !== 401) throw error;
+        return cloudRequest('/gallery/likes', {public: true});
+      });
+      totals = new Map(result.likes.map(record => [record.id, record]));
+      for (const id of likeButtons.keys()) renderLike(id);
+      showLikeStatus();
+    } catch {
+      showLikeStatus('いいねの合計を読み込めませんでした。');
+    }
+  })().finally(() => { loadingLikes = undefined; });
+  return loadingLikes;
+}
+
+async function toggleLike(id) {
+  if (pendingLikes.has(id)) return;
+  if (loadingLikes) await loadingLikes;
+  if (!totals) await refreshLikes();
+  if (!totals || pendingLikes.has(id)) return;
+  pendingLikes.add(id);
+  renderLike(id);
+  try {
+    await ensureCloudSession();
+    const liked = !totals.get(id)?.liked;
+    const update = () => cloudRequest(`/gallery/likes/${encodeURIComponent(id)}`, {method: 'POST', body: {liked}});
+    const record = await update().catch(async error => {
+      if (error.status !== 401) throw error;
+      await replaceExpiredCloudSession();
+      return update();
+    });
+    totals.set(id, record);
+    showLikeStatus();
+  } catch {
+    showLikeStatus('いいねを更新できませんでした。もう一度お試しください。');
+  } finally {
+    pendingLikes.delete(id);
+    renderLike(id);
+  }
 }
 
 function workCard(work) {
@@ -53,22 +108,9 @@ function workCard(work) {
   like.type = 'button';
   like.className = 'like';
   like.setAttribute('aria-label', `${work.title}にいいね`);
-  const renderLike = () => {
-    const liked = likes.has(work.id);
-    like.setAttribute('aria-pressed', String(liked));
-    like.textContent = liked ? '♥ 1' : '♡ 0';
-  };
-  renderLike();
-  like.onclick = () => {
-    if (likes.has(work.id)) likes.delete(work.id);
-    else likes.add(work.id);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify([...likes]));
-    } catch {
-      // Keep the current view usable when browser storage is unavailable.
-    }
-    renderLike();
-  };
+  likeButtons.set(work.id, like);
+  renderLike(work.id);
+  like.onclick = () => void toggleLike(work.id);
   const caption = document.createElement('div');
   caption.className = 'exhibit-caption';
   caption.append(name, like);
@@ -78,6 +120,7 @@ function workCard(work) {
 }
 
 function renderExhibition(published = []) {
+  likeButtons.clear();
   const featured = [...published, ...exhibition].slice(0, 10);
   find('on-display').replaceChildren(...featured.map(workCard));
   pastWorks.replaceChildren(...[...published.slice(10), ...archive].map(workCard));
@@ -85,6 +128,14 @@ function renderExhibition(published = []) {
 }
 
 renderExhibition();
+void refreshLikes();
+function refreshVisibleLikes() {
+  if (!document.hidden && !drawing) void refreshLikes();
+}
+document.addEventListener('visibilitychange', refreshVisibleLikes);
+window.addEventListener('focus', refreshVisibleLikes);
+window.addEventListener('online', refreshVisibleLikes);
+window.setInterval(refreshVisibleLikes, 30_000);
 void fetch(new URL('published.json', import.meta.url)).then(response => {
   if (!response.ok) throw new Error('catalog_unavailable');
   return response.json();

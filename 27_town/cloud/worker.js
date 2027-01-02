@@ -5,6 +5,10 @@ import { boards, boardById, scoreFor, withCharacterName } from './boards.js';
 import { flushNotifications, notificationsEnabled, queueCardNotifications, queueRankingNotifications, updateNotificationSettings } from './notifications.js';
 import { googleToken, randomToken, digest } from './google.js';
 import { applicationTerms, galleryJstDay, measureTitle, pixelBytes, titleLimit } from '../src/shops/gallery/application-format.js';
+import { archive, exhibition } from '../src/shops/gallery/exhibits.js';
+
+const sampleWorkIds = [...exhibition, ...archive].map(work => work.id);
+const sampleWorkSlots = sampleWorkIds.map(() => '?').join(', ');
 
 const DAY = 86400_000;
 const emptyCards = readJobCollection({ getItem: () => null });
@@ -294,6 +298,9 @@ async function mergeAccounts(env, player, body) {
     sql(env, `INSERT INTO bests ${bestColumns} SELECT ?, board_id, record_class, value, sort_value, secondary, received, character_id
       FROM bests WHERE player_id = ? ${bestConflict}`, player.id, guest.id),
     sql(env, 'UPDATE runs SET player_id = ? WHERE player_id = ?', player.id, guest.id),
+    sql(env, `INSERT OR IGNORE INTO gallery_likes (work_id, player_id)
+      SELECT work_id, ? FROM gallery_likes WHERE player_id = ?`, player.id, guest.id),
+    sql(env, 'DELETE FROM gallery_likes WHERE player_id = ?', guest.id),
     sql(env, 'DELETE FROM bests WHERE player_id = ?', guest.id),
     sql(env, 'DELETE FROM sessions WHERE player_id = ?', guest.id),
     sql(env, 'UPDATE players SET merged_into = ?, revision = revision + 1 WHERE id = ?', player.id, guest.id),
@@ -425,6 +432,42 @@ async function submitGalleryApplication(env, player, body) {
   return receipt;
 }
 
+async function publishedGalleryIds(env) {
+  const url = new URL('shops/gallery/published.json', new URL(env.TOWN_PATH, env.SITE_ORIGIN));
+  const catalog = await fetch(url, { cf: { cacheTtl: 30 } }).then(async response => {
+    if (response.ok) return response.json();
+  }).catch(() => null);
+  if (catalog?.version !== 1 || !Array.isArray(catalog.works)) fail(503, 'gallery_catalog_unavailable');
+  return new Set(catalog.works.map(work => work.id));
+}
+
+async function galleryLikes(env, player) {
+  const { results } = await sql(env, `SELECT l.work_id AS id, COUNT(*) AS count, MAX(l.player_id = ?) AS liked, a.status
+    FROM gallery_likes l LEFT JOIN gallery_applications a ON a.id = l.work_id
+    WHERE a.status IN ('approved', 'published') OR l.work_id IN (${sampleWorkSlots})
+    GROUP BY l.work_id`, player?.id ?? '', ...sampleWorkIds).all();
+  const catalog = results.some(row => row.status === 'approved') ? await publishedGalleryIds(env) : null;
+  return { likes: results
+    .filter(row => row.status !== 'approved' || catalog.has(row.id))
+    .map(({ id, count, liked }) => ({ id, count, liked: Boolean(liked) })) };
+}
+
+async function setGalleryLike(env, player, id, body) {
+  if (typeof body?.liked !== 'boolean') fail(400, 'invalid_gallery_like');
+  if (!sampleWorkIds.includes(id)) {
+    const work = await sql(env, 'SELECT status FROM gallery_applications WHERE id = ?', id).first();
+    const available = work?.status === 'published' || (work?.status === 'approved' && (await publishedGalleryIds(env)).has(id));
+    if (!available) fail(404, 'gallery_work_missing');
+  }
+  const change = body.liked
+    ? sql(env, `INSERT OR IGNORE INTO gallery_likes (work_id, player_id)
+        SELECT ?, id FROM players WHERE id = ? AND merged_into IS NULL`, id, player.id)
+    : sql(env, 'DELETE FROM gallery_likes WHERE work_id = ? AND player_id = ?', id, player.id);
+  const [, { results: [row] }] = await env.DB.batch([change, sql(env,
+    'SELECT COUNT(*) AS count, MAX(player_id = ?) AS liked FROM gallery_likes WHERE work_id = ?', player.id, id)]);
+  return { id, count: row.count, liked: Boolean(row.liked) };
+}
+
 async function route(env, path, request) {
   const method = request.method;
   const token = request.headers.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1];
@@ -442,12 +485,15 @@ async function route(env, path, request) {
   }
   const leaderboard = await scores(env, player, path, method, request);
   if (leaderboard) return leaderboard;
+  if (path === '/gallery/likes' && method === 'GET') return galleryLikes(env, player);
   if (path === '/session/guest' && method === 'POST') {
     await input(request);
     const id = crypto.randomUUID();
     return issueSession(env, id, [newPlayer(env, id)]);
   }
   if (!player) fail(401, 'invalid_session');
+  const galleryLike = /^\/gallery\/likes\/([a-z\d-]{1,36})$/.exec(path);
+  if (galleryLike && method === 'POST') return setGalleryLike(env, player, galleryLike[1], await input(request));
   if (path === '/gallery/applications' && method === 'POST') {
     return submitGalleryApplication(env, player, await input(request));
   }
@@ -578,7 +624,7 @@ export default {
     const origin = request.headers.get('Origin');
     const allowed = origin === env.SITE_ORIGIN;
     const callback = path === '/auth/google/callback' && request.method === 'GET';
-    const publicRead = request.method === 'GET' && /^\/leaderboards(?:\/[^/]+)?$/.test(path);
+    const publicRead = request.method === 'GET' && (path === '/gallery/likes' || /^\/leaderboards(?:\/[^/]+)?$/.test(path));
     const headers = new Headers({ Vary: 'Origin', 'Cache-Control': 'no-store' });
     if (allowed) {
       headers.set('Access-Control-Allow-Origin', origin);

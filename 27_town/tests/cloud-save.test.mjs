@@ -120,6 +120,43 @@ test('gallery applications are private, require consent, and accept one new entr
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM gallery_applications').get().count, 3);
 });
 
+test('gallery likes are combined across visitors and can only be removed by their owners', async t => {
+  const { call, guest, sqlite } = setup();
+  const first = await guest(), second = await guest();
+  const application = await call('/gallery/applications', { token: first.token, body: {
+    workId: crypto.randomUUID(), title: '夕暮れ', displayName: '', accepted: true,
+    termsVersion: applicationTerms, pixels: Buffer.alloc(pixelBytes, 255).toString('base64'),
+  } });
+  assert.equal(application.status, 200);
+  const id = application.data.id;
+  const path = `/gallery/likes/${id}`;
+  const like = (account, liked = true) => call(path, { token: account.token, body: { liked } });
+  assert.equal((await like(first)).status, 404);
+  sqlite.prepare("UPDATE gallery_applications SET status = 'approved' WHERE id = ?").run(id);
+  let publicWorks = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(String(url), `${site}/workbooks/town/shops/gallery/published.json`);
+    return Response.json({ version: 1, works: publicWorks });
+  });
+  assert.equal((await like(first)).status, 404);
+  publicWorks = [{ id }];
+  assert.equal((await call(path, { body: { liked: true } })).status, 401);
+  assert.equal((await like(first, 1)).status, 400);
+  const votes = await Promise.all([like(first), like(second), like(first)]);
+  assert(votes.every(vote => vote.status === 200 && vote.data.liked));
+  assert.deepEqual((await call('/gallery/likes', { origin: '' })).data.likes, [{ id, count: 2, liked: false }]);
+  assert.deepEqual((await call('/gallery/likes', { token: second.token })).data.likes, [{ id, count: 2, liked: true }]);
+  publicWorks = [];
+  assert.deepEqual((await call('/gallery/likes')).data.likes, []);
+  sqlite.prepare("UPDATE gallery_applications SET status = 'published' WHERE id = ?").run(id);
+  assert.deepEqual((await like(first, false)).data, { id, count: 1, liked: false });
+  assert.deepEqual((await like(first, false)).data, { id, count: 1, liked: false });
+  sqlite.prepare("UPDATE gallery_applications SET status = 'withdrawn' WHERE id = ?").run(id);
+  assert.deepEqual((await call('/gallery/likes')).data.likes, []);
+  assert.equal((await like(first)).status, 404);
+  assert.equal((await call('/gallery/likes/morning', { token: first.token, body: { liked: true } })).data.count, 1);
+});
+
 test('card claims and drawings commit exactly once even with concurrent submits and repeat requests', async () => {
   const { call, guest, sqlite } = setup();
   const { token } = await guest();
@@ -381,14 +418,21 @@ test('link completion consumes a one-time verified code; a second-device guest c
   const loggedIn = await complete(second, 'login');
   assert.equal(loggedIn.id, first.id);
   assert.equal(loggedIn.mergeAvailable, true);
+  for (const token of [loggedIn.token, second.token]) {
+    assert.equal((await call('/gallery/likes/morning', { token, body: { liked: true } })).status, 200);
+  }
+  assert.equal((await call('/gallery/likes/cat', { token: second.token, body: { liked: true } })).status, 200);
   const save = await call('/me/save', { token: loggedIn.token });
   const merge = await call('/account/merge', { token: loggedIn.token, body: {
     guestToken: second.token, guestRevision: card.data.revision, targetRevision: save.data.revision,
   } });
   assert.equal(merge.status, 200);
   assert.deepEqual(merge.data.cards.countsById, card.data.state.countsById);
+  const { likes } = (await call('/gallery/likes', { token: loggedIn.token })).data;
+  assert.deepEqual(likes.map(row => [row.id, row.count, row.liked]).sort(), [['cat', 1, true], ['morning', 1, true]]);
   assert.equal((await call('/me', { token: second.token })).status, 401);
   assert.equal((await call('/me', { token: loggedIn.token, method: 'DELETE' })).status, 200);
+  assert.deepEqual((await call('/gallery/likes')).data.likes, []);
   assert.equal((await call('/me', { token: linked.token })).status, 401);
 });
 
