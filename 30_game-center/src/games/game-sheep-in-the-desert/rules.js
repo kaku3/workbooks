@@ -471,7 +471,7 @@ function resolveShot(run, shot, earlyHit) {
     if (quality === 'perfect') run.perfectHits++;
     didHit = true;
     run.effects.push({ type: 'impact', ...focus, anchor, quality, direction: target.dir, age: 0, duration: quality === 'perfect' ? .39 : crazy ? .32 : .26 });
-    run.effects.push({ type: 'score', x: weak.x, y: weak.y - (target.fittedHorn ? 39 : 22), score, quality, fitted: target.fittedHorn, age: 0, duration: .81 });
+    run.effects.push({ type: 'score', x: weak.x, y: weak.y, score, quality, fitted: target.fittedHorn, age: 0, duration: .81 });
     const hitSound = quality === 'perfect' ? 'perfect' : anchor === 'head' ? 'head' : anchor === 'body' ? 'body' : 'hoof';
     const pitch = quality === 'crazy' ? .83 : quality === 'graze' ? 1.13 : 1;
     run.onSound?.(hitSound, pitch);

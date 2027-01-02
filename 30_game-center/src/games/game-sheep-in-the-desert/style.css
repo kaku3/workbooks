@@ -68,6 +68,9 @@ body[data-mode="time-up"] .countdown { font-size: clamp(2rem, 11vw, 6rem); white
 .result .arcade-result-display { gap: .14rem; padding: .38rem .45rem; text-align: center; }
 .sheep-page .result h2 { padding-bottom: .2rem; color: var(--crt-light); font-size: clamp(.85rem, 3vw, 1.15rem); }
 .result p { font: clamp(.68rem, 2.45vw, .82rem)/1.4 system-ui, sans-serif; }
+.result-links { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .85rem; }
+.result-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--crt-light); font-size: .82rem; text-decoration: underline; text-underline-offset: .2em; }
+.result-links a:focus-visible { outline: 2px solid var(--crt-amber); outline-offset: 2px; }
 .result-stats { display: grid; gap: .13rem; width: min(100%, 17rem); margin: 0; }
 .result-stats div { display: flex; align-items: baseline; justify-content: space-between; gap: .65rem; padding: .12rem .24rem; }
 .result-stats div + div { border-top: 1px dashed var(--crt-border); }

@@ -110,7 +110,8 @@ function paintScore(context, effect, reduced, dock) {
   const grade = grades[quality];
   const scoreSize = 32 + (clamp(effect.score, 10, 100) - 20) * .3;
   const labelGap = (grade.size + scoreSize) * .45 + 5;
-  const start = { x: clamp(effect.x, 34, WIDTH - 34), y: Math.max(dock.bottom + labelGap + grade.size * .55 + 10, effect.y) };
+  const top = labelGap + grade.size * .55 + 10;
+  const start = { x: clamp(effect.x, 34, WIDTH - 34), y: Math.max(top, effect.y - (effect.fitted ? 63 : 55)) };
   if (age < .5) {
     context.globalAlpha = 1 - clamp((age - .29) / .21, 0, 1);
     const lift = reduced ? 0 : Math.min(age * 18, 6);
@@ -119,7 +120,7 @@ function paintScore(context, effect, reduced, dock) {
       const side = start.x < WIDTH * .75 ? 1 : -1;
       label(context, '♥', start.x + side * scoreSize * 1.3, start.y - lift, 17, '#fca88c', true);
     }
-    if (effect.fitted && age < .28 && !reduced) label(context, '✦', effect.x - 8, effect.y + 23, 16, '#fff3be');
+    if (effect.fitted && age < .28 && !reduced) label(context, '✦', effect.x - 8, effect.y - 16, 16, '#fff3be');
   }
   if (age >= SCORE_ARRIVAL) return;
   const flight = clamp((age - .25) / (SCORE_ARRIVAL - .25), 0, 1);

@@ -203,8 +203,8 @@ function makeThreeScene(T, renderer) {
     });
     mesh(body, rounded, coat, -3, 2, 0, elephant ? 46 : 29, elephant ? 29 : 20, elephant ? 22 : 16).rotation.y = .27;
     if (sheep) {
-      for (const [x, y, width, height] of [[-17, 10, 14, 10], [-2, 13, 16, 10], [13, 9, 13, 10]]) {
-        mesh(body, rounded, coat, x, y, 4, width, height, 11).rotation.z = x * .02;
+      for (const [x, y, width] of [[-16, 11, 16], [9, 12, 16]]) {
+        mesh(body, rounded, coat, x, y, 3, width, 7, 9).rotation.z = x * .014;
       }
       mesh(body, sphere, '#f5ddb2', -31, 2, -2, 8, 7, 7);
     }
@@ -216,15 +216,15 @@ function makeThreeScene(T, renderer) {
       originalPart = new T.Group();
       body.add(originalPart);
       mesh(originalPart, cylinder, coat, 17, 26, 1, 8, 59, 9).rotation.z = -.16;
-      for (const [x, y] of [[-15, 9], [2, -4], [9, 12]]) mesh(body, sphere, '#915e40', x, y, 13, 6, 5, 3);
-      for (const [x, y] of [[15, 27], [19, 39]]) mesh(originalPart, sphere, '#915e40', x, y, 8, 5, 5, 3);
+      for (const [x, y] of [[-15, 9], [2, -4], [9, 12]]) mesh(body, sphere, '#915e40', x, y, 15, 6, 5, 1.5);
+      for (const [x, y] of [[15, 27], [19, 39]]) mesh(originalPart, sphere, '#915e40', x, y, 9, 5, 5, 1.5);
       for (const x of [-7, 2]) mesh(head, cylinder, '#9c6c45', x, 11, 0, 2.5, 9, 2.5);
     }
     if (sheep) {
       mesh(head, sphere, '#353240', -12, fitted ? 0 : 3, -2, 13, 4.5, 5).rotation.z = fitted ? -.18 : .22;
       mesh(head, sphere, '#766255', 10, fitted ? 4 : 7, -4, 9, 4.2, 4).rotation.z = fitted ? -.42 : -.29;
       mesh(head, rounded, '#51434b', 1, -1, 1, 17, 16, 11).rotation.z = -.14;
-      mesh(head, sphere, '#e9d8b1', fitted ? 1 : -1, 10, 1, fitted ? 8 : 10, 4, 8);
+      mesh(head, sphere, '#e9d8b1', fitted ? 1 : -1, 10, 1, fitted ? 8 : 10, 3, 6);
       if (fitted) {
         const farHorn = component(head, 'horn');
         farHorn.position.set(4, 7, -11);
@@ -239,7 +239,7 @@ function makeThreeScene(T, renderer) {
       mesh(head, rounded, coat, 3, 0, 2, 17, 14, 12);
     }
     if (elephant) {
-      mesh(head, rounded, '#8391b0', -12, 1, 7, 15, 17, 5);
+      mesh(head, rounded, '#8391b0', -12, 1, 7, 15, 17, 3.5);
       originalPart = component(head, 'trunk');
       originalPart.position.set(11, -4, 4);
       originalPart.rotation.z = -.67;

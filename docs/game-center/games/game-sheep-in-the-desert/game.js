@@ -281,7 +281,8 @@ function endRound() {
   record.total = run.total + run.score;
   save(recordKey, record);
   const unlocked = collection.filter(entry => previousTotal < entry.threshold && entry.threshold <= collectionTotal());
-  updateText(byId('final-score'), run.score.toLocaleString('ja-JP'));
+  const scoreText = run.score.toLocaleString('ja-JP');
+  updateText(byId('final-score'), scoreText);
   updateText(byId('final-perfect'), run.perfectHits);
   updateText(byId('final-max-combo'), run.maxCombo);
   const notice = byId('unlock-details');
@@ -289,8 +290,15 @@ function endRound() {
   updateText(notice, unlocked.length ? `解放 ${unlocked.map(entry => entry.unlockLabel ?? entry.label).join('・')}` : '');
   countdown = timeUpDuration;
   updateText(byId('countdown'), 'TIME UP');
+  const share = new URL('https://twitter.com/intent/tweet');
+  share.search = new URLSearchParams({
+    text: `「砂漠のひつじ」で ${scoreText} 点！\nPERFECT ${run.perfectHits} ／ MAX COMBO ${run.maxCombo}`,
+    url: document.querySelector('link[rel="canonical"]').href,
+    hashtags: '砂漠のひつじ',
+  });
+  byId('share-score').href = share.href;
   updateMode('time-up');
-  void ranking.finish(run.rankingTicket, 'main', run.score, {}, byId('result').querySelector('.arcade-result-display'));
+  void ranking.finish(run.rankingTicket, 'main', run.score, {}, byId('result-links'));
 }
 
 function menu() {
