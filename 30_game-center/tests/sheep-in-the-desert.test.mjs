@@ -23,7 +23,9 @@ test('horns hit visible extremities in either direction and miss empty gaps', ()
   assert.equal(fireAt('sheep', 18, 31, { dir: -1 }).target.contact.anchor, 3);
   assert.equal(fireAt('giraffe', 16, -68).target.contact.anchor, 'head');
   assert.equal(fireAt('giraffe', 19, -39).target.contact.anchor, 'body');
+  assert.equal(fireAt('giraffe', -17, 48, { missing: true }).target.contact.anchor, 0);
   assert.equal(fireAt('elephant', 57, 7).target.contact.anchor, 'head');
+  assert.equal(fireAt('elephant', -55, -2, { missing: true }).target.contact.anchor, 'body');
   assert.equal(fireAt('elephant', 57, 7, { missing: true }).run.score, 0);
   assert.equal(fireAt('sheep', 0, 31).run.score, 0);
   assert.equal(fireAt('sheep', 23, -11).run.score, 100);

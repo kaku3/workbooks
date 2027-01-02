@@ -1,4 +1,4 @@
-import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, fittedSocket, HEIGHT, legHips, legLength, sandHorizon, temple, WIDTH } from './rules.js';
+import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, elephantBody, fittedSocket, HEIGHT, legHips, legLength, sandHorizon, temple, WIDTH } from './rules.js';
 
 const terrain = [
   ['#98bdb0', [0, 0, 720, 0, 720, 207, 0, 207]],
@@ -201,7 +201,8 @@ function makeThreeScene(T, renderer) {
       mesh(leg, box, '#5d4544', 1, 2 - length, 1, elephant ? 11 : 8, 5, 7);
       return leg;
     });
-    mesh(body, rounded, coat, -3, 2, 0, elephant ? 46 : 29, elephant ? 29 : 20, elephant ? 22 : 16).rotation.y = .27;
+    const torso = elephant ? elephantBody : { x: -3, y: 2, width: 29, height: 20, depth: 16 };
+    mesh(body, rounded, coat, torso.x, torso.y, 0, torso.width, torso.height, torso.depth).rotation.y = .27;
     if (sheep) {
       for (const [x, y, width] of [[-16, 11, 16], [9, 12, 16]]) {
         mesh(body, rounded, coat, x, y, 3, width, 7, 9).rotation.z = x * .014;
@@ -367,7 +368,7 @@ function makeThreeScene(T, renderer) {
     body.rotation.z = tilt;
     shadow.position.x = (target.x - view.x) / (view.scale * target.dir) + 5 / view.zoom;
     shadow.position.y = (view.y - target.y) / view.scale - (legLength(target.kind) + 5) / view.zoom;
-    shadow.scale.x = ((target.kind === 'elephant' ? 45 : 33) - bounce * .6) / view.zoom;
+    shadow.scale.x = ((target.kind === 'elephant' ? 52 : 33) - bounce * .6) / view.zoom;
     shadow.scale.y = 5.5 / view.zoom;
     head.position.y = motion.head.y;
     head.rotation.z = motion.head.angle;
@@ -488,7 +489,7 @@ function drawAnimal(ctx, target, reduced, trace) {
   ctx.translate(x, y);
   ctx.scale(scale * dir, scale);
   const floor = length + 5;
-  const shadowWidth = kind === 'elephant' ? 45 : 33;
+  const shadowWidth = kind === 'elephant' ? 52 : 33;
   polygon('#ad7858', -shadowWidth, floor - 2, shadowWidth * .7, floor - 5, shadowWidth + 3, floor + 3, -19, floor + 5);
   ctx.restore();
   const view = animalView(target, reduced);
@@ -510,7 +511,10 @@ function drawAnimal(ctx, target, reduced, trace) {
   anchor = 'body';
   if (kind === 'sheep') polygon('#f5ddb2', -39, -3, -34, -9, -26, -5, -28, 4, -35, 5);
   ctx.save();
-  if (kind === 'elephant') ctx.scale(1.48, 1.34);
+  if (kind === 'elephant') {
+    ctx.translate(elephantBody.x + 3, 2 - elephantBody.y);
+    ctx.scale(elephantBody.width / 30, elephantBody.height / 21);
+  }
   polygon(color, -30, 4, -26, -12, -14, -21, 9, -20, 24, -12, 28, 3, 19, 14, 0, 20, -24, 13);
   polygon(kind === 'sheep' ? '#dfc9a3' : '#93828b', -30, 4, -9, 8, 6, 6, 19, 14, 0, 20, -24, 13);
   ctx.restore();

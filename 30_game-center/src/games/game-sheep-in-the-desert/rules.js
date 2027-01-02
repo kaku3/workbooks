@@ -89,9 +89,10 @@ const minRange = 20;
 const maxRange = 680;
 const lanes = [183, 226, 276, 316];
 export const legHips = [-17, -12, 12, 18];
+export const elephantBody = { x: -7, y: 6, width: 53, height: 33, depth: 25 };
 
 export function legLength(kind) {
-  return kind === 'giraffe' ? 32 : 21;
+  return kind === 'giraffe' ? 39 : 21;
 }
 
 export function sheepScale(lane) {
@@ -333,12 +334,13 @@ const sharedParts = [['head', 1, 0, 18, 16]];
 const silhouettes = {
   sheep: [['body', -3, 3, 31, 22], ['body', -32, 2, 8, 7], ['head', -12, 3, 13, 5], ['head', 10, 7, 9, 5]],
   giraffe: [['body', -3, 2, 29, 20], ['head', -7, 12, 3, 5], ['head', 2, 12, 3, 5]],
-  elephant: [['body', -3, 2, 45, 28], ['head', -12, 1, 15, 17]],
+  elephant: [['body', elephantBody.x, elephantBody.y, elephantBody.width, elephantBody.height], ['head', -12, 1, 15, 17]],
 };
 const neckParts = [['body', 16, 19, 9, 17], ['body', 19, 42, 9, 19]];
 const trunkParts = [['head', 17, -8, 10, 9], ['head', 28, -16, 10, 7], ['head', 35, -19, 5, 5]];
 const legParts = legHips.flatMap((_, index) => [[index, 0, -10, 4, 12], [index, 1, -19, 5, 4]]);
-const longLegParts = legHips.flatMap((_, index) => [[index, 0, -16, 4, 17], [index, 1, -30, 5, 4]]);
+const giraffeLeg = legLength('giraffe');
+const longLegParts = legHips.flatMap((_, index) => [[index, 0, -giraffeLeg / 2, 4, giraffeLeg / 2 + 1], [index, 1, 2 - giraffeLeg, 5, 4]]);
 
 function contactAt(target, pose, anchor, point) {
   const mirror = target.dir * target.scale;
@@ -526,17 +528,20 @@ export function advance(run, dt) {
         });
       }
     }
-    if (target.entering && target.x <= patrolRight) {
+    const inset = target.kind === 'elephant' ? Math.max(0, 62 * target.scale - patrolMargin) : 0;
+    const left = PATROL_LEFT + inset;
+    const right = patrolRight - inset;
+    if (target.entering && target.x <= right) {
       target.entering = false;
       run.effects.push({ type: 'arrival', x: target.x, y: target.y - headHeight(target) * target.scale - 13, age: 0, duration: .65 });
     }
     if (!target.hit && !target.entering) {
-      if (target.dir < 0 && target.x <= PATROL_LEFT) {
-        target.x = PATROL_LEFT;
+      if (target.dir < 0 && target.x <= left) {
+        target.x = left;
         target.dir = 1;
       }
-      if (target.dir > 0 && target.x >= patrolRight) {
-        target.x = patrolRight;
+      if (target.dir > 0 && target.x >= right) {
+        target.x = right;
         target.dir = -1;
       }
     }
@@ -551,7 +556,8 @@ function releaseFocus(target, dt) {
 
 function advanceHerd(run) {
   run.targets = run.targets.filter(target => {
-    if (target.x < WIDTH + Math.max(66, 52 * target.scale)) return true;
+    const tail = target.kind === 'elephant' ? 62 : 52;
+    if (target.x < WIDTH + Math.max(66, tail * target.scale)) return true;
     run.replacements.push(target.lane);
     return false;
   });
