@@ -201,6 +201,29 @@ test('previously unlocked scenery retains its unlock after the thresholds increa
   assert.equal(priorCollectionFloor(15000), 24000);
 });
 
+test('higher levels widen the lock and guide shots before full charge', () => {
+  const experienced = createRun({ total: 12000 });
+  const beginner = createRun();
+  const target = { kind: 'sheep', x: 500, y: 220, dir: 1, scale: 1, gait: 0, speed: 25, stop: 0 };
+  for (const run of [experienced, beginner]) {
+    run.targets = [target];
+    run.reduced = true;
+  }
+  const temple = weakPoint(target, animalPose(target, true));
+  const aim = { x: temple.x, y: temple.y - 75 };
+  assert.equal(aimAssist(beginner, aim, 1).target, undefined);
+  assert.equal(aimAssist(experienced, aim, .47).target, undefined);
+  assert.equal(aimAssist(experienced, aim, .52).target, target);
+  target.x = 655;
+  assert.equal(aimAssist(experienced, { x: 654, y: 203 }, .52).target, undefined);
+  target.x = 500;
+  beginCharge(experienced, 0);
+  shoot(experienced, aim, .52 * experienced.chargeTime * 1000);
+  assert.equal(experienced.shots[0].assistTarget, target);
+  advance(experienced, .45);
+  assert.equal(experienced.score, 100);
+});
+
 test('only the three animal parts are selectable and legacy removed weapons fall back to horns', () => {
   const run = createRun({ total: 4000, weapon: 'laser' });
   assert.equal(run.weapon, 'horn');
@@ -355,7 +378,9 @@ test('level progress reports the remaining points until the cap', () => {
   assert.equal(levelProgress(752).remaining, 298);
   assert.deepEqual(levelProgress(450), { value: 150, max: 350, remaining: 200, goal: 650 });
   assert.deepEqual(levelProgress(650), { value: 0, max: 400, remaining: 400, goal: 1050 });
-  assert.deepEqual(levelProgress(1550), { value: 1, max: 1, remaining: null, goal: 1550 });
+  assert.deepEqual(levelProgress(1550), { value: 0, max: 850, remaining: 850, goal: 2400 });
+  assert.equal(levelProgress(11999).remaining, 1);
+  assert.deepEqual(levelProgress(12000), { value: 1, max: 1, remaining: null, goal: 12000 });
 });
 
 test('a hit enlarges only that animal around its contact point and returns it to normal after the stop', () => {

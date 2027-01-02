@@ -66,7 +66,11 @@ export function priorCollectionFloor(total) {
   return desertObjects.findLast(entry => entry.previousThreshold !== undefined && entry.previousThreshold <= total)?.threshold ?? 0;
 }
 
-const levels = [[0, .85], [300, .70], [650, .56], [1050, .45], [1550, .36]];
+// Cumulative score, full charge time, and minimum power for range assist.
+const levels = [
+  [0, .85, 1], [300, .70, 1], [650, .56, 1], [1050, .45, 1], [1550, .36, 1],
+  [2400, .34, .80], [3700, .32, .72], [5500, .30, .64], [8200, .28, .56], [12000, .26, .48],
+];
 
 export function levelForScore(total) {
   return levels.findLastIndex(([threshold]) => threshold <= total) + 1;
@@ -174,25 +178,30 @@ export function arcHeight(type, power) {
 }
 
 export function aimAssist(run, aim, power, { compactAim = false, dragging = false } = {}) {
-  if (power < 1 && !dragging) return { aim, power };
-  const full = power === 1;
-  const radius = full ? (compactAim ? 64 : 52) : (compactAim ? 34 : 27);
+  const canGuide = power >= levels[run.level - 1][2];
+  if (!canGuide && !dragging) return { aim, power };
+  const levelBonus = (run.level - 1) * 4;
+  const lockRadius = (compactAim ? 64 : 52) + levelBonus;
+  const dragRadius = (compactAim ? 34 : 27) + levelBonus;
   let closest = Infinity;
-  let target;
-  let point = aim;
+  let assisted = { aim, power };
   for (const animal of run.targets) {
     if (animal.hit || animal.x > WIDTH) continue;
     const temple = weakPoint(animal, animalPose(animal, run.reduced));
     const distance = Math.hypot(temple.x - aim.x, temple.y - aim.y);
-    const direct = full && Math.hypot(animal.x - aim.x, animal.y - aim.y) <= 76 * animal.scale
+    const requiredPower = aimPower(temple);
+    const guided = canGuide && requiredPower <= power + .075;
+    if (!guided && !dragging) continue;
+    const direct = guided && Math.hypot(animal.x - aim.x, animal.y - aim.y) <= 76 * animal.scale
       && run.sampleTarget?.(animal, run.reduced)(aim);
     const priority = direct ? 0 : distance;
-    if (priority >= Math.min(closest, radius)) continue;
+    if (priority >= Math.min(closest, guided ? lockRadius : dragRadius)) continue;
     closest = priority;
-    target = animal;
-    point = temple;
+    assisted = guided
+      ? { aim: temple, power: requiredPower, target: animal, guided: true }
+      : { aim: temple, power, target: animal };
   }
-  return target ? { aim: point, power: full ? aimPower(point) : power, target } : { aim, power };
+  return assisted;
 }
 
 export function shoot(run, aim, time, { compactAim = false, dragging = false } = {}) {
@@ -206,7 +215,7 @@ export function shoot(run, aim, time, { compactAim = false, dragging = false } =
     duration: weapons[type].travel * (.6 + power * .85),
     assistRadius: compactAim ? compactAssistRadius : assistRadius,
   };
-  if (chargedPower === 1 && assisted.target) {
+  if (assisted.guided) {
     shot.assistTarget = assisted.target;
     shot.assistPoint = assisted.aim;
   }
