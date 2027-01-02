@@ -10,6 +10,7 @@ const recordKey = 'sheep-in-the-desert';
 const sourceLayout = new URL('../../', import.meta.url).pathname.endsWith('/30_game-center/src/');
 const townURL = new URL(sourceLayout ? '../../../../27_town/src/' : '../../../town/', import.meta.url);
 const ranking = createRanking(townURL, recordKey);
+const timeUpDuration = 1.2;
 const stored = load(recordKey, {}) ?? {};
 const positive = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
 const offsetSetting = (value, maximum) => Number.isFinite(value) ? clamp(value, 0, maximum) : null;
@@ -245,7 +246,8 @@ function clearInput() {
 
 function updateMode(next) {
   mode = next;
-  audio.play.setMusic(next === 'menu' ? 'title' : next === 'result' ? 'result' : 'play');
+  const music = next === 'menu' ? 'title' : next === 'result' ? 'result' : next === 'time-up' ? null : 'play';
+  audio.play.setMusic(music);
   document.body.dataset.mode = next;
   const playing = next === 'play' || next === 'countdown';
   byId('intro').hidden = next !== 'menu';
@@ -253,7 +255,7 @@ function updateMode(next) {
   byId('power-meter').hidden = true;
   byId('play-footer').hidden = !playing;
   byId('result').hidden = next !== 'result';
-  byId('countdown').hidden = next !== 'countdown';
+  byId('countdown').hidden = next !== 'countdown' && next !== 'time-up';
   byId('pause').hidden = !paused;
   updateHud();
 }
@@ -285,9 +287,10 @@ function endRound() {
   const notice = byId('unlock-details');
   notice.hidden = unlocked.length === 0;
   updateText(notice, unlocked.length ? `解放 ${unlocked.map(entry => entry.unlockLabel ?? entry.label).join('・')}` : '');
-  updateMode('result');
+  countdown = timeUpDuration;
+  updateText(byId('countdown'), 'TIME UP');
+  updateMode('time-up');
   void ranking.finish(run.rankingTicket, 'main', run.score, {}, byId('result').querySelector('.arcade-result-display'));
-  byId('retry').focus({ preventScroll: true });
 }
 
 function menu() {
@@ -467,6 +470,13 @@ function frame(now) {
         remaining -= step;
       }
       if (run.done) endRound();
+    } else if (mode === 'time-up') {
+      advance(run, dt);
+      countdown -= dt;
+      if (countdown <= 0) {
+        updateMode('result');
+        byId('retry').focus({ preventScroll: true });
+      }
     } else if (mode === 'result') {
       advance(run, dt);
     }

@@ -28,14 +28,14 @@
 .crt-page .hud-level progress::-moz-progress-bar { background: #302820; }
 .sheep-page .cabinet canvas { image-rendering: auto; }
 .range { position: relative; display: grid; touch-action: none; user-select: none; cursor: crosshair; }
-body[data-mode="result"] .range { touch-action: pan-y; cursor: auto; }
+body:is([data-mode="time-up"], [data-mode="result"]) .range { touch-action: pan-y; cursor: auto; }
 .range > :is(.arena, .result) { grid-area: 1 / 1; min-width: 0; }
 .arena { aspect-ratio: 3 / 2; align-self: start; position: relative; overflow: hidden; isolation: isolate; background: #a3bbb0; }
 .scene, .scene canvas, #effects { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 #effects, .sight { pointer-events: none; }
 .aim-guide { position: absolute; z-index: 1; width: 2px; transform: translateX(-50%) rotate(var(--guide-angle, 0rad)); transform-origin: center top; background: #fff8bc; box-shadow: 0 0 0 1px #293d32; pointer-events: none; }
 .aim-strip { height: var(--aim-strip, 24px); background: var(--crt-control); }
-body[data-mode="menu"] .aim-strip, body[data-mode="result"] .aim-strip { height: 8px; }
+body:is([data-mode="menu"], [data-mode="time-up"], [data-mode="result"]) .aim-strip { height: 8px; }
 .sight { position: absolute; z-index: 1; width: 30px; aspect-ratio: 1; border: 2px solid #fff8bc; border-radius: 50%; transform: translate(-50%, -50%); color: #fff8bc; box-shadow: 0 0 0 1px #293d32, inset 0 0 0 1px #293d32; }
 .sight::before, .sight::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: 11px; height: 2px; transform: translate(-50%, -50%); background: currentColor; }
 .sight::after { transform: translate(-50%, -50%) rotate(90deg); }
@@ -50,6 +50,7 @@ body[data-mode="menu"] .aim-strip, body[data-mode="result"] .aim-strip { height:
 #charge-state { font-variant-numeric: tabular-nums; }
 .countdown, .pause { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; background: #26464035; }
 .countdown { font: 700 clamp(3.5rem, 13vw, 7rem) var(--crt-digits); color: var(--crt-light); text-shadow: 0 4px var(--crt-dark); pointer-events: none; }
+body[data-mode="time-up"] .countdown { font-size: clamp(2rem, 11vw, 6rem); white-space: nowrap; }
 .console { padding: 7px 8px 8px; }
 .ammo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .sheep-page .ammo button { position: relative; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 9px 2px 2px; font-size: .76rem; white-space: nowrap; }
