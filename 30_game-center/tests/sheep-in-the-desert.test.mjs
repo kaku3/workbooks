@@ -145,10 +145,13 @@ test('impact quality changes the effect at the contact point and the perfect hit
   assert(Math.abs(hoofImpact.y - 246) < 1);
 });
 
-test('three unhit animals patrol and each departing hit animal makes room for one entrant', () => {
+test('three animals patrol into the last seconds and each departure makes room for one entrant', () => {
   const run = createRun({ random: () => .5 });
   const original = run.targets.map(target => target.id);
-  for (let frame = 0; frame < 570; frame++) advance(run, 1 / 30);
+  for (let frame = 0; frame < 870; frame++) {
+    advance(run, 1 / 30);
+    assert.equal(run.targets.length, 3);
+  }
   assert.deepEqual(run.targets.map(target => target.id), original);
   const target = run.targets[0];
   target.hit = target.happy = true;
@@ -160,17 +163,6 @@ test('three unhit animals patrol and each departing hit animal makes room for on
   assert.equal(run.targets.length, 3);
   assert(run.targets[2].entering);
   assert.notEqual(run.targets[2].id, original[0]);
-});
-
-test('the herd grows gradually to seven in the last ten seconds', () => {
-  const run = createRun({ random: () => .5 });
-  advance(run, 20);
-  assert.equal(run.targets.length, 3);
-  advance(run, .01);
-  assert.equal(run.targets.length, 4);
-  for (let step = 0; step < 220; step++) advance(run, .02);
-  assert.equal(run.targets.length, 7);
-  assert(run.targets.every(target => !target.entering));
 });
 
 test('full charge stops at a nearby target and dragging snaps the aim without changing partial power', () => {

@@ -12,8 +12,6 @@ const perfectStop = .16;
 const focusHold = .035;
 const focusRelease = .155;
 const herdLimit = 3;
-const rushStart = ROUND_TIME - 10;
-const rushLimit = 7;
 const animalSizeMultiplier = 1.5;
 // Leave room for the elephant's outline on either side of its center.
 const patrolMargin = 70 * animalSizeMultiplier;
@@ -126,7 +124,7 @@ export function createRun({ total = 0, weapon = 'horn', random = Math.random } =
   const run = {
     total, random, elapsed: 0, done: false, score: 0, perfectHits: 0, level, hitStreak: 0, maxCombo: 0, reduced: false,
     chargeStarted: null, chargeTime: levels[level - 1][1], weapon,
-    herd: herdFor(total), targets: [], replacements: [], shots: [], effects: [], serial: 0, nextRushEntry: rushStart,
+    herd: herdFor(total), targets: [], replacements: [], shots: [], effects: [], serial: 0,
   };
   spawn(run, PATROL_LEFT + 35, 0, -1);
   spawn(run, 576, 2, -1);
@@ -554,13 +552,8 @@ function advanceHerd(run) {
     run.replacements.push(target.lane);
     return false;
   });
-  const rushing = run.elapsed > rushStart;
-  if (run.targets.length >= (rushing ? rushLimit : herdLimit)) return;
-  if (run.replacements.length) {
+  if (run.replacements.length && run.targets.length < herdLimit) {
     spawn(run, WIDTH + 35, run.replacements.shift(), -1, true);
-  } else if (rushing && run.elapsed >= run.nextRushEntry) {
-    spawn(run, WIDTH + 35, run.serial % lanes.length, -1, true);
-    run.nextRushEntry = run.elapsed + .55;
   }
 }
 
