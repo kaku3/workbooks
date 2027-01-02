@@ -111,7 +111,7 @@ function paintScore(context, effect, reduced, dock) {
   const scoreSize = 32 + (clamp(effect.score, 10, 100) - 20) * .3;
   const labelGap = (grade.size + scoreSize) * .45 + 5;
   const top = labelGap + grade.size * .55 + 10;
-  const start = { x: clamp(effect.x, 34, WIDTH - 34), y: Math.max(top, effect.y - (effect.fitted ? 63 : 55)) };
+  const start = { x: clamp(effect.x, 34, WIDTH - 34), y: Math.max(top, effect.y - (effect.fitted ? 75 : 67)) };
   if (age < .5) {
     context.globalAlpha = 1 - clamp((age - .29) / .21, 0, 1);
     const lift = reduced ? 0 : Math.min(age * 18, 6);

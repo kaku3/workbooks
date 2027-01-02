@@ -13,7 +13,7 @@ function fireAt(kind, dx, dy, { dir = 1, missing = false, weapon = 'horn', compa
   run.reduced = true;
   beginCharge(run, 0);
   shoot(run, aim, aimPower(aim) * run.chargeTime * 1000, { compactAim });
-  advance(run, .43);
+  advance(run, run.shots[0].duration);
   return { run, target, sounds };
 }
 
@@ -277,7 +277,7 @@ test('a replacement dashes into view before resuming its ordinary walk', () => {
   assert(start > WIDTH);
   advance(run, .15);
   assert(start - entrant.x > 55);
-  advance(run, .1);
+  advance(run, .2);
   assert.equal(entrant.entering, false);
   const walkingStart = entrant.x;
   advance(run, .1);

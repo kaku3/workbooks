@@ -14,9 +14,11 @@ const focusRelease = .155;
 const herdLimit = 3;
 const rushStart = ROUND_TIME - 10;
 const rushLimit = 7;
+const animalSizeMultiplier = 1.5;
 // Leave room for the elephant's outline on either side of its center.
-export const PATROL_LEFT = WIDTH / 2 + 70;
-const patrolRight = WIDTH - 44;
+const patrolMargin = 70 * animalSizeMultiplier;
+export const PATROL_LEFT = WIDTH / 2 + patrolMargin;
+const patrolRight = WIDTH - patrolMargin;
 const exitDash = 380;
 const entryDash = 420;
 const assistStart = .65;
@@ -95,7 +97,7 @@ export function legLength(kind) {
 }
 
 export function sheepScale(lane) {
-  return (.76 + lane * .13) * 1.2;
+  return (.76 + lane * .13) * 1.2 * animalSizeMultiplier;
 }
 
 export function clamp(number, low, high) {
@@ -548,7 +550,7 @@ function releaseFocus(target, dt) {
 
 function advanceHerd(run) {
   run.targets = run.targets.filter(target => {
-    if (target.x < WIDTH + 66) return true;
+    if (target.x < WIDTH + Math.max(66, 52 * target.scale)) return true;
     run.replacements.push(target.lane);
     return false;
   });
