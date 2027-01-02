@@ -1,6 +1,6 @@
 import { load, save } from '../../common/storage.js';
 import { createRanking } from '../../common/ranking.js';
-import { advance, aimPoint, aimPower, beginCharge, chargePower, clamp, collection, comboCount, createRun, displayedScore, HEIGHT, herdFor, levelForScore, levelProgress, ORIGIN, PATROL_LEFT, ROUND_TIME, selectWeapon, sheepScale, shoot, weaponUnlocked, weapons, WIDTH } from './rules.js';
+import { advance, aimAssist, aimPoint, aimPower, beginCharge, chargePower, clamp, collection, comboCount, createRun, displayedScore, HEIGHT, herdFor, levelForScore, levelProgress, ORIGIN, PATROL_LEFT, priorCollectionFloor, ROUND_TIME, selectWeapon, sheepScale, shoot, weaponUnlocked, weapons, WIDTH } from './rules.js';
 import { createCollectionIcon, createScene } from './scene.js';
 import { paintEffects } from './effects.js';
 import { sheepAudio } from './audio.js';
@@ -15,8 +15,10 @@ const positive = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
 const offsetSetting = (value, maximum) => Number.isFinite(value) ? clamp(value, 0, maximum) : null;
 const record = {
   total: positive(stored.total),
+  collectionFloor: stored.collectionFloor === undefined ? priorCollectionFloor(positive(stored.total)) : positive(stored.collectionFloor),
   weapon: stored.weapon, touch: offsetSetting(stored.touch, 96), mouse: offsetSetting(stored.mouse, 80), reduced: stored.reduced === true,
 };
+const collectionTotal = () => Math.max(record.total, record.collectionFloor);
 
 const range = byId('range');
 const arena = byId('arena');
@@ -55,10 +57,14 @@ let ambient = 0;
 let recoil = 0;
 let aim = { x: WIDTH / 2, y: HEIGHT / 2 };
 let pointer = null;
+let pointerStart;
+let dragging = false;
+let touchPoint;
 let showAim = false;
 let spaceDown = false;
 let sceneView;
 let arenaWidth = 0;
+let arenaHeight = 0;
 let scoreDock = { x: 100, y: 38, bottom: 84 };
 let shownScore = 0;
 let shownTime = -1;
@@ -158,9 +164,9 @@ function updateHud() {
   }
 }
 
-function updateMeter(power, charging, aiming) {
+function updateMeter(power, charging, aiming, sightPoint) {
   if (meter.hidden === aiming) meter.hidden = !aiming;
-  const percent = Math.round(power * 100);
+  const percent = Math.floor(power * 100);
   if (fill.getAttribute('aria-valuenow') !== String(percent)) {
     fill.style.setProperty('--power', `${percent}%`);
     fill.setAttribute('aria-valuenow', percent);
@@ -168,10 +174,10 @@ function updateMeter(power, charging, aiming) {
   }
   if (mark.hidden === aiming) mark.hidden = !aiming;
   if (aiming) {
-    mark.style.setProperty('--aim-mark', `${100 * aimPower(aim)}%`);
-    meter.style.setProperty('--meter-x', `${aim.x / WIDTH * 100}%`);
-    meter.style.setProperty('--meter-y', `${aim.y / HEIGHT * 100}%`);
-    meter.toggleAttribute('data-left', (1 - aim.x / WIDTH) * arenaWidth < 65);
+    mark.style.setProperty('--aim-mark', `${100 * aimPower(sightPoint)}%`);
+    meter.style.setProperty('--meter-x', `${sightPoint.x / WIDTH * 100}%`);
+    meter.style.setProperty('--meter-y', `${sightPoint.y / HEIGHT * 100}%`);
+    meter.toggleAttribute('data-left', (1 - sightPoint.x / WIDTH) * arenaWidth < 65);
   }
   sight.toggleAttribute('data-charging', charging);
 }
@@ -182,7 +188,7 @@ function updateMenu() {
     const item = document.createElement('li');
     const title = document.createElement('span');
     const status = document.createElement('strong');
-    const unlocked = entry.threshold <= record.total;
+    const unlocked = entry.threshold <= collectionTotal();
     item.toggleAttribute('data-locked', !unlocked);
     title.textContent = unlocked ? entry.label : '未解放';
     status.textContent = unlocked ? '解放済み' : `${entry.threshold.toLocaleString('ja-JP')} 点`;
@@ -207,6 +213,7 @@ function updateOffsets() {
   const points = scoreNumber.getBoundingClientRect();
   const combo = comboBadge.getBoundingClientRect();
   arenaWidth = field.width;
+  arenaHeight = field.height;
   if (field.width && field.height) {
     scoreDock = {
       x: (points.left + points.width / 2 - field.left) * WIDTH / field.width,
@@ -227,6 +234,9 @@ function clearInput() {
   aimGuide.hidden = true;
   const captured = pointer;
   pointer = null;
+  pointerStart = null;
+  dragging = false;
+  touchPoint = null;
   if (captured !== null && range.hasPointerCapture(captured)) range.releasePointerCapture(captured);
   spaceDown = false;
   showAim = false;
@@ -265,10 +275,10 @@ function start() {
 
 function endRound() {
   clearInput();
-  const previousTotal = record.total;
+  const previousTotal = collectionTotal();
   record.total = run.total + run.score;
   save(recordKey, record);
-  const unlocked = collection.filter(entry => previousTotal < entry.threshold && entry.threshold <= record.total);
+  const unlocked = collection.filter(entry => previousTotal < entry.threshold && entry.threshold <= collectionTotal());
   updateText(byId('final-score'), run.score.toLocaleString('ja-JP'));
   updateText(byId('final-perfect'), run.perfectHits);
   updateText(byId('final-max-combo'), run.maxCombo);
@@ -304,14 +314,10 @@ function setAim(event) {
   if (touch) range.style.setProperty('--aim-strip', `${Math.max(offset, offsets().mouse)}px`);
   const field = arena.getBoundingClientRect();
   aim = aimPoint(event.clientX, event.clientY, field, offset);
-  const sightY = aim.y / HEIGHT * field.height;
-  const touchY = clamp(event.clientY - field.top, 0, range.clientHeight);
-  aimGuide.hidden = !touch || touchY <= sightY;
-  if (!aimGuide.hidden) {
-    aimGuide.style.left = `${aim.x / WIDTH * 100}%`;
-    aimGuide.style.top = `${sightY}px`;
-    aimGuide.style.height = `${touchY - sightY}px`;
-  }
+  touchPoint = touch ? {
+    x: clamp(event.clientX - field.left, 0, field.width),
+    y: clamp(event.clientY - field.top, 0, range.clientHeight),
+  } : null;
   showAim = true;
 }
 
@@ -319,7 +325,7 @@ function fire() {
   if (mode !== 'play' || paused) return;
   audio.stopCharge();
   run.reduced = record.reduced || reduceMotion.matches;
-  const type = shoot(run, aim, performance.now(), { compactAim: compactAim.matches });
+  const type = shoot(run, aim, performance.now(), { compactAim: compactAim.matches, dragging });
   if (type) {
     recoil = 1;
     audio.play(type);
@@ -334,6 +340,7 @@ function startCharge() {
 range.addEventListener('pointerdown', event => {
   if (mode !== 'play' || paused || event.button !== 0 || pointer !== null || spaceDown || event.target.closest('button')) return;
   pointer = event.pointerId;
+  pointerStart = { x: event.clientX, y: event.clientY };
   range.focus({ preventScroll: true });
   range.setPointerCapture(pointer);
   setAim(event);
@@ -342,6 +349,9 @@ range.addEventListener('pointerdown', event => {
 });
 range.addEventListener('pointermove', event => {
   if (mode !== 'play' || paused) return;
+  if (pointer === event.pointerId && pointerStart) {
+    dragging ||= Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) >= 5;
+  }
   if (pointer === event.pointerId || (pointer === null && event.pointerType === 'mouse')) setAim(event);
 });
 range.addEventListener('pointerup', event => {
@@ -355,6 +365,9 @@ range.addEventListener('pointerup', event => {
     audio.stopCharge();
   }
   pointer = null;
+  pointerStart = null;
+  dragging = false;
+  touchPoint = null;
   aimGuide.hidden = true;
 });
 range.addEventListener('pointerleave', event => { if (pointer === null && event.pointerType === 'mouse') showAim = false; });
@@ -367,7 +380,7 @@ range.addEventListener('keydown', event => {
   const direction = directions[event.key];
   if (direction) {
     event.preventDefault();
-    aimGuide.hidden = true;
+    if (pointer !== null) return;
     const step = event.shiftKey ? 19 : 9;
     aim.x = clamp(aim.x + direction[0] * step, 0, WIDTH);
     aim.y = clamp(aim.y + direction[1] * step, 0, HEIGHT);
@@ -461,22 +474,38 @@ function frame(now) {
   const charging = mode === 'play' && !paused && run.chargeStarted !== null;
   const power = charging ? chargePower(run, now) : 0;
   const aiming = showAim && mode === 'play' && !paused;
+  const assisted = charging ? aimAssist(run, aim, power, { compactAim: compactAim.matches, dragging }) : null;
+  const sightPoint = assisted?.aim ?? aim;
   const roster = !run && herdFor(record.total);
   const targets = run?.targets ?? preview.map((target, index) => ({
     ...target, ...roster[index % roster.length], x: target.x + Math.sin(ambient * .6 + index) * (reduced ? 0 : 12), gait: target.gait + ambient * 3.4,
   }));
   sceneView.draw({
-    targets, total: record.total, time: ambient, reduced,
+    targets, total: collectionTotal(), time: ambient, reduced,
     operator: { ...ORIGIN, charge: power, recoil },
   });
-  paintEffects(context, run, reduced, charging ? { aim, power } : null, scoreDock);
-  updateMeter(power, charging, aiming);
+  paintEffects(context, run, reduced, assisted, scoreDock);
+  updateMeter(power, charging, aiming, sightPoint);
   sight.hidden = !aiming;
+  sight.toggleAttribute('data-locked', Boolean(assisted?.target));
   if (!sight.hidden) {
-    sight.style.left = `${aim.x / WIDTH * 100}%`;
-    sight.style.top = `${aim.y / HEIGHT * 100}%`;
+    sight.style.left = `${sightPoint.x / WIDTH * 100}%`;
+    sight.style.top = `${sightPoint.y / HEIGHT * 100}%`;
   }
+  updateAimGuide(aiming && pointer !== null ? touchPoint : null, sightPoint);
   if (mode === 'play' || mode === 'result') updateHud();
+}
+
+function updateAimGuide(touch, point) {
+  const x = point.x / WIDTH * arenaWidth;
+  const y = point.y / HEIGHT * arenaHeight;
+  const length = touch ? Math.hypot(touch.x - x, touch.y - y) : 0;
+  aimGuide.hidden = length < 1;
+  if (aimGuide.hidden) return;
+  aimGuide.style.left = `${x}px`;
+  aimGuide.style.top = `${y}px`;
+  aimGuide.style.height = `${length}px`;
+  aimGuide.style.setProperty('--guide-angle', `${Math.atan2(x - touch.x, touch.y - y)}rad`);
 }
 
 updateMenu();

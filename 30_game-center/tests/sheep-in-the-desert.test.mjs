@@ -233,7 +233,7 @@ test('a perfect hit only stops the target while the rest of the round and the ne
   const otherOrigin = other.x;
   const elapsed = run.elapsed;
   beginCharge(run, 1000);
-  advance(run, .15);
+  advance(run, .1);
   assert.equal(target.x, origin);
   assert.notEqual(other.x, otherOrigin);
   assert(run.elapsed > elapsed);
@@ -376,6 +376,8 @@ test('a hit enlarges only that animal around its contact point and returns it to
   advance(run, .09);
   assert(animalView(target, false).zoom < view.zoom);
   advance(run, .1);
+  assert(animalView(target, false).zoom > 1);
+  advance(run, .06);
   assert.equal(animalView(target, false).zoom, 1);
 });
 

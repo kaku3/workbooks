@@ -9,8 +9,11 @@ export const SCORE_ARRIVAL = .69;
 export const fittedSocket = { anchor: 'head', x: -3, y: 6 };
 export const temple = { anchor: 'head', x: -4, y: 4 };
 const perfectStop = .16;
-const focusRelease = .11;
+const focusHold = .035;
+const focusRelease = .155;
 const herdLimit = 3;
+const rushStart = ROUND_TIME - 10;
+const rushLimit = 7;
 // Leave room for the elephant's outline on either side of its center.
 export const PATROL_LEFT = WIDTH / 2 + 70;
 const patrolRight = WIDTH - 44;
@@ -43,13 +46,13 @@ const precisionThreshold = 80;
 export const desertObjects = [
   { id: 'cactus', label: '花サボテン', threshold: 400 },
   { id: 'windmill', label: '風車', threshold: unlocks.neck },
-  { id: 'oasis', label: 'オアシス', threshold: 2500 },
+  { id: 'oasis', label: 'オアシス', threshold: 2800, previousThreshold: 2500 },
   { id: 'arch', label: '砂岩のアーチ', threshold: unlocks.trunk },
-  { id: 'door', label: '砂に埋もれた扉', threshold: 5500 },
-  { id: 'lanterns', label: 'ランタンの列', threshold: 7000 },
-  { id: 'floatingRock', label: '浮かぶ岩', threshold: 9000 },
-  { id: 'chair', label: '巨大な椅子', threshold: 11500 },
-  { id: 'moon', label: '三日月のオブジェ', threshold: 15000 },
+  { id: 'door', label: '砂に埋もれた扉', threshold: 6000, previousThreshold: 5500 },
+  { id: 'lanterns', label: 'ランタンの列', threshold: 8500, previousThreshold: 7000 },
+  { id: 'floatingRock', label: '浮かぶ岩', threshold: 12000, previousThreshold: 9000 },
+  { id: 'chair', label: '巨大な椅子', threshold: 17000, previousThreshold: 11500 },
+  { id: 'moon', label: '三日月のオブジェ', threshold: 24000, previousThreshold: 15000 },
 ];
 
 export const collection = [
@@ -58,6 +61,10 @@ export const collection = [
   { id: 'elephant', label: 'ゾウ', threshold: unlocks.trunk, unlockLabel: 'ゾウと鼻の弾' },
   ...desertObjects,
 ];
+
+export function priorCollectionFloor(total) {
+  return desertObjects.findLast(entry => entry.previousThreshold !== undefined && entry.previousThreshold <= total)?.threshold ?? 0;
+}
 
 const levels = [[0, .85], [300, .70], [650, .56], [1050, .45], [1550, .36]];
 
@@ -113,7 +120,7 @@ export function createRun({ total = 0, weapon = 'horn', random = Math.random } =
   const run = {
     total, random, elapsed: 0, done: false, score: 0, perfectHits: 0, level, hitStreak: 0, maxCombo: 0, reduced: false,
     chargeStarted: null, chargeTime: levels[level - 1][1], weapon,
-    herd: herdFor(total), targets: [], replacements: [], shots: [], effects: [], serial: 0,
+    herd: herdFor(total), targets: [], replacements: [], shots: [], effects: [], serial: 0, nextRushEntry: rushStart,
   };
   spawn(run, PATROL_LEFT + 35, 0, -1);
   spawn(run, 576, 2, -1);
@@ -166,15 +173,43 @@ export function arcHeight(type, power) {
   return arc * (.35 + .65 * power);
 }
 
-export function shoot(run, aim, time, { compactAim = false } = {}) {
+export function aimAssist(run, aim, power, { compactAim = false, dragging = false } = {}) {
+  if (power < 1 && !dragging) return { aim, power };
+  const full = power === 1;
+  const radius = full ? (compactAim ? 64 : 52) : (compactAim ? 34 : 27);
+  let closest = Infinity;
+  let target;
+  let point = aim;
+  for (const animal of run.targets) {
+    if (animal.hit || animal.x > WIDTH) continue;
+    const temple = weakPoint(animal, animalPose(animal, run.reduced));
+    const distance = Math.hypot(temple.x - aim.x, temple.y - aim.y);
+    const direct = full && Math.hypot(animal.x - aim.x, animal.y - aim.y) <= 76 * animal.scale
+      && run.sampleTarget?.(animal, run.reduced)(aim);
+    const priority = direct ? 0 : distance;
+    if (priority >= Math.min(closest, radius)) continue;
+    closest = priority;
+    target = animal;
+    point = temple;
+  }
+  return target ? { aim: point, power: full ? aimPower(point) : power, target } : { aim, power };
+}
+
+export function shoot(run, aim, time, { compactAim = false, dragging = false } = {}) {
   if (run.done || run.chargeStarted === null) return null;
   const type = run.weapon;
-  const power = chargePower(run, time);
+  const chargedPower = chargePower(run, time);
+  const assisted = aimAssist(run, aim, chargedPower, { compactAim, dragging });
+  const power = assisted.power;
   const shot = {
-    type, origin: MUZZLE, aim: landing(aim, power), power, age: 0,
+    type, origin: MUZZLE, aim: landing(assisted.aim, power), power, age: 0,
     duration: weapons[type].travel * (.6 + power * .85),
     assistRadius: compactAim ? compactAssistRadius : assistRadius,
   };
+  if (chargedPower === 1 && assisted.target) {
+    shot.assistTarget = assisted.target;
+    shot.assistPoint = assisted.aim;
+  }
   run.chargeStarted = null;
   run.effects.push({ type: 'muzzle', weapon: type, age: 0, duration: .17 });
   run.shots.push(shot);
@@ -422,7 +457,7 @@ function resolveShot(run, shot, earlyHit) {
     target.happy = true;
     target.entering = false;
     const focus = contact ? projectedContact(target, attachmentPoint(target), animalPose(target, run.reduced)) : impact;
-    target.focus = { dx: focus.x - target.x, dy: focus.y - target.y, dir: target.dir, amount: quality === 'perfect' ? .75 : .53, remaining: target.stop + focusRelease };
+    target.focus = { dx: focus.x - target.x, dy: focus.y - target.y, dir: target.dir, amount: quality === 'perfect' ? .75 : .53, remaining: target.stop + focusHold + focusRelease };
     run.score += score;
     if (quality === 'perfect') run.perfectHits++;
     didHit = true;
@@ -508,8 +543,13 @@ function advanceHerd(run) {
     run.replacements.push(target.lane);
     return false;
   });
-  if (run.replacements.length && run.targets.length < herdLimit) {
+  const rushing = run.elapsed > rushStart;
+  if (run.targets.length >= (rushing ? rushLimit : herdLimit)) return;
+  if (run.replacements.length) {
     spawn(run, WIDTH + 35, run.replacements.shift(), -1, true);
+  } else if (rushing && run.elapsed >= run.nextRushEntry) {
+    spawn(run, WIDTH + 35, run.serial % lanes.length, -1, true);
+    run.nextRushEntry = run.elapsed + .55;
   }
 }
 
@@ -522,7 +562,7 @@ function advanceProjectiles(run, dt) {
   const flying = [];
   for (const shot of run.shots) {
     shot.age += dt;
-    if (!run.done && shot.type === 'horn' && shot.age >= shot.duration * assistStart) guideHorn(run, shot);
+    if (!run.done && (shot.type === 'horn' || shot.assistTarget) && shot.age >= shot.duration * assistStart) guideShot(run, shot);
     const descending = !run.done && run.sampleTarget && shot.type === 'horn' && !shot.assistTarget
       && shot.age >= shot.duration * .8 && shot.age < shot.duration;
     const earlyHit = descending ? findHornHit(run, shot, shot.age / shot.duration) : null;
@@ -534,12 +574,12 @@ function advanceProjectiles(run, dt) {
   run.shots = flying;
 }
 
-function guideHorn(run, shot) {
+function guideShot(run, shot) {
   if (shot.assistTarget && (shot.assistTarget.hit || !run.targets.includes(shot.assistTarget))) {
     shot.assistTarget = null;
     shot.assistPoint = null;
   }
-  if (!shot.assistTarget) {
+  if (!shot.assistTarget && shot.type === 'horn') {
     let closest = Infinity;
     for (const target of run.targets) {
       if (target.hit) continue;
