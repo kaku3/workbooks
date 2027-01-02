@@ -1,10 +1,11 @@
-import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, fittedSocket, HEIGHT, legHips, legLength, neckSocket, restoredNeckLength, sandHorizon, temple, WIDTH } from './rules.js';
+import { animalPose, animalView, attachedPartScale, attachmentPoint, desertObjects, fittedSocket, giraffeBody, HEIGHT, legHips, legLength, neckSocket, restoredNeckLength, sandHorizon, temple, WIDTH } from './rules.js';
 
 const elephantOutline = [
   -58, -7, -56, 18, -47, 31, -30, 35, -5, 36, 15, 34, 25, 27,
   32, 16, 29, -5, 24, -15, 13, -19, -8, -20, -34, -19, -50, -15,
 ];
 const elephantCanvasOutline = elephantOutline.map((coordinate, index) => index % 2 ? -coordinate : coordinate);
+const animalShadowWidth = { sheep: 33, giraffe: 43, elephant: 52 };
 
 const terrain = [
   ['#98bdb0', [0, 0, 720, 0, 720, 207, 0, 207]],
@@ -239,7 +240,10 @@ function makeThreeScene(T, renderer) {
       return leg;
     });
     if (elephant) mesh(body, elephantTorso, coat, 0, 0, 0, 1, 1, 1);
-    else mesh(body, rounded, coat, -3, 2, 0, 29, 20, 16).rotation.y = .27;
+    else {
+      const torso = giraffe ? giraffeBody : { x: -3, y: 2, width: 29, height: 20, depth: 16 };
+      mesh(body, rounded, coat, torso.x, torso.y, 0, torso.width, torso.height, torso.depth).rotation.y = .27;
+    }
     if (sheep) {
       for (const [x, y, width] of [[-16, 11, 16], [9, 12, 16]]) {
         mesh(body, rounded, coat, x, y, 3, width, 7, 9).rotation.z = x * .014;
@@ -255,7 +259,9 @@ function makeThreeScene(T, renderer) {
       originalPart = new T.Group();
       body.add(originalPart);
       mesh(originalPart, cylinder, coat, 17, 26, 1, 8, restoredNeckLength, 9).rotation.z = -.16;
-      for (const [x, y] of [[-15, 9], [2, -4], [9, 12]]) mesh(body, sphere, '#915e40', x, y, 15, 6, 5, 1.5);
+      for (const [x, y, z] of [[-29, 9, 18], [-13, -4, 17], [4, 12, 14]]) {
+        mesh(body, sphere, '#915e40', x, y, z, 6, 5, 1.5);
+      }
       for (const [x, y] of [[15, 27], [19, 39]]) mesh(originalPart, sphere, '#915e40', x, y, 9, 5, 5, 1.5);
       for (const x of [-7, 2]) mesh(head, cylinder, '#9c6c45', x, 11, 0, 2.5, 9, 2.5);
     }
@@ -406,7 +412,7 @@ function makeThreeScene(T, renderer) {
     body.rotation.z = tilt;
     shadow.position.x = (target.x - view.x) / (view.scale * target.dir) + 5 / view.zoom;
     shadow.position.y = (view.y - target.y) / view.scale - (legLength(target.kind) + 5) / view.zoom;
-    shadow.scale.x = ((target.kind === 'elephant' ? 52 : 33) - bounce * .6) / view.zoom;
+    shadow.scale.x = (animalShadowWidth[target.kind] - bounce * .6) / view.zoom;
     shadow.scale.y = 5.5 / view.zoom;
     head.position.y = motion.head.y;
     head.rotation.z = motion.head.angle;
@@ -531,7 +537,7 @@ function drawAnimal(ctx, target, reduced, trace) {
   ctx.translate(x, y);
   ctx.scale(scale * dir, scale);
   const floor = length + 5;
-  const shadowWidth = kind === 'elephant' ? 52 : 33;
+  const shadowWidth = animalShadowWidth[kind];
   polygon('#ad7858', -shadowWidth, floor - 2, shadowWidth * .7, floor - 5, shadowWidth + 3, floor + 3, -19, floor + 5);
   ctx.restore();
   const view = animalView(target, reduced);
@@ -556,8 +562,14 @@ function drawAnimal(ctx, target, reduced, trace) {
     polygon(color, ...elephantCanvasOutline);
     polygon('#8792ad', -58, 7, -38, 11, -9, 12, 18, 12, 24, 15, 13, 19, -8, 20, -34, 19, -50, 15);
   } else {
+    ctx.save();
+    if (kind === 'giraffe') {
+      ctx.translate(giraffeBody.x + 3, 2 - giraffeBody.y);
+      ctx.scale(giraffeBody.width / 29, giraffeBody.height / 20);
+    }
     polygon(color, -30, 4, -26, -12, -14, -21, 9, -20, 24, -12, 28, 3, 19, 14, 0, 20, -24, 13);
     polygon(kind === 'sheep' ? '#dfc9a3' : '#93828b', -30, 4, -9, 8, 6, 6, 19, 14, 0, 20, -24, 13);
+    ctx.restore();
   }
   if (kind === 'sheep') polygon('#f9edce', -27, -9, -14, -21, 9, -20, 22, -13, -1, -13, -15, -7);
   if (kind === 'giraffe') {
@@ -569,8 +581,9 @@ function drawAnimal(ctx, target, reduced, trace) {
       polygon('#bc813f', -7, 3, -6, -3, 4, -4, 7, -1, 6, 4, -3, 5);
       ctx.restore();
     }
-    polygon('#915e40', -17, -11, -6, -13, -4, -7, -13, -4);
-    polygon('#915e40', 0, 0, 11, -2, 14, 4, 3, 7);
+    polygon('#915e40', -35, -8, -25, -13, -21, -7, -29, -2);
+    polygon('#915e40', -17, 2, -7, 0, -5, 6, -15, 9);
+    polygon('#915e40', 0, -10, 8, -15, 11, -9, 4, -5);
   }
   if (headVisible) {
     ctx.save();

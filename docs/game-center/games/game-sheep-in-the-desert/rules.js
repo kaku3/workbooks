@@ -85,7 +85,9 @@ const minRange = 20;
 const maxRange = 680;
 const lanes = [183, 226, 276, 316];
 export const legHips = [-17, -12, 12, 18];
+const giraffeHips = [-34, -27, 12, 18];
 const elephantHips = [-41, -35, 14, 21];
+export const giraffeBody = { x: -9, y: 2, width: 46, height: 22, depth: 17 };
 const elephantBody = { x: -12, y: 8, width: 47, height: 28 };
 
 export function legLength(kind) {
@@ -288,12 +290,13 @@ export function animalPose(target, reduced) {
   const stride = cheerful ? .7 : .43;
   const restoredNeck = target.kind === 'giraffe' && target.missing && target.part === 'neck';
   const headVisible = target.kind !== 'giraffe' || !target.missing || restoredNeck;
+  const hips = target.kind === 'giraffe' ? giraffeHips : target.kind === 'elephant' ? elephantHips : legHips;
   return {
     bounce: Math.abs(swing) * (cheerful ? 11 : 2.2),
     tilt: !reduced && target.stop ? .13 : swing * .055,
     swing, restoredNeck, headVisible, cheerful,
     head: { x: 23, y: restoredNeck ? 53 : headHeight(target), angle: -swing * .09 + (cheerful ? .13 : 0) },
-    legs: (target.kind === 'elephant' ? elephantHips : legHips).map((x, index) => ({
+    legs: hips.map((x, index) => ({
       x, y: -10, angle: swing * (index % 2 ? -stride : stride),
     })),
   };
@@ -333,7 +336,7 @@ export function animalView(target, reduced) {
 const sharedParts = [['head', 1, 0, 18, 16]];
 const silhouettes = {
   sheep: [['body', -3, 3, 31, 22], ['body', -32, 2, 8, 7], ['head', -12, 3, 13, 5], ['head', 10, 7, 9, 5]],
-  giraffe: [['body', -3, 2, 29, 20], ['head', -7, 12, 3, 5], ['head', 2, 12, 3, 5]],
+  giraffe: [['body', giraffeBody.x, giraffeBody.y, giraffeBody.width, giraffeBody.height], ['head', -7, 12, 3, 5], ['head', 2, 12, 3, 5]],
   elephant: [['body', elephantBody.x, elephantBody.y, elephantBody.width, elephantBody.height], ['head', -12, 1, 15, 17]],
 };
 const neckParts = [['body', 16, 19, 9, 17], ['body', 19, 42, 9, 19]];
